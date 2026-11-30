@@ -6,8 +6,12 @@ on:
     - cron: "00 06 * * *"
   push:
     branches: [main]
+    # Skipped only when every changed file matches one of these.
     paths-ignore:
-      - "**.md"
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.github/FUNDING.yml'
   pull_request:
   workflow_dispatch:
 
