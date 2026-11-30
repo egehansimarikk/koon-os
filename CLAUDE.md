@@ -1,0 +1,85 @@
+# CLAUDE.md
+
+Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in `README.md` and `README.tr.md`.
+
+## 1. Project identity and stack
+
+Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built with [BlueBuild](https://blue-build.org). Image: `ghcr.io/egehansimarikk/koon-os-kde`.
+
+- **Base:** `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open`, `image-version: latest`. That is Fedora 45 Kinoite as of December 2026, and it moves to new Fedora releases by itself.
+- **Recipes:** `recipes/koon-kde.yml` (the edition) and `recipes/common.yml` (core shared by every edition).
+- **Layout:** `files/system/` is copied to `/`. Build scripts are in `files/scripts/`. Packages are installed with the `dnf` module.
+- **Theme:** global theme `org.koonos.desktop`, colour scheme `KoonDark.colors`, Plymouth theme `koon` (not `koon-os`), Konsole `Koon.profile` and `Koon.colorscheme`. The login screen is Plasma Login Manager; SDDM is not installed.
+- **Welcome app:** `/usr/bin/koon-welcome` (PySide6, Turkish and English). Its four cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in Konsole through `/usr/libexec/koon/run-recipe`.
+  - A new card must be added to `RECIPES` and both `STRINGS` tables in `koon-welcome`, and to the allowlist in `run-recipe`.
+  - `ujust koon-defaults` is a terminal command, **not** a card.
+- **Commands:** `ujust` recipes are in `files/system/usr/share/ublue-os/just/60-koon.just`.
+- **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`.
+
+## 2. BlueBuild and NVIDIA rules (do not break)
+
+- **Never add `ublue-os/akmods` or any second NVIDIA kernel module.** The base already has `nvidia-open` modules, built for its kernel and signed with the BlueBuild key. Another module risks a kernel or Secure Boot key mismatch.
+- **32-bit libraries go only through `files/scripts/koon-nvidia.sh`.** It pins the driver packages to the base's version and adds `vulkan-loader.i686`. It uses the negativo17 `fedora-nvidia` **and** `fedora-multimedia` repos for that step only. Without `fedora-multimedia`, the 64-bit `mesa` packages get downgraded. Keep its checks. If the matching driver is unavailable, the build must fail; do not unpin it.
+- **Do not enable `nvidia-persistenced` or `nvidia-powerd`** with systemd presets, `systemctl enable` or the `systemd` module. Their `disabled` state is intentional: udev rules start them on NVIDIA hardware, so VMs (Virt-Manager, QEMU/KVM) boot without failed units.
+- **Kernel arguments:** keep the four in `koon-kde.yml` (`rd.driver.blacklist=nouveau`, `modprobe.blacklist=nouveau`, `nvidia-drm.modeset=1`, `nvidia-drm.fbdev=1`). `bootc` applies `kargs.d`, but `rpm-ostree rebase` does not; `ujust koon-kargs` adds what is missing.
+- **Plymouth:** `files/scripts/koon-plymouth.sh` runs `plymouth-set-default-theme koon` **without `-R`**. In a build container, `-R` targets the build host's kernel and fails.
+- **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in `recipes/koon-kde.yml`. Add edition modules above that line. Do not add a second `initramfs` module.
+- **`os-release`** changes `ID` from `fedora`. Keep it after every module that installs packages.
+- **Installed systems:** never tell users or scripts to `rpm-ostree install`. Layered packages stop `bootc` updates. Add packages to a recipe.
+
+## 3. Secure Boot (document and preserve)
+
+The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
+
+On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter the password, then reboot. The password depends on how the key was queued:
+
+| How the key was queued | Password |
+|---|---|
+| `ujust enroll-secure-boot-key`, on a running Kōon OS | `bluebuild` |
+| ISO installer (`ENROLLMENT_PASSWORD` in `build-iso.yml`) | `koonos` |
+| Manual `sudo mokutil --import`, before rebasing (see README) | chosen by the user |
+
+`universalblue` is **not** the password for any of these.
+
+- `ujust enroll-secure-boot-key` comes from the base image (`/usr/share/bluebuild/justfiles/30-secureboot.just`). It does not exist before the system runs Kōon OS, so the rebase instructions must keep the manual method.
+- Always keep Secure Boot enrolment in `README.md`, `README.tr.md` and any onboarding text, including the welcome app if it gains setup guidance. Never remove it while shortening or restructuring docs.
+- The READMEs cover the manual and ISO methods but do not yet mention `ujust enroll-secure-boot-key`. Include it when next editing those sections.
+- If the base image changes, check the password and key in its files before editing these docs.
+
+## 4. Fast ISO download (`aria2c`, 16 connections)
+
+Browser and `gh run download` artifact downloads use one stream and have been heavily throttled. Whenever documenting or scripting retrieval of the `build-iso.yml` ISO, use this command unchanged. It needs `aria2c`, `unzip` and a signed-in `gh`.
+
+```bash
+mkdir -p ~/Downloads/koon-iso && cd ~/Downloads/koon-iso
+RUN_ID=$(gh run list --workflow=build-iso.yml --repo egehansimarikk/koon-os --status success --limit 1 --json databaseId -q '.[0].databaseId')
+ART_ID=$(gh api "repos/egehansimarikk/koon-os/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[0].id')
+aria2c -x 16 -s 16 -k 2M -o koon-os-kde-latest-iso.zip "$(curl -sI -H "Authorization: Bearer $(gh auth token)" "https://api.github.com/repos/egehansimarikk/koon-os/actions/artifacts/${ART_ID}/zip" | awk '/^[Ll]ocation:/ {print $2}' | tr -d '\r')"
+unzip -o koon-os-kde-latest-iso.zip && rm koon-os-kde-latest-iso.zip
+```
+
+- Keep URLs as plain text. A Markdown link inside the command breaks it.
+- Then verify the ISO: `sha256sum -c *.iso.sha256`.
+- The command takes the newest successful run, whatever its image tag; the `latest` in the zip name is only a local filename. The ISO inside is named `koon-os-kde-<tag>.iso`.
+- Artifacts expire after 1, 7 (default) or 30 days. If the download fails for an expired artifact, run `build-iso` again.
+- Never print, log or commit the `gh` token or the temporary download URL.
+
+## 5. Conventions
+
+- **Docs:** `README.md` (English) and `README.tr.md` (Turkish) must say the same thing. Update both in one change.
+- **UI text:** every welcome app string needs `en` and `tr` entries with the same placeholders. Desktop entries need their `Name[tr]` and `Comment[tr]` lines kept current. `tr_*` locales get Turkish; all others get English.
+- **New executables:** set the executable bit in git. For files under `files/system/`, also add them to the `chmod` snippet in `common.yml`.
+- **Overlay hygiene:** everything in `files/system/` ships. `python3 -m py_compile` writes `__pycache__` next to the source, so use the check below instead.
+- **Security:** keep `files/system/etc/udev/rules.d/92-viia.rules` free of rules; it overrides a base rule that opens every HID device to all users. Never commit `cosign.key` or `cosign.private`.
+- **CI:** a push to `main` publishes the image (Markdown-only pushes are skipped), and `build.yml` also rebuilds daily. Work on a branch and open a pull request; same-repository pull requests get a real build. `build-iso.yml` runs only by hand.
+
+## 6. Checks before committing
+
+```bash
+bluebuild validate recipes/koon-kde.yml   # if installed; say so if it is not
+python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
+    files/system/usr/bin/koon-welcome files/system/usr/libexec/koon/missing-kargs
+for f in files/scripts/*.sh files/system/usr/libexec/koon/run-recipe files/system/usr/bin/ujust; do bash -n "$f"; done
+```
+
+Run `shellcheck` on those shell files when available. The repository has no automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.
