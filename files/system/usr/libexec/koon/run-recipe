@@ -1,0 +1,56 @@
+#!/usr/bin/bash
+# Run one Kōon ujust recipe inside the welcome window's Konsole, then report
+# its exit status back to the window.
+#
+#   run-recipe <recipe> <status-file> [en|tr]
+#
+# The status file is written only when the recipe finishes. If Konsole is
+# closed before that, the file never appears and the window shows "cancelled".
+set -uo pipefail
+
+recipe="${1:-}"
+status_file="${2:-}"
+language="${3:-en}"
+
+case "$recipe" in
+    koon-gaming | koon-audio | koon-dev | koon-kargs) ;;
+    *)
+        echo "run-recipe: unknown recipe '$recipe'" >&2
+        exit 2
+        ;;
+esac
+if [[ -z "$status_file" ]]; then
+    echo "Usage: run-recipe <recipe> <status-file> [en|tr]" >&2
+    exit 2
+fi
+
+# Ctrl+C stops the recipe, but this script goes on to report the result.
+trap : INT
+# Closing the terminal ends the script without reporting.
+trap 'exit 129' HUP TERM
+
+printf '$ ujust %s\n\n' "$recipe"
+/usr/bin/ujust "$recipe"
+code=$?
+
+# Rename into place, so the window never reads a half-written file.
+printf '%s\n' "$code" > "$status_file.part" && mv -f "$status_file.part" "$status_file"
+
+echo
+if [[ "$language" == tr ]]; then
+    if (( code == 0 )); then
+        echo "✔ Başarıyla tamamlandı."
+    else
+        echo "✘ Başarısız oldu (çıkış kodu $code). Ayrıntılar yukarıda."
+    fi
+    prompt="Pencereyi kapatmak için Enter'a basın… "
+else
+    if (( code == 0 )); then
+        echo "✔ Finished successfully."
+    else
+        echo "✘ Failed (exit code $code). The details are above."
+    fi
+    prompt="Press Enter to close this window… "
+fi
+read -r -p "$prompt" _ || true
+exit "$code"

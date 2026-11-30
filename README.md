@@ -13,14 +13,14 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 ## Features
 
 - **Immutable and atomic:** image-based updates with rollback.
-- **NVIDIA:** open kernel modules, for GTX 16 series, RTX 20 series and newer. Older cards are not supported. Wayland modesetting is set through kernel arguments.
+- **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on.
 - **Hi-Res audio:** PipeWire sample rate switching from 44.1 to 192 kHz, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
-- **Desktop:** Breeze Dark with Papirus-Dark icons, a floating panel, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
+- **Desktop:** Breeze with the Kōon Dark colours and Papirus-Dark icons, a floating panel, a Kōon Konsole profile, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
 - **Branding:** Kōon wallpaper, boot splash, login screen, lock screen and About page.
-- **Welcome window:** a first-login system check with setup shortcuts.
+- **Welcome window:** a system overview with one-click setup cards, in English and Turkish.
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot.
 - **Signed:** the build workflow signs published images with cosign.
 
@@ -77,9 +77,10 @@ The boot splash, login screen, lock screen default and About page are system-wid
 | Where | What you get |
 |---|---|
 | Boot | A Plymouth theme with the Kōon logo and an audio level animation. The firmware and Fedora logos are not drawn. |
-| Login | A Kōon background with the logo, in dark colours. |
-| Desktop | The **Kōon OS Dark** global theme: Breeze Dark colours, Papirus-Dark icons and the 4K wave wallpaper. |
-| Panel | Floating, at the bottom: launcher, Dolphin, Konsole, System Settings, EasyEffects, system tray and clock. |
+| Login | The desktop wallpaper with the Kōon logo, in Kōon Dark colours. |
+| Desktop | The **Kōon OS Dark** global theme: Kōon Dark colours (Breeze Dark with violet and cyan accents), Papirus-Dark icons and the 4K wave wallpaper. |
+| Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, EasyEffects, system tray with the volume control always shown, and clock. |
+| Konsole | The **Kōon** profile and colour scheme. |
 | About This System | Kōon logo, name and project link. |
 
 The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
@@ -88,14 +89,16 @@ Kōon OS uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not i
 
 ## Welcome window
 
-It opens at login for new accounts and shows:
+It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
 
 - whether the NVIDIA driver is loaded
 - whether kernel arguments are missing
 - whether PipeWire Hi-Res rate switching is available
 - whether the WebHID rules are in place, and which connected devices a browser can open
 
-It can run `koon-kargs`, `koon-audio`, `koon-gaming` and `koon-dev` in Konsole. **Cancel** closes it until your next login. **Finish** stops it from opening at login. Reopen it any time with `ujust koon-welcome` or from the application menu. In a terminal, `koon-welcome --status` prints the same checks. The window is in English.
+Cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in a Konsole window, one at a time. Each card then shows whether its command completed, failed or was closed early. The window also links to this repository, the documentation, [Ko-fi](https://ko-fi.com/egehansimarikk) and [Kreosus](https://kreosus.com/egehansimarikk).
+
+Untick **Show on startup** to stop it opening at login. The choice is saved in `~/.config/koon-os/welcome.conf`. Reopen the window any time with `ujust koon-welcome` or from the application menu. In a terminal, `koon-welcome --status` prints the system checks.
 
 ## Commands
 
@@ -115,6 +118,14 @@ Run `ujust` to list every command.
 `koon-dev` shares your home folder with the host. Enter it with `distrobox enter koon-dev`.
 
 `koon-gaming` does not install Steam. To add it, run `flatpak install flathub com.valvesoftware.Steam`, then run `ujust koon-gaming` again. Set a game's launch options to `gamemoderun mangohud %command%`.
+
+## NVIDIA
+
+The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver: open kernel modules compiled for its own kernel and signed with the BlueBuild Secure Boot key. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
+
+- **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
+- **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
+- **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel or the enrolled Secure Boot key.
 
 ## Performance tuning
 
@@ -156,7 +167,7 @@ The ISO is built on demand:
 
 With Secure Boot on, the installer queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
-After the first boot, the welcome window shows whether kernel arguments are missing. Choose **Apply kernel arguments** (or run `ujust koon-kargs`), then reboot.
+After the first boot, the welcome window shows whether kernel arguments are missing. Use the **Kernel arguments** card (or run `ujust koon-kargs`), then reboot.
 
 ## Notes
 
@@ -170,7 +181,7 @@ After the first boot, the welcome window shows whether kernel arguments are miss
 recipes/common.yml            shared core for all editions
 recipes/koon-kde.yml          KDE Plasma edition: apps, Flatpaks, kernel arguments
 files/system/                 overlay copied to / (etc, usr)
-files/scripts/                build steps (boot splash)
+files/scripts/                build steps (NVIDIA, boot splash)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish
 .github/workflows/build-iso.yml  installer ISO, on demand

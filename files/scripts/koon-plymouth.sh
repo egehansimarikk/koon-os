@@ -16,7 +16,17 @@ for frame in "$koon"/throbber-*.png; do
     cp "$frame" "${frame/throbber-/animation-}"
 done
 
+# Do not add -R (--rebuild-initrd). It runs a bare "dracut -f", which targets
+# the kernel that is running now: in a container build that is the build
+# host's kernel, not the image's. The initramfs module at the end of
+# common.yml rebuilds the image's initramfs correctly.
 plymouth-set-default-theme koon
 
-# Fail the build if the theme did not take effect.
+# Fail the build if the theme did not take effect, or lacks an image.
 [[ "$(plymouth-set-default-theme)" == koon ]]
+for name in watermark throbber-0001 animation-0001 entry lock bullet; do
+    [[ -s "$koon/$name.png" ]] || {
+        echo "koon-plymouth: $name.png is missing" >&2
+        exit 1
+    }
+done

@@ -15,7 +15,8 @@ modules:
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
   #               usr/share/plymouth/themes/koon, usr/share/plasma/avatars
   #   KDE         etc/skel/.config, etc/xdg, usr/share/plasma/look-and-feel,
-  #               usr/lib/plasmalogin, koon-welcome. Used only by KDE.
+  #               usr/lib/plasmalogin, usr/share/color-schemes,
+  #               usr/share/konsole, koon-welcome. Used only by KDE.
   - type: files
     files:
       - source: system
@@ -47,7 +48,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs
+      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs /usr/libexec/koon/run-recipe
 
   # Boot splash: finish the Kōon Plymouth theme and make it the default.
   - type: script

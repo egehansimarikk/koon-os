@@ -3,11 +3,11 @@
     "KPlugin": {
         "Id": "org.koonos.desktop",
         "Name": "Kōon OS Dark",
-        "Description": "Breeze Dark with Papirus icons, the Kōon wallpaper and a floating panel",
+        "Description": "Breeze with Kōon Dark colours, Papirus icons, the Kōon wallpaper and a floating panel",
         "Authors": [
             { "Name": "Kōon OS" }
         ],
-        "Version": "1.0"
+        "Version": "1.1"
     },
     "X-Plasma-APIVersion": "2"
 }
