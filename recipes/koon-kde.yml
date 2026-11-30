@@ -5,7 +5,9 @@
 name: koon-os-kde
 description: Kōon OS (KDE Plasma) - an immutable desktop for developers, gamers and Hi-Res audio.
 
-# Fedora Kinoite with NVIDIA's open kernel modules (Turing / GTX 16 series and newer).
+# Fedora Kinoite with NVIDIA's open kernel modules (Turing / GTX 16 series and newer),
+# already built for the image's kernel and signed with the BlueBuild key. RTX 50
+# series cards work only with these open modules.
 # This replaces ghcr.io/ublue-os/kinoite-nvidia, which Universal Blue retired
 # on 2026-11-07 and no longer updates.
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open
@@ -31,6 +33,19 @@ modules:
         - papirus-icon-theme
         - papirus-icon-theme-dark
 
+  # PySide6 for the welcome window (/usr/bin/koon-welcome).
+  - type: dnf
+    install:
+      packages:
+        - python3-pyside6
+
+  # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
+  # persistence and power daemons are started by udev only on NVIDIA hardware,
+  # so they are deliberately not enabled here (see the script).
+  - type: script
+    scripts:
+      - koon-nvidia.sh
+
   # Installed after boot, not baked into the image. Needs a network connection.
   - type: default-flatpaks@v2
     configurations:
@@ -42,12 +57,16 @@ modules:
           - me.timschneeberger.jdsp4linux
           - dev.vencord.Vesktop
 
-  # NVIDIA modesetting for Wayland. The current base image already sets both;
+  # Keep nouveau out and enable NVIDIA modesetting and framebuffer for Wayland
+  # and the boot splash. The current base image already sets all four;
   # declaring them here keeps them if the base changes. These live in KDE's
-  # recipe because they apply to its NVIDIA base.
-  # bootc applies kargs.d, rpm-ostree does not: see "ujust koon-kargs".
+  # recipe because they apply to its NVIDIA base. They are harmless without
+  # NVIDIA hardware. bootc applies kargs.d, rpm-ostree does not: see
+  # "ujust koon-kargs".
   - type: kargs
     kargs:
+      - rd.driver.blacklist=nouveau
+      - modprobe.blacklist=nouveau
       - nvidia-drm.modeset=1
       - nvidia-drm.fbdev=1
 

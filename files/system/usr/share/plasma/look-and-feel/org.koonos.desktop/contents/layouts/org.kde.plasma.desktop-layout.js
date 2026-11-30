@@ -25,12 +25,21 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
+    // Follows the default browser (Firefox unless you change it).
+    "preferred://browser",
     "applications:systemsettings.desktop",
     "applications:com.github.wwmm.easyeffects.desktop",
 ]);
 
 panel.addWidget("org.kde.plasma.marginsseparator");
-panel.addWidget("org.kde.plasma.systemtray");
+const tray = panel.addWidget("org.kde.plasma.systemtray");
+// Keep the volume control on the panel, never tucked into the overflow popup.
+// The tray's settings belong to a separate, hidden containment.
+const trayContainment = desktopById(tray.readConfig("SystrayContainmentId"));
+if (trayContainment) {
+    trayContainment.currentConfigGroup = ["General"];
+    trayContainment.writeConfig("shownItems", ["org.kde.plasma.volume"]);
+}
 panel.addWidget("org.kde.plasma.digitalclock");
 panel.addWidget("org.kde.plasma.showdesktop");
 

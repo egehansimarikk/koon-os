@@ -330,7 +330,7 @@ koon-defaults confirm="":
     backup_dir="$target_dir/koon-backup-$stamp"
     mkdir -p "$backup_dir" "$target_dir/fastfetch" "$target_dir/autostart"
 
-    for file in kdeglobals kcminputrc kwinrc fastfetch/config.jsonc \
+    for file in kdeglobals kcminputrc kwinrc konsolerc fastfetch/config.jsonc \
         plasma-org.kde.plasma.desktop-appletsrc plasmashellrc; do
         if [[ -e "$target_dir/$file" ]]; then
             mkdir -p "$(dirname "$backup_dir/$file")"
@@ -343,7 +343,7 @@ koon-defaults confirm="":
     plasma-apply-lookandfeel --apply org.koonos.desktop --resetLayout
 
     # Merge key by key, so your other KDE settings stay as they are.
-    for file in kdeglobals kcminputrc kwinrc; do
+    for file in kdeglobals kcminputrc kwinrc konsolerc; do
         group=""
         while IFS= read -r line || [[ -n "$line" ]]; do
             if [[ "$line" =~ ^\[(.+)\]$ ]]; then
@@ -357,8 +357,18 @@ koon-defaults confirm="":
 
     cp "$source_dir/fastfetch/config.jsonc" "$target_dir/fastfetch/config.jsonc"
 
-    # Show the welcome window at the next login, unless it was already finished.
-    if [[ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/koon/welcome-done" ]]; then
+    # Show the welcome window at the next login, unless "Show on startup" was
+    # turned off. Without that setting, the old "Finish" marker decides.
+    welcome_conf="$target_dir/koon-os/welcome.conf"
+    show_welcome=1
+    if [[ -e "$welcome_conf" ]]; then
+        if grep -qixE 'ShowOnStartup *= *(false|no|off|0)' "$welcome_conf"; then
+            show_welcome=0
+        fi
+    elif [[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/koon/welcome-done" ]]; then
+        show_welcome=0
+    fi
+    if (( show_welcome )); then
         cp "$source_dir/autostart/koon-welcome.desktop" "$target_dir/autostart/"
     fi
 

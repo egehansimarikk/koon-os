@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Kōon OS Welcome
-Comment=First-boot welcome. Removes itself after you choose Finish.
+Name[tr]=Kōon OS Karşılama
+Comment=Opens at login. Turn off "Show on startup" in the window to stop it.
+Comment[tr]=Oturum açılışında gelir. Kapatmak için penceredeki "Başlangıçta göster" seçeneğini kaldırın.
 Exec=/usr/bin/koon-welcome --autostart
 Icon=koon-os-logo
 OnlyShowIn=KDE;

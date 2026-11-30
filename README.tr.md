@@ -13,14 +13,14 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 ## Özellikler
 
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
-- **NVIDIA:** açık çekirdek modülleri; GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. Wayland modesetting, çekirdek parametreleriyle ayarlanır.
+- **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır.
 - **Hi-Res ses:** PipeWire ile 44,1–192 kHz arasında örnekleme hızı geçişi ve 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
-- **Masaüstü:** Papirus-Dark simgeli Breeze Dark, yüzen panel, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
+- **Masaüstü:** Kōon Dark renkleri ve Papirus-Dark simgeleriyle Breeze, yüzen panel, Kōon Konsole profili, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
 - **Görsel kimlik:** Kōon duvar kâğıdı, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
-- **Karşılama penceresi:** ilk girişte sistem denetimi ve kurulum kısayolları.
+- **Karşılama penceresi:** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
@@ -77,9 +77,10 @@ Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkı
 | Nerede | Ne görürsünüz |
 |---|---|
 | Açılış | Kōon logosu ve ses seviyesi animasyonu içeren bir Plymouth teması. Aygıt yazılımı (firmware) ve Fedora logoları çizilmez. |
-| Giriş | Koyu renklerle, logolu Kōon arka planı. |
-| Masaüstü | **Kōon OS Dark** genel teması: Breeze Dark renkleri, Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
-| Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, Sistem Ayarları, EasyEffects, sistem tepsisi ve saat. |
+| Giriş | Kōon Dark renkleriyle, Kōon logolu masaüstü duvar kâğıdı. |
+| Masaüstü | **Kōon OS Dark** genel teması: Kōon Dark renkleri (mor ve camgöbeği vurgulu Breeze Dark), Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
+| Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, EasyEffects, ses denetimi hep görünen sistem tepsisi ve saat. |
+| Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
 
 EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak görünebilir.
@@ -88,14 +89,16 @@ Kōon OS, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. SDDM kurulu
 
 ## Karşılama penceresi
 
-Yeni hesaplarda girişte açılır ve şunları gösterir:
+Yeni hesaplarda girişte açılır; `tr_*` yerel ayarlarında Türkçe, diğerlerinde İngilizcedir. İmaj sürümünü, çekirdeği, işlemciyi, belleği ve şunları gösterir:
 
 - NVIDIA sürücüsünün yüklü olup olmadığı
 - eksik çekirdek parametresi olup olmadığı
 - PipeWire Hi-Res örnekleme hızı geçişinin kullanılabilir olup olmadığı
 - WebHID kurallarının yerinde olup olmadığı ve bağlı aygıtlardan hangilerini bir tarayıcının açabileceği
 
-`koon-kargs`, `koon-audio`, `koon-gaming` ve `koon-dev` komutlarını Konsole'da çalıştırabilir. **Cancel**, pencereyi bir sonraki girişe kadar kapatır. **Finish**, girişte açılmasını durdurur. İstediğiniz zaman `ujust koon-welcome` ile veya uygulama menüsünden yeniden açabilirsiniz. Terminalde `koon-welcome --status` aynı denetimleri yazdırır. Pencere İngilizcedir.
+Kartlar `koon-gaming`, `koon-audio`, `koon-dev` ve `koon-kargs` komutlarını teker teker bir Konsole penceresinde çalıştırır. Ardından her kart, komutunun tamamlandığını, başarısız olduğunu veya erken kapatıldığını gösterir. Pencerede bu deponun, belgelerin, [Ko-fi](https://ko-fi.com/egehansimarikk) ve [Kreosus](https://kreosus.com/egehansimarikk) sayfalarının bağlantıları da vardır.
+
+Girişte açılmasını durdurmak için **Başlangıçta göster** işaretini kaldırın. Seçim `~/.config/koon-os/welcome.conf` dosyasına kaydedilir. Pencereyi istediğiniz zaman `ujust koon-welcome` ile veya uygulama menüsünden yeniden açabilirsiniz. Terminalde `koon-welcome --status` sistem denetimlerini yazdırır.
 
 ## Komutlar
 
@@ -115,6 +118,14 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 `koon-dev`, ev dizininizi ana sistemle paylaşır. Konteynere `distrobox enter koon-dev` ile girin.
 
 `koon-gaming` Steam'i kurmaz. Eklemek için `flatpak install flathub com.valvesoftware.Steam` komutunu, ardından yeniden `ujust koon-gaming` komutunu çalıştırın. Oyunun başlatma seçeneklerine `gamemoderun mangohud %command%` yazın.
+
+## NVIDIA
+
+Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images) gelir: kendi çekirdeği için derlenmiş ve BlueBuild Secure Boot anahtarıyla imzalanmış açık çekirdek modülleri. `files/scripts/koon-nvidia.sh` aynı sürümdeki 32 bit kitaplıkları ekler; çekirdek modülü ile kullanıcı alanı sürümleri farklıysa derlemeyi durdurur. Tam o sürüm bulunamazsa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır; sonraki günlük derlemelerden biri daha yeni tabanı alır.
+
+- **Servisler:** `nvidia-persistenced` ve `nvidia-powerd` `disabled` görünür. Bu bilinçlidir: udev kuralları onları bir NVIDIA görüntü aygıtı varsa başlatır; böylece sanal makineler başarısız birim olmadan açılır.
+- **Steam:** Steam Flatpak, Flatpak'in kendi NVIDIA kitaplıklarını kullanır. İmajdaki 32 bit kitaplıklar, ana sistemin kitaplıklarıyla çalışan yazılımlar içindir.
+- **Başka bir NVIDIA çekirdek modülü eklemeyin** (ör. `ublue-os/akmods`). Bu çekirdekle ve kaydedilen Secure Boot anahtarıyla uyuşmaz.
 
 ## Performans ayarları
 
@@ -156,7 +167,7 @@ ISO, istendiğinde oluşturulur:
 
 Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
 
-İlk açılıştan sonra karşılama penceresi eksik çekirdek parametresi olup olmadığını gösterir. **Apply kernel arguments** seçeneğini seçin (veya `ujust koon-kargs` çalıştırın), ardından yeniden başlatın.
+İlk açılıştan sonra karşılama penceresi eksik çekirdek parametresi olup olmadığını gösterir. **Çekirdek parametreleri** kartını kullanın (veya `ujust koon-kargs` çalıştırın), ardından yeniden başlatın.
 
 ## Notlar
 
@@ -170,7 +181,7 @@ Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki a
 recipes/common.yml            tüm sürümlerin ortak çekirdeği
 recipes/koon-kde.yml          KDE Plasma sürümü: uygulamalar, Flatpak'ler, çekirdek parametreleri
 files/system/                 / dizinine kopyalanan dosyalar (etc, usr)
-files/scripts/                derleme adımları (açılış ekranı)
+files/scripts/                derleme adımları (NVIDIA, açılış ekranı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      derleme, imzalama ve yayımlama
 .github/workflows/build-iso.yml  isteğe bağlı kurulum ISO'su
