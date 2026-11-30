@@ -1,0 +1,81 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+#
+# Core shared by every Kōon OS edition.
+#
+# Include this LAST in an edition recipe. Near its end, the os-release module
+# changes ID away from "fedora". COPR setup in any later module would fail.
+modules:
+  # Shared overlay, copied to /:
+  #   audio       etc/pipewire
+  #   devices     etc/udev (WebHID)
+  #   tuning      etc/sysctl.d, etc/modules-load.d
+  #   commands    usr/bin, usr/share/ublue-os, usr/libexec/koon
+  #   terminal    etc/skel/.config/fastfetch, usr/share/koon
+  #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
+  #               usr/share/plymouth/themes/koon, usr/share/plasma/avatars
+  #   KDE         etc/skel/.config, etc/xdg, usr/share/plasma/look-and-feel,
+  #               usr/lib/plasmalogin, koon-welcome. Used only by KDE.
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  # The legacy rpm-ostree module is superseded by dnf on bootc-based images.
+  # Packages already present in the base image are left as they are.
+  - type: dnf
+    install:
+      packages:
+        - distrobox
+        - podman
+        - git
+        - ripgrep
+        - fd-find
+        - btop
+        - fastfetch
+        - zsh
+        # Used by the ujust commands. Baked in because layering packages with
+        # rpm-ostree on an installed system stops bootc from updating it.
+        - just
+        - pulseaudio-utils
+        - pipewire-utils
+        - gamemode
+        - mangohud
+        - steam-devices
+
+  # git records the executable bit. Setting it here too keeps the commands
+  # working if the files pass through something that drops it.
+  - type: script
+    snippets:
+      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs
+
+  # Boot splash: finish the Kōon Plymouth theme and make it the default.
+  - type: script
+    scripts:
+      - koon-plymouth.sh
+
+  # Installs the policy and public key (from ./cosign.pub) needed to verify
+  # updates after rebasing to ostree-image-signed.
+  - type: signing
+
+  # Keep after every module that installs packages (see the note at the top).
+  - type: os-release
+    properties:
+      NAME: Kōon OS
+      PRETTY_NAME: Kōon OS
+      ID: koon-os
+      # Required once ID changes, so tools still treat the system as Fedora.
+      ID_LIKE: fedora
+      LOGO: koon-os-logo
+      DEFAULT_HOSTNAME: koon-os
+      HOME_URL: https://github.com/egehansimarikk/koon-os
+      DOCUMENTATION_URL: https://github.com/egehansimarikk/koon-os#readme
+      SUPPORT_URL: https://github.com/egehansimarikk/koon-os/issues
+      BUG_REPORT_URL: https://github.com/egehansimarikk/koon-os/issues
+
+  # Rebuild the initramfs so the Kōon boot splash is actually used. It runs
+  # after os-release so the early boot environment carries the Kōon name.
+  # Keep this last. DRACUT_NO_XATTR matches the base image's own build.
+  - type: initramfs
+    env:
+      DRACUT_NO_XATTR: "1"

@@ -1,0 +1,3 @@
+# Kōon OS defaults for new accounts. 0 = turn NumLock on.
+[Keyboard]
+NumLock=0

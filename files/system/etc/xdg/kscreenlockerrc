@@ -1,0 +1,7 @@
+# Lock screen wallpaper.
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/wallpapers/KoonOS/
+PreviewImage=file:///usr/share/wallpapers/KoonOS/

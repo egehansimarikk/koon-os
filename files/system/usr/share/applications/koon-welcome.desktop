@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon OS Welcome
+Name[tr]=Kōon OS Karşılama
+Comment=System check and setup shortcuts
+Comment[tr]=Sistem denetimi ve kurulum kısayolları
+Exec=/usr/bin/koon-welcome
+Icon=koon-os-logo
+Categories=System;
+OnlyShowIn=KDE;
+Terminal=false

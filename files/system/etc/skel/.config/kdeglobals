@@ -1,0 +1,14 @@
+# Kōon OS defaults for new accounts. Existing account: ujust koon-defaults
+[General]
+ColorScheme=BreezeDark
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+# Breeze Dark with Papirus icons, the Kōon wallpaper and floating panel.
+LookAndFeelPackage=org.koonos.desktop
+SingleClick=true
+# 1 is Plasma's normal speed. Lower values make animations shorter.
+AnimationDurationFactor=0.707
+widgetStyle=Breeze

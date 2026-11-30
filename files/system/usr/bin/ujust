@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# The base image provides "blujust" but not "ujust".
+exec /usr/bin/just --justfile /usr/share/ublue-os/justfile "$@"

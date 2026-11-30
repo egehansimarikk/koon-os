@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Id": "KoonOS",
+        "Name": "Kōon OS",
+        "Authors": [
+            { "Name": "Kōon OS" }
+        ]
+    }
+}

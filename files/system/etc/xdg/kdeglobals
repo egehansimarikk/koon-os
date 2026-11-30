@@ -1,0 +1,10 @@
+# Kōon OS system-wide defaults. A user's own ~/.config/kdeglobals overrides
+# these. The login screen reads them too, which gives it the dark colours.
+[General]
+ColorScheme=BreezeDark
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+LookAndFeelPackage=org.koonos.desktop

@@ -1,0 +1,6 @@
+# System Settings > About This System
+[General]
+LogoPath=/usr/share/pixmaps/koon-os-logo.png
+Name=Kōon OS
+Variant=KDE Plasma Edition
+Website=https://github.com/egehansimarikk/koon-os

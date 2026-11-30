@@ -1,0 +1,61 @@
+# Kōon OS: WebHID access for browser-based mouse and keyboard configurators.
+#
+# "uaccess" gives access only to the user on the active local session.
+# This file lists vendors on purpose: a program that can open a keyboard's
+# hidraw node may be able to read from or reconfigure that device. The base
+# image also has vendor-specific rules (for example Wooting and ZSA). Its
+# catch-all 92-viia.rules is disabled by /etc/udev/rules.d/92-viia.rules.
+#
+# RUN{builtin}+="uaccess" is required. systemd applies uaccess tags in
+# 73-seat-late.rules, which runs before this file, so the tag alone does nothing.
+#
+# A vendor rule covers every product from that vendor, not only mice and keyboards.
+#
+# To add a device: find VVVV:PPPP with `lsusb`, add a line below, then run:
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+# These rules match USB devices (including 2.4 GHz receivers), not Bluetooth.
+
+ACTION=="remove", GOTO="koon_webhid_end"
+SUBSYSTEM!="hidraw", GOTO="koon_webhid_end"
+
+# --- QMK / VIA / Vial ---
+# Vial firmware, identified by its serial string, whatever the vendor ID.
+ATTRS{serial}=="*vial:f64c2b3c*", TAG+="uaccess", RUN{builtin}+="uaccess"
+# QMK default vendor ID
+ATTRS{idVendor}=="feed", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Keychron
+ATTRS{idVendor}=="3434", TAG+="uaccess", RUN{builtin}+="uaccess"
+# ZSA
+ATTRS{idVendor}=="3297", TAG+="uaccess", RUN{builtin}+="uaccess"
+
+# --- Hall-effect keyboards ---
+# Wooting (current, then legacy One / Two product IDs)
+ATTRS{idVendor}=="31e3", TAG+="uaccess", RUN{builtin}+="uaccess"
+ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="ff01|ff02", TAG+="uaccess", RUN{builtin}+="uaccess"
+# MAD 60 V2
+ATTRS{idVendor}=="28e9", ATTRS{idProduct}=="3256", TAG+="uaccess", RUN{builtin}+="uaccess"
+
+# --- ATK / VXE / VGN / FGG ---
+# Includes the FGG MAD68 (373b:105c)
+ATTRS{idVendor}=="373b", TAG+="uaccess", RUN{builtin}+="uaccess"
+ATTRS{idVendor}=="3554", TAG+="uaccess", RUN{builtin}+="uaccess"
+
+# --- Other gaming mice and keyboards ---
+# SinoWealth (used by many brands)
+ATTRS{idVendor}=="258a", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Pulsar
+ATTRS{idVendor}=="3710", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Endgame Gear
+ATTRS{idVendor}=="3367", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Finalmouse
+ATTRS{idVendor}=="361d", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Logitech
+ATTRS{idVendor}=="046d", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Razer
+ATTRS{idVendor}=="1532", TAG+="uaccess", RUN{builtin}+="uaccess"
+# SteelSeries
+ATTRS{idVendor}=="1038", TAG+="uaccess", RUN{builtin}+="uaccess"
+# Corsair
+ATTRS{idVendor}=="1b1c", TAG+="uaccess", RUN{builtin}+="uaccess"
+
+LABEL="koon_webhid_end"

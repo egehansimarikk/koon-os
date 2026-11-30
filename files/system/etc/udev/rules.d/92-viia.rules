@@ -1,0 +1,9 @@
+# Kōon OS: this file intentionally contains no rules.
+#
+# It replaces /usr/lib/udev/rules.d/92-viia.rules from ublue-os-udev-rules,
+# which the base image includes. That rule gives every local user and service
+# read and write access (MODE="0666") to every hidraw device, including all
+# keyboards.
+#
+# With it disabled, 99-webhid.rules and the base image's vendor-specific rules
+# decide which devices a browser configurator can open.

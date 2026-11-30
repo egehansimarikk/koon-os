@@ -1,0 +1,64 @@
+[Plymouth Theme]
+Name=Kōon OS
+Description=Kōon OS logo with an audio level spinner
+ModuleName=two-step
+
+# watermark.png and throbber-*.png come from branding/render.sh.
+# files/scripts/koon-plymouth.sh adds the password dialog images at build time.
+# The firmware logo is not used, so no vendor or Fedora logo is drawn.
+[two-step]
+Font=Cantarell 12
+TitleFont=Cantarell Light 30
+ImageDir=/usr/share/plymouth/themes/koon
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.74
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.82
+HorizontalAlignment=.5
+VerticalAlignment=.68
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.42
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0b0e17
+BackgroundEndColor=0x0b0e17
+ProgressBarBackgroundColor=0x2a3050
+ProgressBarForegroundColor=0x3fd4e8
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Installing Updates...
+SubTitle=Do not turn off your computer
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Upgrading System...
+SubTitle=Do not turn off your computer
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Upgrading Firmware...
+SubTitle=Do not turn off your computer
+
+[system-reset]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Resetting System...
+SubTitle=Do not turn off your computer

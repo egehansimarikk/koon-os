@@ -1,0 +1,106 @@
+name: build-iso
+
+# Run by hand: Actions > build-iso > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag to put on the ISO
+        required: true
+        default: latest
+        type: string
+      retention_days:
+        description: Days to keep the ISO artifact
+        required: true
+        default: "7"
+        type: choice
+        options: ["1", "7", "30"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.image_tag }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/egehansimarikk/koon-os-kde
+  # Keep in step with the CLI releases: https://github.com/blue-build/cli/releases
+  BLUEBUILD_CLI: ghcr.io/blue-build/cli:v0.9.42-installer
+  # The key that signs the base image's kernel and NVIDIA modules. The CLI's
+  # default is a Universal Blue key, which does not match this base image.
+  SECURE_BOOT_KEY_URL: https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
+  # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
+  ENROLLMENT_PASSWORD: koonos
+
+jobs:
+  iso:
+    name: Generate installer ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+
+      # The input is passed through the environment, never pasted into a script.
+      - name: Check the image is published and public
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::Invalid image tag."
+            exit 1
+          fi
+          if ! docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG" > /dev/null; then
+            echo "::error::Cannot read $IMAGE:$IMAGE_TAG. Run the build workflow first, and make the package public."
+            exit 1
+          fi
+
+      - name: Install the BlueBuild CLI
+        run: |
+          docker create --name bluebuild-installer "$BLUEBUILD_CLI"
+          sudo docker cp bluebuild-installer:/out/bluebuild /usr/local/bin/bluebuild
+          docker rm bluebuild-installer
+          bluebuild --version
+
+      - name: Generate the ISO
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          sudo "$(command -v bluebuild)" generate-iso \
+            --variant kinoite \
+            --iso-name "koon-os-kde-$IMAGE_TAG.iso" \
+            --output-dir iso \
+            --secure-boot-url "$SECURE_BOOT_KEY_URL" \
+            --enrollment-password "$ENROLLMENT_PASSWORD" \
+            image "$IMAGE:$IMAGE_TAG"
+
+      - name: Write checksum
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" iso
+          cd iso
+          sha256sum "koon-os-kde-$IMAGE_TAG.iso" > "koon-os-kde-$IMAGE_TAG.iso.sha256"
+          ls -lh
+          {
+            echo "### Kōon OS installer ISO"
+            echo "Image: \`$IMAGE:$IMAGE_TAG\`"
+            echo "Secure Boot enrolment password: \`$ENROLLMENT_PASSWORD\`"
+            echo '```'
+            cat "koon-os-kde-$IMAGE_TAG.iso.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # An artifact, not a release: release files are limited to 2 GiB each,
+      # and an ISO that carries the whole image is larger than that.
+      - name: Upload the ISO
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: koon-os-kde-${{ inputs.image_tag }}-iso
+          path: |
+            iso/koon-os-kde-${{ inputs.image_tag }}.iso
+            iso/koon-os-kde-${{ inputs.image_tag }}.iso.sha256
+          compression-level: 0
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error

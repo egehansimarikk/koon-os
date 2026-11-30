@@ -1,0 +1,7 @@
+# Kōon OS defaults for new accounts: short, plain window animations.
+[Plugins]
+fadingpopupsEnabled=true
+magiclampEnabled=false
+scaleEnabled=true
+squashEnabled=true
+wobblywindowsEnabled=false

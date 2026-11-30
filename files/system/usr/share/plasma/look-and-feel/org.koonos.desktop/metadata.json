@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Id": "org.koonos.desktop",
+        "Name": "Kōon OS Dark",
+        "Description": "Breeze Dark with Papirus icons, the Kōon wallpaper and a floating panel",
+        "Authors": [
+            { "Name": "Kōon OS" }
+        ],
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

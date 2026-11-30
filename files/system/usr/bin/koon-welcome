@@ -1,0 +1,196 @@
+#!/usr/bin/bash
+# Kōon OS welcome window.
+#
+#   koon-welcome              open the window
+#   koon-welcome --autostart  open at login, until the user chooses "Finish"
+#   koon-welcome --status     print the system check to the terminal
+set -uo pipefail
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
+done_marker="$state_dir/welcome-done"
+autostart="$config_home/autostart/koon-welcome.desktop"
+title="Welcome to Kōon OS"
+
+# --- system check ------------------------------------------------------------
+# Each function prints "<ok|warn|info>|<message>".
+
+check_gpu() {
+    local info vendor
+    if [[ -r /proc/driver/nvidia/version ]]; then
+        # Check the exit status: on failure nvidia-smi prints its error to stdout.
+        if info="$(timeout 5 nvidia-smi --query-gpu=name,driver_version \
+            --format=csv,noheader 2>/dev/null)" && [[ -n "$info" ]]; then
+            info="${info%%$'\n'*}"
+            echo "ok|GPU: NVIDIA driver loaded (${info/, /, driver })"
+        else
+            echo "warn|GPU: NVIDIA module loaded, but nvidia-smi cannot reach it"
+        fi
+        return
+    fi
+    if [[ -d /sys/module/nouveau ]]; then
+        echo "warn|GPU: the nouveau driver is loaded. Apply kernel arguments, then reboot"
+        return
+    fi
+    for vendor in /sys/bus/pci/devices/*/vendor; do
+        if [[ -r "$vendor" && "$(< "$vendor")" == 0x10de ]]; then
+            echo "warn|GPU: NVIDIA hardware found, driver not loaded. Check the Secure Boot key"
+            return
+        fi
+    done
+    echo "info|GPU: no NVIDIA hardware found"
+}
+
+check_kargs() {
+    local missing count
+    if ! missing="$(/usr/libexec/koon/missing-kargs 2>/dev/null)"; then
+        echo "info|Kernel arguments: could not check"
+    elif [[ -z "$missing" ]]; then
+        echo "ok|Kernel arguments: all applied or waiting for a reboot"
+    else
+        count="$(wc -l <<< "$missing")"
+        echo "warn|Kernel arguments: $count missing. Choose \"Apply kernel arguments\""
+    fi
+}
+
+setting() {
+    sed -n "s/.*key:'$1' value:'\([^']*\)'.*/\1/p" <<< "$2" | head -n 1
+}
+
+check_audio() {
+    local settings rates forced quantum
+    if ! settings="$(LC_ALL=C timeout 5 pw-metadata -n settings 0 2>/dev/null)"; then
+        echo "warn|Audio: PipeWire is not answering"
+        return
+    fi
+    rates="$(setting clock.allowed-rates "$settings")"
+    forced="$(setting clock.force-rate "$settings")"
+    quantum="$(setting clock.quantum "$settings")"
+    if [[ -n "$forced" && "$forced" != 0 ]]; then
+        echo "warn|Audio: the rate is forced to $forced Hz, so it cannot switch"
+    elif [[ "$rates" == *192000* ]]; then
+        echo "ok|Audio: PipeWire Hi-Res switching up to 192 kHz, buffer $quantum"
+    else
+        echo "warn|Audio: PipeWire is running without the Hi-Res rate list"
+    fi
+}
+
+check_webhid() {
+    local node name names=()
+    if [[ ! -r /etc/udev/rules.d/99-webhid.rules ]]; then
+        echo "warn|WebHID: the Kōon device rules are missing"
+        return
+    fi
+    # The override must stay empty, or every HID device is open to every user.
+    if [[ ! -e /etc/udev/rules.d/92-viia.rules ]] ||
+        grep -qvE '^[[:space:]]*(#|$)' /etc/udev/rules.d/92-viia.rules; then
+        echo "warn|WebHID: the 92-viia override is changed. HID access may be wide open"
+        return
+    fi
+    for node in /dev/hidraw*; do
+        [[ -r "$node" && -w "$node" ]] || continue
+        name="$(sed -n 's/^HID_NAME=//p' "/sys/class/hidraw/${node##*/}/device/uevent" 2>/dev/null)"
+        names+=("${name:-${node##*/}}")
+    done
+    if (( ${#names[@]} )); then
+        name="$(printf '%s\n' "${names[@]}" | sort -u | paste -sd ';' | sed 's/;/, /g')"
+        echo "ok|WebHID: rules in place. Browser access to: $name"
+    else
+        echo "info|WebHID: rules in place. No listed device is connected"
+    fi
+}
+
+all_checks() {
+    check_gpu
+    check_kargs
+    check_audio
+    check_webhid
+}
+
+escape_html() {
+    sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<< "$1"
+}
+
+window_text() {
+    local level message symbol colour rows=""
+    while IFS='|' read -r level message; do
+        case "$level" in
+            ok) symbol="✔" colour="#27ae60" ;;
+            warn) symbol="⚠" colour="#f67400" ;;
+            *) symbol="•" colour="#3daee9" ;;
+        esac
+        rows+="<tr><td><font color='$colour'><b>$symbol</b></font>&nbsp;&nbsp;</td>"
+        rows+="<td>$(escape_html "$message")</td></tr>"
+    done < <(all_checks)
+
+    printf '%s' \
+        "<h2>Welcome to Kōon OS</h2>" \
+        "<p>An immutable desktop for developers, gamers and Hi-Res audio.<br>" \
+        "Updates download in the background and apply when you reboot.<br>" \
+        "Add apps with Flatpak, and development tools with Distrobox.</p>" \
+        "<p><b>System check</b></p><table cellpadding='2'>$rows</table>" \
+        "<p>Pick an action and press OK. Commands open in Konsole.<br>" \
+        "Cancel closes this window until your next login.</p>"
+}
+
+# --- actions -----------------------------------------------------------------
+
+run_in_konsole() {
+    # --hold keeps the output on screen after the command ends.
+    konsole --hold -e /usr/bin/ujust "$1" >/dev/null 2>&1 &
+    disown
+}
+
+finish() {
+    mkdir -p "$state_dir"
+    touch "$done_marker"
+    rm -f "$autostart"
+}
+
+case "${1:-}" in
+    --status)
+        all_checks | sed 's/^\([a-z]*\)|/[\1] /'
+        exit 0
+        ;;
+    --autostart)
+        if [[ -e "$done_marker" ]]; then
+            rm -f "$autostart"
+            exit 0
+        fi
+        ;;
+    "") ;;
+    *)
+        echo "Usage: koon-welcome [--autostart|--status]" >&2
+        exit 2
+        ;;
+esac
+
+if [[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    echo "No desktop session found. Try: koon-welcome --status" >&2
+    exit 1
+fi
+
+while true; do
+    # Cancel or closing the window exits with a non-zero status, which keeps
+    # the autostart entry. kdialog has no custom button labels for menus.
+    choice="$(kdialog --title "$title" --icon koon-os-logo \
+        --geometry 760x600 \
+        --menu "$(window_text)" \
+        koon-kargs "Apply kernel arguments (then reboot)" \
+        koon-audio "Switch audio buffer 256 / 512 and show DAC status" \
+        koon-gaming "Set up gaming: GameMode and MangoHud" \
+        koon-dev "Create the developer container: Rust, C#, Node.js" \
+        refresh "Refresh the system check" \
+        finish "Finish: do not show this at login again")" || exit 0
+
+    case "$choice" in
+        koon-kargs | koon-audio | koon-gaming | koon-dev) run_in_konsole "$choice" ;;
+        refresh) ;;
+        finish)
+            finish
+            kdialog --title "$title" --icon koon-os-logo \
+                --passivepopup "Open it again with: ujust koon-welcome" 8
+            exit 0
+            ;;
+    esac
+done

@@ -1,0 +1,40 @@
+#!/usr/bin/python3 -I
+"""Print the image's kernel arguments that the system is not set to boot with.
+
+bootc applies /usr/lib/bootc/kargs.d. rpm-ostree does not, and bootc only
+applies later *changes* to those files. A system that arrived through
+`rpm-ostree rebase` or an installer ISO can therefore be missing them.
+"""
+
+import glob
+import platform
+import subprocess
+import sys
+import tomllib
+
+
+def wanted_kargs():
+    found = []
+    for path in sorted(glob.glob("/usr/lib/bootc/kargs.d/*.toml")):
+        with open(path, "rb") as handle:
+            config = tomllib.load(handle)
+        arches = config.get("match-architectures")
+        if arches and platform.machine() not in arches:
+            continue
+        found.extend(config.get("kargs", []))
+    return list(dict.fromkeys(found))
+
+
+def main():
+    # Reports the pending deployment, so an applied but not yet booted change counts.
+    result = subprocess.run(["rpm-ostree", "kargs"], capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"Could not read kernel arguments: {result.stderr.strip()}")
+    current = set(result.stdout.split())
+    for karg in wanted_kargs():
+        if karg not in current:
+            print(karg)
+
+
+if __name__ == "__main__":
+    main()

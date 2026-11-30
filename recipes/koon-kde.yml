@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+#
+# Published as ghcr.io/<repository owner>/koon-os-kde
+name: koon-os-kde
+description: Kōon OS (KDE Plasma) - an immutable desktop for developers, gamers and Hi-Res audio.
+
+# Fedora Kinoite with NVIDIA's open kernel modules (Turing / GTX 16 series and newer).
+# This replaces ghcr.io/ublue-os/kinoite-nvidia, which Universal Blue retired
+# on 2026-11-07 and no longer updates.
+base-image: ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open
+# "latest" follows new Fedora releases. Use "gts" to stay one release behind.
+image-version: latest
+
+modules:
+  # KDE-only changes go first. Names that are not installed are skipped.
+  - type: dnf
+    remove:
+      packages:
+        - kmail
+        - korganizer
+        - akregator
+        - konqueror
+        - dragon
+
+  # Icon theme for the Kōon KDE look. Fedora ships the Papirus-Dark variant in
+  # its own package, so both are needed.
+  - type: dnf
+    install:
+      packages:
+        - papirus-icon-theme
+        - papirus-icon-theme-dark
+
+  # Installed after boot, not baked into the image. Needs a network connection.
+  - type: default-flatpaks@v2
+    configurations:
+      - scope: system
+        notify: true
+        install:
+          - com.github.tchx84.Flatseal
+          - com.github.wwmm.easyeffects
+          - me.timschneeberger.jdsp4linux
+          - dev.vencord.Vesktop
+
+  # NVIDIA modesetting for Wayland. The current base image already sets both;
+  # declaring them here keeps them if the base changes. These live in KDE's
+  # recipe because they apply to its NVIDIA base.
+  # bootc applies kargs.d, rpm-ostree does not: see "ujust koon-kargs".
+  - type: kargs
+    kargs:
+      - nvidia-drm.modeset=1
+      - nvidia-drm.fbdev=1
+
+  # Shared core. Must stay last (see common.yml).
+  - from-file: common.yml

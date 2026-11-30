@@ -1,0 +1,4 @@
+# System-wide default, also read by the login screen. 0 = turn NumLock on.
+# A user's own ~/.config/kcminputrc overrides this.
+[Keyboard]
+NumLock=0

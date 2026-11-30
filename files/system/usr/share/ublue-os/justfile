@@ -1,0 +1,14 @@
+# System justfile behind the "ujust" command.
+set allow-duplicate-recipes := true
+set ignore-comments := true
+
+_default:
+    #!/usr/bin/bash
+    /usr/bin/ujust --list --list-heading $'Available commands:\n' --list-prefix ' - '
+
+# The base image's own commands, including enroll-secure-boot-key.
+import "/usr/share/bluebuild/justfiles/00-default.just"
+import? "/usr/share/bluebuild/justfiles/60-custom.just"
+
+# Kōon OS commands
+import "/usr/share/ublue-os/just/60-koon.just"

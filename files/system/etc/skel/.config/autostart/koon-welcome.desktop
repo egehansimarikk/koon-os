@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon OS Welcome
+Comment=First-boot welcome. Removes itself after you choose Finish.
+Exec=/usr/bin/koon-welcome --autostart
+Icon=koon-os-logo
+OnlyShowIn=KDE;
+Terminal=false
