@@ -94,7 +94,7 @@ Kōon OS uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not i
 
 Fedora hides the boot menu after a successful boot. To see it, press **Esc** or **F8** (or hold **Shift**) while the computer starts.
 
-`/boot` is set up by the installer, not shipped in the image. At each start, `koon-grub-theme.service` copies the theme there and writes `/boot/grub2/console.cfg`. The menu therefore shows the theme from the second boot after installing, rebasing or an update that changes it. The service does not touch the boot entries or run `grub2-mkconfig`.
+`/boot` is set up by the installer, not shipped in the image. At each start, `koon-grub-theme.service` copies the theme there and writes `/boot/grub2/console.cfg`. The menu therefore shows the theme from the second boot after installing, rebasing or an update that changes it. The service does not touch the boot entries or run `grub2-mkconfig`. With Secure Boot on, Fedora's GRUB does not load other fonts, so the menu text uses GRUB's smaller built-in font.
 
 For the plain text menu:
 

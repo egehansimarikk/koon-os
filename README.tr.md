@@ -94,7 +94,7 @@ Kōon OS, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. SDDM kurulu
 
 Fedora, başarılı bir açılıştan sonra önyükleme menüsünü gizler. Görmek için bilgisayar açılırken **Esc** veya **F8** tuşuna basın (ya da **Shift** tuşunu basılı tutun).
 
-`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` dosyasını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz.
+`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` dosyasını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
 
 Düz metin menüsüne dönmek için:
 

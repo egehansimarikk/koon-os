@@ -59,12 +59,16 @@ render_config() {
         '  insmod png' \
         '  set gfxmode=auto' \
         '  set gfxpayload=keep'
+    # With Secure Boot on, Fedora's GRUB refuses to load fonts ("prohibited by
+    # secure boot policy") and sets lockdown=y. The theme then uses GRUB's
+    # built-in font; skipping loadfont avoids printing errors before the menu.
     # Loaded one by one: GRUB has no wildcards without extra modules.
+    printf '%s\n' '  if [ "$lockdown" != "y" ]; then'
     local font
     for font in "$source_dir"/*.pf2; do
-        printf '  loadfont "$koon_theme/%s"\n' "$(basename "$font")"
+        printf '    loadfont "$koon_theme/%s"\n' "$(basename "$font")"
     done
-    printf '%s\n' \
+    printf '%s\n' '  fi' \
         '  if terminal_output gfxterm; then' \
         '    set theme="$koon_theme/theme.txt"' \
         '    export theme' \

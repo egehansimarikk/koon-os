@@ -52,4 +52,9 @@ while IFS= read -r file; do
     fi
 done < <(sed -n 's/.*\(file\|pixmap_style\|terminal-box\)[^"]*"\([^"]*\.png\)".*/\2/p' "$theme/theme.txt" | sort -u)
 
+# With Secure Boot on, GRUB shows text in its built-in font, which is ASCII only.
+if LC_ALL=C grep -n 'text *[=:]' "$theme/theme.txt" | LC_ALL=C grep -P '[^\x00-\x7f]'; then
+    fail "theme.txt texts must be ASCII"
+fi
+
 ls -l "$theme"
