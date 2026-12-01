@@ -176,12 +176,33 @@ systemctl reboot
 
 ## Install from an ISO
 
-The ISO is built on demand:
+### Download from GitHub Releases (recommended)
+
+Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.iso.part*` files and `SHA256SUMS.txt` into one folder. GitHub limits release files to 2 GB, so the ISO is split. Put the parts back together and verify them (replace `<tag>` with the version in the file names):
+
+```bash
+# Linux / macOS (on macOS, use: shasum -a 256 -c SHA256SUMS.txt)
+cat koon-os-kde-<tag>.iso.part* > koon-os-kde-<tag>.iso && sha256sum -c --ignore-missing SHA256SUMS.txt
+```
+
+```powershell
+# Windows (PowerShell); compare the hash with SHA256SUMS.txt
+cmd /c copy /b koon-os-kde-<tag>.iso.part* koon-os-kde-<tag>.iso
+Get-FileHash koon-os-kde-<tag>.iso -Algorithm SHA256
+```
+
+A release is published when a `v*` tag (for example `v0.1.0`) is pushed, or when **build-iso** is run by hand with a `release_tag`.
+
+### Or build the ISO yourself
 
 1. Make sure the `build` workflow has published the image and the package is public.
-2. On GitHub, open **Actions → build-iso → Run workflow**.
+2. On GitHub, open **Actions → build-iso → Run workflow**. Leave `release_tag` empty to get an artifact only.
 3. Download the artifact from the finished run. You need to be signed in to GitHub, and the artifact expires after the number of days you chose.
-4. Unzip it, check it with `sha256sum -c koon-os-kde-latest.iso.sha256`, and write the ISO to a USB drive.
+4. Unzip it and check it with `sha256sum -c koon-os-kde-latest.iso.sha256`.
+
+### Write the ISO to a USB drive
+
+Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS and Linux; on Linux also `flatpak install flathub org.fedoraproject.MediaWriter`). Choose **Select .iso file** at the bottom of its start screen. It is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode, so with Rufus you must pick **DD Image mode**. Ventoy is not recommended.
 
 With Secure Boot on, the installer queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
