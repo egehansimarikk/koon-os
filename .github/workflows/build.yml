@@ -48,3 +48,9 @@ jobs:
           registry_token: ${{ github.token }}
           pr_event_number: ${{ github.event.number }}
           maximize_build_space: true
+          # Rebuild the layers from the final filesystem. This drops files that
+          # were removed or replaced, including those in the base image's
+          # layers, so package removals really shrink downloads and the ISO.
+          build_chunked_oci: true
+          # zstd decompresses much faster than gzip during installs and updates.
+          build_opts: --compression-format zstd

@@ -25,6 +25,12 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Plymouth:** `files/scripts/koon-plymouth.sh` runs `plymouth-set-default-theme koon` **without `-R`**. In a build container, `-R` targets the build host's kernel and fails.
 - **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in `recipes/koon-kde.yml`. Add edition modules above that line. Do not add a second `initramfs` module.
 - **OS identity:** `files/scripts/koon-branding.sh` writes it to `/usr/lib/os-release`; see the rule below. Keep it after every module that installs packages.
+- **Image size:** `build.yml` sets `build_chunked_oci: true` and `--compression-format zstd`. Keep both.
+  - Without rechunking, `dnf remove` saves nothing: the files still ship in the base image's layers.
+  - Before adding a package to a `remove:` list, dry-run it in the base image (`dnf remove --assumeno`) and read everything it takes with it. Never remove NVIDIA, PipeWire, Plasma or anything `koon-welcome` and `run-recipe` need.
+  - A dry run does not execute uninstall scripts, and a plain container lacks BlueBuild's empty `/var/lib/alternatives`. Test a removal with `mkdir -p /var/lib/alternatives` first, or with a real build. `koon-akonadi-records.sh` must stay before the module that removes Akonadi.
+  - Keep Nushell (`/usr/libexec/bluebuild/nu`): `default-flatpaks` runs it after boot. Do not set `nushell-version` or add a removal for it.
+  - Do not add `rm -rf /var/cache/*` to build scripts. BlueBuild mounts the package caches there during each module, so they never reach a layer.
 - **Installed systems:** never tell users or scripts to `rpm-ostree install`. Layered packages stop `bootc` updates. Add packages to a recipe.
 
 ### OS branding (do not break repository resolution)

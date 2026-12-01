@@ -22,6 +22,7 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 - **Branding:** Kōon wallpaper, boot splash, login screen, lock screen and About page.
 - **Welcome window:** a system overview with one-click setup cards, in English and Turkish.
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot.
+- **Leaner image:** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
 ## Install
@@ -146,6 +147,8 @@ These settings have not been benchmarked on Kōon OS.
 ## Updates and rollback
 
 Updates are downloaded in the background and apply at your next reboot. To update now, run `ujust koon-update`. If the command reports missing kernel arguments, run `ujust koon-kargs`. An update made this way does not add *new* kernel arguments by itself, so run `ujust koon-kargs` after rebooting too.
+
+Images are rechunked: their layers are rebuilt from the final system and compressed with zstd. The first update from an image published before this change downloads nearly the whole image once.
 
 If an update causes problems:
 

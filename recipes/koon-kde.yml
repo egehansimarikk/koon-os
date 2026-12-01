@@ -15,15 +15,36 @@ base-image: ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open
 image-version: latest
 
 modules:
+  # Lets the next module remove Akonadi. Keep it first (see the script).
+  - type: script
+    scripts:
+      - koon-akonadi-records.sh
+
   # KDE-only changes go first. Names that are not installed are skipped.
+  # A removal saves space only because build.yml rechunks the image: without
+  # that, the files still ship inside the base image's layers.
   - type: dnf
     remove:
       packages:
+        # Not in the current base image. Listed to keep them out if they return.
         - kmail
         - korganizer
         - akregator
         - konqueror
         - dragon
+        # Extra Plasma wallpapers. The default Breeze and Fedora wallpapers
+        # come from other packages, and Kōon has its own.
+        - plasma-workspace-wallpapers
+        # KDE PIM storage and its database server. No PIM app is installed.
+        - akonadi-server
+        - akonadi-server-mysql
+        - mariadb
+        - mariadb-server
+        - mariadb-backup
+        # Amazon Web Services libraries. sos only recommends them, to upload
+        # reports to S3.
+        - python3-boto3
+        - python3-botocore
 
   # Icon theme for the Kōon KDE look. Fedora ships the Papirus-Dark variant in
   # its own package, so both are needed.

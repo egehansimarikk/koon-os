@@ -22,6 +22,7 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 - **Görsel kimlik:** Kōon duvar kâğıdı, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
 - **Karşılama penceresi:** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur.
+- **Daha küçük imaj:** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
 ## Kurulum
@@ -146,6 +147,8 @@ Bu ayarlar Kōon OS üzerinde kıyaslama testinden geçirilmedi.
 ## Güncelleme ve geri alma
 
 Güncellemeler arka planda indirilir ve bir sonraki yeniden başlatmada uygulanır. Hemen güncellemek için `ujust koon-update` komutunu çalıştırın. Komut eksik çekirdek parametresi bildirirse `ujust koon-kargs` çalıştırın. Bu yolla yapılan güncelleme *yeni* çekirdek parametrelerini kendiliğinden eklemez; bu yüzden yeniden başlattıktan sonra da `ujust koon-kargs` çalıştırın.
+
+İmajlar yeniden parçalanır (rechunk): katmanlar son sistem dosyalarından yeniden oluşturulur ve zstd ile sıkıştırılır. Bu değişiklikten önce yayımlanan bir imajdan yapılan ilk güncelleme, imajın neredeyse tamamını bir kez indirir.
 
 Bir güncelleme sorun çıkarırsa:
 
