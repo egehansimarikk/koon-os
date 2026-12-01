@@ -24,8 +24,21 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Kernel arguments:** keep the four in `koon-kde.yml` (`rd.driver.blacklist=nouveau`, `modprobe.blacklist=nouveau`, `nvidia-drm.modeset=1`, `nvidia-drm.fbdev=1`). `bootc` applies `kargs.d`, but `rpm-ostree rebase` does not; `ujust koon-kargs` adds what is missing.
 - **Plymouth:** `files/scripts/koon-plymouth.sh` runs `plymouth-set-default-theme koon` **without `-R`**. In a build container, `-R` targets the build host's kernel and fails.
 - **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in `recipes/koon-kde.yml`. Add edition modules above that line. Do not add a second `initramfs` module.
-- **`os-release`** changes `ID` from `fedora`. Keep it after every module that installs packages.
+- **OS identity:** `files/scripts/koon-branding.sh` writes it to `/usr/lib/os-release`; see the rule below. Keep it after every module that installs packages.
 - **Installed systems:** never tell users or scripts to `rpm-ostree install`. Layered packages stop `bootc` updates. Add packages to a recipe.
+
+### OS branding (do not break repository resolution)
+
+- **Never change `ID=fedora`, `VERSION_ID` or `PLATFORM_ID`**, and do not add `ID_LIKE`. Tools use them to recognise Fedora and to pick repositories and containers. Do not hardcode `VERSION_ID` either (45 today); it follows the base image. Fedora 45 has no `PLATFORM_ID` line, so none is added.
+- **Do not bring back the BlueBuild `os-release` module** with `ID`. Change names and links in `koon-branding.sh`, which fails the build if the base's `ID` is not `fedora` or a protected line changes. `PRETTY_NAME` also titles the installed system's boot menu entries.
+- **Keep the installed `PRETTY_NAME` ASCII** (`Koon OS (KDE Plasma)`): GRUB's text menu draws `ō` as a gap. `NAME` stays `Kōon OS`. The installer's own `PRETTY_NAME`, set by the ISO script, keeps `ō` because the web installer displays it.
+- **The script is in `common.yml` and sets KDE values** (`PRETTY_NAME`, `VARIANT`, `VARIANT_ID=kde`). A second edition must make those per edition first.
+- **ISO:** `bluebuild generate-iso` has no product name option. Its `--variant` picks Fedora's installer packages and must stay `kinoite`. `.github/scripts/koon-iso-branding.sh` renames the finished ISO's boot menus (including the copy in the UEFI partition) and adds `images/product.img`.
+  - The installer is Anaconda's **web UI**, even with `WEB_UI=false`. Its header and welcome text come from the installer's `os-release`, not from `.buildstamp`. Override only `NAME` and `PRETTY_NAME` there; Anaconda selects its profile with `ID` and `VARIANT_ID`.
+  - Keep the boot menu titles and `.buildstamp`'s `Product=` ASCII (`Koon OS`). GRUB's text menu draws `ō` as a gap, and `Product=` also goes into a Latin-1 HTTP User-Agent, device names and boot entry names.
+  - Keep the volume label, `inst.stage2` arguments and the version unchanged.
+  - Run it before the `sha256` step. It rewrites the media checksum, which the default "Test this media" entry verifies.
+  - After a change here, or a new Fedora release, boot the ISO in a VM. Matching files do not show which text the installer displays.
 
 ## 3. Secure Boot (document and preserve)
 
@@ -79,7 +92,7 @@ unzip -o koon-os-kde-latest-iso.zip && rm koon-os-kde-latest-iso.zip
 bluebuild validate recipes/koon-kde.yml   # if installed; say so if it is not
 python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
     files/system/usr/bin/koon-welcome files/system/usr/libexec/koon/missing-kargs
-for f in files/scripts/*.sh files/system/usr/libexec/koon/run-recipe files/system/usr/bin/ujust; do bash -n "$f"; done
+for f in files/scripts/*.sh .github/scripts/*.sh files/system/usr/libexec/koon/run-recipe files/system/usr/bin/ujust; do bash -n "$f"; done
 ```
 
 Run `shellcheck` on those shell files when available. The repository has no automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.

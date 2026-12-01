@@ -181,10 +181,11 @@ After the first boot, the welcome window shows whether kernel arguments are miss
 recipes/common.yml            shared core for all editions
 recipes/koon-kde.yml          KDE Plasma edition: apps, Flatpaks, kernel arguments
 files/system/                 overlay copied to / (etc, usr)
-files/scripts/                build steps (NVIDIA, boot splash)
+files/scripts/                build steps (NVIDIA, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish
 .github/workflows/build-iso.yml  installer ISO, on demand
+.github/scripts/              names the installer on the finished ISO
 ```
 
 To add an edition such as Hyprland:
