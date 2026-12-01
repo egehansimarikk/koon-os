@@ -56,6 +56,12 @@ jobs:
             exit 1
           fi
 
+      # For .github/scripts/koon-iso-branding.sh.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Install the BlueBuild CLI
         run: |
           docker create --name bluebuild-installer "$BLUEBUILD_CLI"
@@ -74,6 +80,17 @@ jobs:
             --secure-boot-url "$SECURE_BOOT_KEY_URL" \
             --enrollment-password "$ENROLLMENT_PASSWORD" \
             image "$IMAGE:$IMAGE_TAG"
+
+      # generate-iso cannot set the installer's name, so the finished ISO is
+      # edited. This must run before the checksum is written.
+      - name: Brand the installer as Kōon OS
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xorriso mtools isomd5sum squashfs-tools cpio xz-utils
+          sudo .github/scripts/koon-iso-branding.sh "iso/koon-os-kde-$IMAGE_TAG.iso"
 
       - name: Write checksum
         env:

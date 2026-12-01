@@ -3,8 +3,8 @@
 #
 # Core shared by every Kōon OS edition.
 #
-# Include this LAST in an edition recipe. Near its end, the os-release module
-# changes ID away from "fedora". COPR setup in any later module would fail.
+# Include this LAST in an edition recipe. It ends with the OS branding and the
+# initramfs rebuild, which must come after every other module.
 modules:
   # Shared overlay, copied to /:
   #   audio       etc/pipewire
@@ -59,23 +59,16 @@ modules:
   # updates after rebasing to ostree-image-signed.
   - type: signing
 
-  # Keep after every module that installs packages (see the note at the top).
-  - type: os-release
-    properties:
-      NAME: Kōon OS
-      PRETTY_NAME: Kōon OS
-      ID: koon-os
-      # Required once ID changes, so tools still treat the system as Fedora.
-      ID_LIKE: fedora
-      LOGO: koon-os-logo
-      DEFAULT_HOSTNAME: koon-os
-      HOME_URL: https://github.com/egehansimarikk/koon-os
-      DOCUMENTATION_URL: https://github.com/egehansimarikk/koon-os#readme
-      SUPPORT_URL: https://github.com/egehansimarikk/koon-os/issues
-      BUG_REPORT_URL: https://github.com/egehansimarikk/koon-os/issues
+  # Kōon OS name, links and hostname in /usr/lib/os-release. ID and VERSION_ID
+  # stay Fedora's. Do not replace this with the os-release module setting ID.
+  # Keep after every module that installs packages.
+  - type: script
+    scripts:
+      - koon-branding.sh
 
   # Rebuild the initramfs so the Kōon boot splash is actually used. It runs
-  # after os-release so the early boot environment carries the Kōon name.
+  # after the branding script so the early boot environment carries the Kōon
+  # name.
   # Keep this last. DRACUT_NO_XATTR matches the base image's own build.
   - type: initramfs
     env:

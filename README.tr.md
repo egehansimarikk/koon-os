@@ -181,10 +181,11 @@ Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki a
 recipes/common.yml            tüm sürümlerin ortak çekirdeği
 recipes/koon-kde.yml          KDE Plasma sürümü: uygulamalar, Flatpak'ler, çekirdek parametreleri
 files/system/                 / dizinine kopyalanan dosyalar (etc, usr)
-files/scripts/                derleme adımları (NVIDIA, açılış ekranı)
+files/scripts/                derleme adımları (NVIDIA, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      derleme, imzalama ve yayımlama
 .github/workflows/build-iso.yml  isteğe bağlı kurulum ISO'su
+.github/scripts/              hazır ISO'da kurulum programının adını değiştirir
 ```
 
 Hyprland gibi yeni bir sürüm eklemek için:
