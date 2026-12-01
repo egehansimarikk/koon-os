@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonMinimal",
+        "Name": "Kōon Minimal",
+        "Name[tr]": "Kōon Sade",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

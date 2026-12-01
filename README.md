@@ -19,7 +19,7 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **Desktop:** Breeze with the Kōon Dark colours and Papirus-Dark icons, a floating panel, a Kōon Konsole profile, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
-- **Branding:** Kōon wallpaper, boot splash, login screen, lock screen and About page.
+- **Branding:** Kōon boot menu, boot splash, login screen, lock screen and About page, plus seven Kōon wallpapers.
 - **Welcome window:** a system overview with one-click setup cards, in English and Turkish.
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot.
 - **Leaner image:** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
@@ -77,9 +77,11 @@ The boot splash, login screen, lock screen default and About page are system-wid
 
 | Where | What you get |
 |---|---|
+| Boot menu | A dark GRUB theme with the Kōon logo, in the boot splash's colours. See [Boot menu](#boot-menu). |
 | Boot | A Plymouth theme with the Kōon logo and an audio level animation. The firmware and Fedora logos are not drawn. |
 | Login | The desktop wallpaper with the Kōon logo, in Kōon Dark colours. |
 | Desktop | The **Kōon OS Dark** global theme: Kōon Dark colours (Breeze Dark with violet and cyan accents), Papirus-Dark icons and the 4K wave wallpaper. |
+| Wallpapers | Six more in **System Settings → Wallpaper**: Aurora, Horizon, Rings, Spectrum, Minimal and Dusk (a light one). |
 | Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, EasyEffects, system tray with the volume control always shown, and clock. |
 | Konsole | The **Kōon** profile and colour scheme. |
 | About This System | Kōon logo, name and project link. |
@@ -87,6 +89,19 @@ The boot splash, login screen, lock screen default and About page are system-wid
 The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
 
 Kōon OS uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
+
+### Boot menu
+
+Fedora hides the boot menu after a successful boot. To see it, press **Esc** or **F8** (or hold **Shift**) while the computer starts.
+
+`/boot` is set up by the installer, not shipped in the image. At each start, `koon-grub-theme.service` copies the theme there and writes `/boot/grub2/console.cfg`. The menu therefore shows the theme from the second boot after installing, rebasing or an update that changes it. The service does not touch the boot entries or run `grub2-mkconfig`.
+
+For the plain text menu:
+
+```bash
+sudo systemctl disable koon-grub-theme.service
+sudo /usr/libexec/koon/grub-theme remove
+```
 
 ## Welcome window
 

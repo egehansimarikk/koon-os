@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonDusk",
+        "Name": "Kōon Dusk",
+        "Name[tr]": "Kōon Alacakaranlık",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

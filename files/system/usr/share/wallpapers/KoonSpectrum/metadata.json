@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonSpectrum",
+        "Name": "Kōon Spectrum",
+        "Name[tr]": "Kōon Spektrum",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

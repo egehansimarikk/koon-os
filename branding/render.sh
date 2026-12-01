@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild the Kōon OS artwork into files/system.
-# Needs python3 and rsvg-convert (Fedora: librsvg2-tools).
+# Needs python3 and rsvg-convert (Fedora: librsvg2-tools). Uses oxipng if installed.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +21,33 @@ png plymouth-watermark.svg 420 330 "$share/plymouth/themes/koon/watermark.png"
 for number in $(seq -f '%04g' 1 30); do
     png "throbber-$number.svg" 96 48 "$share/plymouth/themes/koon/throbber-$number.png"
 done
+
+# More wallpapers. Each is a KDE wallpaper package with its own metadata.json.
+for metadata in "$work"/*.metadata.json; do
+    name="$(basename "$metadata" .metadata.json)"
+    package="$share/wallpapers/$name"
+    mkdir -p "$package/contents/images"
+    cp "$metadata" "$package/metadata.json"
+    png "$name.svg" 3840 2160 "$package/contents/images/3840x2160.png"
+    png "$name.svg" 500 281 "$package/contents/screenshot.png"
+done
+
+# GRUB theme images. theme.txt is written by hand; the fonts are made at build
+# time by files/scripts/koon-grub-theme.sh.
+grub="$share/grub/themes/koon"
+mkdir -p "$grub"
+png grub-logo.svg 305 240 "$grub/logo.png"
+for piece in "$work"/select_*.svg "$work"/terminal_box_*.svg; do
+    name="$(basename "$piece" .svg)"
+    size="$(sed -n 's/.*width="\([0-9]*\)" height="\([0-9]*\)" viewBox.*/\1 \2/p' "$piece")"
+    png "$name.svg" "${size% *}" "${size#* }" "$grub/$name.png"
+done
+
+# Lossless; makes the wallpapers noticeably smaller. Optional.
+if command -v oxipng > /dev/null; then
+    oxipng --quiet --opt 4 --strip safe \
+        "$share"/wallpapers/*/contents/images/*.png "$share"/wallpapers/*/contents/screenshot.png "$grub"/*.png
+fi
 
 # The logo ships as SVG too: in pixmaps by path, and in the icon theme by name.
 cp "$work/koon-os-logo.svg" "$share/pixmaps/koon-os-logo.svg"

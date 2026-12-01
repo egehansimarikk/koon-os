@@ -1,0 +1,112 @@
+#!/usr/bin/bash
+# Install or remove the Kōon GRUB theme in /boot.
+#
+#   grub-theme install   copy the theme and write console.cfg, if anything changed
+#   grub-theme remove    delete both (the plain text menu comes back)
+#
+# Run at boot by koon-grub-theme.service; "remove" is for people who want the
+# plain menu. /boot is not part of the image, so the theme is copied from
+# /usr/share/grub/themes/koon.
+#
+# Kōon OS boots through bootupd's fixed GRUB configuration, which reads
+# /boot/grub2/console.cfg (if it exists) before showing the menu. Writing that
+# one file is enough. Do not run grub2-mkconfig here: it would replace the
+# fixed configuration with a generated one.
+set -euo pipefail
+
+source_dir=/usr/share/grub/themes/koon
+grub=/boot/grub2
+target="$grub/themes/koon"
+config="$grub/console.cfg"
+marker="# Managed by koon-grub-theme.service (Kōon OS)."
+
+action="${1:-install}"
+case "$action" in
+    install | remove) ;;
+    *) echo "Usage: grub-theme [install|remove]" >&2; exit 2 ;;
+esac
+if (( EUID != 0 )); then
+    echo "Run this as root." >&2
+    exit 1
+fi
+
+if [[ ! -f "$grub/grub.cfg" ]]; then
+    echo "No $grub/grub.cfg; nothing to do."
+    exit 0
+fi
+if ! grep -q 'console\.cfg' "$grub/grub.cfg"; then
+    echo "$grub/grub.cfg does not read console.cfg; leaving GRUB as it is."
+    exit 0
+fi
+if [[ -e "$config" ]] && [[ "$(head -n 1 "$config")" != "$marker" ]]; then
+    echo "$config was not written by Kōon OS; leaving it as it is."
+    exit 0
+fi
+
+# The $ variables in these lines are GRUB's, so they must not be expanded here.
+# shellcheck disable=SC2016
+render_config() {
+    printf '%s\n' \
+        "$marker" \
+        "# Delete it, or run \"sudo /usr/libexec/koon/grub-theme remove\", for the plain" \
+        "# text menu. Also run \"sudo systemctl disable koon-grub-theme.service\"," \
+        "# or the next boot writes it again." \
+        'set koon_theme="$prefix/themes/koon"' \
+        'if [ -f "$koon_theme/theme.txt" ]; then' \
+        '  insmod all_video' \
+        '  insmod gfxterm' \
+        '  insmod gfxmenu' \
+        '  insmod png' \
+        '  set gfxmode=auto' \
+        '  set gfxpayload=keep'
+    # Loaded one by one: GRUB has no wildcards without extra modules.
+    local font
+    for font in "$source_dir"/*.pf2; do
+        printf '  loadfont "$koon_theme/%s"\n' "$(basename "$font")"
+    done
+    printf '%s\n' \
+        '  if terminal_output gfxterm; then' \
+        '    set theme="$koon_theme/theme.txt"' \
+        '    export theme' \
+        '  fi' \
+        'fi'
+}
+
+changed=0
+if [[ "$action" == install ]]; then
+    diff -rq "$source_dir" "$target" > /dev/null 2>&1 || changed=1
+    cmp -s <(render_config) "$config" 2> /dev/null || changed=1
+else
+    [[ -e "$config" || -e "$target" ]] && changed=1
+fi
+if (( ! changed )); then
+    exit 0
+fi
+
+# /boot may be mounted read-only. Make it writable for this change only.
+if [[ "$(findmnt -no TARGET --target "$grub")" == /boot ]] &&
+    findmnt -no OPTIONS /boot | tr ',' '\n' | grep -qx ro; then
+    mount -o remount,rw /boot
+    trap 'mount -o remount,ro /boot' EXIT
+fi
+
+if [[ "$action" == remove ]]; then
+    rm -f "$config"
+    rm -rf "$target"
+    rmdir --ignore-fail-on-non-empty "$grub/themes" 2> /dev/null || true
+    sync -f "$grub"
+    echo "Removed the Kōon GRUB theme."
+    exit 0
+fi
+
+# Copy beside the old theme, then swap, so a power cut leaves one whole copy.
+mkdir -p "$grub/themes"
+rm -rf "$target.new"
+cp -r "$source_dir" "$target.new"
+rm -rf "$target"
+mv "$target.new" "$target"
+
+render_config > "$config.new"
+mv "$config.new" "$config"
+sync -f "$grub"
+echo "Installed the Kōon GRUB theme in $target."

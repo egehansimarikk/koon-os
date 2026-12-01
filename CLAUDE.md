@@ -15,6 +15,12 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
   - `ujust koon-defaults` is a terminal command, **not** a card.
 - **Commands:** `ujust` recipes are in `files/system/usr/share/ublue-os/just/60-koon.just`.
 - **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`.
+  - That includes the six extra wallpapers (`KoonAurora` … `KoonDusk`, with their `metadata.json`) and the GRUB theme images. `KoonOS` stays the default wallpaper.
+  - Keep new wallpapers flat and smooth: the six together are about 2.8 MB. Noise or photos would multiply that.
+- **GRUB theme:** `usr/share/grub/themes/koon` (`theme.txt` is hand-written). `files/scripts/koon-grub-theme.sh` makes the `.pf2` fonts from Noto Sans at build time and fails if `theme.txt` names a missing font or image. `koon-grub-theme.service` runs `/usr/libexec/koon/grub-theme` at boot to copy it to `/boot/grub2/themes/koon` and write `/boot/grub2/console.cfg`.
+  - The system boots through **bootupd's fixed GRUB config**, which sources `console.cfg`. There is no `/etc/default/grub`. **Never run `grub2-mkconfig`** or add `/etc/default/grub` settings: that would replace the fixed config.
+  - The script never overwrites a `console.cfg` without its marker line, and does nothing if `grub.cfg` does not source `console.cfg`.
+  - Boot menu titles come from `PRETTY_NAME`, which stays ASCII (see OS branding).
 
 ## 2. BlueBuild and NVIDIA rules (do not break)
 

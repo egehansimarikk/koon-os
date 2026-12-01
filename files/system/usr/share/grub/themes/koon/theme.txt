@@ -1,0 +1,85 @@
+# Kōon OS GRUB theme.
+#
+# The images come from branding/render.sh. The fonts (*.pf2) are made from
+# Noto Sans when the image is built, by files/scripts/koon-grub-theme.sh, which
+# also checks that every font and image named here exists.
+# /usr/libexec/koon/grub-theme copies this folder to /boot/grub2/themes/koon.
+#
+# The background matches the boot splash (Plymouth), so the two look like one
+# screen. Positions use percentages so the layout fits screens from 1024x768.
+
+title-text: ""
+desktop-color: "#0b0e17"
+message-color: "#a1a9b1"
+message-bg-color: "#0b0e17"
+
+terminal-font: "Noto Sans Mono Regular 16"
+terminal-box: "terminal_box_*.png"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+terminal-border: "0"
+
++ image {
+	left = 50%-152
+	top = 9%
+	width = 305
+	height = 240
+	file = "logo.png"
+}
+
++ boot_menu {
+	left = 50%-330
+	top = 46%
+	width = 660
+	height = 30%
+	item_font = "Noto Sans Regular 24"
+	selected_item_font = "Noto Sans Bold 24"
+	item_color = "#a1a9b1"
+	selected_item_color = "#ffffff"
+	item_height = 46
+	item_padding = 18
+	item_spacing = 8
+	icon_width = 0
+	icon_height = 0
+	item_icon_space = 0
+	selected_item_pixmap_style = "select_*.png"
+	scrollbar = false
+}
+
+# Fills up while the menu waits; any key stops the countdown.
++ progress_bar {
+	id = "__timeout__"
+	left = 50%-330
+	top = 80%
+	width = 660
+	height = 4
+	show_text = false
+	bg_color = "#1a2033"
+	fg_color = "#3fd4e8"
+	border_color = "#1a2033"
+}
+
++ label {
+	id = "__timeout__"
+	left = 50%-330
+	top = 80%+14
+	width = 660
+	height = 24
+	align = "center"
+	color = "#a1a9b1"
+	font = "Noto Sans Regular 16"
+	text = "Starting in %d s"
+}
+
++ label {
+	left = 50%-330
+	top = 92%
+	width = 660
+	height = 24
+	align = "center"
+	color = "#5d6680"
+	font = "Noto Sans Regular 16"
+	text = "↑ ↓ select    Enter start    E edit    C command line"
+}
