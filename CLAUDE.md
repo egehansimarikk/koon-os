@@ -28,6 +28,7 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Image size:** `build.yml` sets `build_chunked_oci: true` and `--compression-format zstd`. Keep both.
   - Without rechunking, `dnf remove` saves nothing: the files still ship in the base image's layers.
   - Before adding a package to a `remove:` list, dry-run it in the base image (`dnf remove --assumeno`) and read everything it takes with it. Never remove NVIDIA, PipeWire, Plasma or anything `koon-welcome` and `run-recipe` need.
+  - A dry run does not execute uninstall scripts, and a plain container lacks BlueBuild's empty `/var/lib/alternatives`. Test a removal with `mkdir -p /var/lib/alternatives` first, or with a real build. `koon-akonadi-records.sh` must stay before the module that removes Akonadi.
   - Keep Nushell (`/usr/libexec/bluebuild/nu`): `default-flatpaks` runs it after boot. Do not set `nushell-version` or add a removal for it.
   - Do not add `rm -rf /var/cache/*` to build scripts. BlueBuild mounts the package caches there during each module, so they never reach a layer.
 - **Installed systems:** never tell users or scripts to `rpm-ostree install`. Layered packages stop `bootc` updates. Add packages to a recipe.

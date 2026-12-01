@@ -15,6 +15,11 @@ base-image: ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open
 image-version: latest
 
 modules:
+  # Lets the next module remove Akonadi. Keep it first (see the script).
+  - type: script
+    scripts:
+      - koon-akonadi-records.sh
+
   # KDE-only changes go first. Names that are not installed are skipped.
   # A removal saves space only because build.yml rechunks the image: without
   # that, the files still ship inside the base image's layers.
