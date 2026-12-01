@@ -52,5 +52,9 @@ jobs:
           # were removed or replaced, including those in the base image's
           # layers, so package removals really shrink downloads and the ISO.
           build_chunked_oci: true
+          # Required. Reusing the previous image's layer plan crashes rpm-ostree
+          # 2026.2 and 2026.3 (assertion in ostree-ext chunking.rs), even when
+          # nothing changed. Without this, every build after the first fails.
+          rechunk_clear_plan: true
           # zstd decompresses much faster than gzip during installs and updates.
           build_opts: --compression-format zstd

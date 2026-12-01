@@ -13,7 +13,8 @@ modules:
   #   commands    usr/bin, usr/share/ublue-os, usr/libexec/koon
   #   terminal    etc/skel/.config/fastfetch, usr/share/koon
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
-  #               usr/share/plymouth/themes/koon, usr/share/plasma/avatars
+  #               usr/share/plymouth/themes/koon, usr/share/plasma/avatars,
+  #               usr/share/grub/themes/koon, koon-grub-theme.service
   #   KDE         etc/skel/.config, etc/xdg, usr/share/plasma/look-and-feel,
   #               usr/lib/plasmalogin, usr/share/color-schemes,
   #               usr/share/konsole, koon-welcome. Used only by KDE.
@@ -48,12 +49,22 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs /usr/libexec/koon/run-recipe
+      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs /usr/libexec/koon/run-recipe /usr/libexec/koon/grub-theme
 
   # Boot splash: finish the Kōon Plymouth theme and make it the default.
   - type: script
     scripts:
       - koon-plymouth.sh
+
+  # Boot menu: make the GRUB theme's fonts and check the theme. /boot is not in
+  # the image, so koon-grub-theme.service copies the theme there at boot.
+  - type: script
+    scripts:
+      - koon-grub-theme.sh
+  - type: systemd
+    system:
+      enabled:
+        - koon-grub-theme.service
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.

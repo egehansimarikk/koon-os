@@ -1,0 +1,13 @@
+[Unit]
+Description=Install the Kōon OS GRUB theme in /boot
+Documentation=https://github.com/egehansimarikk/koon-os
+# /boot is created by the installer, not shipped in the image.
+ConditionPathExists=/boot/grub2/grub.cfg
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/koon/grub-theme install
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonRings",
+        "Name": "Kōon Rings",
+        "Name[tr]": "Kōon Halkalar",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

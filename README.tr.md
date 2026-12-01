@@ -19,7 +19,7 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
 - **Masaüstü:** Kōon Dark renkleri ve Papirus-Dark simgeleriyle Breeze, yüzen panel, Kōon Konsole profili, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
-- **Görsel kimlik:** Kōon duvar kâğıdı, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
+- **Görsel kimlik:** Kōon önyükleme menüsü, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası; ayrıca yedi Kōon duvar kâğıdı.
 - **Karşılama penceresi:** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur.
 - **Daha küçük imaj:** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
@@ -77,9 +77,11 @@ Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkı
 
 | Nerede | Ne görürsünüz |
 |---|---|
+| Önyükleme menüsü | Açılış ekranıyla aynı renklerde, Kōon logolu koyu bir GRUB teması. Bkz. [Önyükleme menüsü](#önyükleme-menüsü). |
 | Açılış | Kōon logosu ve ses seviyesi animasyonu içeren bir Plymouth teması. Aygıt yazılımı (firmware) ve Fedora logoları çizilmez. |
 | Giriş | Kōon Dark renkleriyle, Kōon logolu masaüstü duvar kâğıdı. |
 | Masaüstü | **Kōon OS Dark** genel teması: Kōon Dark renkleri (mor ve camgöbeği vurgulu Breeze Dark), Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
+| Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde altı tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli). |
 | Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, EasyEffects, ses denetimi hep görünen sistem tepsisi ve saat. |
 | Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
@@ -87,6 +89,19 @@ Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkı
 EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak görünebilir.
 
 Kōon OS, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. SDDM kurulu değildir. Giriş ekranında sistem genelinde varsayılan bir profil resmi ayarlanamaz; resminizi **Sistem Ayarları → Kullanıcılar** bölümünden seçebilirsiniz. Kōon profil resmi de seçenekler arasındadır. Giriş arka planını **Sistem Ayarları → Giriş Ekranı** bölümünden değiştirebilirsiniz.
+
+### Önyükleme menüsü
+
+Fedora, başarılı bir açılıştan sonra önyükleme menüsünü gizler. Görmek için bilgisayar açılırken **Esc** veya **F8** tuşuna basın (ya da **Shift** tuşunu basılı tutun).
+
+`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` dosyasını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
+
+Düz metin menüsüne dönmek için:
+
+```bash
+sudo systemctl disable koon-grub-theme.service
+sudo /usr/libexec/koon/grub-theme remove
+```
 
 ## Karşılama penceresi
 

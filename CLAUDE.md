@@ -15,6 +15,13 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
   - `ujust koon-defaults` is a terminal command, **not** a card.
 - **Commands:** `ujust` recipes are in `files/system/usr/share/ublue-os/just/60-koon.just`.
 - **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`.
+  - That includes the six extra wallpapers (`KoonAurora` … `KoonDusk`, with their `metadata.json`) and the GRUB theme images. `KoonOS` stays the default wallpaper.
+  - Keep new wallpapers flat and smooth: the six together are about 2.8 MB. Noise or photos would multiply that.
+- **GRUB theme:** `usr/share/grub/themes/koon` (`theme.txt` is hand-written). `files/scripts/koon-grub-theme.sh` makes the `.pf2` fonts from Noto Sans at build time and fails if `theme.txt` names a missing font or image. `koon-grub-theme.service` runs `/usr/libexec/koon/grub-theme` at boot to copy it to `/boot/grub2/themes/koon` and write `/boot/grub2/console.cfg`.
+  - The system boots through **bootupd's fixed GRUB config**, which sources `console.cfg`. There is no `/etc/default/grub`. **Never run `grub2-mkconfig`** or add `/etc/default/grub` settings: that would replace the fixed config.
+  - The script never overwrites a `console.cfg` without its marker line, and does nothing if `grub.cfg` does not source `console.cfg`.
+  - **With Secure Boot on, Fedora's GRUB refuses `loadfont`** ("prohibited by secure boot policy") and sets `lockdown=y`; PNGs still load. `console.cfg` skips the fonts then, and GRUB uses its built-in ASCII font. Keep `theme.txt` texts ASCII (the build checks) and the layout within 800x600, which OVMF and some firmware pick for `gfxmode=auto`.
+  - Boot menu titles come from `PRETTY_NAME`, which stays ASCII (see OS branding).
 
 ## 2. BlueBuild and NVIDIA rules (do not break)
 
@@ -26,6 +33,7 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in `recipes/koon-kde.yml`. Add edition modules above that line. Do not add a second `initramfs` module.
 - **OS identity:** `files/scripts/koon-branding.sh` writes it to `/usr/lib/os-release`; see the rule below. Keep it after every module that installs packages.
 - **Image size:** `build.yml` sets `build_chunked_oci: true` and `--compression-format zstd`. Keep both.
+  - Keep `rechunk_clear_plan: true`. With the previous image as the baseline, `rpm-ostree` panics in `ostree-ext/src/chunking.rs` (seen with 2026.2 and 2026.3). A first rechunked build does not show this, so before removing the line, confirm two builds in a row pass.
   - Without rechunking, `dnf remove` saves nothing: the files still ship in the base image's layers.
   - Before adding a package to a `remove:` list, dry-run it in the base image (`dnf remove --assumeno`) and read everything it takes with it. Never remove NVIDIA, PipeWire, Plasma or anything `koon-welcome` and `run-recipe` need.
   - A dry run does not execute uninstall scripts, and a plain container lacks BlueBuild's empty `/var/lib/alternatives`. Test a removal with `mkdir -p /var/lib/alternatives` first, or with a real build. `koon-akonadi-records.sh` must stay before the module that removes Akonadi.
