@@ -176,12 +176,33 @@ systemctl reboot
 
 ## ISO ile kurulum
 
-ISO, istendiğinde oluşturulur:
+### GitHub Releases'ten indirin (önerilir)
+
+[Sürümler sayfasını](https://github.com/egehansimarikk/koon-os/releases) açın ve **tüm** `.iso.part*` dosyalarını ile `SHA256SUMS.txt` dosyasını aynı klasöre indirin. GitHub sürüm dosyalarını 2 GB ile sınırladığı için ISO bölünmüştür. Parçaları birleştirip doğrulayın (`<tag>` yerine dosya adlarındaki sürümü yazın):
+
+```bash
+# Linux / macOS (macOS'ta: shasum -a 256 -c SHA256SUMS.txt)
+cat koon-os-kde-<tag>.iso.part* > koon-os-kde-<tag>.iso && sha256sum -c --ignore-missing SHA256SUMS.txt
+```
+
+```powershell
+# Windows (PowerShell); özeti SHA256SUMS.txt ile karşılaştırın
+cmd /c copy /b koon-os-kde-<tag>.iso.part* koon-os-kde-<tag>.iso
+Get-FileHash koon-os-kde-<tag>.iso -Algorithm SHA256
+```
+
+Sürüm, bir `v*` etiketi (örneğin `v0.1.0`) gönderildiğinde veya **build-iso** elle `release_tag` ile çalıştırıldığında yayımlanır.
+
+### Ya da ISO'yu kendiniz oluşturun
 
 1. `build` iş akışının imajı yayımladığından ve paketin herkese açık olduğundan emin olun.
-2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin.
+2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin. Yalnızca artifact istiyorsanız `release_tag` alanını boş bırakın.
 3. Tamamlanan çalıştırmadan artifact'i indirin. GitHub'da oturum açmanız gerekir; artifact, seçtiğiniz gün sayısı sonunda silinir.
-4. Arşivi açın, `sha256sum -c koon-os-kde-latest.iso.sha256` ile doğrulayın ve ISO'yu bir USB belleğe yazın.
+4. Arşivi açın ve `sha256sum -c koon-os-kde-latest.iso.sha256` ile doğrulayın.
+
+### ISO'yu USB belleğe yazın
+
+**[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS ve Linux; Linux'ta ayrıca `flatpak install flathub org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki **Select .iso file** seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir; Rufus ile **DD Image modunu** seçmelisiniz. Ventoy önerilmez.
 
 Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
 
