@@ -374,3 +374,122 @@ koon-defaults confirm="":
 
     echo "Applied. Your previous files are in $backup_dir"
     echo "Log out and back in to finish."
+
+# Queue the Secure Boot key for enrolment, with the password "koonos"
+koon-secureboot:
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    cert=/etc/pki/akmods/certs/akmods-blue-build.der
+    # Typed once in the firmware's "Enroll MOK" screen. It is not a secret, and
+    # it is the same password the ISO installer uses.
+    password=koonos
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user. It asks for sudo when needed." >&2
+        exit 1
+    fi
+    if [[ ! -r "$cert" ]]; then
+        echo "The key $cert is missing from this system." >&2
+        exit 1
+    fi
+    state="$(mokutil --sb-state 2>&1 || true)"
+    echo "$state"
+    if grep -qi 'disabled' <<< "$state"; then
+        echo "Secure Boot is off, so no key is needed."
+        exit 0
+    fi
+    if mokutil --test-key "$cert" 2>&1 | grep -qi 'already enrolled'; then
+        echo "The Kōon OS key is already enrolled."
+        exit 0
+    fi
+
+    hash_file="$(mktemp)"
+    trap 'rm -f "$hash_file"' EXIT
+    mokutil --generate-hash="$password" > "$hash_file"
+    sudo mokutil --import "$cert" --hash-file "$hash_file"
+
+    echo
+    echo "The key is queued. Reboot, then at the blue screen choose:"
+    echo "  Enroll MOK > Continue > Yes, and enter the password: $password"
+
+# Hi-Res EQ: EasyEffects with a flat 10-band starting preset for in-ear monitors
+koon-audio-eq:
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    app=com.github.wwmm.easyeffects
+    name="Koon IEM Flat"
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user, without sudo." >&2
+        exit 1
+    fi
+
+    if ! flatpak info "$app" >/dev/null 2>&1; then
+        echo "Installing EasyEffects from Flathub."
+        flatpak install -y flathub "$app"
+    fi
+
+    # The Flatpak keeps its presets here. An existing preset is never replaced.
+    dir="$HOME/.var/app/$app/data/easyeffects/output"
+    preset="$dir/$name.json"
+    mkdir -p "$dir"
+    if [[ -e "$preset" ]]; then
+        echo "Keeping your existing preset: $preset"
+    else
+        python3 - "$preset" <<'PY'
+    import json
+    import sys
+
+    frequencies = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+
+    def channel():
+        return {
+            f"band{number}": {
+                "frequency": float(frequency),
+                "gain": 0.0,
+                "mute": False,
+                "q": 1.0,
+                "slope": "x1",
+                "solo": False,
+                "type": "Bell",
+                "width": 4.0,
+            }
+            for number, frequency in enumerate(frequencies)
+        }
+
+    preset = {
+        "output": {
+            "blocklist": [],
+            "equalizer#0": {
+                "balance": 0.0,
+                "bypass": False,
+                "input-gain": 0.0,
+                "left": channel(),
+                "mode": "IIR",
+                "num-bands": len(frequencies),
+                "output-gain": 0.0,
+                "pitch-left": 0.0,
+                "pitch-right": 0.0,
+                "right": channel(),
+                "split-channels": False,
+            },
+            "plugins_order": ["equalizer#0"],
+        }
+    }
+    with open(sys.argv[1], "w", encoding="utf-8") as handle:
+        json.dump(preset, handle, indent=2)
+        handle.write("\n")
+    PY
+        echo "Wrote the preset: $preset"
+    fi
+
+    echo
+    echo "Next steps:"
+    echo "  1. Open EasyEffects > Output > Presets and load \"$name\"."
+    echo "  2. For your in-ear monitors, import a correction from AutoEQ"
+    echo "     (autoeq.app): Equalizer > Import APO preset. Lower the preamp"
+    echo "     if the sound clips."
+    echo "  3. Check the rate and buffer with: ujust koon-audio status"
+    echo "     (up to 192 kHz; use 'ujust koon-audio safe' if you hear crackles)."

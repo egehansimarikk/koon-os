@@ -13,7 +13,7 @@ status_file="${2:-}"
 language="${3:-en}"
 
 case "$recipe" in
-    koon-gaming | koon-audio | koon-dev | koon-kargs) ;;
+    koon-gaming | koon-audio | koon-dev | koon-kargs | koon-secureboot) ;;
     *)
         echo "run-recipe: unknown recipe '$recipe'" >&2
         exit 2

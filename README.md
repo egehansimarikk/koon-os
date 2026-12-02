@@ -21,7 +21,7 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 - **Desktop:** Breeze with the Kōon Dark colours and Papirus-Dark icons, a floating panel, a Kōon Konsole profile, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
 - **Branding:** Kōon boot menu, boot splash, login screen, lock screen and About page, plus seven Kōon wallpapers.
 - **Welcome window:** a system overview with one-click setup cards, in English and Turkish.
-- **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot.
+- **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot. The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image:** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
@@ -107,12 +107,15 @@ sudo /usr/libexec/koon/grub-theme remove
 
 It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
 
-- whether the NVIDIA driver is loaded
+- which GPU is active, and whether the NVIDIA driver is loaded (on Intel or AMD graphics it says `nvidia-open` is not needed)
+- whether Secure Boot is on and the Kōon OS key is enrolled, with an **Enroll key** button when it is not
 - whether kernel arguments are missing
 - whether PipeWire Hi-Res rate switching is available
 - whether the WebHID rules are in place, and which connected devices a browser can open
 
-Cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in a Konsole window, one at a time. Each card then shows whether its command completed, failed or was closed early. The window also links to this repository, the documentation, [Ko-fi](https://ko-fi.com/egehansimarikk) and [Kreosus](https://kreosus.com/egehansimarikk).
+The **TR / EN** button in the bottom bar switches the window's language at once. The window still starts in your system language.
+
+Cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in a Konsole window, one at a time. The **Enroll key** button runs `ujust koon-secureboot` the same way. Each card then shows whether its command completed, failed or was closed early. The window also links to this repository, the documentation, [Ko-fi](https://ko-fi.com/egehansimarikk) and [Kreosus](https://kreosus.com/egehansimarikk).
 
 Untick **Show on startup** to stop it opening at login. The choice is saved in `~/.config/koon-os/welcome.conf`. Reopen the window any time with `ujust koon-welcome` or from the application menu. In a terminal, `koon-welcome --status` prints the system checks.
 
@@ -127,6 +130,8 @@ Run `ujust` to list every command.
 | `ujust koon-audio status` | Shows the same information without changing anything. `low` and `safe` select a mode directly. |
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
 | `ujust koon-gaming` | Adds you to the `gamemode` group and writes a MangoHud config if you have none. If the Steam Flatpak is installed, it also sets up its MangoHud layer. |
+| `ujust koon-audio-eq` | Installs EasyEffects from Flathub if needed and writes a flat 10-band preset, `Koon IEM Flat`, as a starting point for in-ear monitors. It never replaces an existing preset. Import your AutoEQ correction on top, and check the sample rate with `ujust koon-audio status`. |
+| `ujust koon-secureboot` | Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
 | `ujust koon-update` | Runs `rpm-ostree upgrade` and `flatpak update -y`. |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
 | `ujust koon-defaults` | Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
@@ -205,6 +210,8 @@ A release is published when a `v*` tag (for example `v0.1.0`) is pushed, or when
 Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS and Linux; on Linux also `flatpak install flathub org.fedoraproject.MediaWriter`). Choose **Select .iso file** at the bottom of its start screen. It is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode, so with Rufus you must pick **DD Image mode**. Ventoy is not recommended.
 
 With Secure Boot on, the installer queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
+
+On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` or the welcome window's **Enroll key** button (password `koonos`). The base image's `ujust enroll-secure-boot-key` also works, with the password `bluebuild`.
 
 After the first boot, the welcome window shows whether kernel arguments are missing. Use the **Kernel arguments** card (or run `ujust koon-kargs`), then reboot.
 
