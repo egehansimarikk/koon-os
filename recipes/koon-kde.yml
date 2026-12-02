@@ -1,7 +1,12 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 #
-# Published as ghcr.io/<repository owner>/koon-os-kde
+# Kōon OS KDE Edition: KDE Plasma 6 on Wayland. The other edition is
+# koon-shell.yml (the Kōon Desktop on labwc). Keep this recipe Plasma only: the
+# Kōon Desktop and its tools belong to the Shell Edition.
+#
+# Published as ghcr.io/<repository owner>/koon-os-kde. Do not rename it:
+# installed systems update from this name.
 name: koon-os-kde
 description: Kōon OS (KDE Plasma) - an immutable desktop for developers, gamers and Hi-Res audio.
 
@@ -67,6 +72,20 @@ modules:
     install:
       packages:
         - python3-pyside6
+
+  # KDE Edition overlay, copied to /: Plasma and Konsole settings, the global
+  # theme, login screen, welcome window and its run-recipe, the Deepin preset,
+  # the KDE commands (61-koon-edition.just) and the edition marker read by
+  # koon-branding.sh. Files for every edition are in files/system (common.yml).
+  - type: files
+    files:
+      - source: kde
+        destination: /
+
+  # Same reason as the chmod in common.yml.
+  - type: script
+    snippets:
+      - chmod 0755 /usr/bin/koon-welcome /usr/libexec/koon/run-recipe /usr/libexec/koon/layout
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
   # persistence and power daemons are started by udev only on NVIDIA hardware,

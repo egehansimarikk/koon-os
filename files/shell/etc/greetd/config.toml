@@ -1,0 +1,17 @@
+# Kōon OS Shell Edition login screen: greetd with the tuigreet text greeter.
+#
+# Type the user name and password and press Enter: the Kōon Desktop starts.
+# F3 picks another session from /usr/share/wayland-sessions, and tuigreet
+# remembers each account's last choice. F12 offers shutdown and reboot.
+#
+# This file replaces the greetd package's default (the agreety prompt). On an
+# installed system, /etc/greetd/config.toml is yours to edit; image updates
+# keep your changes.
+
+[terminal]
+# The VT to run the greeter on. greetd.service takes tty1 over from getty.
+vt = 1
+
+[default_session]
+command = "tuigreet --time --asterisks --remember --remember-user-session --cmd start-koon-desktop"
+user = "greetd"

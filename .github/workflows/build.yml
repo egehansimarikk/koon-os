@@ -36,8 +36,10 @@ jobs:
       fail-fast: false
       matrix:
         recipe:
-          # One entry per edition, for example koon-hyprland.yml
+          # One entry per edition. Each publishes and signs its own image:
+          # ghcr.io/<owner>/koon-os-kde and ghcr.io/<owner>/koon-os-shell.
           - koon-kde.yml
+          - koon-shell.yml
     steps:
       # The action checks out the repository, builds, pushes and signs.
       - name: Build, push and sign image

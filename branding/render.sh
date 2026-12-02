@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Rebuild the Kōon OS artwork into files/system.
+# Rebuild the Kōon OS artwork into files/system (every edition) and
+# files/kde (the login screen and avatar, used only by the KDE Edition).
 # Needs python3 and rsvg-convert (Fedora: librsvg2-tools). Uses oxipng if installed.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 share="$root/files/system/usr/share"
+kde_share="$root/files/kde/usr/share"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -14,9 +16,9 @@ png() { rsvg-convert --width "$2" --height "$3" --output "$4" "$work/$1"; }
 
 png wallpaper.svg 3840 2160 "$share/wallpapers/KoonOS/contents/images/3840x2160.png"
 png wallpaper.svg 500 281 "$share/wallpapers/KoonOS/contents/screenshot.png"
-png login-background.svg 3840 2160 "$share/koon/login-background.png"
+png login-background.svg 3840 2160 "$kde_share/koon/login-background.png"
 png koon-os-logo.svg 512 512 "$share/pixmaps/koon-os-logo.png"
-png avatar.svg 256 256 "$share/plasma/avatars/Koon OS.png"
+png avatar.svg 256 256 "$kde_share/plasma/avatars/Koon OS.png"
 png plymouth-watermark.svg 420 330 "$share/plymouth/themes/koon/watermark.png"
 for number in $(seq -f '%04g' 1 30); do
     png "throbber-$number.svg" 96 48 "$share/plymouth/themes/koon/throbber-$number.png"

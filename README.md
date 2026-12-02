@@ -6,9 +6,12 @@
 
 An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio listeners. Built with [BlueBuild](https://blue-build.org) on Fedora Atomic.
 
-| Edition    | Image                                        | Base                                                           |
-|------------|----------------------------------------------|----------------------------------------------------------------|
-| KDE Plasma | `ghcr.io/egehansimarikk/koon-os-kde:latest`  | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open`    |
+Kōon OS comes in two editions, each with its own image and installer ISO. They share the base system, NVIDIA drivers, audio tuning, boot theme and most `ujust` commands; only the desktop differs.
+
+| Edition | Desktop | Image | Base |
+|---|---|---|---|
+| **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
+| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on labwc. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 ## Features
 
@@ -18,11 +21,12 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
-- **Desktop:** Breeze with the Kōon Dark colours and Papirus-Dark icons, a floating panel, a Kōon Konsole profile, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
-- **Branding:** Kōon boot menu, boot splash, login screen, lock screen and About page, plus seven Kōon wallpapers.
-- **Welcome window:** a system overview with one-click setup cards, in English and Turkish.
-- **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot. The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
-- **Leaner image:** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
+- **KDE Edition desktop:** Breeze with the Kōon Dark colours and Papirus-Dark icons, a floating panel, a Kōon Konsole profile, single-click, short window animations, NumLock on, and a Kōon fastfetch layout.
+- **Shell Edition desktop:** the Kōon Desktop, a panel, dock and launcher written in Rust, on the labwc compositor, with a text login screen. See [Shell Edition](#shell-edition).
+- **Branding:** Kōon boot menu, boot splash and wallpapers in both editions; in the KDE Edition also the login screen, lock screen and About page.
+- **Welcome window (KDE Edition):** a system overview with one-click setup cards, in English and Turkish.
+- **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
+- **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
 ## Install
@@ -30,6 +34,8 @@ An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio
 There are two ways: a [fresh install from an ISO](#install-from-an-iso), or a rebase from an existing system.
 
 To rebase, you need an existing **Fedora Atomic** system on x86_64, such as [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). You cannot rebase a traditional (non-atomic) distribution. Coming from another desktop edition, such as Silverblue, is not recommended.
+
+The commands below use the KDE Edition. For the Shell Edition, write `koon-os-shell` instead of `koon-os-kde`. A fresh install from its ISO is the cleaner way to get the Shell Edition, because a rebase keeps the old desktop's settings in your home folder.
 
 ### 1. Secure Boot
 
@@ -65,15 +71,17 @@ systemctl reboot
 
 ```bash
 ujust koon-kargs      # add the missing kernel arguments
-ujust koon-defaults   # optional: Kōon desktop, panel and fastfetch settings
+ujust koon-defaults   # optional, KDE Edition: Kōon desktop, panel and fastfetch settings
 systemctl reboot
 ```
 
-New user accounts get the full desktop and the welcome window automatically. Accounts that already existed keep their own panel and wallpaper until you run `ujust koon-defaults`. Run it from a terminal inside Plasma. It asks for confirmation because it **replaces your theme, panels, desktop widgets and wallpaper**. It first backs up the files it changes to `~/.config/koon-backup-*`.
+In the KDE Edition, new user accounts get the full desktop and the welcome window automatically. Accounts that already existed keep their own panel and wallpaper until you run `ujust koon-defaults`. Run it from a terminal inside Plasma. It asks for confirmation because it **replaces your theme, panels, desktop widgets and wallpaper**. It first backs up the files it changes to `~/.config/koon-backup-*`.
 
 The boot splash, login screen, lock screen default and About page are system-wide. An account that never chose its own theme or icons may also pick up the Kōon colours and icons on its own.
 
 ## Look and feel
+
+This section describes the KDE Edition. The boot menu, boot splash and wallpapers are the same in the Shell Edition; its desktop is described in [Shell Edition](#shell-edition).
 
 | Where | What you get |
 |---|---|
@@ -88,7 +96,7 @@ The boot splash, login screen, lock screen default and About page are system-wid
 
 The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
 
-Kōon OS uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
+The KDE Edition uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed in either edition. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
 
 ### Boot menu
 
@@ -103,9 +111,28 @@ sudo systemctl disable koon-grub-theme.service
 sudo /usr/libexec/koon/grub-theme remove
 ```
 
+## Shell Edition
+
+The Shell Edition runs the **Kōon Desktop**: the [koon-shell](https://github.com/egehansimarikk/koon-shell) panel, dock and launcher (version `v0.1.0`, checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. It has no KDE Plasma, GNOME or SDDM.
+
+**Logging in:** the login screen is the text greeter tuigreet, run by greetd. Type your user name and password, then press **Enter**: the Kōon Desktop starts. **F3** picks another session and tuigreet remembers your choice; **F12** offers shutdown and reboot.
+
+| What | Where |
+|---|---|
+| Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` |
+| Terminal | foot (**Super+Enter**) |
+| Files | PCManFM-Qt |
+| Browser | Firefox, installed as a Flatpak after the first boot |
+| Notifications, wallpaper, lock | mako, swaybg, swaylock and swayidle (locks after 10 minutes idle) |
+| Screenshots | grim and slurp (**Print**) |
+
+Settings: `~/.config/koon/shell.toml` for the shell (the system defaults are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back. More is in `/usr/share/doc/koon-shell/README.md`.
+
+There is no welcome window. `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
+
 ## Welcome window
 
-It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
+KDE Edition only. It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
 
 - which GPU is active, and whether the NVIDIA driver is loaded (on Intel or AMD graphics it says `nvidia-open` is not needed)
 - whether Secure Boot is on and the Kōon OS key is enrolled, with an **Enroll key** button when it is not
@@ -121,11 +148,11 @@ Untick **Show on startup** to stop it opening at login. The choice is saved in `
 
 ## Commands
 
-Run `ujust` to list every command.
+Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE Edition.
 
 | Command | What it does |
 |---|---|
-| `ujust koon-welcome` | Opens the welcome window. |
+| `ujust koon-welcome` | **KDE.** Opens the welcome window. |
 | `ujust koon-audio` | Switches between the low-latency buffer (256) and the safe buffer (512), then shows PipeWire settings, outputs, the rate of each playing sound card and a `pw-top` snapshot. The choice survives reboots. |
 | `ujust koon-audio status` | Shows the same information without changing anything. `low` and `safe` select a mode directly. |
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
@@ -134,9 +161,9 @@ Run `ujust` to list every command.
 | `ujust koon-secureboot` | Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
 | `ujust koon-update` | Runs `rpm-ostree upgrade` and `flatpak update -y`. |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
-| `ujust koon-defaults` | Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
-| `ujust layout-deepin` | Optional "Deepin Style" desktop: a floating, centred dock, blur, Magic Lamp minimise, Papirus icons and the Kvantum widget style. It first backs up your KDE settings to `~/.config/koon-backup-default/` (once, so the original is never overwritten), then restarts `plasmashell` without logging you out. The Kōon desktop stays the default for every account. Run it from a terminal inside Plasma. |
-| `ujust layout-default` | Goes back to the Kōon desktop from that backup. Without a backup it applies the Kōon defaults, as `ujust koon-defaults yes` does. |
+| `ujust koon-defaults` | **KDE.** Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
+| `ujust layout-deepin` | **KDE.** Optional "Deepin Style" desktop: a floating, centred dock, blur, Magic Lamp minimise, Papirus icons and the Kvantum widget style. It first backs up your KDE settings to `~/.config/koon-backup-default/` (once, so the original is never overwritten), then restarts `plasmashell` without logging you out. The Kōon desktop stays the default for every account. Run it from a terminal inside Plasma. |
+| `ujust layout-default` | **KDE.** Goes back to the Kōon desktop from that backup. Without a backup it applies the Kōon defaults, as `ujust koon-defaults yes` does. |
 
 `koon-dev` shares your home folder with the host. Enter it with `distrobox enter koon-dev`.
 
@@ -185,37 +212,37 @@ systemctl reboot
 
 ### Download from GitHub Releases (recommended)
 
-Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.iso.part*` files and `SHA256SUMS.txt` into one folder. GitHub limits release files to 2 GB, so the ISO is split. Put the parts back together and verify them (replace `<tag>` with the version in the file names):
+Each release, from `v0.1.2` on, has one ISO per edition: `koon-kde-45-x86_64.iso` and `koon-shell-45-x86_64.iso` (45 is the Fedora release). Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.part-*` files of the edition you want, plus its `.sha256` file, into one folder. GitHub limits release files to 2 GB, so each ISO is split. Put the parts back together and verify them (for the Shell Edition, write `koon-shell` instead of `koon-kde`):
 
 ```bash
-# Linux / macOS (on macOS, use: shasum -a 256 -c SHA256SUMS.txt)
-cat koon-os-kde-<tag>.iso.part* > koon-os-kde-<tag>.iso && sha256sum -c --ignore-missing SHA256SUMS.txt
+# Linux / macOS (on macOS, use: shasum -a 256 -c koon-kde-45-x86_64.iso.sha256)
+cat koon-kde-45-x86_64.iso.part-* > koon-kde-45-x86_64.iso && sha256sum -c --ignore-missing koon-kde-45-x86_64.iso.sha256
 ```
 
 ```powershell
-# Windows (PowerShell); compare the hash with SHA256SUMS.txt
-cmd /c copy /b koon-os-kde-<tag>.iso.part* koon-os-kde-<tag>.iso
-Get-FileHash koon-os-kde-<tag>.iso -Algorithm SHA256
+# Windows (PowerShell); compare the hash with the .iso line of the .sha256 file
+cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
+Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
-A release is published when a `v*` tag (for example `v0.1.0`) is pushed, or when **build-iso** is run by hand with a `release_tag`.
+A release is published when a `v*` tag (for example `v0.1.2`) is pushed, or when **build-iso** is run by hand with a `release_tag`. It stays a draft until both ISOs are uploaded. Releases before `v0.1.2` have a single KDE ISO named `koon-os-kde-<tag>.iso` with `.part00` files and `SHA256SUMS.txt`.
 
 ### Or build the ISO yourself
 
-1. Make sure the `build` workflow has published the image and the package is public.
-2. On GitHub, open **Actions → build-iso → Run workflow**. Leave `release_tag` empty to get an artifact only.
-3. Download the artifact from the finished run. You need to be signed in to GitHub, and the artifact expires after the number of days you chose.
-4. Unzip it and check it with `sha256sum -c koon-os-kde-latest.iso.sha256`.
+1. Make sure the `build` workflow has published the images and the packages are public.
+2. On GitHub, open **Actions → build-iso → Run workflow**. Choose `editions` (both, `kde` or `shell`). Leave `release_tag` empty to get artifacts only.
+3. Download the artifact of the edition you want from the finished run (`koon-kde-45-x86_64-iso` or `koon-shell-45-x86_64-iso`). You need to be signed in to GitHub, and the artifacts expire after the number of days you chose.
+4. Unzip it and check it with `sha256sum -c koon-kde-45-x86_64.iso.sha256` (or the `koon-shell` file).
 
 ### Write the ISO to a USB drive
 
 Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS and Linux; on Linux also `flatpak install flathub org.fedoraproject.MediaWriter`). Choose **Select .iso file** at the bottom of its start screen. It is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode, so with Rufus you must pick **DD Image mode**. Ventoy is not recommended.
 
-With Secure Boot on, the installer queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
+With Secure Boot on, the installer of either edition queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
-On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` or the welcome window's **Enroll key** button (password `koonos`). The base image's `ujust enroll-secure-boot-key` also works, with the password `bluebuild`.
+On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (both editions) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). The base image's `ujust enroll-secure-boot-key` also works, with the password `bluebuild`.
 
-After the first boot, the welcome window shows whether kernel arguments are missing. Use the **Kernel arguments** card (or run `ujust koon-kargs`), then reboot.
+After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot. In the KDE Edition, the welcome window shows this and has a **Kernel arguments** card for it.
 
 ## Notes
 
@@ -227,22 +254,26 @@ After the first boot, the welcome window shows whether kernel arguments are miss
 
 ```
 recipes/common.yml            shared core for all editions
-recipes/koon-kde.yml          KDE Plasma edition: apps, Flatpaks, kernel arguments
-files/system/                 overlay copied to / (etc, usr)
-files/scripts/                build steps (NVIDIA, boot splash, OS name)
+recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
+recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
+files/system/                 overlay for every edition, copied to / (etc, usr)
+files/kde/, files/shell/      each edition's own overlay
+files/scripts/                build steps (NVIDIA, koon-shell, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
-.github/workflows/build.yml      build, sign and publish
-.github/workflows/build-iso.yml  installer ISO, on demand
+.github/workflows/build.yml      build, sign and publish both images
+.github/workflows/build-iso.yml  both installer ISOs and the release
+.github/release-notes.md      release notes template
 .github/scripts/              names the installer on the finished ISO
 ```
 
 To add an edition such as Hyprland:
 
 1. Create `recipes/koon-hyprland.yml` with `name: koon-os-hyprland` and a suitable base image.
-2. Add the desktop's modules, then put `- from-file: common.yml` **last**.
-3. Add `koon-hyprland.yml` to the matrix in `.github/workflows/build.yml`.
+2. Add a `files/hyprland/` overlay with `usr/share/koon-os/edition` (`hyprland`) and `usr/share/ublue-os/just/61-koon-edition.just`, and add the edition to `files/scripts/koon-branding.sh` and `.github/scripts/koon-iso-branding.sh`.
+3. Add the desktop's modules, then put `- from-file: common.yml` **last**.
+4. Add `koon-hyprland.yml` to the matrix in `.github/workflows/build.yml`, and the edition to `.github/workflows/build-iso.yml` and the release notes.
 
-Each edition is published as its own image: `ghcr.io/egehansimarikk/koon-os-hyprland:latest`. Keep desktop-specific files in a separate folder, such as `files/hyprland/`. The KDE settings in `files/system/` are read only by KDE programs.
+Each edition is published as its own image: `ghcr.io/egehansimarikk/koon-os-hyprland:latest`.
 
 The shared core expects what the BlueBuild base images provide, such as `bootc` and the `blujust` recipes.
 
@@ -252,10 +283,12 @@ Validate a recipe before pushing. The validator also checks the included `common
 
 ```bash
 bluebuild validate recipes/koon-kde.yml
+bluebuild validate recipes/koon-shell.yml
 ```
 
 To verify an image from a clone of this repository:
 
 ```bash
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-kde:latest
+cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-shell:latest
 ```

@@ -10,5 +10,7 @@ _default:
 import "/usr/share/bluebuild/justfiles/00-default.just"
 import? "/usr/share/bluebuild/justfiles/60-custom.just"
 
-# Kōon OS commands
+# Kōon OS commands: for every edition, then the edition's own (each edition
+# ships its own 61-koon-edition.just).
 import "/usr/share/ublue-os/just/60-koon.just"
+import "/usr/share/ublue-os/just/61-koon-edition.just"

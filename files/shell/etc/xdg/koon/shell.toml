@@ -1,0 +1,18 @@
+# Kōon OS Shell Edition: system defaults for the Kōon Desktop.
+#
+# koon-shell reads this before its own defaults in
+# /usr/share/koon-shell/shell.toml. Keys left out keep those defaults. To
+# change them for your account, copy that file to ~/.config/koon/shell.toml
+# and edit it.
+
+terminal = "foot"
+
+[dock]
+# Desktop file IDs, in order. Missing apps are skipped, so Firefox appears once
+# its Flatpak has finished installing after the first boot.
+pinned = [
+    "pcmanfm-qt.desktop",
+    "org.mozilla.firefox.desktop",
+    "foot.desktop",
+    "com.github.wwmm.easyeffects.desktop",
+]

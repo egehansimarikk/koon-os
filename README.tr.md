@@ -6,9 +6,12 @@
 
 Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (immutable), günlük kullanıma yönelik bir Linux masaüstü. [BlueBuild](https://blue-build.org) ile Fedora Atomic üzerine kurulur.
 
-| Sürüm      | İmaj                                         | Taban                                                          |
-|------------|----------------------------------------------|----------------------------------------------------------------|
-| KDE Plasma | `ghcr.io/egehansimarikk/koon-os-kde:latest`  | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open`    |
+Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. Taban sistem, NVIDIA sürücüleri, ses ayarları, önyükleme teması ve `ujust` komutlarının çoğu ortaktır; yalnızca masaüstü farklıdır.
+
+| Sürüm | Masaüstü | İmaj | Taban |
+|---|---|---|---|
+| **KDE Sürümü** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
+| **Shell Sürümü** | Kōon Masaüstü: labwc üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell). KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 ## Özellikler
 
@@ -18,11 +21,12 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
-- **Masaüstü:** Kōon Dark renkleri ve Papirus-Dark simgeleriyle Breeze, yüzen panel, Kōon Konsole profili, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
-- **Görsel kimlik:** Kōon önyükleme menüsü, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası; ayrıca yedi Kōon duvar kâğıdı.
-- **Karşılama penceresi:** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
-- **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur. Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
-- **Daha küçük imaj:** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
+- **KDE Sürümü masaüstü:** Kōon Dark renkleri ve Papirus-Dark simgeleriyle Breeze, yüzen panel, Kōon Konsole profili, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
+- **Shell Sürümü masaüstü:** labwc bileşik yöneticisi üzerinde Rust ile yazılmış panel, dock ve başlatıcıdan oluşan Kōon Masaüstü; metin tabanlı giriş ekranı. Bkz. [Shell Sürümü](#shell-sürümü).
+- **Görsel kimlik:** iki sürümde de Kōon önyükleme menüsü, açılış ekranı ve duvar kâğıtları; KDE Sürümü'nde ayrıca giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
+- **Karşılama penceresi (KDE Sürümü):** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
+- **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
+- **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
 ## Kurulum
@@ -30,6 +34,8 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 İki yol vardır: [ISO ile sıfırdan kurulum](#iso-ile-kurulum) veya mevcut bir sistemden rebase.
 
 Rebase için x86_64 üzerinde çalışan bir **Fedora Atomic** sisteminiz olmalı (ör. [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/)). Geleneksel (atomik olmayan) bir dağıtımdan rebase yapılamaz. Silverblue gibi farklı masaüstü kullanan bir sürümden geçiş önerilmez.
+
+Aşağıdaki komutlar KDE Sürümü içindir. Shell Sürümü için `koon-os-kde` yerine `koon-os-shell` yazın. Shell Sürümü'ne geçmenin daha temiz yolu ISO ile sıfırdan kurulumdur; rebase, eski masaüstünün ayarlarını ev klasörünüzde bırakır.
 
 ### 1. Secure Boot
 
@@ -65,15 +71,17 @@ systemctl reboot
 
 ```bash
 ujust koon-kargs      # eksik çekirdek parametrelerini ekler
-ujust koon-defaults   # isteğe bağlı: Kōon masaüstü, panel ve fastfetch ayarları
+ujust koon-defaults   # isteğe bağlı, KDE Sürümü: Kōon masaüstü, panel ve fastfetch ayarları
 systemctl reboot
 ```
 
-Yeni kullanıcı hesapları masaüstünün tamamını ve karşılama penceresini kendiliğinden alır. Önceden var olan hesaplar, siz `ujust koon-defaults` çalıştırana kadar kendi panel ve duvar kâğıdını korur. Komutu Plasma içindeki bir terminalden çalıştırın. **Temanızı, panellerinizi, masaüstü bileşenlerinizi ve duvar kâğıdınızı değiştirdiği** için önce onay ister. Değiştireceği dosyaları önce `~/.config/koon-backup-*` dizinine yedekler.
+KDE Sürümü'nde yeni kullanıcı hesapları masaüstünün tamamını ve karşılama penceresini kendiliğinden alır. Önceden var olan hesaplar, siz `ujust koon-defaults` çalıştırana kadar kendi panel ve duvar kâğıdını korur. Komutu Plasma içindeki bir terminalden çalıştırın. **Temanızı, panellerinizi, masaüstü bileşenlerinizi ve duvar kâğıdınızı değiştirdiği** için önce onay ister. Değiştireceği dosyaları önce `~/.config/koon-backup-*` dizinine yedekler.
 
 Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkında sayfası tüm sistem için geçerlidir. Kendi temasını veya simgelerini hiç seçmemiş bir hesap, Kōon renklerini ve simgelerini kendiliğinden de alabilir.
 
 ## Görünüm
+
+Bu bölüm KDE Sürümü'nü anlatır. Önyükleme menüsü, açılış ekranı ve duvar kâğıtları Shell Sürümü'nde de aynıdır; onun masaüstü [Shell Sürümü](#shell-sürümü) bölümündedir.
 
 | Nerede | Ne görürsünüz |
 |---|---|
@@ -88,7 +96,7 @@ Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkı
 
 EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak görünebilir.
 
-Kōon OS, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. SDDM kurulu değildir. Giriş ekranında sistem genelinde varsayılan bir profil resmi ayarlanamaz; resminizi **Sistem Ayarları → Kullanıcılar** bölümünden seçebilirsiniz. Kōon profil resmi de seçenekler arasındadır. Giriş arka planını **Sistem Ayarları → Giriş Ekranı** bölümünden değiştirebilirsiniz.
+KDE Sürümü, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. İki sürümde de SDDM kurulu değildir. Giriş ekranında sistem genelinde varsayılan bir profil resmi ayarlanamaz; resminizi **Sistem Ayarları → Kullanıcılar** bölümünden seçebilirsiniz. Kōon profil resmi de seçenekler arasındadır. Giriş arka planını **Sistem Ayarları → Giriş Ekranı** bölümünden değiştirebilirsiniz.
 
 ### Önyükleme menüsü
 
@@ -103,9 +111,28 @@ sudo systemctl disable koon-grub-theme.service
 sudo /usr/libexec/koon/grub-theme remove
 ```
 
+## Shell Sürümü
+
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) paneli, dock'u ve başlatıcısı (`v0.1.0` sürümü; imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE Plasma, GNOME veya SDDM içermez.
+
+**Giriş:** giriş ekranı, greetd'nin çalıştırdığı metin tabanlı tuigreet'tir. Kullanıcı adınızı ve parolanızı yazıp **Enter**'a basın: Kōon Masaüstü açılır. **F3** başka bir oturum seçtirir ve tuigreet seçiminizi hatırlar; **F12** kapatma ve yeniden başlatma seçeneklerini gösterir.
+
+| Ne | Nerede |
+|---|---|
+| Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` |
+| Terminal | foot (**Super+Enter**) |
+| Dosyalar | PCManFM-Qt |
+| Tarayıcı | Firefox, ilk açılıştan sonra Flatpak olarak kurulur |
+| Bildirim, duvar kâğıdı, kilit | mako, swaybg, swaylock ve swayidle (10 dakika boşta kalınca kilitler) |
+| Ekran görüntüsü | grim ve slurp (**Print**) |
+
+Ayarlar: kabuk için `~/.config/koon/shell.toml` (sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin. Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
+
+Karşılama penceresi yoktur. `ujust koon-welcome`, `koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
+
 ## Karşılama penceresi
 
-Yeni hesaplarda girişte açılır; `tr_*` yerel ayarlarında Türkçe, diğerlerinde İngilizcedir. İmaj sürümünü, çekirdeği, işlemciyi, belleği ve şunları gösterir:
+Yalnızca KDE Sürümü'nde vardır. Yeni hesaplarda girişte açılır; `tr_*` yerel ayarlarında Türkçe, diğerlerinde İngilizcedir. İmaj sürümünü, çekirdeği, işlemciyi, belleği ve şunları gösterir:
 
 - hangi ekran kartının etkin olduğu ve NVIDIA sürücüsünün yüklü olup olmadığı (Intel veya AMD ekran kartında `nvidia-open` gerekmediğini söyler)
 - Secure Boot'un açık olup olmadığı ve Kōon OS anahtarının kayıtlı olup olmadığı; kayıtlı değilse **Anahtarı kaydet** düğmesi
@@ -121,11 +148,11 @@ Girişte açılmasını durdurmak için **Başlangıçta göster** işaretini ka
 
 ## Komutlar
 
-Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İngilizcedir.
+Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İngilizcedir. **KDE** ile işaretli komutlar yalnızca KDE Sürümü'nde vardır.
 
 | Komut | Ne yapar |
 |---|---|
-| `ujust koon-welcome` | Karşılama penceresini açar. |
+| `ujust koon-welcome` | **KDE.** Karşılama penceresini açar. |
 | `ujust koon-audio` | Düşük gecikmeli (256) ve güvenli (512) arabellek arasında geçiş yapar; ardından PipeWire ayarlarını, çıkışları, çalan her ses kartının örnekleme hızını ve bir `pw-top` anlık görüntüsünü gösterir. Seçim, yeniden başlatmalardan sonra da korunur. |
 | `ujust koon-audio status` | Hiçbir şeyi değiştirmeden aynı bilgileri gösterir. `low` ve `safe` ile mod doğrudan seçilir. |
 | `ujust koon-dev` | Rust, .NET (C#) ve Node.js içeren bir `koon-dev` Distrobox konteyneri oluşturur. Varsayılan Fedora'dır; `ujust koon-dev arch` Arch kullanır. Yeniden çalıştırmak eksik araçları kurar (Arch'ta konteyneri de günceller). |
@@ -134,9 +161,9 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust koon-secureboot` | Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
 | `ujust koon-update` | `rpm-ostree upgrade` ve `flatpak update -y` komutlarını çalıştırır. |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
-| `ujust koon-defaults` | Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
-| `ujust layout-deepin` | İsteğe bağlı "Deepin Style" masaüstü: ortalanmış yüzen dock, bulanıklık, Magic Lamp küçültme efekti, Papirus simgeleri ve Kvantum bileşen stili. Önce KDE ayarlarınızı `~/.config/koon-backup-default/` dizinine yedekler (yalnızca bir kez; özgün yedek asla ezilmez), ardından oturumu kapatmadan `plasmashell`'i yeniden başlatır. Kōon masaüstü her hesap için varsayılan olarak kalır. Plasma içindeki bir terminalden çalıştırın. |
-| `ujust layout-default` | Bu yedekten Kōon masaüstüne geri döner. Yedek yoksa `ujust koon-defaults yes` gibi Kōon varsayılanlarını uygular. |
+| `ujust koon-defaults` | **KDE.** Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
+| `ujust layout-deepin` | **KDE.** İsteğe bağlı "Deepin Style" masaüstü: ortalanmış yüzen dock, bulanıklık, Magic Lamp küçültme efekti, Papirus simgeleri ve Kvantum bileşen stili. Önce KDE ayarlarınızı `~/.config/koon-backup-default/` dizinine yedekler (yalnızca bir kez; özgün yedek asla ezilmez), ardından oturumu kapatmadan `plasmashell`'i yeniden başlatır. Kōon masaüstü her hesap için varsayılan olarak kalır. Plasma içindeki bir terminalden çalıştırın. |
+| `ujust layout-default` | **KDE.** Bu yedekten Kōon masaüstüne geri döner. Yedek yoksa `ujust koon-defaults yes` gibi Kōon varsayılanlarını uygular. |
 
 `koon-dev`, ev dizininizi ana sistemle paylaşır. Konteynere `distrobox enter koon-dev` ile girin.
 
@@ -185,37 +212,37 @@ systemctl reboot
 
 ### GitHub Releases'ten indirin (önerilir)
 
-[Sürümler sayfasını](https://github.com/egehansimarikk/koon-os/releases) açın ve **tüm** `.iso.part*` dosyalarını ile `SHA256SUMS.txt` dosyasını aynı klasöre indirin. GitHub sürüm dosyalarını 2 GB ile sınırladığı için ISO bölünmüştür. Parçaları birleştirip doğrulayın (`<tag>` yerine dosya adlarındaki sürümü yazın):
+`v0.1.2` ve sonraki her sürümde her yayın için bir ISO vardır: `koon-kde-45-x86_64.iso` ve `koon-shell-45-x86_64.iso` (45, Fedora sürümüdür). [Sürümler sayfasını](https://github.com/egehansimarikk/koon-os/releases) açın ve istediğiniz sürümün **tüm** `.part-*` dosyalarını ve `.sha256` dosyasını aynı klasöre indirin. GitHub sürüm dosyalarını 2 GB ile sınırladığı için her ISO bölünmüştür. Parçaları birleştirip doğrulayın (Shell Sürümü için `koon-kde` yerine `koon-shell` yazın):
 
 ```bash
-# Linux / macOS (macOS'ta: shasum -a 256 -c SHA256SUMS.txt)
-cat koon-os-kde-<tag>.iso.part* > koon-os-kde-<tag>.iso && sha256sum -c --ignore-missing SHA256SUMS.txt
+# Linux / macOS (macOS'ta: shasum -a 256 -c koon-kde-45-x86_64.iso.sha256)
+cat koon-kde-45-x86_64.iso.part-* > koon-kde-45-x86_64.iso && sha256sum -c --ignore-missing koon-kde-45-x86_64.iso.sha256
 ```
 
 ```powershell
-# Windows (PowerShell); özeti SHA256SUMS.txt ile karşılaştırın
-cmd /c copy /b koon-os-kde-<tag>.iso.part* koon-os-kde-<tag>.iso
-Get-FileHash koon-os-kde-<tag>.iso -Algorithm SHA256
+# Windows (PowerShell); özeti .sha256 dosyasındaki .iso satırıyla karşılaştırın
+cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
+Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
-Sürüm, bir `v*` etiketi (örneğin `v0.1.0`) gönderildiğinde veya **build-iso** elle `release_tag` ile çalıştırıldığında yayımlanır.
+Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-iso** elle `release_tag` ile çalıştırıldığında yayımlanır. İki ISO da yüklenene kadar taslak olarak kalır. `v0.1.2` öncesindeki sürümlerde `.part00` dosyaları ve `SHA256SUMS.txt` ile gelen, `koon-os-kde-<tag>.iso` adlı tek bir KDE ISO'su vardır.
 
 ### Ya da ISO'yu kendiniz oluşturun
 
-1. `build` iş akışının imajı yayımladığından ve paketin herkese açık olduğundan emin olun.
-2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin. Yalnızca artifact istiyorsanız `release_tag` alanını boş bırakın.
-3. Tamamlanan çalıştırmadan artifact'i indirin. GitHub'da oturum açmanız gerekir; artifact, seçtiğiniz gün sayısı sonunda silinir.
-4. Arşivi açın ve `sha256sum -c koon-os-kde-latest.iso.sha256` ile doğrulayın.
+1. `build` iş akışının imajları yayımladığından ve paketlerin herkese açık olduğundan emin olun.
+2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin. `editions` alanından sürümü seçin (ikisi, `kde` veya `shell`). Yalnızca artifact istiyorsanız `release_tag` alanını boş bırakın.
+3. Tamamlanan çalıştırmadan istediğiniz sürümün artifact'ini indirin (`koon-kde-45-x86_64-iso` veya `koon-shell-45-x86_64-iso`). GitHub'da oturum açmanız gerekir; artifact'ler seçtiğiniz gün sayısı sonunda silinir.
+4. Arşivi açın ve `sha256sum -c koon-kde-45-x86_64.iso.sha256` (veya `koon-shell` dosyası) ile doğrulayın.
 
 ### ISO'yu USB belleğe yazın
 
 **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS ve Linux; Linux'ta ayrıca `flatpak install flathub org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki **Select .iso file** seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir; Rufus ile **DD Image modunu** seçmelisiniz. Ventoy önerilmez.
 
-Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
+Secure Boot açıksa iki sürümün kurulum aracı da anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
 
-Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile veya karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `ujust enroll-secure-boot-key` komutu da çalışır; parolası `bluebuild`'dir.
+Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (iki sürümde de) veya KDE Sürümü'nün karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `ujust enroll-secure-boot-key` komutu da çalışır; parolası `bluebuild`'dir.
 
-İlk açılıştan sonra karşılama penceresi eksik çekirdek parametresi olup olmadığını gösterir. **Çekirdek parametreleri** kartını kullanın (veya `ujust koon-kargs` çalıştırın), ardından yeniden başlatın.
+İlk açılıştan sonra eksik çekirdek parametresi varsa `ujust koon-kargs` çalıştırın, ardından yeniden başlatın. KDE Sürümü'nde karşılama penceresi bunu gösterir ve bunun için bir **Çekirdek parametreleri** kartı sunar.
 
 ## Notlar
 
@@ -227,22 +254,26 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile veya karşılama pe
 
 ```
 recipes/common.yml            tüm sürümlerin ortak çekirdeği
-recipes/koon-kde.yml          KDE Plasma sürümü: uygulamalar, Flatpak'ler, çekirdek parametreleri
-files/system/                 / dizinine kopyalanan dosyalar (etc, usr)
-files/scripts/                derleme adımları (NVIDIA, açılış ekranı, sistem adı)
+recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
+recipes/koon-shell.yml        Shell Sürümü: labwc, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
+files/system/                 her sürüm için / dizinine kopyalanan dosyalar (etc, usr)
+files/kde/, files/shell/      her sürümün kendi dosyaları
+files/scripts/                derleme adımları (NVIDIA, koon-shell, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
-.github/workflows/build.yml      derleme, imzalama ve yayımlama
-.github/workflows/build-iso.yml  isteğe bağlı kurulum ISO'su
+.github/workflows/build.yml      iki imajın derlenmesi, imzalanması ve yayımlanması
+.github/workflows/build-iso.yml  iki kurulum ISO'su ve GitHub sürümü
+.github/release-notes.md      sürüm notları şablonu
 .github/scripts/              hazır ISO'da kurulum programının adını değiştirir
 ```
 
 Hyprland gibi yeni bir sürüm eklemek için:
 
 1. `name: koon-os-hyprland` ve uygun bir taban imajla `recipes/koon-hyprland.yml` dosyasını oluşturun.
-2. Masaüstüne ait modülleri ekleyin, `- from-file: common.yml` satırını **en sona** koyun.
-3. `.github/workflows/build.yml` dosyasındaki matrix listesine `koon-hyprland.yml` ekleyin.
+2. `usr/share/koon-os/edition` (`hyprland`) ve `usr/share/ublue-os/just/61-koon-edition.just` dosyalarını içeren bir `files/hyprland/` klasörü ekleyin; sürümü `files/scripts/koon-branding.sh` ve `.github/scripts/koon-iso-branding.sh` dosyalarına ekleyin.
+3. Masaüstüne ait modülleri ekleyin, `- from-file: common.yml` satırını **en sona** koyun.
+4. `.github/workflows/build.yml` dosyasındaki matrix listesine `koon-hyprland.yml` ekleyin; sürümü `.github/workflows/build-iso.yml` dosyasına ve sürüm notlarına da ekleyin.
 
-Her sürüm ayrı bir imaj olarak yayımlanır: `ghcr.io/egehansimarikk/koon-os-hyprland:latest`. Masaüstüne özel dosyaları `files/hyprland/` gibi ayrı bir klasörde tutun. `files/system/` içindeki KDE ayarlarını yalnızca KDE programları okur.
+Her sürüm ayrı bir imaj olarak yayımlanır: `ghcr.io/egehansimarikk/koon-os-hyprland:latest`.
 
 Ortak çekirdek, `bootc` ve `blujust` komutları gibi BlueBuild taban imajlarının sağladığı bileşenlere ihtiyaç duyar.
 
@@ -252,10 +283,12 @@ Göndermeden (push) önce tarifi doğrulayın. Doğrulayıcı, dahil edilen `com
 
 ```bash
 bluebuild validate recipes/koon-kde.yml
+bluebuild validate recipes/koon-shell.yml
 ```
 
 Bir imajı bu deponun klonundan doğrulamak için:
 
 ```bash
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-kde:latest
+cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-shell:latest
 ```

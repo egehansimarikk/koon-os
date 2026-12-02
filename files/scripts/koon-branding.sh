@@ -13,10 +13,14 @@
 # Run this after every module that installs packages (an update of
 # fedora-release rewrites the file) and before the initramfs module.
 #
-# Usage: koon-branding.sh [os-release file]
+# The edition comes from /usr/share/koon-os/edition, which each edition's
+# overlay (files/kde, files/shell) ships with its name.
+#
+# Usage: koon-branding.sh [os-release file] [edition file]
 set -euo pipefail
 
 os_release="${1:-/usr/lib/os-release}"
+edition_file="${2:-/usr/share/koon-os/edition}"
 
 fail() {
     echo "koon-branding: $*" >&2
@@ -51,10 +55,24 @@ grep -Eq '^ID="?fedora"?$' <<< "$before" ||
 grep -Eq '^VERSION_ID="?[0-9]+"?$' <<< "$before" ||
     fail "expected a numeric VERSION_ID from the base image"
 
+[[ -r "$edition_file" ]] || fail "$edition_file is missing. Check the edition's files module"
+edition="$(< "$edition_file")"
+case "$edition" in
+    kde)
+        pretty="Koon OS (KDE Plasma)"
+        variant="KDE Plasma"
+        ;;
+    shell)
+        pretty="Koon OS (Shell Edition)"
+        variant="Shell Edition"
+        ;;
+    *) fail "unknown edition '$edition' in $edition_file" ;;
+esac
+
 set_field NAME "Kōon OS"
-set_field PRETTY_NAME "Koon OS (KDE Plasma)"
-set_field VARIANT "KDE Plasma"
-set_field VARIANT_ID "kde"
+set_field PRETTY_NAME "$pretty"
+set_field VARIANT "$variant"
+set_field VARIANT_ID "$edition"
 set_field LOGO "koon-os-logo"
 set_field DEFAULT_HOSTNAME "koonos"
 set_field HOME_URL "https://github.com/egehansimarikk/koon-os"

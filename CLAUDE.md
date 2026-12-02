@@ -4,18 +4,33 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built with [BlueBuild](https://blue-build.org). Image: `ghcr.io/egehansimarikk/koon-os-kde`.
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in two editions (since v0.1.2). Each has its own image and ISO:
 
-- **Base:** `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open`, `image-version: latest`. That is Fedora 45 Kinoite as of December 2026, and it moves to new Fedora releases by itself.
-- **Recipes:** `recipes/koon-kde.yml` (the edition) and `recipes/common.yml` (core shared by every edition).
-- **Layout:** `files/system/` is copied to `/`. Build scripts are in `files/scripts/`. Packages are installed with the `dnf` module.
-- **Theme:** global theme `org.koonos.desktop`, colour scheme `KoonDark.colors`, Plymouth theme `koon` (not `koon-os`), Konsole `Koon.profile` and `Koon.colorscheme`. The login screen is Plasma Login Manager; SDDM is not installed.
-- **Welcome app:** `/usr/bin/koon-welcome` (PySide6, Turkish and English). Its four cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in Konsole through `/usr/libexec/koon/run-recipe`.
+| Edition | Recipe | Image | Base (`image-version: latest`) |
+|---|---|---|---|
+| KDE Edition (KDE Plasma 6, Wayland) | `recipes/koon-kde.yml` | `ghcr.io/egehansimarikk/koon-os-kde` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
+| Shell Edition (Kōon Desktop: koon-shell on labwc) | `recipes/koon-shell.yml` | `ghcr.io/egehansimarikk/koon-os-shell` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` (no desktop) |
+
+- **Never rename the images.** Installed systems update from these names. (`ghcr.io/ublue-os/base-nvidia-open` does not exist; both bases are BlueBuild's, so they share the kernel modules and Secure Boot key.)
+- **Bases:** Fedora 45 as of December 2026; both move to new Fedora releases by themselves.
+- **Recipes:** one per edition, plus `recipes/common.yml` (core shared by every edition, included last).
+- **Layout:** `files/system/` (every edition) is copied to `/` by `common.yml`; `files/kde/` and `files/shell/` (each edition's own) are copied by the edition's recipe first. Build scripts are in `files/scripts/`. Packages are installed with the `dnf` module.
+  - Put a file in `files/system/` only if both editions use it. KDE and Plasma files go to `files/kde/`, Kōon Desktop files to `files/shell/`.
+  - Each edition overlay ships `usr/share/koon-os/edition` (`kde` or `shell`; read by `koon-branding.sh`) and `usr/share/ublue-os/just/61-koon-edition.just`.
+- **Keep the KDE Edition Plasma only.** labwc, koon-shell, greetd and their tools belong in `koon-shell.yml`, never in `koon-kde.yml`.
+- **Theme (KDE Edition):** global theme `org.koonos.desktop`, colour scheme `KoonDark.colors`, Plymouth theme `koon` (not `koon-os`), Konsole `Koon.profile` and `Koon.colorscheme`. The KDE Edition's login screen is Plasma Login Manager. SDDM is installed in neither edition.
+- **Welcome app (KDE Edition only, `files/kde/`):** `/usr/bin/koon-welcome` (PySide6, Turkish and English). Its four cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in Konsole through `/usr/libexec/koon/run-recipe`.
   - A new card must be added to `RECIPES` and both `STRINGS` tables in `koon-welcome`, and to the allowlist in `run-recipe`.
   - `ujust koon-defaults` is a terminal command, **not** a card. So are `koon-audio-eq` and `koon-secureboot` (the latter is allowlisted for the Secure Boot row).
   - The window rebuilds itself when the `TR / EN` button is pressed, so every visible string must come from `STRINGS` through `self.t`, and widget state that must survive a rebuild is kept in `state_texts` and `shown_results`.
-- **Commands:** `ujust` recipes are in `files/system/usr/share/ublue-os/just/60-koon.just`.
-- **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`.
+- **Commands:** `ujust` recipes for every edition are in `files/system/usr/share/ublue-os/just/60-koon.just`. Edition-specific ones are in each overlay's `usr/share/ublue-os/just/61-koon-edition.just`, which the justfile imports.
+  - The KDE file has `koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default`. The Shell file has the same names as `[private]` stubs that print a note and exit 0, so they never fail there. A new KDE-only recipe needs a stub too.
+- **Shell Edition:**
+  - `files/scripts/koon-shell.sh` installs the koon-shell release (`koon-shell-linux-x86_64.tar.gz`) with its `VERSION` and `SHA256` pinned. Change both together to update; the `.sha256` asset alone proves nothing, since it comes from the same place. The script fails if the archive holds anything but directories and files under `usr/`, or a file that already exists, and checks the SELinux types with `matchpathcon` (SELinux is off in the build container, so `restorecon` cannot label; files are labelled from the policy at commit and deploy).
+  - Login: greetd with tuigreet (`files/shell/etc/greetd/config.toml`, default command `start-koon-desktop`; `greetd` is labelled `xdm_exec_t`). `usr/lib/tmpfiles.d/koon-tuigreet.conf` makes tuigreet's cache. `greetd.service` is enabled with the `systemd` module.
+  - Shell defaults: `files/shell/etc/xdg/koon/shell.toml` (read before koon-shell's own). Portals: `usr/share/xdg-desktop-portal/koon-portals.conf` (`XDG_CURRENT_DESKTOP=Koon`).
+  - The base lacks the static Noto Sans fonts that `koon-grub-theme.sh` needs, so `koon-shell.yml` installs `google-noto-sans-fonts` and `google-noto-sans-mono-fonts`. Do not remove them.
+- **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`. The login background and Plasma avatar go to `files/kde/`, the rest to `files/system/`.
   - That includes the six extra wallpapers (`KoonAurora` … `KoonDusk`, with their `metadata.json`) and the GRUB theme images. `KoonOS` stays the default wallpaper.
   - Keep new wallpapers flat and smooth: the six together are about 2.8 MB. Noise or photos would multiply that.
 - **GRUB theme:** `usr/share/grub/themes/koon` (`theme.txt` is hand-written). `files/scripts/koon-grub-theme.sh` makes the `.pf2` fonts from Noto Sans at build time and fails if `theme.txt` names a missing font or image. `koon-grub-theme.service` runs `/usr/libexec/koon/grub-theme` at boot to copy it to `/boot/grub2/themes/koon` and write `/boot/grub2/console.cfg`.
@@ -29,9 +44,9 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Never add `ublue-os/akmods` or any second NVIDIA kernel module.** The base already has `nvidia-open` modules, built for its kernel and signed with the BlueBuild key. Another module risks a kernel or Secure Boot key mismatch.
 - **32-bit libraries go only through `files/scripts/koon-nvidia.sh`.** It pins the driver packages to the base's version and adds `vulkan-loader.i686`. It uses the negativo17 `fedora-nvidia` **and** `fedora-multimedia` repos for that step only. Without `fedora-multimedia`, the 64-bit `mesa` packages get downgraded. Keep its checks. If the matching driver is unavailable, the build must fail; do not unpin it.
 - **Do not enable `nvidia-persistenced` or `nvidia-powerd`** with systemd presets, `systemctl enable` or the `systemd` module. Their `disabled` state is intentional: udev rules start them on NVIDIA hardware, so VMs (Virt-Manager, QEMU/KVM) boot without failed units.
-- **Kernel arguments:** keep the four in `koon-kde.yml` (`rd.driver.blacklist=nouveau`, `modprobe.blacklist=nouveau`, `nvidia-drm.modeset=1`, `nvidia-drm.fbdev=1`). `bootc` applies `kargs.d`, but `rpm-ostree rebase` does not; `ujust koon-kargs` adds what is missing.
+- **Kernel arguments:** keep the four in both edition recipes (`rd.driver.blacklist=nouveau`, `modprobe.blacklist=nouveau`, `nvidia-drm.modeset=1`, `nvidia-drm.fbdev=1`). `bootc` applies `kargs.d`, but `rpm-ostree rebase` does not; `ujust koon-kargs` adds what is missing.
 - **Plymouth:** `files/scripts/koon-plymouth.sh` runs `plymouth-set-default-theme koon` **without `-R`**. In a build container, `-R` targets the build host's kernel and fails.
-- **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in `recipes/koon-kde.yml`. Add edition modules above that line. Do not add a second `initramfs` module.
+- **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in every edition recipe. Add edition modules above that line. Do not add a second `initramfs` module.
 - **OS identity:** `files/scripts/koon-branding.sh` writes it to `/usr/lib/os-release`; see the rule below. Keep it after every module that installs packages.
 - **Image size:** `build.yml` sets `build_chunked_oci: true` and `--compression-format zstd`. Keep both.
   - Keep `rechunk_clear_plan: true`. With the previous image as the baseline, `rpm-ostree` panics in `ostree-ext/src/chunking.rs` (seen with 2026.2 and 2026.3). A first rechunked build does not show this, so before removing the line, confirm two builds in a row pass.
@@ -46,18 +61,20 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 
 - **Never change `ID=fedora`, `VERSION_ID` or `PLATFORM_ID`**, and do not add `ID_LIKE`. Tools use them to recognise Fedora and to pick repositories and containers. Do not hardcode `VERSION_ID` either (45 today); it follows the base image. Fedora 45 has no `PLATFORM_ID` line, so none is added.
 - **Do not bring back the BlueBuild `os-release` module** with `ID`. Change names and links in `koon-branding.sh`, which fails the build if the base's `ID` is not `fedora` or a protected line changes. `PRETTY_NAME` also titles the installed system's boot menu entries.
-- **Keep the installed `PRETTY_NAME` ASCII** (`Koon OS (KDE Plasma)`): GRUB's text menu draws `ō` as a gap. `NAME` stays `Kōon OS`. The installer's own `PRETTY_NAME`, set by the ISO script, keeps `ō` because the web installer displays it.
-- **The script is in `common.yml` and sets KDE values** (`PRETTY_NAME`, `VARIANT`, `VARIANT_ID=kde`). A second edition must make those per edition first.
-- **ISO:** `bluebuild generate-iso` has no product name option. Its `--variant` picks Fedora's installer packages and must stay `kinoite`. `.github/scripts/koon-iso-branding.sh` renames the finished ISO's boot menus (including the copy in the UEFI partition) and adds `images/product.img`.
+- **Keep the installed `PRETTY_NAME` ASCII** (`Koon OS (KDE Plasma)`, `Koon OS (Shell Edition)`): GRUB's text menu draws `ō` as a gap. `NAME` stays `Kōon OS`. The installer's own `PRETTY_NAME`, set by the ISO script, keeps `ō` because the web installer displays it.
+- **The script is in `common.yml` and picks the edition's values** (`PRETTY_NAME`, `VARIANT`, `VARIANT_ID=kde` or `shell`) from `/usr/share/koon-os/edition`. It fails on a missing or unknown edition; a new edition must be added to its `case`.
+- **ISO:** `bluebuild generate-iso` has no product name option. Its `--variant` picks Fedora's installer packages, not the installed desktop, and must stay `kinoite` for **both** editions. `.github/scripts/koon-iso-branding.sh <iso> kde|shell` renames the finished ISO's boot menus (including the copy in the UEFI partition) and adds `images/product.img`.
+  - ISO names: `koon-<edition>-<fedora>-x86_64.iso`, with `<fedora>` from the image's `org.opencontainers.image.version` label (never hardcoded). A release carries both, split into `.part-NN` files, with one `<iso>.sha256` each covering the ISO and its parts. Its notes come from `.github/release-notes.md` (placeholders `@KDE_ISO@`, `@SHELL_ISO@`, `@FEDORA@`, `@PASSWORD@`; the workflow fails on any left over).
+  - `build-iso.yml`: `prepare` checks the images and creates a new release as a **draft**; one `iso` job per edition builds and uploads; `publish` makes the release public only after both succeed. Releases before v0.1.2 have a single `koon-os-kde-<tag>.iso` with `.partNN` files and `SHA256SUMS.txt`.
   - The installer is Anaconda's **web UI**, even with `WEB_UI=false`. Its header and welcome text come from the installer's `os-release`, not from `.buildstamp`. Override only `NAME` and `PRETTY_NAME` there; Anaconda selects its profile with `ID` and `VARIANT_ID`.
-  - Keep the boot menu titles and `.buildstamp`'s `Product=` ASCII (`Koon OS`). GRUB's text menu draws `ō` as a gap, and `Product=` also goes into a Latin-1 HTTP User-Agent, device names and boot entry names.
+  - Keep the boot menu titles and `.buildstamp`'s `Product=` ASCII (`Koon OS`, the same for both editions). GRUB's text menu draws `ō` as a gap, and `Product=` also goes into a Latin-1 HTTP User-Agent, device names and boot entry names.
   - Keep the volume label, `inst.stage2` arguments and the version unchanged.
   - Run it before the `sha256` step. It rewrites the media checksum, which the default "Test this media" entry verifies.
   - After a change here, or a new Fedora release, boot the ISO in a VM. Matching files do not show which text the installer displays.
 
 ## 3. Secure Boot (document and preserve)
 
-The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
+This applies to both editions: their BlueBuild bases ship the same kernel signing, NVIDIA modules, key and `30-secureboot.just`. The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
 
 On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter the password, then reboot. The password depends on how the key was queued:
 
@@ -65,7 +82,7 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 |---|---|
 | `ujust enroll-secure-boot-key`, on a running Kōon OS | `bluebuild` |
 | ISO installer (`ENROLLMENT_PASSWORD` in `build-iso.yml`) | `koonos` |
-| `ujust koon-secureboot`, or the welcome window's **Enroll key** button | `koonos` |
+| `ujust koon-secureboot` (both editions), or the KDE welcome window's **Enroll key** button | `koonos` |
 | Manual `sudo mokutil --import`, before rebasing (see README) | chosen by the user |
 
 `universalblue` is **not** the password for any of these.
@@ -78,19 +95,20 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 
 ## 4. Fast ISO download (`aria2c`, 16 connections)
 
-Browser and `gh run download` artifact downloads use one stream and have been heavily throttled. Whenever documenting or scripting retrieval of the `build-iso.yml` ISO, use this command unchanged. It needs `aria2c`, `unzip` and a signed-in `gh`.
+Browser and `gh run download` artifact downloads use one stream and have been heavily throttled. Whenever documenting or scripting retrieval of a `build-iso.yml` ISO, use this command unchanged except for `EDITION` (`kde` or `shell`). A run has one artifact per edition, so the command picks it by name. It needs `aria2c`, `unzip` and a signed-in `gh`.
 
 ```bash
+EDITION=kde   # or shell
 mkdir -p ~/Downloads/koon-iso && cd ~/Downloads/koon-iso
 RUN_ID=$(gh run list --workflow=build-iso.yml --repo egehansimarikk/koon-os --status success --limit 1 --json databaseId -q '.[0].databaseId')
-ART_ID=$(gh api "repos/egehansimarikk/koon-os/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[0].id')
-aria2c -x 16 -s 16 -k 2M -o koon-os-kde-latest-iso.zip "$(curl -sI -H "Authorization: Bearer $(gh auth token)" "https://api.github.com/repos/egehansimarikk/koon-os/actions/artifacts/${ART_ID}/zip" | awk '/^[Ll]ocation:/ {print $2}' | tr -d '\r')"
-unzip -o koon-os-kde-latest-iso.zip && rm koon-os-kde-latest-iso.zip
+ART_ID=$(gh api "repos/egehansimarikk/koon-os/actions/runs/${RUN_ID}/artifacts" --jq "[.artifacts[] | select(.name | startswith(\"koon-${EDITION}-\"))][0].id")
+aria2c -x 16 -s 16 -k 2M -o "koon-${EDITION}-iso.zip" "$(curl -sI -H "Authorization: Bearer $(gh auth token)" "https://api.github.com/repos/egehansimarikk/koon-os/actions/artifacts/${ART_ID}/zip" | awk '/^[Ll]ocation:/ {print $2}' | tr -d '\r')"
+unzip -o "koon-${EDITION}-iso.zip" && rm "koon-${EDITION}-iso.zip"
 ```
 
 - Keep URLs as plain text. A Markdown link inside the command breaks it.
-- Then verify the ISO: `sha256sum -c *.iso.sha256`.
-- The command takes the newest successful run, whatever its image tag; the `latest` in the zip name is only a local filename. The ISO inside is named `koon-os-kde-<tag>.iso`.
+- Then verify the ISO: `sha256sum -c koon-${EDITION}-*.iso.sha256`.
+- The command takes the newest successful run, whatever its image tag. If that run built only the other edition, `ART_ID` is `null` and the download fails; pick an older run. The ISO inside is named `koon-<edition>-<fedora>-x86_64.iso`.
 - Artifacts expire after 1, 7 (default) or 30 days. If the download fails for an expired artifact, run `build-iso` again.
 - Never print, log or commit the `gh` token or the temporary download URL.
 
@@ -98,18 +116,19 @@ unzip -o koon-os-kde-latest-iso.zip && rm koon-os-kde-latest-iso.zip
 
 - **Docs:** `README.md` (English) and `README.tr.md` (Turkish) must say the same thing. Update both in one change.
 - **UI text:** every welcome app string needs `en` and `tr` entries with the same placeholders. Desktop entries need their `Name[tr]` and `Comment[tr]` lines kept current. `tr_*` locales get Turkish; all others get English.
-- **New executables:** set the executable bit in git. For files under `files/system/`, also add them to the `chmod` snippet in `common.yml`.
-- **Overlay hygiene:** everything in `files/system/` ships. `python3 -m py_compile` writes `__pycache__` next to the source, so use the check below instead.
+- **New executables:** set the executable bit in git. For files under `files/system/`, also add them to the `chmod` snippet in `common.yml`; under `files/kde/`, to the one in `koon-kde.yml`.
+- **Overlay hygiene:** everything in `files/system/`, `files/kde/` and `files/shell/` ships. `python3 -m py_compile` writes `__pycache__` next to the source, so use the check below instead.
 - **Security:** keep `files/system/etc/udev/rules.d/92-viia.rules` free of rules; it overrides a base rule that opens every HID device to all users. Never commit `cosign.key` or `cosign.private`.
-- **CI:** a push to `main` publishes the image (Markdown-only pushes are skipped), and `build.yml` also rebuilds daily. Work on a branch and open a pull request; same-repository pull requests get a real build. `build-iso.yml` runs only by hand.
+- **CI:** a push to `main` builds, signs (cosign) and publishes both images (Markdown-only pushes are skipped), and `build.yml` also rebuilds daily. Work on a branch and open a pull request; same-repository pull requests get a real build of both. `build-iso.yml` runs by hand or on a `v*` tag push (which publishes a release).
 
 ## 6. Checks before committing
 
 ```bash
-bluebuild validate recipes/koon-kde.yml   # if installed; say so if it is not
+bluebuild validate recipes/koon-kde.yml     # if installed; say so if it is not
+bluebuild validate recipes/koon-shell.yml
 python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
-    files/system/usr/bin/koon-welcome files/system/usr/libexec/koon/missing-kargs
-for f in files/scripts/*.sh .github/scripts/*.sh files/system/usr/libexec/koon/run-recipe files/system/usr/bin/ujust; do bash -n "$f"; done
+    files/kde/usr/bin/koon-welcome files/system/usr/libexec/koon/missing-kargs
+for f in files/scripts/*.sh .github/scripts/*.sh files/kde/usr/libexec/koon/run-recipe files/kde/usr/libexec/koon/layout files/system/usr/bin/ujust; do bash -n "$f"; done
 ```
 
 Run `shellcheck` on those shell files when available. The repository has no automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.

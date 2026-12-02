@@ -1,0 +1,115 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+#
+# Kōon OS Shell Edition: the Kōon Desktop (koon-shell, written in Rust) on the
+# labwc Wayland compositor. No KDE Plasma or GNOME. The other edition is
+# koon-kde.yml.
+#
+# Published as ghcr.io/<repository owner>/koon-os-shell. Do not rename it:
+# installed systems update from this name.
+name: koon-os-shell
+description: Kōon OS (Shell Edition) - the Kōon Desktop on labwc; an immutable desktop for developers, gamers and Hi-Res audio.
+
+# Fedora Atomic without a desktop, with NVIDIA's open kernel modules built for
+# its kernel and signed with the BlueBuild key: the same family, kernel
+# modules and Secure Boot key as the KDE Edition's base.
+# (ghcr.io/ublue-os/base-nvidia-open does not exist; Universal Blue retired
+# its NVIDIA images on 2026-11-07.)
+base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
+# "latest" follows new Fedora releases, as in koon-kde.yml.
+image-version: latest
+
+modules:
+  # The Kōon Desktop and what its session starts: labwc (compositor),
+  # swaybg (wallpaper), swaylock and swayidle (lock), mako (notifications),
+  # foot (terminal), grim and slurp (screenshots), brightnessctl, and a
+  # polkit agent for apps that ask for an administrator password.
+  - type: dnf
+    install:
+      packages:
+        - labwc
+        - swaybg
+        - swaylock
+        - swayidle
+        - mako
+        - foot
+        - grim
+        - slurp
+        - brightnessctl
+        - lxqt-policykit
+        # File manager. Pinned in the dock by /etc/xdg/koon/shell.toml.
+        - pcmanfm-qt
+        # Login screen: greetd with the tuigreet text greeter
+        # (files/shell/etc/greetd/config.toml).
+        - greetd
+        - tuigreet
+        # Panel indicators read these over D-Bus: network, battery, volume.
+        - NetworkManager
+        - NetworkManager-wifi
+        - upower
+        - wireplumber
+        # File dialogs, screenshots and screen sharing for Flatpak apps
+        # (files/shell/usr/share/xdg-desktop-portal/koon-portals.conf).
+        - xdg-desktop-portal-gtk
+        - xdg-desktop-portal-wlr
+        # Icons for the shell and apps.
+        - papirus-icon-theme
+        - papirus-icon-theme-dark
+        # The static Noto Sans files koon-grub-theme.sh makes the boot menu's
+        # fonts from. The KDE base has them; this base has only the variable
+        # fonts, and the build fails without these.
+        - google-noto-sans-fonts
+        - google-noto-sans-mono-fonts
+        - xdg-user-dirs
+        - xdg-utils
+
+  # The koon-shell release (panel, dock, launcher, session files), pinned by
+  # version and checksum in the script.
+  - type: script
+    scripts:
+      - koon-shell.sh
+
+  # Shell Edition overlay, copied to /: the greeter and portal settings, the
+  # shell defaults, the stand-ins for the KDE Edition's commands
+  # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
+  - type: files
+    files:
+      - source: shell
+        destination: /
+
+  # Start the greeter at boot. The base has no display manager of its own;
+  # its default target is already graphical.target.
+  - type: systemd
+    system:
+      enabled:
+        - greetd.service
+
+  # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
+  # in koon-kde.yml. The persistence and power daemons stay disabled.
+  - type: script
+    scripts:
+      - koon-nvidia.sh
+
+  # Installed after boot, as in koon-kde.yml, plus Firefox: this edition has
+  # no browser otherwise. The dock pins it.
+  - type: default-flatpaks@v2
+    configurations:
+      - scope: system
+        notify: true
+        install:
+          - org.mozilla.firefox
+          - com.github.tchx84.Flatseal
+          - com.github.wwmm.easyeffects
+          - me.timschneeberger.jdsp4linux
+          - dev.vencord.Vesktop
+
+  # The same four as koon-kde.yml; see the comment there.
+  - type: kargs
+    kargs:
+      - rd.driver.blacklist=nouveau
+      - modprobe.blacklist=nouveau
+      - nvidia-drm.modeset=1
+      - nvidia-drm.fbdev=1
+
+  # Shared core. Must stay last (see common.yml).
+  - from-file: common.yml

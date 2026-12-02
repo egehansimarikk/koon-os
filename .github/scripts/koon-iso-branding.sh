@@ -2,7 +2,8 @@
 # Rename the installer on a finished ISO to Kōon OS.
 #
 # "bluebuild generate-iso" has no option for this. The installer it runs
-# (JasonN3/build-container-installer) uses the image name, koon-os-kde, as the
+# (JasonN3/build-container-installer) uses the image name (koon-os-kde or
+# koon-os-shell) as the
 # product name, and its environment calls itself Fedora Linux. This script
 # changes only names:
 #   * boot menu titles, in the ISO's files and in its UEFI boot partition
@@ -18,23 +19,27 @@
 # Needs: xorriso, mtools, isomd5sum, squashfs-tools, cpio, xz and gzip, and
 # about 10 GB of free disk space next to the ISO.
 #
-# Usage: koon-iso-branding.sh path/to.iso
+# Usage: koon-iso-branding.sh path/to.iso kde|shell
 set -euo pipefail
-
-# Shown by the web installer, which can draw "ō".
-new_name="Kōon OS"
-new_pretty_name="Kōon OS (KDE Plasma)"
-# Keep this ASCII. GRUB's text menu has no "ō" and draws a gap ("K on OS").
-# Anaconda also puts Product= into its HTTP User-Agent, which Python can only
-# encode as Latin-1 (no "ō"), and into device and boot entry names.
-ascii_name="Koon OS"
 
 fail() {
     echo "koon-iso-branding: $*" >&2
     exit 1
 }
 
-[[ $# == 1 && -f "$1" ]] || fail "usage: koon-iso-branding.sh path/to.iso"
+# Shown by the web installer, which can draw "ō".
+new_name="Kōon OS"
+case "${2:-}" in
+    kde) new_pretty_name="Kōon OS (KDE Plasma)" ;;
+    shell) new_pretty_name="Kōon OS (Shell Edition)" ;;
+    *) fail "usage: koon-iso-branding.sh path/to.iso kde|shell" ;;
+esac
+# Keep this ASCII. GRUB's text menu has no "ō" and draws a gap ("K on OS").
+# Anaconda also puts Product= into its HTTP User-Agent, which Python can only
+# encode as Latin-1 (no "ō"), and into device and boot entry names.
+ascii_name="Koon OS"
+
+[[ $# == 2 && -f "$1" ]] || fail "usage: koon-iso-branding.sh path/to.iso kde|shell"
 iso="$(realpath "$1")"
 
 for tool in xorriso mcopy implantisomd5 checkisomd5 unsquashfs cpio xzcat gzip; do

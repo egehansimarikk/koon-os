@@ -1,27 +1,40 @@
 name: build-iso
 
+# One installer ISO per edition:
+#   koon-kde-<fedora>-x86_64.iso    from ghcr.io/egehansimarikk/koon-os-kde
+#   koon-shell-<fedora>-x86_64.iso  from ghcr.io/egehansimarikk/koon-os-shell
+# <fedora> is the Fedora release of the image (45 today), read from its
+# org.opencontainers.image.version label, never written here.
+#
 # Run by hand (Actions > build-iso > Run workflow), or push a tag such as
-# v0.1.0 to also publish a GitHub Release. A tag push uses the "latest" image.
-# A release names its ISO and parts after the release tag, for example
-# koon-os-kde-v0.1.0.iso and koon-os-kde-v0.1.0.iso.part00.
+# v0.1.2 to also publish a GitHub Release. A tag push builds both editions
+# from the "latest" images. A release carries both ISOs, each split into
+# .part-NN files with a .sha256 file; its notes come from
+# .github/release-notes.md.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Image tag to put on the ISO
+        description: Image tag to put on the ISOs
         required: true
         default: latest
         type: string
+      editions:
+        description: Editions to build
+        required: true
+        default: both
+        type: choice
+        options: ["both", "kde", "shell"]
       retention_days:
-        description: Days to keep the ISO artifact
+        description: Days to keep the ISO artifacts
         required: true
         default: "7"
         type: choice
         options: ["1", "7", "30"]
       release_tag:
-        description: "Release tag to publish or update, e.g. v0.1.0 (empty: artifact only)"
+        description: "Release tag to publish or update, e.g. v0.1.2 (empty: artifacts only)"
         required: false
         default: ""
         type: string
@@ -36,50 +49,41 @@ permissions:
 env:
   # A tag push has no inputs, so these fall back to their defaults.
   IMAGE_TAG: ${{ inputs.image_tag || 'latest' }}
+  EDITIONS: ${{ inputs.editions || 'both' }}
   RETENTION_DAYS: ${{ inputs.retention_days || '7' }}
-  IMAGE: ghcr.io/egehansimarikk/koon-os-kde
+  # Followed by -kde or -shell. Do not rename: installed systems update from
+  # these images.
+  IMAGE_PREFIX: ghcr.io/egehansimarikk/koon-os
   # Keep in step with the CLI releases: https://github.com/blue-build/cli/releases
   BLUEBUILD_CLI: ghcr.io/blue-build/cli:v0.9.42-installer
-  # The key that signs the base image's kernel and NVIDIA modules. The CLI's
-  # default is a Universal Blue key, which does not match this base image.
+  # The key that signs the base images' kernel and NVIDIA modules (both
+  # editions' bases come from blue-build/base-images). The CLI's default is a
+  # Universal Blue key, which does not match.
   SECURE_BOOT_KEY_URL: https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
   # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
   ENROLLMENT_PASSWORD: koonos
 
 jobs:
-  iso:
-    name: Generate installer ISO
+  prepare:
+    name: Check images and the release
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     # Needed only to create or update the GitHub Release.
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      editions: ${{ steps.images.outputs.editions }}
+      kde_iso: ${{ steps.images.outputs.kde_iso }}
+      shell_iso: ${{ steps.images.outputs.shell_iso }}
     steps:
-      - name: Free disk space
-        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
-
-      # The tag is passed through the environment, never pasted into a script.
-      - name: Check the image is published and public
-        run: |
-          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
-            echo "::error::Invalid image tag."
-            exit 1
-          fi
-          if ! docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG" > /dev/null; then
-            echo "::error::Cannot read $IMAGE:$IMAGE_TAG. Run the build workflow first, and make the package public."
-            exit 1
-          fi
-
-      # For .github/scripts/koon-iso-branding.sh.
+      # For .github/release-notes.md.
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Empty means: no release, artifact only. The tag is validated because
-      # it ends up in a command line, a git ref and file names. A release names
-      # its ISO after the release tag (koon-os-kde-v0.1.1.iso); otherwise the
-      # image tag is used. This must run before the ISO is generated.
+      # Empty means: no release, artifacts only. The tag is validated because
+      # it ends up in a command line and a git ref.
       - name: Decide the release tag
         id: tag
         env:
@@ -92,11 +96,103 @@ jobs:
             tag="$INPUT_TAG"
           fi
           if [[ -n "$tag" && ! "$tag" =~ ^v[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]]; then
-            echo "::error::Invalid release tag. Use a name like v0.1.0."
+            echo "::error::Invalid release tag. Use a name like v0.1.2."
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "ISO_TAG=${tag:-$IMAGE_TAG}" >> "$GITHUB_ENV"
+
+      # The image tag is passed through the environment, never pasted into a
+      # script. A release's notes name both ISOs, so a release checks both
+      # images even when only one edition is built.
+      - name: Check the images and name the ISOs
+        id: images
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::Invalid image tag."
+            exit 1
+          fi
+          case "$EDITIONS" in
+            both) build=(kde shell) ;;
+            kde | shell) build=("$EDITIONS") ;;
+            *) echo "::error::Unknown editions '$EDITIONS'."; exit 1 ;;
+          esac
+          check=("${build[@]}")
+          [[ -n "$TAG" ]] && check=(kde shell)
+
+          for edition in "${check[@]}"; do
+            image="$IMAGE_PREFIX-$edition:$IMAGE_TAG"
+            if ! config="$(docker buildx imagetools inspect "$image" --format '{{json .Image}}')"; then
+              echo "::error::Cannot read $image. Run the build workflow first, and make the package public."
+              exit 1
+            fi
+            # A single-platform image, or the amd64 entry of a list.
+            version="$(jq -r '(.config.Labels // .["linux/amd64"].config.Labels // {})["org.opencontainers.image.version"] // ""' <<< "$config")"
+            fedora="${version%%.*}"
+            if [[ ! "$fedora" =~ ^[0-9]{2,3}$ ]]; then
+              echo "::error::$image has no Fedora version in its version label ('$version')."
+              exit 1
+            fi
+            echo "$edition: $image, Fedora $fedora"
+            echo "${edition}_iso=koon-$edition-$fedora-x86_64.iso" >> "$GITHUB_OUTPUT"
+            echo "fedora=$fedora" >> "$GITHUB_OUTPUT"
+          done
+          echo "editions=$(jq -cn '$ARGS.positional' --args "${build[@]}")" >> "$GITHUB_OUTPUT"
+
+      # A new release starts as a draft; the publish job makes it public once
+      # every ISO is uploaded. An existing release keeps its state.
+      - name: Create or update the GitHub Release
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          KDE_ISO: ${{ steps.images.outputs.kde_iso }}
+          SHELL_ISO: ${{ steps.images.outputs.shell_iso }}
+          FEDORA: ${{ steps.images.outputs.fedora }}
+        run: |
+          sed -e "s|@KDE_ISO@|$KDE_ISO|g" -e "s|@SHELL_ISO@|$SHELL_ISO|g" \
+            -e "s|@FEDORA@|$FEDORA|g" -e "s|@PASSWORD@|$ENROLLMENT_PASSWORD|g" \
+            .github/release-notes.md > release-notes.md
+          if grep -q '@[A-Z_]*@' release-notes.md; then
+            echo "::error::release-notes.md has a placeholder this step does not fill."
+            exit 1
+          fi
+          title="Kōon OS $TAG (KDE Edition and Shell Edition)"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "$title" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+              --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
+          fi
+
+  iso:
+    name: Generate the ${{ matrix.edition }} ISO
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Needed only to upload to the GitHub Release.
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    env:
+      EDITION: ${{ matrix.edition }}
+      IMAGE: ghcr.io/egehansimarikk/koon-os-${{ matrix.edition }}
+      ISO: ${{ needs.prepare.outputs[format('{0}_iso', matrix.edition)] }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Free disk space
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+
+      # For .github/scripts/koon-iso-branding.sh.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install the BlueBuild CLI
         run: |
@@ -105,11 +201,15 @@ jobs:
           docker rm bluebuild-installer
           bluebuild --version
 
+      # --variant picks Fedora's installer packages, not the desktop that gets
+      # installed. Keep kinoite for both editions: the Shell Edition's image
+      # is installed as it is.
       - name: Generate the ISO
         run: |
+          [[ "$ISO" =~ ^koon-(kde|shell)-[0-9]+-x86_64\.iso$ ]] || { echo "::error::Bad ISO name '$ISO'."; exit 1; }
           sudo "$(command -v bluebuild)" generate-iso \
             --variant kinoite \
-            --iso-name "koon-os-kde-$ISO_TAG.iso" \
+            --iso-name "$ISO" \
             --output-dir iso \
             --secure-boot-url "$SECURE_BOOT_KEY_URL" \
             --enrollment-password "$ENROLLMENT_PASSWORD" \
@@ -122,129 +222,66 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             xorriso mtools isomd5sum squashfs-tools cpio xz-utils
-          sudo .github/scripts/koon-iso-branding.sh "iso/koon-os-kde-$ISO_TAG.iso"
+          sudo .github/scripts/koon-iso-branding.sh "iso/$ISO" "$EDITION"
 
       - name: Write checksum
         run: |
           sudo chown -R "$(id -u):$(id -g)" iso
           cd iso
-          sha256sum "koon-os-kde-$ISO_TAG.iso" > "koon-os-kde-$ISO_TAG.iso.sha256"
+          sha256sum "$ISO" > "$ISO.sha256"
           ls -lh
+          echo "ARTIFACT=${ISO%.iso}-iso" >> "$GITHUB_ENV"
           {
-            echo "### Kōon OS installer ISO"
+            echo "### Kōon OS installer ISO ($EDITION)"
             echo "Image: \`$IMAGE:$IMAGE_TAG\`"
             echo "Secure Boot enrolment password: \`$ENROLLMENT_PASSWORD\`"
             echo '```'
-            cat "koon-os-kde-$ISO_TAG.iso.sha256"
+            cat "$ISO.sha256"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The whole ISO is kept as an artifact. Release files are limited to
-      # 2 GiB each, so a release gets split parts instead (next steps).
+      # The whole ISO is kept as an artifact, one per edition. Release files
+      # are limited to 2 GiB each, so a release gets split parts instead.
       - name: Upload the ISO
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: koon-os-kde-${{ env.ISO_TAG }}-iso
+          name: ${{ env.ARTIFACT }}
           path: |
-            iso/koon-os-kde-${{ env.ISO_TAG }}.iso
-            iso/koon-os-kde-${{ env.ISO_TAG }}.iso.sha256
+            iso/${{ env.ISO }}
+            iso/${{ env.ISO }}.sha256
           compression-level: 0
           retention-days: ${{ env.RETENTION_DAYS }}
           if-no-files-found: error
 
-      # GitHub's 2 GiB limit per release asset: cut the ISO into 1900 MiB parts
-      # (.part00, .part01, ...). SHA256SUMS.txt covers the ISO and every part.
-      - name: Split the ISO and write release notes
-        if: steps.tag.outputs.tag != ''
-        run: |
-          cd iso
-          iso="koon-os-kde-$ISO_TAG.iso"
-          split -b 1900M -d -a 2 "$iso" "$iso.part"
-          sha256sum "$iso" "$iso".part* > SHA256SUMS.txt
-          ls -lh
-          cat SHA256SUMS.txt
-
-          cat > ../release-notes.md <<'EOF'
-          ## English
-
-          ### What's included
-          - Fedora Kinoite 45 atomic base (immutable, updates through `bootc`, easy rollback).
-          - KDE Plasma 6 with the Kōon Dark look: custom GRUB2 theme, Plymouth boot splash and curated wallpapers.
-          - Welcome app (`koon-welcome`, PySide6) with `ujust` quick-setup recipes.
-          - PipeWire Hi-Res audio tuning and WebHID rules.
-          - Pre-signed `nvidia-open` drivers (GTX 16-series / RTX 20-series and newer).
-
-          ### Download and reassemble
-          GitHub limits release files to 2 GB, so the ISO is split into `.part` files. Download **all** parts and `SHA256SUMS.txt` into one folder.
-
-          Linux / macOS:
-          ```bash
-          cat @ISO@.part* > @ISO@ && sha256sum -c --ignore-missing SHA256SUMS.txt
-          ```
-          (On macOS use `shasum -a 256 -c SHA256SUMS.txt` instead of `sha256sum`.)
-
-          Windows (PowerShell):
-          ```powershell
-          cmd /c copy /b @ISO@.part* @ISO@
-          Get-FileHash @ISO@ -Algorithm SHA256
-          ```
-          Compare the hash with the `@ISO@` line in `SHA256SUMS.txt`.
-
-          ### Recommended USB flashing tool
-          Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Choose "Select .iso file" at the bottom of its start screen. This is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode. With Rufus you must pick **DD Image mode**. Ventoy is not recommended for atomic OSTree installers.
-
-          ### Secure Boot
-          With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** and enter `@PASSWORD@`.
-
-          ---
-
-          ## Türkçe
-
-          ### Neler var
-          - Fedora Kinoite 45 atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).
-          - Kōon Dark görünümüyle KDE Plasma 6: özel GRUB2 teması, Plymouth açılış ekranı ve seçilmiş duvar kâğıtları.
-          - `ujust` hızlı kurulum tarifleri olan karşılama uygulaması (`koon-welcome`, PySide6).
-          - PipeWire Hi-Res ses ayarları ve WebHID kuralları.
-          - Önceden imzalanmış `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
-
-          ### İndirme ve birleştirme
-          GitHub sürüm dosyalarını 2 GB ile sınırladığı için ISO `.part` dosyalarına bölünmüştür. **Tüm** parçaları ve `SHA256SUMS.txt` dosyasını aynı klasöre indirin.
-
-          Linux / macOS:
-          ```bash
-          cat @ISO@.part* > @ISO@ && sha256sum -c --ignore-missing SHA256SUMS.txt
-          ```
-          (macOS'ta `sha256sum` yerine `shasum -a 256 -c SHA256SUMS.txt` kullanın.)
-
-          Windows (PowerShell):
-          ```powershell
-          cmd /c copy /b @ISO@.part* @ISO@
-          Get-FileHash @ISO@ -Algorithm SHA256
-          ```
-          Çıkan özeti `SHA256SUMS.txt` içindeki `@ISO@` satırıyla karşılaştırın.
-
-          ### Önerilen USB yazdırma aracı
-          **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki "Select .iso file" seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir. Rufus ile **DD Image modunu** seçmelisiniz. Atomic OSTree kurulum ortamları için Ventoy önerilmez.
-
-          ### Secure Boot
-          Secure Boot açıksa anahtarı bir kez kaydedin: sonraki açılışta **Enroll MOK** seçeneğini seçip `@PASSWORD@` parolasını girin.
-          EOF
-          # The heredoc body is indented to sit inside the YAML block; YAML
-          # strips that indent, so the file starts at column 0.
-          sed -i -e "s|@ISO@|$iso|g" -e "s|@PASSWORD@|$ENROLLMENT_PASSWORD|g" ../release-notes.md
-
-      - name: Publish the GitHub Release
-        if: steps.tag.outputs.tag != ''
+      # 1900 MiB parts: <iso>.part-00, .part-01, ... The .sha256 file then
+      # covers the ISO and every part.
+      - name: Split the ISO and upload it to the release
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          assets=(iso/*.part?? iso/SHA256SUMS.txt)
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "Kōon OS $TAG" --notes-file release-notes.md
-            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "Kōon OS $TAG" --notes-file release-notes.md
-          fi
+          cd iso
+          split -b 1900M -d -a 2 "$ISO" "$ISO.part-"
+          sha256sum "$ISO" "$ISO".part-* > "$ISO.sha256"
+          ls -lh
+          cat "$ISO.sha256"
+          gh release upload "$TAG" "$ISO".part-* "$ISO.sha256" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    name: Publish the release
+    needs: [prepare, iso]
+    if: needs.prepare.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Runs only when every ISO job succeeded; otherwise a new release stays
+      # a draft.
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
