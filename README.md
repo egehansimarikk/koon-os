@@ -113,20 +113,32 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: the [koon-shell](https://github.com/egehansimarikk/koon-shell) panel, dock and launcher (version `v0.1.0`, checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. It has no KDE Plasma, GNOME or SDDM.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.1` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel, dock, launcher, notification centre, lock screen and login screen. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
-**Logging in:** the login screen is the text greeter tuigreet, run by greetd. Type your user name and password, then press **Enter**: the Kōon Desktop starts. **F3** picks another session and tuigreet remembers your choice; **F12** offers shutdown and reboot.
+**Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu.
 
 | What | Where |
 |---|---|
-| Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` |
+| Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
+| Quick Settings | in the panel (**Super+A**, or click the system area): Wi-Fi, Bluetooth, Do Not Disturb, power profile, volume and output device, brightness, media controls, battery, power menu |
+| Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
+| Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
+| Lock screen | `koon-lock` (**Super+L**), checks your password through PAM (`/etc/pam.d/koon-lock`); swayidle starts it after 10 minutes idle and before suspend |
 | Terminal | foot (**Super+Enter**) |
 | Files | PCManFM-Qt |
 | Browser | Firefox, installed as a Flatpak after the first boot |
-| Notifications, wallpaper, lock | mako, swaybg, swaylock and swayidle (locks after 10 minutes idle) |
+| Wallpaper | swaybg |
 | Screenshots | grim and slurp (**Print**) |
 
-Settings: `~/.config/koon/shell.toml` for the shell (the system defaults are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back. More is in `/usr/share/doc/koon-shell/README.md`.
+Bluetooth uses BlueZ and the power profile uses power-profiles-daemon; both services run by default.
+
+Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back. More is in `/usr/share/doc/koon-shell/README.md`.
+
+If you logged in to the Shell Edition before koon-shell `v0.1.1`, your `~/.config/koon/labwc/` still starts swaylock, which is no longer installed: the screen would not lock when idle, and **Super+L**, **Super+A**, **Super+N** and the indicator would not work. Delete the folder once and log in again:
+
+```bash
+rm -rf ~/.config/koon/labwc
+```
 
 There is no welcome window. `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 

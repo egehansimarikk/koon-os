@@ -1,8 +1,10 @@
-# Kōon OS Shell Edition login screen: greetd with the tuigreet text greeter.
+# Kōon OS Shell Edition login screen: greetd runs koon-greeter, full screen,
+# in the labwc compositor.
 #
-# Type the user name and password and press Enter: the Kōon Desktop starts.
-# F3 picks another session from /usr/share/wayland-sessions, and tuigreet
-# remembers each account's last choice. F12 offers shutdown and reboot.
+# Pick an account and type its password: the Kōon Desktop starts. The session
+# picker lists /usr/share/wayland-sessions; the preselected one is
+# default_session in /etc/xdg/koon/shell.toml ([greeter]). After a successful
+# login koon-greeter ends labwc and greetd starts the chosen session.
 #
 # This file replaces the greetd package's default (the agreety prompt). On an
 # installed system, /etc/greetd/config.toml is yours to edit; image updates
@@ -13,5 +15,8 @@
 vt = 1
 
 [default_session]
-command = "tuigreet --time --asterisks --remember --remember-user-session --cmd start-koon-desktop"
+command = "labwc -s koon-greeter"
+# The account the greeter runs as. Fedora's greetd package creates it as
+# "greetd" (/usr/lib/sysusers.d/greetd.conf); koon-shell's example file says
+# "greeter", which is Arch's name and does not exist here.
 user = "greetd"

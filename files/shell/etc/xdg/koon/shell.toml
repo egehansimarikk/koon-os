@@ -16,3 +16,9 @@ pinned = [
     "foot.desktop",
     "com.github.wwmm.easyeffects.desktop",
 ]
+
+[greeter]
+# The login screen (koon-greeter) has no user config and reads only this
+# section. The session preselected in its session picker: the file name,
+# without .desktop, in /usr/share/wayland-sessions.
+default_session = "koon-desktop"

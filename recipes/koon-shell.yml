@@ -20,18 +20,19 @@ base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
 image-version: latest
 
 modules:
-  # The Kōon Desktop and what its session starts: labwc (compositor),
-  # swaybg (wallpaper), swaylock and swayidle (lock), mako (notifications),
-  # foot (terminal), grim and slurp (screenshots), brightnessctl, and a
-  # polkit agent for apps that ask for an administrator password.
+  # The Kōon Desktop and what its session starts: labwc (compositor, also
+  # for the login screen), swaybg (wallpaper), swayidle (runs koon-lock after
+  # 10 minutes idle and before suspend), foot (terminal), grim and slurp
+  # (screenshots), brightnessctl, and a polkit agent for apps that ask for an
+  # administrator password. Notifications, the lock screen and the login
+  # screen are koon-shell's own (koon-notify, koon-lock, koon-greeter), so
+  # mako, swaylock and tuigreet are not installed.
   - type: dnf
     install:
       packages:
         - labwc
         - swaybg
-        - swaylock
         - swayidle
-        - mako
         - foot
         - grim
         - slurp
@@ -39,15 +40,18 @@ modules:
         - lxqt-policykit
         # File manager. Pinned in the dock by /etc/xdg/koon/shell.toml.
         - pcmanfm-qt
-        # Login screen: greetd with the tuigreet text greeter
+        # Login screen: greetd runs koon-greeter in labwc
         # (files/shell/etc/greetd/config.toml).
         - greetd
-        - tuigreet
-        # Panel indicators read these over D-Bus: network, battery, volume.
+        # Panel indicators and Quick Settings read these over D-Bus: network,
+        # battery, volume, Bluetooth and power profile. Fedora's presets
+        # enable bluetooth.service and power-profiles-daemon.service.
         - NetworkManager
         - NetworkManager-wifi
         - upower
         - wireplumber
+        - bluez
+        - power-profiles-daemon
         # File dialogs, screenshots and screen sharing for Flatpak apps
         # (files/shell/usr/share/xdg-desktop-portal/koon-portals.conf).
         - xdg-desktop-portal-gtk
@@ -63,8 +67,9 @@ modules:
         - xdg-user-dirs
         - xdg-utils
 
-  # The koon-shell release (panel, dock, launcher, session files), pinned by
-  # version and checksum in the script.
+  # The koon-shell release (panel, dock, launcher, notifications, lock and
+  # login screens, session files, /etc/pam.d/koon-lock), pinned by version
+  # and checksum in the script.
   - type: script
     scripts:
       - koon-shell.sh

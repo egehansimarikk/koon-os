@@ -113,20 +113,32 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) paneli, dock'u ve başlatıcısı (`v0.1.0` sürümü; imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE Plasma, GNOME veya SDDM içermez.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.1` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: panel, dock, başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
-**Giriş:** giriş ekranı, greetd'nin çalıştırdığı metin tabanlı tuigreet'tir. Kullanıcı adınızı ve parolanızı yazıp **Enter**'a basın: Kōon Masaüstü açılır. **F3** başka bir oturum seçtirir ve tuigreet seçiminizi hatırlar; **F12** kapatma ve yeniden başlatma seçeneklerini gösterir.
+**Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır.
 
 | Ne | Nerede |
 |---|---|
-| Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` |
+| Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
+| Hızlı Ayarlar | panelde (**Super+A** ya da sistem alanına tıklayın): Wi-Fi, Bluetooth, Rahatsız Etmeyin, güç profili, ses düzeyi ve çıkış aygıtı, parlaklık, medya denetimleri, pil, güç menüsü |
+| Ses ve parlaklık göstergesi (OSD) | ses veya parlaklık tuşuna basınca dock'un üstünde görünür |
+| Bildirimler | `koon-notify`: sağ üst köşede açılır pencereler ve Rahatsız Etmeyin seçeneği olan geçmiş çekmecesi (**Super+N**) |
+| Kilit ekranı | `koon-lock` (**Super+L**), parolanızı PAM ile denetler (`/etc/pam.d/koon-lock`); swayidle onu 10 dakika boşta kalınca ve uyku öncesinde başlatır |
 | Terminal | foot (**Super+Enter**) |
 | Dosyalar | PCManFM-Qt |
 | Tarayıcı | Firefox, ilk açılıştan sonra Flatpak olarak kurulur |
-| Bildirim, duvar kâğıdı, kilit | mako, swaybg, swaylock ve swayidle (10 dakika boşta kalınca kilitler) |
+| Duvar kâğıdı | swaybg |
 | Ekran görüntüsü | grim ve slurp (**Print**) |
 
-Ayarlar: kabuk için `~/.config/koon/shell.toml` (sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin. Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
+Bluetooth BlueZ'yi, güç profili power-profiles-daemon'ı kullanır; iki servis de varsayılan olarak çalışır.
+
+Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin. Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
+
+Shell Sürümü'ne koon-shell `v0.1.1`'den önce giriş yaptıysanız `~/.config/koon/labwc/` hâlâ artık kurulu olmayan swaylock'u başlatır: ekran boşta kilitlenmez, **Super+L**, **Super+A**, **Super+N** ve gösterge çalışmaz. Klasörü bir kez silip yeniden giriş yapın:
+
+```bash
+rm -rf ~/.config/koon/labwc
+```
 
 Karşılama penceresi yoktur. `ujust koon-welcome`, `koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
