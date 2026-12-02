@@ -1,0 +1,190 @@
+#!/usr/bin/bash
+# Switch the account between the Kōon desktop and the "Deepin Style" layout.
+#
+#   layout deepin     back up the KDE settings, then apply the preset
+#   layout default    go back to the Kōon desktop
+#
+# Run by "ujust layout-deepin" and "ujust layout-default". The image's own
+# defaults are never changed: everything here happens in the user's ~/.config.
+#
+# Environment (for tests): KOON_PRESET_DIR, XDG_CONFIG_HOME.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+preset_dir="${KOON_PRESET_DIR:-/usr/share/koon-os/presets/deepin-style}"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+backup_dir="$config_dir/koon-backup-default"
+
+# Files the Deepin preset touches, relative to ~/.config.
+merged=(kdeglobals kwinrc Kvantum/kvantum.kvconfig)
+copied=(plasma-org.kde.plasma.desktop-appletsrc)
+all_files=("${merged[@]}" "${copied[@]}" plasmashellrc)
+
+if (( EUID == 0 )); then
+    echo "Run this as your normal user, without sudo." >&2
+    exit 1
+fi
+
+plasma_running() {
+    pgrep -u "$EUID" -x plasmashell >/dev/null 2>&1
+}
+
+# Merge an INI file key by key into the target, so other settings stay.
+# "[A][B]" headers become "--group A --group B".
+merge_ini() {
+    local source="$1" target="$2" line group key value
+    local -a groups=()
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^\[.+\]$ ]]; then
+            line="${line#[}"
+            line="${line%]}"
+            groups=()
+            while IFS= read -r group; do groups+=(--group "$group"); done \
+                < <(awk 'BEGIN { RS = "\\]\\[" } { sub(/\n$/, ""); print }' <<< "$line")
+        elif [[ ${#groups[@]} -gt 0 && "$line" =~ ^([^#=]+)=(.*)$ ]]; then
+            key="${BASH_REMATCH[1]}"
+            value="${BASH_REMATCH[2]}"
+            kwriteconfig6 --file "$target" "${groups[@]}" --key "$key" "$value"
+        fi
+    done < "$source"
+}
+
+# Set by stop_plasmashell: plasmashell ran as a systemd user service.
+plasma_was_service=0
+
+# Stop plasmashell and wait for it to exit. It rewrites its layout files when it
+# quits, so they may only be changed after that.
+stop_plasmashell() {
+    plasma_running || return 0
+    if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+        plasma_was_service=1
+    fi
+    kquitapp6 plasmashell >/dev/null 2>&1 || true
+    local i
+    for i in $(seq 1 50); do
+        plasma_running || return 0
+        sleep 0.2
+    done
+    echo "plasmashell did not quit. Nothing was changed." >&2
+    return 1
+}
+
+start_plasmashell() {
+    # Without a graphical session (a TTY or SSH), the next login shows the layout.
+    if [[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+        echo "No graphical session here. Log in again to see the new layout."
+        return 0
+    fi
+    # Start it outside this terminal's process group, so closing Konsole does
+    # not end it. Plasma 6 normally runs it as a systemd user service.
+    if (( plasma_was_service )) && systemctl --user restart plasma-plasmashell.service; then
+        return 0
+    fi
+    # Not a service here: run it in its own transient scope instead.
+    setsid -f systemd-run --user --scope --quiet plasmashell --replace \
+        >/dev/null 2>&1 < /dev/null
+}
+
+reload_session() {
+    # KWin re-reads kwinrc, so blur and Magic Lamp work without a restart.
+    busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+}
+
+apply_deepin() {
+    if [[ ! -d "$preset_dir" ]]; then
+        echo "The preset $preset_dir is missing from this image." >&2
+        exit 1
+    fi
+    if ! command -v kwriteconfig6 >/dev/null; then
+        echo "kwriteconfig6 is missing. Run this on a Plasma desktop." >&2
+        exit 1
+    fi
+    if ! command -v kvantummanager >/dev/null; then
+        echo "Note: Kvantum is not installed in this image, so widgets keep the Breeze style."
+    fi
+
+    # Back up once. A second run must not overwrite the original with the preset.
+    if [[ -d "$backup_dir" ]]; then
+        echo "Keeping the existing backup in $backup_dir"
+    else
+        mkdir -p "$backup_dir"
+        : > "$backup_dir/.absent"
+        local file
+        for file in "${all_files[@]}"; do
+            if [[ -e "$config_dir/$file" ]]; then
+                mkdir -p "$(dirname "$backup_dir/$file")"
+                cp -a "$config_dir/$file" "$backup_dir/$file"
+            else
+                echo "$file" >> "$backup_dir/.absent"
+            fi
+        done
+        echo "Backed up your settings to $backup_dir"
+    fi
+
+    stop_plasmashell
+
+    mkdir -p "$config_dir/Kvantum"
+    local file
+    for file in "${merged[@]}"; do
+        merge_ini "$preset_dir/$file" "$config_dir/$file"
+    done
+    for file in "${copied[@]}"; do
+        cp -f "$preset_dir/$file" "$config_dir/$file"
+    done
+    # Drop the old panels' geometry, then merge the dock's.
+    if [[ -e "$config_dir/plasmashellrc" ]]; then
+        awk '/^\[/ { skip = ($0 ~ /^\[PlasmaViews\]/) } !skip' \
+            "$config_dir/plasmashellrc" > "$config_dir/plasmashellrc.new"
+        mv -f "$config_dir/plasmashellrc.new" "$config_dir/plasmashellrc"
+    fi
+    merge_ini "$preset_dir/plasmashellrc" "$config_dir/plasmashellrc"
+
+    reload_session
+    # Updates the colours of running apps too. Not essential.
+    plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
+    start_plasmashell
+
+    echo
+    echo "The Deepin Style layout is applied."
+    echo "Apps that are already open keep their old widget style until you restart them."
+    echo "Go back with: ujust layout-default"
+}
+
+apply_default() {
+    if [[ ! -d "$backup_dir" ]]; then
+        echo "No backup in $backup_dir. Applying the Kōon defaults instead."
+        exec /usr/bin/ujust koon-defaults yes
+    fi
+
+    stop_plasmashell
+
+    local file
+    for file in "${all_files[@]}"; do
+        if grep -qxF "$file" "$backup_dir/.absent" 2>/dev/null; then
+            rm -f "$config_dir/$file"
+        elif [[ -e "$backup_dir/$file" ]]; then
+            mkdir -p "$(dirname "$config_dir/$file")"
+            cp -f "$backup_dir/$file" "$config_dir/$file"
+        fi
+    done
+    # With no appletsrc, plasmashell builds the layout from the Kōon look-and-feel.
+
+    # The next "layout deepin" must take a fresh backup.
+    local used="$config_dir/koon-backup-default.restored-$(date +%Y%m%d-%H%M%S)"
+    mv "$backup_dir" "$used"
+
+    reload_session
+    start_plasmashell
+
+    echo
+    echo "Your previous settings are restored. The backup is now in $used"
+}
+
+case "${1:-}" in
+    deepin) apply_deepin ;;
+    default) apply_default ;;
+    *)
+        echo "Usage: layout [deepin|default]" >&2
+        exit 2
+        ;;
+esac

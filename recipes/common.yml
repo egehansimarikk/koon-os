@@ -11,6 +11,7 @@ modules:
   #   devices     etc/udev (WebHID)
   #   tuning      etc/sysctl.d, etc/modules-load.d
   #   commands    usr/bin, usr/share/ublue-os, usr/libexec/koon
+  #   presets     usr/share/koon-os/presets (optional layouts, off by default)
   #   terminal    etc/skel/.config/fastfetch, usr/share/koon
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
   #               usr/share/plymouth/themes/koon, usr/share/plasma/avatars,
@@ -49,7 +50,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs /usr/libexec/koon/run-recipe /usr/libexec/koon/grub-theme
+      - chmod 0755 /usr/bin/ujust /usr/bin/koon-welcome /usr/libexec/koon/missing-kargs /usr/libexec/koon/run-recipe /usr/libexec/koon/grub-theme /usr/libexec/koon/layout
 
   # Boot splash: finish the Kōon Plymouth theme and make it the default.
   - type: script

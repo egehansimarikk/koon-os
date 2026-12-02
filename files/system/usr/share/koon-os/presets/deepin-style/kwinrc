@@ -1,0 +1,20 @@
+# Kōon OS "Deepin Style" preset: blur, Magic Lamp minimise, soft window frames.
+[Plugins]
+blurEnabled=true
+magiclampEnabled=true
+# Magic Lamp replaces the Squash minimise animation.
+squashEnabled=false
+fadingpopupsEnabled=true
+scaleEnabled=true
+wobblywindowsEnabled=false
+
+[Effect-blur]
+BlurStrength=8
+NoiseStrength=3
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+BorderSize=Normal
+ButtonsOnLeft=XIA
+ButtonsOnRight=

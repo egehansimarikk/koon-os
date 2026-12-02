@@ -1,0 +1,15 @@
+# Kōon OS "Deepin Style" preset. Applied by "ujust layout-deepin", merged key
+# by key into ~/.config/kdeglobals. "ujust layout-default" undoes it.
+[General]
+ColorScheme=BreezeLight
+AccentColor=0,129,255
+
+[Icons]
+Theme=Papirus
+
+[KDE]
+# Kvantum draws the rounded, soft widgets. Its theme is in Kvantum/kvantum.kvconfig.
+widgetStyle=kvantum
+# Deepin opens things with a double click. Kōon's own default is a single click.
+SingleClick=false
+AnimationDurationFactor=1
