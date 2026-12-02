@@ -375,6 +375,14 @@ koon-defaults confirm="":
     echo "Applied. Your previous files are in $backup_dir"
     echo "Log out and back in to finish."
 
+# Optional "Deepin Style" desktop: floating dock, blur, Magic Lamp. Backs up your KDE settings first
+layout-deepin:
+    @/usr/libexec/koon/layout deepin
+
+# Return to the Kōon OS desktop from the backup made by layout-deepin (or the Kōon defaults)
+layout-default:
+    @/usr/libexec/koon/layout default
+
 # Queue the Secure Boot key for enrolment, with the password "koonos"
 koon-secureboot:
     #!/usr/bin/bash

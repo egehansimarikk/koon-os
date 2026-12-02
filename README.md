@@ -135,6 +135,8 @@ Run `ujust` to list every command.
 | `ujust koon-update` | Runs `rpm-ostree upgrade` and `flatpak update -y`. |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
 | `ujust koon-defaults` | Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
+| `ujust layout-deepin` | Optional "Deepin Style" desktop: a floating, centred dock, blur, Magic Lamp minimise, Papirus icons and the Kvantum widget style. It first backs up your KDE settings to `~/.config/koon-backup-default/` (once, so the original is never overwritten), then restarts `plasmashell` without logging you out. The Kōon desktop stays the default for every account. Run it from a terminal inside Plasma. |
+| `ujust layout-default` | Goes back to the Kōon desktop from that backup. Without a backup it applies the Kōon defaults, as `ujust koon-defaults yes` does. |
 
 `koon-dev` shares your home folder with the host. Enter it with `distrobox enter koon-dev`.
 

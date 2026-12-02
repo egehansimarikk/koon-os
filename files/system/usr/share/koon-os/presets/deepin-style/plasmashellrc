@@ -1,0 +1,11 @@
+# Kōon OS "Deepin Style" preset: panel 2 is a floating dock, centred, as wide as
+# its content. The number must match the panel in the appletsrc file.
+# The old [PlasmaViews] groups are removed before this is merged.
+[PlasmaViews][Panel 2]
+alignment=132
+floating=1
+panelLengthMode=1
+panelOpacity=0
+
+[PlasmaViews][Panel 2][Defaults]
+thickness=56

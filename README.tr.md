@@ -135,6 +135,8 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust koon-update` | `rpm-ostree upgrade` ve `flatpak update -y` komutlarını çalıştırır. |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
 | `ujust koon-defaults` | Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
+| `ujust layout-deepin` | İsteğe bağlı "Deepin Style" masaüstü: ortalanmış yüzen dock, bulanıklık, Magic Lamp küçültme efekti, Papirus simgeleri ve Kvantum bileşen stili. Önce KDE ayarlarınızı `~/.config/koon-backup-default/` dizinine yedekler (yalnızca bir kez; özgün yedek asla ezilmez), ardından oturumu kapatmadan `plasmashell`'i yeniden başlatır. Kōon masaüstü her hesap için varsayılan olarak kalır. Plasma içindeki bir terminalden çalıştırın. |
+| `ujust layout-default` | Bu yedekten Kōon masaüstüne geri döner. Yedek yoksa `ujust koon-defaults yes` gibi Kōon varsayılanlarını uygular. |
 
 `koon-dev`, ev dizininizi ana sistemle paylaşır. Konteynere `distrobox enter koon-dev` ile girin.
 

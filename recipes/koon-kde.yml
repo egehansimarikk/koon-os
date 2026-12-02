@@ -54,6 +54,14 @@ modules:
         - papirus-icon-theme
         - papirus-icon-theme-dark
 
+  # Kvantum draws the "Deepin Style" widgets (ujust layout-deepin). Nothing uses
+  # it until the user runs that command. Fedora has no deepin-icon-theme; the
+  # preset uses Papirus, installed above. Both packages together are about 9 MB.
+  - type: dnf
+    install:
+      packages:
+        - kvantum
+
   # PySide6 for the welcome window (/usr/bin/koon-welcome).
   - type: dnf
     install:
