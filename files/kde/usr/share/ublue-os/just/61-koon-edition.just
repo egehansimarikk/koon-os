@@ -90,7 +90,7 @@ koon-defaults confirm="":
     echo "Applied. Your previous files are in $backup_dir"
     echo "Log out and back in to finish."
 
-# Optional "Deepin Style" desktop: floating dock, blur, Magic Lamp. Backs up your KDE settings first
+# Optional "Deepin Style" desktop (global theme Kōon OS Deepin): floating dock, blur, Magic Lamp. Backs up your KDE settings first
 layout-deepin:
     @/usr/libexec/koon/layout deepin
 

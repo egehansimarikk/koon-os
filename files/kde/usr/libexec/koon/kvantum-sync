@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# Give Kvantum its theme when the account uses the Kvantum widget style but has
+# none chosen. System Settings > Global Theme > "Kōon OS Deepin" sets only the
+# widget style (a global theme cannot write Kvantum's own file); this picks the
+# Deepin-like KvGnome theme for it. Run at login by
+# /etc/xdg/autostart/koon-kvantum-sync.desktop. A theme you chose is never changed.
+set -euo pipefail
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
+
+command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null || exit 0
+
+style="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle || true)"
+[[ "${style,,}" == kvantum* ]] || exit 0
+
+if [[ -e "$kvconfig" ]] && grep -qE '^theme=.+' "$kvconfig"; then
+    exit 0
+fi
+mkdir -p "$config_dir/Kvantum"
+kwriteconfig6 --file "$kvconfig" --group General --key theme KvGnome

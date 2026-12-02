@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Id": "org.koonos.deepin",
+        "Name": "Kōon OS Deepin",
+        "Name[tr]": "Kōon OS Deepin",
+        "Description": "Deepin style: a floating, centred dock, Kvantum widgets, light colours, Papirus icons, blur and Magic Lamp",
+        "Description[tr]": "Deepin tarzı: ortalanmış yüzen dock, Kvantum bileşenleri, açık renkler, Papirus simgeleri, bulanıklık ve Magic Lamp",
+        "Authors": [
+            { "Name": "Kōon OS" }
+        ],
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

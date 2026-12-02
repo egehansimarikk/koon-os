@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon OS Kvantum theme
+Name[tr]=Kōon OS Kvantum teması
+Comment=Picks the Kvantum theme for the Kōon OS Deepin global theme
+Comment[tr]=Kōon OS Deepin genel teması için Kvantum temasını seçer
+Exec=/usr/libexec/koon/kvantum-sync
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

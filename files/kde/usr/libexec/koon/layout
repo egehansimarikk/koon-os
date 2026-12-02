@@ -1,11 +1,16 @@
 #!/usr/bin/bash
 # Switch the account between the Kōon desktop and the "Deepin Style" layout.
 #
-#   layout deepin     back up the KDE settings, then apply the preset
+#   layout deepin     back up the KDE settings, then apply "Kōon OS Deepin"
 #   layout default    go back to the Kōon desktop
 #
-# Run by "ujust layout-deepin" and "ujust layout-default". The image's own
-# defaults are never changed: everything here happens in the user's ~/.config.
+# Run by "ujust layout-deepin" and "ujust layout-default". "Kōon OS Deepin"
+# (org.koonos.deepin) is also a global theme in System Settings, and this script
+# applies that same package: colours, icons, widget style, window decoration,
+# dock and wallpaper come from it, so both ways give one look. The preset in
+# /usr/share/koon-os/presets/deepin-style adds what a global theme cannot carry
+# (the Kvantum theme and the KWin effects). The image's own defaults are never
+# changed: everything here happens in the user's ~/.config.
 #
 # Environment (for tests): KOON_PRESET_DIR, XDG_CONFIG_HOME.
 set -euo pipefail
@@ -15,10 +20,12 @@ preset_dir="${KOON_PRESET_DIR:-/usr/share/koon-os/presets/deepin-style}"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
 backup_dir="$config_dir/koon-backup-default"
 
-# Files the Deepin preset touches, relative to ~/.config.
-merged=(kdeglobals kwinrc Kvantum/kvantum.kvconfig)
-copied=(plasma-org.kde.plasma.desktop-appletsrc)
-all_files=("${merged[@]}" "${copied[@]}" plasmashellrc)
+# Merged from the preset after the global theme is applied, relative to ~/.config.
+merged=(kwinrc Kvantum/kvantum.kvconfig)
+# Everything the global theme and the preset change, backed up before the first
+# run and restored by "layout default".
+all_files=(kdeglobals kwinrc kcminputrc plasmarc Kvantum/kvantum.kvconfig
+    plasma-org.kde.plasma.desktop-appletsrc plasmashellrc)
 
 if (( EUID == 0 )); then
     echo "Run this as your normal user, without sudo." >&2
@@ -95,8 +102,13 @@ apply_deepin() {
         echo "The preset $preset_dir is missing from this image." >&2
         exit 1
     fi
-    if ! command -v kwriteconfig6 >/dev/null; then
-        echo "kwriteconfig6 is missing. Run this on a Plasma desktop." >&2
+    if ! command -v kwriteconfig6 >/dev/null || ! command -v plasma-apply-lookandfeel >/dev/null; then
+        echo "kwriteconfig6 or plasma-apply-lookandfeel is missing. Run this on a Plasma desktop." >&2
+        exit 1
+    fi
+    # The global theme's layout script runs inside the running plasmashell.
+    if ! plasma_running; then
+        echo "Run this from a terminal inside your Plasma desktop." >&2
         exit 1
     fi
     if ! command -v kvantummanager >/dev/null; then
@@ -121,28 +133,20 @@ apply_deepin() {
         echo "Backed up your settings to $backup_dir"
     fi
 
-    stop_plasmashell
+    # Same package as System Settings > Global Theme > Kōon OS Deepin. It sets
+    # the colours, icons, widget style and window decoration, and with
+    # --resetLayout replaces the panels with the floating dock.
+    plasma-apply-lookandfeel --apply org.koonos.deepin --resetLayout
 
     mkdir -p "$config_dir/Kvantum"
     local file
     for file in "${merged[@]}"; do
         merge_ini "$preset_dir/$file" "$config_dir/$file"
     done
-    for file in "${copied[@]}"; do
-        cp -f "$preset_dir/$file" "$config_dir/$file"
-    done
-    # Drop the old panels' geometry, then merge the dock's.
-    if [[ -e "$config_dir/plasmashellrc" ]]; then
-        awk '/^\[/ { skip = ($0 ~ /^\[PlasmaViews\]/) } !skip' \
-            "$config_dir/plasmashellrc" > "$config_dir/plasmashellrc.new"
-        mv -f "$config_dir/plasmashellrc.new" "$config_dir/plasmashellrc"
-    fi
-    merge_ini "$preset_dir/plasmashellrc" "$config_dir/plasmashellrc"
 
     reload_session
     # Updates the colours of running apps too. Not essential.
     plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
-    start_plasmashell
 
     echo
     echo "The Deepin Style layout is applied."

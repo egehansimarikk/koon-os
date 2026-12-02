@@ -74,7 +74,7 @@ modules:
         - python3-pyside6
 
   # KDE Edition overlay, copied to /: Plasma and Konsole settings, the global
-  # theme, login screen, welcome window and its run-recipe, the Deepin preset,
+  # theme, login screen, welcome window and its run-recipe, the Deepin global theme and preset,
   # the KDE commands (61-koon-edition.just) and the edition marker read by
   # koon-branding.sh. Files for every edition are in files/system (common.yml).
   - type: files
@@ -85,7 +85,7 @@ modules:
   # Same reason as the chmod in common.yml.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/koon-welcome /usr/libexec/koon/run-recipe /usr/libexec/koon/layout
+      - chmod 0755 /usr/bin/koon-welcome /usr/libexec/koon/run-recipe /usr/libexec/koon/layout /usr/libexec/koon/kvantum-sync
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
   # persistence and power daemons are started by udev only on NVIDIA hardware,

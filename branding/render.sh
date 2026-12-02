@@ -34,6 +34,10 @@ for metadata in "$work"/*.metadata.json; do
     png "$name.svg" 500 281 "$package/contents/screenshot.png"
 done
 
+# Preview of the Kōon OS Deepin global theme. Needs Pillow (python3-pillow).
+python3 "$root/branding/deepin-preview.py" "$share/wallpapers/KoonAurora/contents/images/3840x2160.png" \
+    "$kde_share/plasma/look-and-feel/org.koonos.deepin/contents/previews/preview.png"
+
 # GRUB theme images. theme.txt is written by hand; the fonts are made at build
 # time by files/scripts/koon-grub-theme.sh.
 grub="$share/grub/themes/koon"
