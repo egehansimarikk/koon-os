@@ -68,6 +68,8 @@ modules:
       - koon-nvidia.sh
 
   # Installed after boot, not baked into the image. Needs a network connection.
+  # No repo is set, so the module makes the full, unfiltered Flathub the system
+  # remote and removes Fedora's remote. Keep it that way.
   - type: default-flatpaks@v2
     configurations:
       - scope: system

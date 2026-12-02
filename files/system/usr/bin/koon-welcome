@@ -12,6 +12,7 @@ import configparser
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,10 @@ KREOSUS = "https://kreosus.com/egehansimarikk"
 
 # The ujust recipes offered as cards, in display order.
 RECIPES = ("koon-gaming", "koon-audio", "koon-dev", "koon-kargs")
+# Run from the Secure Boot row, not from a card.
+SECUREBOOT_RECIPE = "koon-secureboot"
+# The key the image's kernel and NVIDIA modules are signed with.
+SECUREBOOT_CERT = "/etc/pki/akmods/certs/akmods-blue-build.der"
 
 STRINGS = {
     "en": {
@@ -98,7 +103,17 @@ STRINGS = {
         "gpu.smi": "GPU: NVIDIA module loaded, but nvidia-smi cannot reach it",
         "gpu.nouveau": "GPU: the nouveau driver is loaded. Apply kernel arguments, then reboot",
         "gpu.unloaded": "GPU: NVIDIA hardware found, driver not loaded. Check the Secure Boot key",
-        "gpu.none": "GPU: no NVIDIA hardware found",
+        "gpu.none": "GPU: no graphics device found",
+        "gpu.other": "GPU: {name} ({driver} driver). NVIDIA's nvidia-open driver is not needed here",
+        "sb.bios": "Secure Boot: not applicable (this system did not start in UEFI mode)",
+        "sb.unknown": "Secure Boot: could not check",
+        "sb.off": "Secure Boot: off, so no key is needed",
+        "sb.ok": "Secure Boot: on, and the Kōon OS key is enrolled",
+        "sb.queued": "Secure Boot: a key is queued. Reboot and choose Enroll MOK (password: koonos)",
+        "sb.missing": "Secure Boot: on, but the Kōon OS key is not enrolled. The NVIDIA driver will not load",
+        "sb.button": "Enroll key",
+        "state.done_sb": "✔ Queued. Reboot, choose Enroll MOK, password: koonos",
+        "lang_tooltip": "Switch language: Türkçe / English",
         "kargs.unknown": "Kernel arguments: could not check",
         "kargs.ok": "Kernel arguments: all applied or waiting for a reboot",
         "kargs.missing": "Kernel arguments: {count} missing. Use the Kernel arguments card",
@@ -156,7 +171,17 @@ STRINGS = {
         "gpu.smi": "Ekran kartı: NVIDIA modülü yüklü ama nvidia-smi karta erişemiyor",
         "gpu.nouveau": "Ekran kartı: nouveau sürücüsü yüklü. Çekirdek parametrelerini uygulayıp yeniden başlatın",
         "gpu.unloaded": "Ekran kartı: NVIDIA donanımı var, sürücü yüklenmedi. Secure Boot anahtarını denetleyin",
-        "gpu.none": "Ekran kartı: NVIDIA donanımı bulunamadı",
+        "gpu.none": "Ekran kartı: grafik aygıtı bulunamadı",
+        "gpu.other": "Ekran kartı: {name} ({driver} sürücüsü). NVIDIA'nın nvidia-open sürücüsü burada gerekmiyor",
+        "sb.bios": "Secure Boot: geçerli değil (sistem UEFI kipinde başlamadı)",
+        "sb.unknown": "Secure Boot: denetlenemedi",
+        "sb.off": "Secure Boot: kapalı, anahtar gerekmiyor",
+        "sb.ok": "Secure Boot: açık ve Kōon OS anahtarı kayıtlı",
+        "sb.queued": "Secure Boot: bir anahtar sırada. Yeniden başlatıp Enroll MOK seçin (parola: koonos)",
+        "sb.missing": "Secure Boot: açık ama Kōon OS anahtarı kayıtlı değil. NVIDIA sürücüsü yüklenmez",
+        "sb.button": "Anahtarı kaydet",
+        "state.done_sb": "✔ Sıraya alındı. Yeniden başlatın, Enroll MOK seçin, parola: koonos",
+        "lang_tooltip": "Dili değiştir: Türkçe / English",
         "kargs.unknown": "Çekirdek parametreleri: denetlenemedi",
         "kargs.ok": "Çekirdek parametreleri: tümü uygulanmış veya yeniden başlatmayı bekliyor",
         "kargs.missing": "Çekirdek parametreleri: {count} eksik. Çekirdek parametreleri kartını kullanın",
@@ -249,8 +274,10 @@ def write_show_on_startup(enabled):
 # Each check returns (level, string key, values). Level is ok, warn or info.
 
 
-def run(command, timeout=5, **env):
-    """Return the command's output, or None if it failed or took too long."""
+def run(command, timeout=5, check=True, **env):
+    """Return the command's output, or None if it failed or took too long.
+
+    With check=False, output is returned whatever the exit status is."""
     try:
         result = subprocess.run(
             command,
@@ -262,7 +289,7 @@ def run(command, timeout=5, **env):
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return result.stdout if result.returncode == 0 else None
+    return result.stdout if result.returncode == 0 or not check else None
 
 
 def read_text(path):
@@ -272,7 +299,38 @@ def read_text(path):
         return None
 
 
+def list_gpus():
+    """Graphics devices as (vendor id, name, driver), from lspci and sysfs."""
+    names = {}
+    output = run(["lspci", "-mm", "-D"], LC_ALL="C") or ""
+    for line in output.splitlines():
+        try:
+            fields = shlex.split(line)
+        except ValueError:
+            continue
+        # slot, class, vendor, device, ...
+        if len(fields) >= 4 and re.search(
+            r"VGA compatible|3D controller|Display controller", fields[1]
+        ):
+            names[fields[0]] = f"{fields[2]} {fields[3]}"
+    gpus = []
+    for device in sorted(Path("/sys/bus/pci/devices").glob("*")):
+        if not (read_text(device / "class") or "").startswith("0x03"):
+            continue
+        vendor = (read_text(device / "vendor") or "").strip()
+        driver = (device / "driver").resolve().name if (device / "driver").exists() else ""
+        name = names.get(device.name) or {
+            "0x10de": "NVIDIA graphics",
+            "0x1002": "AMD graphics",
+            "0x8086": "Intel graphics",
+        }.get(vendor, f"graphics device {vendor}")
+        gpus.append((vendor, name, driver or "no"))
+    return gpus
+
+
 def check_gpu():
+    gpus = list_gpus()
+    nvidia = [gpu for gpu in gpus if gpu[0] == "0x10de"]
     if os.access("/proc/driver/nvidia/version", os.R_OK):
         output = run(
             ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]
@@ -283,10 +341,34 @@ def check_gpu():
         return "warn", "gpu.smi", {}
     if Path("/sys/module/nouveau").is_dir():
         return "warn", "gpu.nouveau", {}
-    for vendor in Path("/sys/bus/pci/devices").glob("*/vendor"):
-        if (read_text(vendor) or "").strip() == "0x10de":
-            return "warn", "gpu.unloaded", {}
-    return "info", "gpu.none", {}
+    if nvidia:
+        return "warn", "gpu.unloaded", {}
+    if not gpus:
+        return "info", "gpu.none", {}
+    # No NVIDIA hardware: name the GPU that is actually in use.
+    vendor, name, driver = gpus[0]
+    return "info", "gpu.other", {"name": name, "driver": driver}
+
+
+def check_secureboot():
+    if not Path("/sys/firmware/efi").is_dir():
+        return "info", "sb.bios", {}
+    state = run(["mokutil", "--sb-state"], check=False, LC_ALL="C")
+    if not state or not state.strip():
+        return "info", "sb.unknown", {}
+    if "enabled" not in state.lower().splitlines()[0]:
+        return "info", "sb.off", {}
+    if not os.access(SECUREBOOT_CERT, os.R_OK):
+        return "info", "sb.unknown", {}
+    result = run(["mokutil", "--test-key", SECUREBOOT_CERT], check=False, LC_ALL="C")
+    if result is None:
+        return "info", "sb.unknown", {}
+    if "already enrolled" in result.lower():
+        return "ok", "sb.ok", {}
+    queued = run(["mokutil", "--list-new"], check=False, LC_ALL="C") or ""
+    if "fingerprint" in queued.lower():
+        return "info", "sb.queued", {}
+    return "warn", "sb.missing", {}
 
 
 def check_kargs():
@@ -334,7 +416,7 @@ def check_webhid():
     return "info", "webhid.none", {}
 
 
-CHECKS = (check_gpu, check_kargs, check_audio, check_webhid)
+CHECKS = (check_gpu, check_secureboot, check_kargs, check_audio, check_webhid)
 
 
 def all_checks():
@@ -519,11 +601,33 @@ class WelcomeWindow(QWidget):
         self.current = None  # the RecipeRun in progress
         self.check_thread = None
         self.check_results = None
+        self.shown_results = None  # the last results, for redrawing
         self.recheck = False
         self.buttons = {}
         self.states = {}
+        self.state_texts = {}  # recipe -> (key, values, level), for redrawing
+        self.content = None
 
         self.setObjectName("window")
+        self.outer = QVBoxLayout(self)
+        self.outer.setContentsMargins(0, 0, 0, 0)
+        self.outer.setSpacing(0)
+        self.build()
+
+        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.close)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(400)
+        self.refresh()
+
+    def build(self):
+        """(Re)build every widget in the current language."""
+        if self.content is not None:
+            self.outer.removeWidget(self.content)
+            self.content.deleteLater()
+        self.buttons = {}
+        self.states = {}
         self.setWindowTitle(self.t("window_title"))
 
         page = QWidget()
@@ -546,18 +650,24 @@ class WelcomeWindow(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setWidget(page)
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
-        outer.addWidget(scroll)
-        outer.addWidget(self.footer())
+        self.content = QWidget()
+        column = QVBoxLayout(self.content)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(scroll)
+        column.addWidget(self.footer())
+        self.outer.addWidget(self.content)
 
-        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.close)
+        for recipe, (key, values, level) in self.state_texts.items():
+            self.set_state(recipe, key, level, **values)
+        if self.shown_results is not None:
+            self.show_checks(self.shown_results)
+        self.set_buttons_enabled(self.current is None)
 
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.poll)
-        self.timer.start(400)
-        self.refresh()
+    def switch_language(self):
+        self.language = "en" if self.language == "tr" else "tr"
+        self.t = translator(self.language)
+        self.build()
 
     # --- layout ---
 
@@ -617,6 +727,24 @@ class WelcomeWindow(QWidget):
             row.addWidget(message, 1)
             layout.addLayout(row)
             self.check_rows.append((symbol, message))
+
+        # Shown only while the Secure Boot key is missing.
+        self.secureboot_row = QWidget()
+        sb = QHBoxLayout(self.secureboot_row)
+        sb.setContentsMargins(0, 0, 0, 0)
+        start = button(
+            self.t("sb.button"),
+            lambda _=False: self.start(SECUREBOOT_RECIPE),
+            "primary",
+        )
+        start.setToolTip(f"ujust {SECUREBOOT_RECIPE}")
+        state = label(self.t("state.ready"), "muted", wrap=True)
+        sb.addWidget(start)
+        sb.addWidget(state, 1)
+        self.buttons[SECUREBOOT_RECIPE] = start
+        self.states[SECUREBOOT_RECIPE] = state
+        self.secureboot_row.setVisible(False)
+        layout.addWidget(self.secureboot_row)
         return frame
 
     def action_cards(self):
@@ -674,6 +802,9 @@ class WelcomeWindow(QWidget):
         row.addWidget(self.startup)
         self.startup_error = label("", "muted", wrap=True)
         row.addWidget(self.startup_error, 1)
+        toggle = button("TR / EN", lambda _=False: self.switch_language())
+        toggle.setToolTip(self.t("lang_tooltip"))
+        row.addWidget(toggle)
         row.addWidget(button(self.t("refresh"), lambda _=False: self.refresh()))
         row.addWidget(button(self.t("close"), lambda _=False: self.close()))
         return frame
@@ -705,14 +836,20 @@ class WelcomeWindow(QWidget):
         self.check_thread.start()
 
     def show_checks(self, results):
+        self.shown_results = results
         for (symbol, message), (level, key, values) in zip(self.check_rows, results):
             symbol.setText(SYMBOLS[level])
             symbol.setStyleSheet(f"color: {COLOURS[level]}; font-weight: bold;")
             message.setText(self.t(key, **values))
+        # Offer the key only while it is missing. Keep it up while its recipe runs.
+        missing = any(key == "sb.missing" for _, key, _ in results)
+        running = self.current is not None and self.current.recipe == SECUREBOOT_RECIPE
+        self.secureboot_row.setVisible(missing or running)
 
-    def set_state(self, recipe, text, level=None):
+    def set_state(self, recipe, key, level=None, **values):
+        self.state_texts[recipe] = (key, values, level)
         state = self.states[recipe]
-        state.setText(text)
+        state.setText(self.t(key, **values))
         state.setStyleSheet(f"color: {COLOURS[level]};" if level else "")
 
     def set_buttons_enabled(self, enabled):
@@ -726,10 +863,10 @@ class WelcomeWindow(QWidget):
         try:
             self.current = RecipeRun(recipe, self.language)
         except OSError:
-            self.set_state(recipe, self.t("state.no_terminal"), "bad")
+            self.set_state(recipe, "state.no_terminal", "bad")
             return
         self.set_buttons_enabled(False)
-        self.set_state(recipe, self.t("state.running"), "info")
+        self.set_state(recipe, "state.running", "info")
 
     def poll(self):
         if self.check_thread is not None and not self.check_thread.is_alive():
@@ -746,12 +883,14 @@ class WelcomeWindow(QWidget):
             return
         recipe = self.current.recipe
         if result == "cancelled":
-            self.set_state(recipe, self.t("state.cancelled"), "warn")
+            self.set_state(recipe, "state.cancelled", "warn")
         elif result == 0:
-            key = "state.done_kargs" if recipe == "koon-kargs" else "state.done"
-            self.set_state(recipe, self.t(key), "ok")
+            key = {"koon-kargs": "state.done_kargs", SECUREBOOT_RECIPE: "state.done_sb"}.get(
+                recipe, "state.done"
+            )
+            self.set_state(recipe, key, "ok")
         else:
-            self.set_state(recipe, self.t("state.failed", code=result), "bad")
+            self.set_state(recipe, "state.failed", "bad", code=result)
         self.current.cleanup()
         self.current = None
         self.set_buttons_enabled(True)

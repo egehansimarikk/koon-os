@@ -12,7 +12,8 @@ Kōon OS is an immutable, KDE Plasma-focused Fedora Atomic distribution built wi
 - **Theme:** global theme `org.koonos.desktop`, colour scheme `KoonDark.colors`, Plymouth theme `koon` (not `koon-os`), Konsole `Koon.profile` and `Koon.colorscheme`. The login screen is Plasma Login Manager; SDDM is not installed.
 - **Welcome app:** `/usr/bin/koon-welcome` (PySide6, Turkish and English). Its four cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in Konsole through `/usr/libexec/koon/run-recipe`.
   - A new card must be added to `RECIPES` and both `STRINGS` tables in `koon-welcome`, and to the allowlist in `run-recipe`.
-  - `ujust koon-defaults` is a terminal command, **not** a card.
+  - `ujust koon-defaults` is a terminal command, **not** a card. So are `koon-audio-eq` and `koon-secureboot` (the latter is allowlisted for the Secure Boot row).
+  - The window rebuilds itself when the `TR / EN` button is pressed, so every visible string must come from `STRINGS` through `self.t`, and widget state that must survive a rebuild is kept in `state_texts` and `shown_results`.
 - **Commands:** `ujust` recipes are in `files/system/usr/share/ublue-os/just/60-koon.just`.
 - **Artwork:** PNGs and logo SVGs are generated. Edit `branding/generate.py`, then run `branding/render.sh`.
   - That includes the six extra wallpapers (`KoonAurora` … `KoonDusk`, with their `metadata.json`) and the GRUB theme images. `KoonOS` stays the default wallpaper.
@@ -64,13 +65,15 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 |---|---|
 | `ujust enroll-secure-boot-key`, on a running Kōon OS | `bluebuild` |
 | ISO installer (`ENROLLMENT_PASSWORD` in `build-iso.yml`) | `koonos` |
+| `ujust koon-secureboot`, or the welcome window's **Enroll key** button | `koonos` |
 | Manual `sudo mokutil --import`, before rebasing (see README) | chosen by the user |
 
 `universalblue` is **not** the password for any of these.
 
 - `ujust enroll-secure-boot-key` comes from the base image (`/usr/share/bluebuild/justfiles/30-secureboot.just`). It does not exist before the system runs Kōon OS, so the rebase instructions must keep the manual method.
 - Always keep Secure Boot enrolment in `README.md`, `README.tr.md` and any onboarding text, including the welcome app if it gains setup guidance. Never remove it while shortening or restructuring docs.
-- The READMEs cover the manual and ISO methods but do not yet mention `ujust enroll-secure-boot-key`. Include it when next editing those sections.
+- The READMEs cover the manual, ISO, `ujust koon-secureboot` and `ujust enroll-secure-boot-key` methods. Keep all four.
+- `koon-secureboot` is allowlisted in `run-recipe` and run by the welcome window's Secure Boot row, which is not a card. It reads the key from `/etc/pki/akmods/certs/akmods-blue-build.der`.
 - If the base image changes, check the password and key in its files before editing these docs.
 
 ## 4. Fast ISO download (`aria2c`, 16 connections)

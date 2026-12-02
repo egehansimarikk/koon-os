@@ -21,7 +21,7 @@ Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (i
 - **Masaüstü:** Kōon Dark renkleri ve Papirus-Dark simgeleriyle Breeze, yüzen panel, Kōon Konsole profili, tek tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni.
 - **Görsel kimlik:** Kōon önyükleme menüsü, açılış ekranı, giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası; ayrıca yedi Kōon duvar kâğıdı.
 - **Karşılama penceresi:** sistem özeti ve tek tıkla kurulum kartları; Türkçe ve İngilizce.
-- **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur.
+- **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur. Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj:** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
@@ -107,12 +107,15 @@ sudo /usr/libexec/koon/grub-theme remove
 
 Yeni hesaplarda girişte açılır; `tr_*` yerel ayarlarında Türkçe, diğerlerinde İngilizcedir. İmaj sürümünü, çekirdeği, işlemciyi, belleği ve şunları gösterir:
 
-- NVIDIA sürücüsünün yüklü olup olmadığı
+- hangi ekran kartının etkin olduğu ve NVIDIA sürücüsünün yüklü olup olmadığı (Intel veya AMD ekran kartında `nvidia-open` gerekmediğini söyler)
+- Secure Boot'un açık olup olmadığı ve Kōon OS anahtarının kayıtlı olup olmadığı; kayıtlı değilse **Anahtarı kaydet** düğmesi
 - eksik çekirdek parametresi olup olmadığı
 - PipeWire Hi-Res örnekleme hızı geçişinin kullanılabilir olup olmadığı
 - WebHID kurallarının yerinde olup olmadığı ve bağlı aygıtlardan hangilerini bir tarayıcının açabileceği
 
-Kartlar `koon-gaming`, `koon-audio`, `koon-dev` ve `koon-kargs` komutlarını teker teker bir Konsole penceresinde çalıştırır. Ardından her kart, komutunun tamamlandığını, başarısız olduğunu veya erken kapatıldığını gösterir. Pencerede bu deponun, belgelerin, [Ko-fi](https://ko-fi.com/egehansimarikk) ve [Kreosus](https://kreosus.com/egehansimarikk) sayfalarının bağlantıları da vardır.
+Alt çubuktaki **TR / EN** düğmesi pencerenin dilini anında değiştirir. Pencere yine sistem dilinizle açılır.
+
+Kartlar `koon-gaming`, `koon-audio`, `koon-dev` ve `koon-kargs` komutlarını teker teker bir Konsole penceresinde çalıştırır. **Anahtarı kaydet** düğmesi `ujust koon-secureboot` komutunu aynı şekilde çalıştırır. Ardından her kart, komutunun tamamlandığını, başarısız olduğunu veya erken kapatıldığını gösterir. Pencerede bu deponun, belgelerin, [Ko-fi](https://ko-fi.com/egehansimarikk) ve [Kreosus](https://kreosus.com/egehansimarikk) sayfalarının bağlantıları da vardır.
 
 Girişte açılmasını durdurmak için **Başlangıçta göster** işaretini kaldırın. Seçim `~/.config/koon-os/welcome.conf` dosyasına kaydedilir. Pencereyi istediğiniz zaman `ujust koon-welcome` ile veya uygulama menüsünden yeniden açabilirsiniz. Terminalde `koon-welcome --status` sistem denetimlerini yazdırır.
 
@@ -127,6 +130,8 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust koon-audio status` | Hiçbir şeyi değiştirmeden aynı bilgileri gösterir. `low` ve `safe` ile mod doğrudan seçilir. |
 | `ujust koon-dev` | Rust, .NET (C#) ve Node.js içeren bir `koon-dev` Distrobox konteyneri oluşturur. Varsayılan Fedora'dır; `ujust koon-dev arch` Arch kullanır. Yeniden çalıştırmak eksik araçları kurar (Arch'ta konteyneri de günceller). |
 | `ujust koon-gaming` | Sizi `gamemode` grubuna ekler ve MangoHud ayar dosyanız yoksa oluşturur. Steam Flatpak kuruluysa MangoHud katmanını da ayarlar. |
+| `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
+| `ujust koon-secureboot` | Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
 | `ujust koon-update` | `rpm-ostree upgrade` ve `flatpak update -y` komutlarını çalıştırır. |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
 | `ujust koon-defaults` | Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
@@ -205,6 +210,8 @@ Sürüm, bir `v*` etiketi (örneğin `v0.1.0`) gönderildiğinde veya **build-is
 **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS ve Linux; Linux'ta ayrıca `flatpak install flathub org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki **Select .iso file** seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir; Rufus ile **DD Image modunu** seçmelisiniz. Ventoy önerilmez.
 
 Secure Boot açıksa kurulum aracı anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
+
+Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile veya karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `ujust enroll-secure-boot-key` komutu da çalışır; parolası `bluebuild`'dir.
 
 İlk açılıştan sonra karşılama penceresi eksik çekirdek parametresi olup olmadığını gösterir. **Çekirdek parametreleri** kartını kullanın (veya `ujust koon-kargs` çalıştırın), ardından yeniden başlatın.
 
