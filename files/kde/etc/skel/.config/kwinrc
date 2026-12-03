@@ -1,7 +1,16 @@
-# Kōon OS defaults for new accounts: short, plain window animations.
+# Kōon OS defaults for new accounts. Existing account: ujust koon-defaults
+# Short, plain window animations; blur and contrast behind translucent
+# panels, menus and Konsole.
 [Plugins]
 fadingpopupsEnabled=true
 magiclampEnabled=false
 scaleEnabled=true
 squashEnabled=true
 wobblywindowsEnabled=false
+blurEnabled=true
+contrastEnabled=true
+
+[Compositing]
+# Lets full-screen games skip the compositor's frame sync when they ask for it
+# (less input lag). Windowed apps stay tear-free.
+AllowTearing=true

@@ -250,7 +250,7 @@ koon-gaming:
         echo "Log out and back in for the new group to take effect."
     fi
 
-# One step to gaming: Steam (Flatpak), NVIDIA Vulkan for it, GameMode, MangoHud, larger shader caches
+# One step to gaming: Steam, Heroic, ProtonUp-Qt and Vesktop (Flatpaks), NVIDIA Vulkan, GameMode, MangoHud, larger shader caches
 setup-gaming:
     #!/usr/bin/bash
     set -euo pipefail
@@ -268,6 +268,19 @@ setup-gaming:
         flatpak install -y --system flathub "$steam"
     fi
     if flatpak info --system "$steam" >/dev/null 2>&1; then scope=--system; else scope=--user; fi
+
+    # Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE and other Proton
+    # builds) and Vesktop (Discord). Apps that are already installed are kept.
+    missing=()
+    for app in com.heroicgameslauncher.hgl net.davidotek.pupgui2 dev.vencord.Vesktop; do
+        if ! flatpak info "$app" >/dev/null 2>&1; then
+            missing+=("$app")
+        fi
+    done
+    if (( ${#missing[@]} )); then
+        echo "== Installing ${missing[*]} from Flathub (system-wide) =="
+        flatpak install -y --system flathub "${missing[@]}"
+    fi
 
     # Flatpak apps bring their own OpenGL/Vulkan libraries. On NVIDIA they need
     # the extension matching the host driver, 64- and 32-bit (Steam runs 32-bit
@@ -307,6 +320,28 @@ setup-gaming:
     echo
     echo "In Steam > Settings > Downloads, keep Shader Pre-Caching on: Steam then"
     echo "downloads ready-made Vulkan shaders for your games."
+
+# Media player with its own codecs: VLC (Flatpak) plays almost any audio and video file
+setup-codecs:
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    app=org.videolan.VLC
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user. It asks for a password when needed." >&2
+        exit 1
+    fi
+
+    # Flatpak, never rpm-ostree: layered packages stop bootc updates. VLC
+    # carries its own codecs, so it needs nothing from the system.
+    if flatpak info "$app" >/dev/null 2>&1; then
+        echo "VLC is already installed."
+    else
+        echo "== Installing VLC from Flathub (system-wide) =="
+        flatpak install -y --system flathub "$app"
+    fi
+    echo "Open media files with VLC, or right-click > Open With > VLC."
 
 # Hi-Res USB DAC profile: up to 24-bit / 192 kHz at low latency. setup-audio [on|off|status]
 setup-audio action="on":

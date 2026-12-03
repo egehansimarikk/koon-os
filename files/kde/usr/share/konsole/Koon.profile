@@ -9,7 +9,7 @@ Name=Kōon
 Parent=FALLBACK/
 TerminalColumns=110
 TerminalRows=30
-TerminalMargin=8
+TerminalMargin=12
 
 [Scrolling]
 HistoryMode=1

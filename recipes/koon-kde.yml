@@ -97,6 +97,11 @@ modules:
       enabled:
         - koon-theme-sync.path
 
+  # KDE Connect needs no firewall step. The base's default zone,
+  # FedoraWorkstation, already opens TCP and UDP 1025-65535, which covers
+  # KDE Connect's 1714-1764. Do not add firewall-offline-cmd: it copies the
+  # whole zone to /etc, which then hides Fedora's later changes to it.
+
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
   # persistence and power daemons are started by udev only on NVIDIA hardware,
   # so they are deliberately not enabled here (see the script).
