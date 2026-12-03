@@ -1,3 +1,5 @@
+# Kōon Konsole colours: the koon-shell palette (see KoonDark.colors).
+# Opacity needs a compositor; Blur asks KWin to blur behind the terminal.
 [Background]
 Color=11,14,23
 
@@ -8,87 +10,88 @@ Color=11,14,23
 Color=11,14,23
 
 [Color0]
-Color=28,33,51
+Color=30,38,57
 
 [Color0Faint]
-Color=20,24,37
+Color=20,25,37
 
 [Color0Intense]
-Color=74,82,107
+Color=100,116,139
 
 [Color1]
-Color=240,97,122
+Color=248,113,113
 
 [Color1Faint]
-Color=156,63,80
+Color=161,73,73
 
 [Color1Intense]
-Color=255,131,151
+Color=252,165,165
 
 [Color2]
-Color=79,214,160
+Color=74,222,128
 
 [Color2Faint]
-Color=52,140,104
+Color=48,144,83
 
 [Color2Intense]
-Color=120,234,187
+Color=134,239,172
 
 [Color3]
-Color=242,192,107
+Color=251,191,36
 
 [Color3Faint]
-Color=157,125,70
+Color=163,124,23
 
 [Color3Intense]
-Color=255,215,143
+Color=253,224,71
 
 [Color4]
-Color=109,155,255
+Color=56,189,248
 
 [Color4Faint]
-Color=71,101,166
+Color=36,123,161
 
 [Color4Intense]
-Color=147,182,255
+Color=125,211,252
 
 [Color5]
-Color=143,107,255
+Color=129,140,248
 
 [Color5Faint]
-Color=93,70,166
+Color=84,91,161
 
 [Color5Intense]
-Color=171,143,255
+Color=165,180,252
 
 [Color6]
-Color=63,212,232
+Color=34,211,238
 
 [Color6Faint]
-Color=41,138,151
+Color=22,137,155
 
 [Color6Intense]
-Color=113,229,244
+Color=103,232,249
 
 [Color7]
-Color=201,207,223
+Color=203,213,225
 
 [Color7Faint]
-Color=131,135,150
+Color=132,138,146
 
 [Color7Intense]
-Color=238,241,250
+Color=241,245,249
 
 [Foreground]
-Color=217,222,236
+Color=226,232,240
 
 [ForegroundFaint]
-Color=154,161,181
+Color=148,163,184
 
 [ForegroundIntense]
 Color=255,255,255
 
 [General]
+Blur=true
 Description=Kōon
-Opacity=1
+Opacity=0.88
 Wallpaper=

@@ -1,0 +1,5 @@
+# Kōon OS defaults for new accounts. Existing account: ujust koon-defaults
+# Flat title bars. The KoonDark colour scheme gives the title bar and the
+# window the same colour, so no line divides them.
+[Windeco]
+DrawBackgroundGradient=false

@@ -45,7 +45,7 @@ koon-defaults confirm="":
     backup_dir="$target_dir/koon-backup-$stamp"
     mkdir -p "$backup_dir" "$target_dir/fastfetch" "$target_dir/autostart"
 
-    for file in kdeglobals kcminputrc kwinrc konsolerc fastfetch/config.jsonc \
+    for file in kdeglobals kcminputrc kwinrc konsolerc breezerc fastfetch/config.jsonc \
         plasma-org.kde.plasma.desktop-appletsrc plasmashellrc; do
         if [[ -e "$target_dir/$file" ]]; then
             mkdir -p "$(dirname "$backup_dir/$file")"
@@ -58,7 +58,10 @@ koon-defaults confirm="":
     plasma-apply-lookandfeel --apply org.koonos.desktop --resetLayout
 
     # Merge key by key, so your other KDE settings stay as they are.
-    for file in kdeglobals kcminputrc kwinrc konsolerc; do
+    # kglobalshortcutsrc is left out: kglobalaccel keeps shortcuts in memory
+    # and would write over it. Existing accounts add Meta+Space in System
+    # Settings > Keyboard > Shortcuts > KRunner.
+    for file in kdeglobals kcminputrc kwinrc konsolerc breezerc; do
         group=""
         while IFS= read -r line || [[ -n "$line" ]]; do
             if [[ "$line" =~ ^\[(.+)\]$ ]]; then

@@ -8,7 +8,7 @@ Theme=Papirus-Dark
 [KDE]
 # Kōon Dark colours, Papirus icons, the Kōon wallpaper and a floating panel.
 LookAndFeelPackage=org.koonos.desktop
-SingleClick=true
+SingleClick=false
 # 1 is Plasma's normal speed. Lower values make animations shorter.
 AnimationDurationFactor=0.707
 widgetStyle=Breeze

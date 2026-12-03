@@ -1,0 +1,6 @@
+# Kōon OS defaults for new accounts. Existing account: ujust koon-defaults
+# Meta+Space opens KRunner (search, calculator), next to its own Alt+Space,
+# Alt+F2 and Search. Meta+E (Dolphin) and Ctrl+Alt+T (Konsole) are Plasma's
+# defaults already.
+[services][org.kde.krunner.desktop]
+_launch=Alt+Space	Alt+F2	Search	Meta+Space

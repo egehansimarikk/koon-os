@@ -1,6 +1,6 @@
 [kdeglobals][KDE]
 widgetStyle=Breeze
-SingleClick=true
+SingleClick=false
 
 [kdeglobals][General]
 ColorScheme=KoonDark
