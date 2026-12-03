@@ -48,6 +48,13 @@ published="$(awk 'NR == 1 { print $1 }' "$work/$ARCHIVE.sha256")"
 
 # --- check the archive's contents ---------------------------------------------
 
+# List the archive once and search the list, never "tar -tzf | grep -q": with
+# pipefail, grep stopping at the first match kills tar with SIGPIPE (exit 141)
+# while it still lists the entries after the match, and the check fails even
+# though the file is there.
+files="$work/files"
+tar -tzf "$work/$ARCHIVE" >"$files"
+
 # Only directories and regular files, all of them under usr/, except the PAM
 # file and its parent directories. No links, device files, absolute paths or
 # "..".
@@ -67,7 +74,7 @@ done < <(tar -tvzf "$work/$ARCHIVE" | awk '{ print substr($1, 1, 1), $NF }')
 while read -r path; do
     [[ "$path" == */ ]] && continue
     [[ ! -e "/$path" && ! -L "/$path" ]] || fail "/$path already exists"
-done < <(tar -tzf "$work/$ARCHIVE")
+done <"$files"
 
 # --- install -------------------------------------------------------------------
 
@@ -75,12 +82,12 @@ done < <(tar -tzf "$work/$ARCHIVE")
 # so Super+Enter cannot open a terminal on the login screen).
 # files/shell/etc/greetd/config.toml starts labwc with it.
 GREETER_RC="usr/share/koon/labwc-greeter.xml"
-tar -tzf "$work/$ARCHIVE" | grep -qx "$GREETER_RC" ||
+grep -qx "$GREETER_RC" "$files" ||
     fail "$GREETER_RC is not in the archive. Check the new release"
 
 # The PAM file must be in the archive: without it koon-lock falls back to the
 # "login" service, and a missing file would hide a changed release layout.
-tar -tzf "$work/$ARCHIVE" | grep -qx "$PAM_FILE" ||
+grep -qx "$PAM_FILE" "$files" ||
     fail "$PAM_FILE is not in the archive. Check the new release"
 
 # --no-overwrite-dir keeps the owner and mode of existing directories such as
@@ -173,4 +180,4 @@ else
     echo "koon-shell: matchpathcon not found; SELinux types not checked" >&2
 fi
 
-echo "Kōon Desktop ${VERSION} installed: $(tar -tzf "$work/$ARCHIVE" | grep -vc '/$') files"
+echo "Kōon Desktop ${VERSION} installed: $(grep -vc '/$' "$files") files"
