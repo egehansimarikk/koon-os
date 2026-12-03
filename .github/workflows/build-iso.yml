@@ -66,10 +66,13 @@ env:
   # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
   ENROLLMENT_PASSWORD: koonos
 
+# runs-on: pull requests would use GitHub's runners, everything else the
+# self-hosted runner (Ubuntu VDS). This workflow has no pull_request trigger,
+# so all of its jobs run self-hosted.
 jobs:
   prepare:
     name: Check images and the release
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
     # Needed only to create or update the GitHub Release.
     permissions:
       contents: write
@@ -79,6 +82,32 @@ jobs:
       kde_iso: ${{ steps.images.outputs.kde_iso }}
       shell_iso: ${{ steps.images.outputs.shell_iso }}
     steps:
+      # Self-hosted only; GitHub's image has all of this. Docker is checked,
+      # not installed (see build.yml).
+      - name: Check the self-hosted runner's tools
+        if: runner.environment == 'self-hosted'
+        env:
+          NEED: jq gh git
+        run: |
+          set -euo pipefail
+          if ! docker buildx version > /dev/null 2>&1; then
+            echo "::error::Docker with the buildx plugin is missing, or the runner's user cannot use Docker."
+            exit 1
+          fi
+          missing=()
+          for tool in $NEED; do
+            command -v "$tool" > /dev/null || missing+=("$tool")
+          done
+          if ((${#missing[@]})); then
+            if ! sudo -n true 2> /dev/null; then
+              echo "::error::Missing ${missing[*]}, and the runner's user has no passwordless sudo to install them."
+              exit 1
+            fi
+            echo "Installing: ${missing[*]}"
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+
       # For .github/release-notes.md.
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,7 +202,7 @@ jobs:
   iso:
     name: Generate the ${{ matrix.edition }} ISO
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
     timeout-minutes: 120
     # Needed only to upload to the GitHub Release.
     permissions:
@@ -188,8 +217,40 @@ jobs:
       ISO: ${{ needs.prepare.outputs[format('{0}_iso', matrix.edition)] }}
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
+      # Only on GitHub's runners: it runs swapoff and deletes system
+      # directories (/etc/skel, /usr/lib/jvm, /opt/...), which would damage
+      # the self-hosted machine.
       - name: Free disk space
+        if: runner.environment == 'github-hosted'
         uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+
+      # Self-hosted only; GitHub's image has all of this. Docker is checked,
+      # not installed (see build.yml). A cancelled run can leave root-owned
+      # files in iso/, which would stop the checkout from cleaning up.
+      - name: Check the self-hosted runner's tools
+        if: runner.environment == 'self-hosted'
+        env:
+          NEED: gh git
+        run: |
+          set -euo pipefail
+          if ! sudo -n true 2> /dev/null; then
+            echo "::error::The runner's user needs passwordless sudo."
+            exit 1
+          fi
+          if ! docker info > /dev/null 2>&1; then
+            echo "::error::Docker is missing or the runner's user cannot use it. Install Docker, add the user to the docker group and restart the runner service."
+            exit 1
+          fi
+          missing=()
+          for tool in $NEED; do
+            command -v "$tool" > /dev/null || missing+=("$tool")
+          done
+          if ((${#missing[@]})); then
+            echo "Installing: ${missing[*]}"
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
+          sudo rm -rf -- "$GITHUB_WORKSPACE/iso"
 
       # For .github/scripts/koon-iso-branding.sh.
       - name: Check out the repository
@@ -199,9 +260,11 @@ jobs:
 
       - name: Install the BlueBuild CLI
         run: |
-          docker create --name bluebuild-installer "$BLUEBUILD_CLI"
-          sudo docker cp bluebuild-installer:/out/bluebuild /usr/local/bin/bluebuild
-          docker rm bluebuild-installer
+          # An unnamed container: a fixed name left by a cancelled run, or
+          # taken by another job on the same machine, would stop this step.
+          cid="$(docker create "$BLUEBUILD_CLI")"
+          sudo docker cp "$cid:/out/bluebuild" /usr/local/bin/bluebuild
+          docker rm "$cid"
           bluebuild --version
 
       # --variant picks Fedora's installer packages, not the desktop that gets
@@ -271,14 +334,29 @@ jobs:
           gh release upload "$TAG" "$ISO".part-* "$ISO.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
+      # A self-hosted runner keeps its workspace: drop the ISO (several GB,
+      # partly root-owned) whether the job passed, failed or was cancelled.
+      - name: Remove the ISO from the self-hosted runner
+        if: always() && runner.environment == 'self-hosted'
+        run: sudo rm -rf -- "$GITHUB_WORKSPACE/iso"
+
   publish:
     name: Publish the release
     needs: [prepare, iso]
     if: needs.prepare.outputs.tag != ''
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
     permissions:
       contents: write
     steps:
+      - name: Check the self-hosted runner's tools
+        if: runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          command -v gh > /dev/null && exit 0
+          sudo -n true 2> /dev/null || { echo "::error::gh is missing, and the runner's user has no passwordless sudo to install it."; exit 1; }
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gh
+
       # Runs only when every ISO job succeeded; otherwise a new release stays
       # a draft.
       - name: Publish the GitHub Release
