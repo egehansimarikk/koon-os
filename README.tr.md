@@ -29,6 +29,12 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. T
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v0.1.2.1'den bu yana yenilikler
+
+- **Shell Sürümü: koon-shell `v0.1.3`.** **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile Secure Boot anahtar kaydı içeren bir Hakkında sayfası. Başlatıcıdan kopyalama, ekran ayarları ve kalıcı monitör düzenleri için `wl-clipboard`, `wlr-randr` ve `kanshi` kurulu gelir.
+- **Tek Secure Boot parolası: `koonos`.** `ujust enroll-secure-boot-key` artık `ujust koon-secureboot` komutunu çalıştırır; böylece her düğme ve komut, kurulum aracıyla aynı parolayı kullanır.
+- **build-iso:** elle çalıştırıldığında `edition` girdisi tek bir ISO (`kde` veya `shell`) ya da ikisini (`all`) oluşturur.
+
 ## v0.1.2.1'deki yenilikler
 
 - **Shell Sürümü: koon-shell `v0.1.2`.** Panelde sistem tepsisi (StatusNotifierItem: Steam, Discord, VPN istemcileri…), ilk girişte `koon-welcome` penceresi ve kilitli giriş ekranı: labwc karşılama ekranını hiçbir kısayol olmadan çalıştırır, bu yüzden orada **Super+Enter** terminal açamaz. Açılış ekranı, giriş ekranı, kilit ekranı ve masaüstü artık Kōon OS duvar kâğıdını ve onun gece rengini paylaşır. Metin düzenleyici, resim görüntüleyici, medya oynatıcı, arşiv yöneticisi ve süreç izleyici kurulu gelir.
@@ -119,7 +125,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.2` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı ve karşılama penceresi. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.3` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: labwc onu koon-shell'in hiçbir tuş veya fare kısayolu içermeyen kiosk yapılandırmasıyla (`/usr/share/koon/labwc-greeter.xml`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**), kök menü veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -130,6 +136,7 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | Sistem tepsisi | panelde, bildirim zilinin solunda: arka plan uygulamalarının simgeleri (Steam, Discord veya bir VPN istemcisi gibi StatusNotifierItem/AppIndicator kullananlar). Sol tık uygulamayı, sağ tık menüsünü açar |
 | Karşılama penceresi | `koon-welcome`, **Başlangıçta göster** işaretini kaldırana kadar her girişte: dil ve klavye düzeni, kısayol rehberi, Secure Boot anahtar kaydı ve Flathub. Başlatıcıdan (**Kōon'a Hoş Geldiniz**) veya `ujust koon-welcome` ile yeniden açın |
+| Ayarlar | **Kōon Ayarları** (`koon-settings`, başlatıcıda): duvar kâğıdı ve vurgu rengi, panel ve dock, ekranlar (`wlr-randr` ile çözünürlük, yenileme hızı ve ölçek), klavye, işaretçi, ağ ve Bluetooth ile bir Hakkında sayfası. Ekran değişiklikleri oturum boyunca geçerlidir; her girişte kullanılacak bir düzeni `kanshi` ile kaydedin (`~/.config/kanshi/config`) |
 | Hızlı Ayarlar | panelde (**Super+A** ya da sistem alanına tıklayın): Wi-Fi, Bluetooth, Rahatsız Etmeyin, güç profili, ses düzeyi ve çıkış aygıtı, parlaklık, medya denetimleri, pil, güç menüsü |
 | Ses ve parlaklık göstergesi (OSD) | ses veya parlaklık tuşuna basınca dock'un üstünde görünür |
 | Bildirimler | `koon-notify`: sağ üst köşede açılır pencereler ve Rahatsız Etmeyin seçeneği olan geçmiş çekmecesi (**Super+N**) |
@@ -155,7 +162,7 @@ Shell Sürümü'ne koon-shell `v0.1.1`'den önce giriş yaptıysanız `~/.config
 rm -rf ~/.config/koon/labwc
 ```
 
-Karşılama penceresinin Secure Boot düğmesi temel imajın `ujust enroll-secure-boot-key` komutunu çalıştırır; parolası `bluebuild`'dir (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
+Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
 ## Karşılama penceresi
 
@@ -190,7 +197,7 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (192 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, 1024 örneklik = 5,3 ms arabellek, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Profil açıkken `koon-audio low` ve `safe` arabelleklerini 192 kHz saate göre ölçekler. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
 | `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
-| `ujust koon-secureboot` | Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
+| `ujust koon-secureboot` | `ujust enroll-secure-boot-key` de aynısıdır. Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
 | `ujust koon-update` | `rpm-ostree upgrade` ve `flatpak update -y` komutlarını çalıştırır. |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
 | `ujust koon-defaults` | **KDE.** Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
@@ -262,7 +269,7 @@ Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-is
 ### Ya da ISO'yu kendiniz oluşturun
 
 1. `build` iş akışının imajları yayımladığından ve paketlerin herkese açık olduğundan emin olun.
-2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin. `editions` alanından sürümü seçin (ikisi, `kde` veya `shell`). Yalnızca artifact istiyorsanız `release_tag` alanını boş bırakın.
+2. GitHub'da **Actions → build-iso → Run workflow** yolunu izleyin. `edition` alanından sürümü seçin: `all` (iki ISO), `kde` veya `shell`. Etiket gönderildiğinde her zaman ikisi de oluşturulur. Yalnızca artifact istiyorsanız `release_tag` alanını boş bırakın.
 3. Tamamlanan çalıştırmadan istediğiniz sürümün artifact'ini indirin (`koon-kde-45-x86_64-iso` veya `koon-shell-45-x86_64-iso`). GitHub'da oturum açmanız gerekir; artifact'ler seçtiğiniz gün sayısı sonunda silinir.
 4. Arşivi açın ve `sha256sum -c koon-kde-45-x86_64.iso.sha256` (veya `koon-shell` dosyası) ile doğrulayın.
 
@@ -272,7 +279,7 @@ Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-is
 
 Secure Boot açıksa iki sürümün kurulum aracı da anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
 
-Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (iki sürümde de) veya KDE Sürümü'nün karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `ujust enroll-secure-boot-key` komutu da çalışır; parolası `bluebuild`'dir.
+Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (iki sürümde de) veya KDE Sürümü'nün karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `bluebuild` parolasıyla tanımladığı `ujust enroll-secure-boot-key` komutu Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır; bu yüzden onun parolası da `koonos`'tur.
 
 İlk açılıştan sonra eksik çekirdek parametresi varsa `ujust koon-kargs` çalıştırın, ardından yeniden başlatın. KDE Sürümü'nde karşılama penceresi bunu gösterir ve bunun için bir **Çekirdek parametreleri** kartı sunar.
 

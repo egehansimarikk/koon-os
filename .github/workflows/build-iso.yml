@@ -8,8 +8,9 @@ name: build-iso
 #
 # Run by hand (Actions > build-iso > Run workflow), or push a tag such as
 # v0.1.2 to also publish a GitHub Release. A tag push builds both editions
-# from the "latest" images. A release carries both ISOs, each split into
-# .part-NN files with a .sha256 file; its notes come from
+# from the "latest" images. Run by hand, the "edition" input picks one
+# edition (kde or shell) or both (all). A release carries both ISOs, each
+# split into .part-NN files with a .sha256 file; its notes come from
 # .github/release-notes.md.
 on:
   push:
@@ -21,12 +22,12 @@ on:
         required: true
         default: latest
         type: string
-      editions:
-        description: Editions to build
+      edition:
+        description: Edition to build (all builds both)
         required: true
-        default: both
+        default: all
         type: choice
-        options: ["both", "kde", "shell"]
+        options: ["all", "kde", "shell"]
       retention_days:
         description: Days to keep the ISO artifacts
         required: true
@@ -40,7 +41,8 @@ on:
         type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.image_tag || 'latest' }}
+  # A kde run and a shell run of the same image tag must not cancel each other.
+  group: ${{ github.workflow }}-${{ inputs.image_tag || 'latest' }}-${{ inputs.edition || 'all' }}
   cancel-in-progress: true
 
 permissions:
@@ -49,7 +51,8 @@ permissions:
 env:
   # A tag push has no inputs, so these fall back to their defaults.
   IMAGE_TAG: ${{ inputs.image_tag || 'latest' }}
-  EDITIONS: ${{ inputs.editions || 'both' }}
+  # Not EDITION: the iso job sets that to its matrix value.
+  EDITION_INPUT: ${{ inputs.edition || 'all' }}
   RETENTION_DAYS: ${{ inputs.retention_days || '7' }}
   # Followed by -kde or -shell. Do not rename: installed systems update from
   # these images.
@@ -113,10 +116,10 @@ jobs:
             echo "::error::Invalid image tag."
             exit 1
           fi
-          case "$EDITIONS" in
-            both) build=(kde shell) ;;
-            kde | shell) build=("$EDITIONS") ;;
-            *) echo "::error::Unknown editions '$EDITIONS'."; exit 1 ;;
+          case "$EDITION_INPUT" in
+            all) build=(kde shell) ;;
+            kde | shell) build=("$EDITION_INPUT") ;;
+            *) echo "::error::Unknown edition '$EDITION_INPUT'."; exit 1 ;;
           esac
           check=("${build[@]}")
           [[ -n "$TAG" ]] && check=(kde shell)

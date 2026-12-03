@@ -80,9 +80,16 @@ modules:
         - google-noto-sans-mono-fonts
         - xdg-user-dirs
         - xdg-utils
+        # Used by koon-shell: wl-copy copies results from the launcher,
+        # wlr-randr sets resolution, refresh rate and scale in Kōon Settings,
+        # and kanshi keeps monitor layouts (labwc forgets them at logout).
+        - wl-clipboard
+        - wlr-randr
+        - kanshi
 
   # The koon-shell release (panel with system tray, dock, launcher,
-  # notifications, lock and login screens, welcome window, the login screen's
+  # notifications, lock and login screens, welcome window, Kōon Settings
+  # (koon-settings and its desktop entry), the login screen's
   # kiosk labwc config, session files, /etc/pam.d/koon-lock), pinned by
   # version and checksum in the script.
   - type: script
