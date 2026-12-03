@@ -22,9 +22,7 @@ concurrency:
 jobs:
   bluebuild:
     name: Build ${{ matrix.recipe }}
-    # Pull requests stay on GitHub's runners; everything else runs on the
-    # self-hosted runner (Ubuntu VDS).
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
+    runs-on: ubuntu-latest
     # Pull requests from forks and Dependabot cannot read SIGNING_SECRET.
     if: >-
       github.event_name != 'pull_request' ||
@@ -43,70 +41,6 @@ jobs:
           - koon-kde.yml
           - koon-shell.yml
     steps:
-      # Self-hosted only; GitHub's image has all of this. Docker is checked,
-      # not installed: the runner's user must be in the docker group, which
-      # needs a restart of the runner service. The action's helper container
-      # has a fixed name, and one left by a cancelled run would stop it.
-      - name: Check the self-hosted runner's tools
-        if: runner.environment == 'self-hosted'
-        env:
-          NEED: jq git curl podman buildah skopeo
-        run: |
-          set -euo pipefail
-          if ! sudo -n true 2> /dev/null; then
-            echo "::error::The runner's user needs passwordless sudo."
-            exit 1
-          fi
-          if ! docker info > /dev/null 2>&1; then
-            echo "::error::Docker is missing or the runner's user cannot use it. Install Docker, add the user to the docker group and restart the runner service."
-            exit 1
-          fi
-          missing=()
-          for tool in $NEED; do
-            command -v "$tool" > /dev/null || missing+=("$tool")
-          done
-          if ((${#missing[@]})); then
-            echo "Installing: ${missing[*]}"
-            sudo apt-get update
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
-          fi
-          sudo docker rm -f blue-build-installer > /dev/null 2>&1 || true
-
-      # Self-hosted only, for .github/scripts/ghcr-auth-reset.sh. The action
-      # checks the repository out again.
-      - name: Check out the repository
-        if: runner.environment == 'self-hosted'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Self-hosted only. The machine keeps the ghcr.io logins of earlier jobs,
-      # for its user and for root, and their tokens expired with those jobs.
-      # One sent instead of this job's token makes the push fail
-      # ("Requesting bearer token: ... 403 Forbidden"). Remove them all and
-      # sign in again, which also proves the token works before the build.
-      - name: Reset the GHCR login
-        if: runner.environment == 'self-hosted'
-        env:
-          REGISTRY_USER: ${{ github.repository_owner }}
-          REGISTRY_TOKEN: ${{ github.token }}
-        run: .github/scripts/ghcr-auth-reset.sh login
-
-      # Self-hosted only. The CLI builds, rechunks and pushes in the runner
-      # user's podman storage and never removes the final images. The rechunk
-      # step opens the local <image>:latest first, even with
-      # rechunk_clear_plan, and a broken list left by an earlier build made it
-      # fail ("OpenImageOptional: ... file does not exist"). Start from an
-      # empty storage for this edition and the base images.
-      - name: Remove images of earlier builds
-        if: runner.environment == 'self-hosted'
-        env:
-          OWNER: ${{ github.repository_owner }}
-          RECIPE: ${{ matrix.recipe }}
-        run: |
-          edition="${RECIPE%.yml}"
-          .github/scripts/runner-image-cleanup.sh "ghcr.io/${OWNER,,}/koon-os-${edition#koon-}"
-
       # The action checks out the repository, builds, pushes and signs.
       # Pull requests push too, as :pr-<number> tags (push defaults to true).
       - name: Build, push and sign image
@@ -114,14 +48,9 @@ jobs:
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
-          # Signs podman, buildah, skopeo and docker in, as the runner's user
-          # and as root. Needs the job's packages: write.
           registry_token: ${{ github.token }}
           pr_event_number: ${{ github.event.number }}
-          # Only on GitHub's runners: it runs swapoff and deletes system
-          # directories (/etc/skel, /usr/lib/jvm, /opt/...), which would
-          # damage the self-hosted machine.
-          maximize_build_space: ${{ runner.environment == 'github-hosted' }}
+          maximize_build_space: true
           # Rebuild the layers from the final filesystem. This drops files that
           # were removed or replaced, including those in the base image's
           # layers, so package removals really shrink downloads and the ISO.
@@ -132,26 +61,3 @@ jobs:
           rechunk_clear_plan: true
           # zstd decompresses much faster than gzip during installs and updates.
           build_opts: --compression-format zstd
-
-      # Self-hosted only: do not leave this job's token on the machine, whether
-      # the job passed, failed or was cancelled.
-      - name: Remove the GHCR login
-        if: always() && runner.environment == 'self-hosted'
-        run: |
-          if [[ -x .github/scripts/ghcr-auth-reset.sh ]]; then
-            .github/scripts/ghcr-auth-reset.sh clean
-          fi
-
-      # Self-hosted only: free the disk (the base image alone is about 9 GB)
-      # and leave nothing for the next build, whether this one passed, failed
-      # or was cancelled. The image is already in the registry.
-      - name: Remove this build's images
-        if: always() && runner.environment == 'self-hosted'
-        env:
-          OWNER: ${{ github.repository_owner }}
-          RECIPE: ${{ matrix.recipe }}
-        run: |
-          if [[ -x .github/scripts/runner-image-cleanup.sh ]]; then
-            edition="${RECIPE%.yml}"
-            .github/scripts/runner-image-cleanup.sh "ghcr.io/${OWNER,,}/koon-os-${edition#koon-}"
-          fi
