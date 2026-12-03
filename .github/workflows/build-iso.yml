@@ -114,6 +114,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The images are public and read without a login, but an expired
+      # ghcr.io login left by an earlier job would still be sent and refused.
+      - name: Remove old GHCR logins
+        if: runner.environment == 'self-hosted'
+        run: .github/scripts/ghcr-auth-reset.sh clean
+
       # Empty means: no release, artifacts only. The tag is validated because
       # it ends up in a command line and a git ref.
       - name: Decide the release tag
@@ -230,7 +236,7 @@ jobs:
       - name: Check the self-hosted runner's tools
         if: runner.environment == 'self-hosted'
         env:
-          NEED: gh git
+          NEED: jq gh git
         run: |
           set -euo pipefail
           if ! sudo -n true 2> /dev/null; then
@@ -257,6 +263,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # generate-iso pulls the image as root; see the prepare job.
+      - name: Remove old GHCR logins
+        if: runner.environment == 'self-hosted'
+        run: .github/scripts/ghcr-auth-reset.sh clean
 
       - name: Install the BlueBuild CLI
         run: |
