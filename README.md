@@ -29,6 +29,12 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new since v0.1.2.1
+
+- **Shell Edition: koon-shell `v0.1.3`.** **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page with Secure Boot key enrolment. `wl-clipboard`, `wlr-randr` and `kanshi` are installed for copying from the launcher, display settings and saved monitor layouts.
+- **One Secure Boot password: `koonos`.** `ujust enroll-secure-boot-key` now runs `ujust koon-secureboot`, so every button and command uses the same password as the installer.
+- **build-iso:** run by hand, the `edition` input builds one ISO (`kde` or `shell`) or both (`all`).
+
 ## What's new in v0.1.2.1
 
 - **Shell Edition: koon-shell `v0.1.2`.** A system tray in the panel (StatusNotifierItem: Steam, Discord, VPN clients…), the `koon-welcome` window at first login, and a locked-down login screen: labwc runs the greeter with no shortcuts, so **Super+Enter** cannot open a terminal there. The boot splash, login screen, lock screen and desktop now share the Kōon OS wallpaper and its night colour. Text editor, image viewer, media player, archive manager and process monitor are installed.
@@ -119,7 +125,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.2` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen and welcome window. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.3` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: labwc runs it with koon-shell's kiosk configuration (`/usr/share/koon/labwc-greeter.xml`), which has no key or mouse bindings, so nobody can open a terminal (**Super+Enter**), the root menu or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -130,6 +136,7 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | System tray | in the panel, left of the notification bell: icons of background apps (StatusNotifierItem/AppIndicator, such as Steam, Discord or a VPN client). Left click opens the app, right click its menu |
 | Welcome window | `koon-welcome`, at every login until you untick **Show at startup**: language and keyboard layout, a shortcut guide, Secure Boot key enrolment and Flathub. Reopen it from the launcher (**Welcome to Kōon**) or with `ujust koon-welcome` |
+| Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), keyboard, pointer, network and Bluetooth, and an About page. Display changes last for the session; save a layout for every login with `kanshi` (`~/.config/kanshi/config`) |
 | Quick Settings | in the panel (**Super+A**, or click the system area): Wi-Fi, Bluetooth, Do Not Disturb, power profile, volume and output device, brightness, media controls, battery, power menu |
 | Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
 | Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
@@ -155,7 +162,7 @@ If you logged in to the Shell Edition before koon-shell `v0.1.1`, your `~/.confi
 rm -rf ~/.config/koon/labwc
 ```
 
-The welcome window's Secure Boot button runs the base image's `ujust enroll-secure-boot-key`, whose password is `bluebuild` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
+The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
 ## Welcome window
 
@@ -190,7 +197,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (192 kHz clock, switching from 44.1 to 192 kHz to match the music, 1024-sample buffer = 5.3 ms, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. `koon-audio low` and `safe` scale their buffers to the 192 kHz clock while it is on. |
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
 | `ujust koon-audio-eq` | Installs EasyEffects from Flathub if needed and writes a flat 10-band preset, `Koon IEM Flat`, as a starting point for in-ear monitors. It never replaces an existing preset. Import your AutoEQ correction on top, and check the sample rate with `ujust koon-audio status`. |
-| `ujust koon-secureboot` | Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
+| `ujust koon-secureboot` | Also `ujust enroll-secure-boot-key`. Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
 | `ujust koon-update` | Runs `rpm-ostree upgrade` and `flatpak update -y`. |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
 | `ujust koon-defaults` | **KDE.** Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
@@ -262,7 +269,7 @@ A release is published when a `v*` tag (for example `v0.1.2`) is pushed, or when
 ### Or build the ISO yourself
 
 1. Make sure the `build` workflow has published the images and the packages are public.
-2. On GitHub, open **Actions → build-iso → Run workflow**. Choose `editions` (both, `kde` or `shell`). Leave `release_tag` empty to get artifacts only.
+2. On GitHub, open **Actions → build-iso → Run workflow**. Choose the `edition`: `all` (both ISOs), `kde` or `shell`. A tag push always builds both. Leave `release_tag` empty to get artifacts only.
 3. Download the artifact of the edition you want from the finished run (`koon-kde-45-x86_64-iso` or `koon-shell-45-x86_64-iso`). You need to be signed in to GitHub, and the artifacts expire after the number of days you chose.
 4. Unzip it and check it with `sha256sum -c koon-kde-45-x86_64.iso.sha256` (or the `koon-shell` file).
 
@@ -272,7 +279,7 @@ Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (W
 
 With Secure Boot on, the installer of either edition queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
-On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (both editions) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). The base image's `ujust enroll-secure-boot-key` also works, with the password `bluebuild`.
+On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (both editions) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
 
 After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot. In the KDE Edition, the welcome window shows this and has a **Kernel arguments** card for it.
 

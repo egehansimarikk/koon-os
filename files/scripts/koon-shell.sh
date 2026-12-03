@@ -5,8 +5,9 @@
 # koon-shell is the whole Kōon Desktop on the labwc compositor: panel (with
 # Quick Settings and the volume/brightness OSD), dock, launcher, notification
 # centre (koon-notify), lock screen (koon-lock) and greetd login screen
-# (koon-greeter), the first-login welcome window (koon-welcome) and a system
-# tray in the panel. The packages it runs with (labwc, swaybg, swayidle, foot,
+# (koon-greeter), the first-login welcome window (koon-welcome), the settings
+# app (koon-settings, with its koon-settings.desktop entry) and a system tray
+# in the panel. The packages it runs with (labwc, swaybg, swayidle, foot,
 # greetd) come from koon-shell.yml, before this script. Never add this to
 # koon-kde.yml: the KDE Edition stays Plasma only.
 #
@@ -20,8 +21,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.2"
-SHA256="46af44d2d1af6b7f38999526c11cf66c3b5c80e96880fa4183567dfa8ce6eef7"
+VERSION="v0.1.3"
+SHA256="90f7071090e473188d64f1eaa5a60b5a62089f7fee98ab6ecad273059325ad38"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
@@ -90,12 +91,18 @@ grep -qx "$GREETER_RC" "$files" ||
 grep -qx "$PAM_FILE" "$files" ||
     fail "$PAM_FILE is not in the archive. Check the new release"
 
+# Kōon Settings' launcher entry: without it the app is missing from the
+# launcher and the panel's settings shortcuts.
+SETTINGS_DESKTOP="usr/share/applications/koon-settings.desktop"
+grep -qx "$SETTINGS_DESKTOP" "$files" ||
+    fail "$SETTINGS_DESKTOP is not in the archive. Check the new release"
+
 # --no-overwrite-dir keeps the owner and mode of existing directories such as
 # /usr/bin and /etc/pam.d.
 tar -xzf "$work/$ARCHIVE" -C / --no-same-owner --no-overwrite-dir
 
-# The seven programs and the session script.
-executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-welcome start-koon-desktop)
+# The eight programs and the session script.
+executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-welcome koon-settings start-koon-desktop)
 for name in "${executables[@]}"; do
     chmod 0755 "/usr/bin/$name"
     [[ "$(stat -c %a "/usr/bin/$name")" == 755 ]] || fail "/usr/bin/$name is not mode 0755"
@@ -124,6 +131,12 @@ if [[ "$greeter_xml" != *"<keyboard>"* || "$greeter_xml" != *"<keybind "* ||
     "$greeter_xml" =~ \<default[[:space:]]*/\> ]]; then
     fail "$greeter_rc no longer replaces labwc's default bindings. Check the new release"
 fi
+
+settings_desktop="/$SETTINGS_DESKTOP"
+chmod 0644 "$settings_desktop"
+[[ "$(stat -c %a "$settings_desktop")" == 644 ]] || fail "$settings_desktop is not mode 0644"
+grep -qx 'Exec=koon-settings' "$settings_desktop" ||
+    fail "$settings_desktop no longer runs koon-settings. Check the new release"
 
 # koon-lock checks the password through this service. It is read by PAM, as
 # root, from a file root owns; it must not be writable by anyone else.
@@ -162,15 +175,16 @@ done
 # here. The image's files are labelled from the policy when it is committed and
 # deployed. Check that the policy gives them the usual types: bin_t for the
 # programs (greetd, labelled xdm_exec_t, runs labwc and koon-greeter, then
-# start-koon-desktop), usr_t for the data (the session file and the greeter's
-# kiosk config) and etc_t for the PAM file.
+# start-koon-desktop), usr_t for the data (the session file, the greeter's
+# kiosk config and the settings app's desktop entry) and etc_t for the PAM
+# file.
 if command -v matchpathcon >/dev/null; then
     type_of() { matchpathcon -n "$1" | cut -d: -f3; }
     for name in "${executables[@]}"; do
         got="$(type_of "/usr/bin/$name")"
         [[ "$got" == bin_t ]] || fail "/usr/bin/$name would be labelled $got, not bin_t"
     done
-    for data in "$session" "$greeter_rc"; do
+    for data in "$session" "$greeter_rc" "$settings_desktop"; do
         got="$(type_of "$data")"
         [[ "$got" == usr_t ]] || fail "$data would be labelled $got, not usr_t"
     done

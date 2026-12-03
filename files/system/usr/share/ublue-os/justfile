@@ -6,7 +6,8 @@ _default:
     #!/usr/bin/bash
     /usr/bin/ujust --list --list-heading $'Available commands:\n' --list-prefix ' - '
 
-# The base image's own commands, including enroll-secure-boot-key.
+# The base image's own commands. Its enroll-secure-boot-key is overridden
+# below.
 import "/usr/share/bluebuild/justfiles/00-default.just"
 import? "/usr/share/bluebuild/justfiles/60-custom.just"
 
@@ -14,3 +15,12 @@ import? "/usr/share/bluebuild/justfiles/60-custom.just"
 # ships its own 61-koon-edition.just).
 import "/usr/share/ublue-os/just/60-koon.just"
 import "/usr/share/ublue-os/just/61-koon-edition.just"
+
+# The base image's enroll-secure-boot-key (30-secureboot.just) queues the key
+# with the password "bluebuild". Kōon OS uses "koonos" everywhere (the ISO
+# installer, koon-secureboot, and koon-shell's welcome and settings windows,
+# whose Secure Boot button runs this command and shows "koonos"), so this
+# runs koon-secureboot instead. It is defined here, in the root justfile,
+# because a root recipe overrides an imported one of the same name.
+# Queue the Secure Boot key for enrolment, with the password "koonos"
+enroll-secure-boot-key: koon-secureboot
