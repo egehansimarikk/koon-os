@@ -92,6 +92,21 @@ jobs:
           REGISTRY_TOKEN: ${{ github.token }}
         run: .github/scripts/ghcr-auth-reset.sh login
 
+      # Self-hosted only. The CLI builds, rechunks and pushes in the runner
+      # user's podman storage and never removes the final images. The rechunk
+      # step opens the local <image>:latest first, even with
+      # rechunk_clear_plan, and a broken list left by an earlier build made it
+      # fail ("OpenImageOptional: ... file does not exist"). Start from an
+      # empty storage for this edition and the base images.
+      - name: Remove images of earlier builds
+        if: runner.environment == 'self-hosted'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          RECIPE: ${{ matrix.recipe }}
+        run: |
+          edition="${RECIPE%.yml}"
+          .github/scripts/runner-image-cleanup.sh "ghcr.io/${OWNER,,}/koon-os-${edition#koon-}"
+
       # The action checks out the repository, builds, pushes and signs.
       # Pull requests push too, as :pr-<number> tags (push defaults to true).
       - name: Build, push and sign image
@@ -125,4 +140,18 @@ jobs:
         run: |
           if [[ -x .github/scripts/ghcr-auth-reset.sh ]]; then
             .github/scripts/ghcr-auth-reset.sh clean
+          fi
+
+      # Self-hosted only: free the disk (the base image alone is about 9 GB)
+      # and leave nothing for the next build, whether this one passed, failed
+      # or was cancelled. The image is already in the registry.
+      - name: Remove this build's images
+        if: always() && runner.environment == 'self-hosted'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          RECIPE: ${{ matrix.recipe }}
+        run: |
+          if [[ -x .github/scripts/runner-image-cleanup.sh ]]; then
+            edition="${RECIPE%.yml}"
+            .github/scripts/runner-image-cleanup.sh "ghcr.io/${OWNER,,}/koon-os-${edition#koon-}"
           fi
