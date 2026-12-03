@@ -1,6 +1,10 @@
-# Kōon OS "Deepin Style" preset: blur, Magic Lamp minimise, soft window frames.
+# Kōon OS "Deepin Style" preset: glass (blur behind the translucent dock,
+# popups and menus), Magic Lamp minimise, rounded Breeze window frames.
+# Also merged by /usr/libexec/koon/kvantum-sync when the Kōon OS Deepin global
+# theme is picked in System Settings.
 [Plugins]
 blurEnabled=true
+contrastEnabled=true
 magiclampEnabled=true
 # Magic Lamp replaces the Squash minimise animation.
 squashEnabled=false
@@ -9,8 +13,8 @@ scaleEnabled=true
 wobblywindowsEnabled=false
 
 [Effect-blur]
-BlurStrength=8
-NoiseStrength=3
+BlurStrength=10
+NoiseStrength=2
 
 [org.kde.kdecoration2]
 library=org.kde.breeze

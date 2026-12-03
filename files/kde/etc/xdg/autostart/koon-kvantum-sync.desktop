@@ -2,8 +2,8 @@
 Type=Application
 Name=Kōon OS Kvantum theme
 Name[tr]=Kōon OS Kvantum teması
-Comment=Picks the Kvantum theme for the Kōon OS Deepin global theme
-Comment[tr]=Kōon OS Deepin genel teması için Kvantum temasını seçer
+Comment=Applies the Kvantum theme and effects of the Kōon OS Deepin global theme
+Comment[tr]=Kōon OS Deepin genel temasının Kvantum temasını ve efektlerini uygular
 Exec=/usr/libexec/koon/kvantum-sync
 OnlyShowIn=KDE;
 NoDisplay=true

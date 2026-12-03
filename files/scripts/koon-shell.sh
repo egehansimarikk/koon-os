@@ -5,7 +5,8 @@
 # koon-shell is the whole Kōon Desktop on the labwc compositor: panel (with
 # Quick Settings and the volume/brightness OSD), dock, launcher, notification
 # centre (koon-notify), lock screen (koon-lock) and greetd login screen
-# (koon-greeter). The packages it runs with (labwc, swaybg, swayidle, foot,
+# (koon-greeter), the first-login welcome window (koon-welcome) and a system
+# tray in the panel. The packages it runs with (labwc, swaybg, swayidle, foot,
 # greetd) come from koon-shell.yml, before this script. Never add this to
 # koon-kde.yml: the KDE Edition stays Plasma only.
 #
@@ -19,8 +20,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.1"
-SHA256="262523ca9d4fc3677d28d9d825238b34e9f73db27086ae1ab9ecd306d6a68ce3"
+VERSION="v0.1.2"
+SHA256="46af44d2d1af6b7f38999526c11cf66c3b5c80e96880fa4183567dfa8ce6eef7"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
@@ -70,6 +71,13 @@ done < <(tar -tzf "$work/$ARCHIVE")
 
 # --- install -------------------------------------------------------------------
 
+# The greeter's locked-down labwc config ("kiosk": no key or mouse bindings,
+# so Super+Enter cannot open a terminal on the login screen).
+# files/shell/etc/greetd/config.toml starts labwc with it.
+GREETER_RC="usr/share/koon/labwc-greeter.xml"
+tar -tzf "$work/$ARCHIVE" | grep -qx "$GREETER_RC" ||
+    fail "$GREETER_RC is not in the archive. Check the new release"
+
 # The PAM file must be in the archive: without it koon-lock falls back to the
 # "login" service, and a missing file would hide a changed release layout.
 tar -tzf "$work/$ARCHIVE" | grep -qx "$PAM_FILE" ||
@@ -79,12 +87,36 @@ tar -tzf "$work/$ARCHIVE" | grep -qx "$PAM_FILE" ||
 # /usr/bin and /etc/pam.d.
 tar -xzf "$work/$ARCHIVE" -C / --no-same-owner --no-overwrite-dir
 
-# The six programs and the session script.
-executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter start-koon-desktop)
+# The seven programs and the session script.
+executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-welcome start-koon-desktop)
 for name in "${executables[@]}"; do
     chmod 0755 "/usr/bin/$name"
-    [[ -x "/usr/bin/$name" ]] || fail "/usr/bin/$name is not executable"
+    [[ "$(stat -c %a "/usr/bin/$name")" == 755 ]] || fail "/usr/bin/$name is not mode 0755"
 done
+
+# The greeter (user greetd) only reads the kiosk config; nobody may change it.
+greeter_rc="/$GREETER_RC"
+chmod 0644 "$greeter_rc"
+[[ "$(stat -c %a "$greeter_rc")" == 644 ]] || fail "$greeter_rc is not mode 0644"
+# Without its own bindings labwc loads the defaults (Super+Enter: terminal).
+# The file's comments mention <default />, so check it without them.
+greeter_xml="$(awk '{
+    line = $0; out = ""
+    while (line != "") {
+        if (in_comment) {
+            i = index(line, "-->"); if (!i) { line = ""; break }
+            line = substr(line, i + 3); in_comment = 0
+        } else {
+            i = index(line, "<!--"); if (!i) { out = out line; break }
+            out = out substr(line, 1, i - 1); line = substr(line, i + 4); in_comment = 1
+        }
+    }
+    print out
+}' "$greeter_rc")"
+if [[ "$greeter_xml" != *"<keyboard>"* || "$greeter_xml" != *"<keybind "* ||
+    "$greeter_xml" =~ \<default[[:space:]]*/\> ]]; then
+    fail "$greeter_rc no longer replaces labwc's default bindings. Check the new release"
+fi
 
 # koon-lock checks the password through this service. It is read by PAM, as
 # root, from a file root owns; it must not be writable by anyone else.
@@ -123,15 +155,18 @@ done
 # here. The image's files are labelled from the policy when it is committed and
 # deployed. Check that the policy gives them the usual types: bin_t for the
 # programs (greetd, labelled xdm_exec_t, runs labwc and koon-greeter, then
-# start-koon-desktop), usr_t for the data and etc_t for the PAM file.
+# start-koon-desktop), usr_t for the data (the session file and the greeter's
+# kiosk config) and etc_t for the PAM file.
 if command -v matchpathcon >/dev/null; then
     type_of() { matchpathcon -n "$1" | cut -d: -f3; }
     for name in "${executables[@]}"; do
         got="$(type_of "/usr/bin/$name")"
         [[ "$got" == bin_t ]] || fail "/usr/bin/$name would be labelled $got, not bin_t"
     done
-    got="$(type_of "$session")"
-    [[ "$got" == usr_t ]] || fail "$session would be labelled $got, not usr_t"
+    for data in "$session" "$greeter_rc"; do
+        got="$(type_of "$data")"
+        [[ "$got" == usr_t ]] || fail "$data would be labelled $got, not usr_t"
+    done
     got="$(type_of "$pam")"
     [[ "$got" == etc_t ]] || fail "$pam would be labelled $got, not etc_t"
 else

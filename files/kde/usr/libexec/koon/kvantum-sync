@@ -1,21 +1,104 @@
 #!/usr/bin/bash
-# Give Kvantum its theme when the account uses the Kvantum widget style but has
-# none chosen. System Settings > Global Theme > "Kōon OS Deepin" sets only the
-# widget style (a global theme cannot write Kvantum's own file); this picks the
-# Deepin-like KvGnome theme for it. Run at login by
-# /etc/xdg/autostart/koon-kvantum-sync.desktop. A theme you chose is never changed.
+# Apply what the "Kōon OS Deepin" global theme cannot carry, without logging
+# out: the Kvantum theme (Kvantum keeps it in its own file) and the KWin glass
+# effects (blur strength, Magic Lamp). A global theme sets only the widget
+# style and its own config groups.
+#
+# Runs at login (/etc/xdg/autostart/koon-kvantum-sync.desktop) and each time
+# ~/.config/kdeglobals changes (koon-theme-sync.path, a systemd user unit), so
+# picking the theme in System Settings > Global Theme takes effect at once.
+# It acts only when the global theme changes, and is cheap otherwise.
+#
+#   Into Kōon OS Deepin   merge the preset's kwinrc, pick the dark Kvantum
+#                         theme, reconfigure KWin and restyle running KDE apps
+#   Out of it             turn Magic Lamp off again (back to Plasma's Squash)
+#
+# A Kvantum theme you chose yourself is never changed; only an empty one, or
+# KvGnome (the light theme older Kōon OS releases picked), becomes KvGnomeDark.
+#
+# Environment (for tests): KOON_PRESET_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
+deepin=org.koonos.deepin
+dark_theme=KvGnomeDark
+preset_dir="${KOON_PRESET_DIR:-/usr/share/koon-os/presets/deepin-style}"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
 kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
+# The global theme seen on the last run.
+state="$state_dir/global-theme"
 
 command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null || exit 0
 
+laf="$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage || true)"
 style="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle || true)"
-[[ "${style,,}" == kvantum* ]] || exit 0
+last="$(cat "$state" 2>/dev/null || true)"
+mkdir -p "$state_dir"
+[[ "$laf" == "$last" ]] || printf '%s\n' "$laf" > "$state"
 
-if [[ -e "$kvconfig" ]] && grep -qE '^theme=.+' "$kvconfig"; then
-    exit 0
+entering=0
+leaving=0
+if [[ "$laf" == "$deepin" && "$last" != "$deepin" ]]; then
+    entering=1
+elif [[ "$laf" != "$deepin" && "$last" == "$deepin" ]]; then
+    leaving=1
 fi
-mkdir -p "$config_dir/Kvantum"
-kwriteconfig6 --file "$kvconfig" --group General --key theme KvGnome
+
+reconfigure_kwin() {
+    local q
+    for q in qdbus6 qdbus-qt6; do
+        if command -v "$q" >/dev/null; then
+            "$q" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 && return 0
+        fi
+    done
+    busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+}
+
+# Tell running KDE apps to reload their widget style (KGlobalSettings
+# StyleChanged), so they pick up the Kvantum theme written here.
+restyle_apps() {
+    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 \
+        >/dev/null 2>&1 || true
+}
+
+# Merge an INI file with plain "[Group]" headers key by key, so other settings stay.
+merge_ini() {
+    local source="$1" target="$2" line group=""
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^\[(.+)\]$ ]]; then
+            group="${BASH_REMATCH[1]}"
+        elif [[ -n "$group" && "$line" =~ ^([^#=]+)=(.*)$ ]]; then
+            kwriteconfig6 --file "$target" --group "$group" \
+                --key "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+        fi
+    done < "$source"
+}
+
+kwin_changed=0
+if (( entering )) && [[ -r "$preset_dir/kwinrc" ]]; then
+    merge_ini "$preset_dir/kwinrc" kwinrc
+    kwin_changed=1
+fi
+if (( leaving )); then
+    # Back to Plasma's defaults for the minimise animation.
+    kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled --delete
+    kwriteconfig6 --file kwinrc --group Plugins --key squashEnabled --delete
+    kwin_changed=1
+fi
+if (( kwin_changed )); then
+    reconfigure_kwin
+fi
+
+# Kvantum's theme, only while the Kvantum widget style is in use.
+if [[ "${style,,}" == kvantum* ]]; then
+    theme=""
+    if [[ -e "$kvconfig" ]]; then
+        theme="$(kreadconfig6 --file "$kvconfig" --group General --key theme || true)"
+    fi
+    if [[ -z "$theme" ]] || { (( entering )) && [[ "$theme" == KvGnome ]]; }; then
+        mkdir -p "$config_dir/Kvantum"
+        kwriteconfig6 --file "$kvconfig" --group General --key theme "$dark_theme"
+        restyle_apps
+    fi
+fi

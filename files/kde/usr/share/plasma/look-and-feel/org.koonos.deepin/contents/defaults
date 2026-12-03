@@ -1,15 +1,20 @@
-# Kōon OS Deepin global theme. Keep in step with
-# /usr/share/koon-os/presets/deepin-style (applied by "ujust layout-deepin").
+# Kōon OS Deepin global theme: Kōon Dark colours under a glass (blurred,
+# translucent) dock and popups. Keep in step with
+# /usr/share/koon-os/presets/deepin-style (applied by "ujust layout-deepin",
+# and by /usr/libexec/koon/kvantum-sync when this theme is picked in System
+# Settings: a global theme cannot carry Kvantum's file or KWin's effect
+# settings).
 [kdeglobals][KDE]
-widgetStyle=kvantum
+widgetStyle=kvantum-dark
 SingleClick=false
 
 [kdeglobals][General]
-ColorScheme=BreezeLight
-AccentColor=0,129,255
+ColorScheme=KoonDark
+# The Kōon violet (KoonDark.colors), replacing the earlier light theme's blue.
+AccentColor=143,107,255
 
 [kdeglobals][Icons]
-Theme=Papirus
+Theme=Papirus-Dark
 
 [plasmarc][Theme]
 name=default
@@ -20,6 +25,7 @@ Image=KoonAurora
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
 
+# Breeze draws the rounded window corners; the glass comes from the blur below.
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
@@ -29,11 +35,16 @@ ButtonsOnRight=
 
 [kwinrc][Plugins]
 blurEnabled=true
+contrastEnabled=true
 magiclampEnabled=true
 squashEnabled=false
 fadingpopupsEnabled=true
 scaleEnabled=true
 wobblywindowsEnabled=false
+
+[kwinrc][Effect-blur]
+BlurStrength=10
+NoiseStrength=2
 
 [ksplashrc][KSplash]
 Theme=org.kde.breeze.desktop
