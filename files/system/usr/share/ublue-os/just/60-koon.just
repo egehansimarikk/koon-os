@@ -24,6 +24,11 @@ koon-audio action="toggle":
         echo "PipeWire is not running in this session." >&2
         exit 1
     fi
+    # "ujust setup-audio" runs the graph at 192 kHz instead of 48 kHz. Buffers
+    # are counted in samples, so they are 4 times larger there for the same
+    # time (256 samples = 5.3 ms at 48 kHz = 1024 samples at 192 kHz).
+    scale=1
+    [[ -f "$conf_dir/99-koon-hifi.conf" ]] && scale=4
 
     # Change the running server too, so audio does not need a restart.
     set_live() {
@@ -38,16 +43,16 @@ koon-audio action="toggle":
             printf '%s\n' \
                 '# Written by "ujust koon-audio safe". "ujust koon-audio low" removes it.' \
                 'context.properties = {' \
-                '    default.clock.quantum     = 512' \
-                '    default.clock.min-quantum = 512' \
+                "    default.clock.quantum     = $(( 512 * scale ))" \
+                "    default.clock.min-quantum = $(( 512 * scale ))" \
                 '}' > "$conf"
-            set_live 512 512
-            echo "Switched to SAFE mode: 512 samples, and apps cannot request less."
+            set_live $(( 512 * scale )) $(( 512 * scale ))
+            echo "Switched to SAFE mode: $(( 512 * scale )) samples, and apps cannot request less."
             ;;
         low)
             rm -f "$conf"
-            set_live 256 64
-            echo "Switched to LOW-LATENCY mode: 256 samples, apps may request down to 64."
+            set_live $(( 256 * scale )) $(( 64 * scale ))
+            echo "Switched to LOW-LATENCY mode: $(( 256 * scale )) samples, apps may request down to $(( 64 * scale ))."
             ;;
     esac
 
@@ -244,6 +249,134 @@ koon-gaming:
     if (( relogin )); then
         echo "Log out and back in for the new group to take effect."
     fi
+
+# One step to gaming: Steam (Flatpak), NVIDIA Vulkan for it, GameMode, MangoHud, larger shader caches
+setup-gaming:
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    steam=com.valvesoftware.Steam
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user. It asks for a password when needed." >&2
+        exit 1
+    fi
+
+    # Flatpak, never rpm-ostree: layered packages stop bootc updates.
+    if ! flatpak info "$steam" >/dev/null 2>&1; then
+        echo "== Installing Steam from Flathub (system-wide) =="
+        flatpak install -y --system flathub "$steam"
+    fi
+    if flatpak info --system "$steam" >/dev/null 2>&1; then scope=--system; else scope=--user; fi
+
+    # Flatpak apps bring their own OpenGL/Vulkan libraries. On NVIDIA they need
+    # the extension matching the host driver, 64- and 32-bit (Steam runs 32-bit
+    # parts). flatpak update usually adds it; install it now so the first game
+    # does not fall back to software rendering.
+    if [[ -r /sys/module/nvidia/version ]]; then
+        driver="$(tr -d '[:space:]' < /sys/module/nvidia/version)"
+        if [[ "$driver" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            ext="nvidia-${driver//./-}"
+            echo "== NVIDIA $driver: Flatpak GL/Vulkan extension $ext =="
+            if ! flatpak install -y "$scope" flathub \
+                "org.freedesktop.Platform.GL.$ext" "org.freedesktop.Platform.GL32.$ext"; then
+                echo "Flathub does not have $ext (yet). 'flatpak update' adds it once it does." >&2
+            fi
+        fi
+    else
+        echo "No NVIDIA driver is loaded; Steam uses Mesa (Intel/AMD) from its runtime."
+    fi
+
+    # Shader caches: games compile shaders once and reuse them. NVIDIA's cache
+    # is 1 GB by default and is pruned when full, which brings the stutter
+    # back; give it 10 GB and keep it. Mesa (Intel/AMD) gets the same size.
+    echo "== Shader cache for Steam =="
+    flatpak override --user \
+        --env=__GL_SHADER_DISK_CACHE=1 \
+        --env=__GL_SHADER_DISK_CACHE_SIZE=10737418240 \
+        --env=__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1 \
+        --env=MESA_SHADER_CACHE_MAX_SIZE=10G \
+        "$steam"
+    echo "Steam's NVIDIA and Mesa shader caches may grow to 10 GB and are kept."
+    echo "Undo with: flatpak override --user --reset $steam"
+    echo
+
+    # GameMode group, MangoHud config and Steam's MangoHud layer.
+    /usr/bin/ujust koon-gaming
+
+    echo
+    echo "In Steam > Settings > Downloads, keep Shader Pre-Caching on: Steam then"
+    echo "downloads ready-made Vulkan shaders for your games."
+
+# Hi-Res USB DAC profile: up to 24-bit / 192 kHz at low latency. setup-audio [on|off|status]
+setup-audio action="on":
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    action={{ quote(action) }}
+    conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d"
+    conf="$conf_dir/99-koon-hifi.conf"
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user, without sudo." >&2
+        exit 1
+    fi
+
+    restart_audio() {
+        echo "Restarting PipeWire (sound stops for a moment)."
+        systemctl --user restart pipewire pipewire-pulse wireplumber
+        sleep 2
+    }
+
+    case "$action" in
+        on)
+            mkdir -p "$conf_dir"
+            # Written as one block: koon-audio reads this file's name to scale
+            # its buffers to the 192 kHz clock.
+            printf '%s\n' \
+                '# Kōon OS Hi-Res profile, written by "ujust setup-audio".' \
+                '# "ujust setup-audio off" removes it.' \
+                '#' \
+                '# The graph runs at 192 kHz when nothing asks for another rate, and' \
+                '# switches to the rate of what plays (44.1 to 192 kHz) when the DAC' \
+                '# supports it, so music is not resampled. PipeWire opens the DAC with' \
+                '# its best sample format, 24 or 32 bits on Hi-Res USB DACs.' \
+                'context.properties = {' \
+                '    default.clock.rate          = 192000' \
+                '    default.clock.allowed-rates = [ 44100 48000 88200 96000 176400 192000 ]' \
+                '    # 1024 samples at 192 kHz = 5.3 ms, the same time as 256 at 48 kHz.' \
+                '    # "ujust koon-audio safe" raises it if you hear crackles.' \
+                '    default.clock.quantum       = 1024' \
+                '    default.clock.min-quantum   = 256' \
+                '    default.clock.max-quantum   = 8192' \
+                '}' \
+                'stream.properties = {' \
+                '    # Best resampler quality, for streams that must be converted.' \
+                '    resample.quality = 10' \
+                '}' > "$conf"
+            echo "Wrote $conf"
+            restart_audio
+            echo "Hi-Res profile ON."
+            ;;
+        off)
+            if [[ -f "$conf" ]]; then
+                rm -f "$conf"
+                echo "Removed $conf"
+                restart_audio
+            fi
+            echo "Hi-Res profile OFF: back to the Kōon OS defaults (48 kHz, rate switching up to 192 kHz)."
+            ;;
+        status) ;;
+        *) echo "Usage: ujust setup-audio [on|off|status]" >&2; exit 1 ;;
+    esac
+
+    if [[ -f "$conf" ]]; then echo "Profile: Hi-Res (192 kHz)"; else echo "Profile: default (48 kHz)"; fi
+    echo "Play something, then check the rate and bit depth your DAC runs at with:"
+    echo "  ujust koon-audio status"
+
+# Create or repair the koon-dev container (Rust, C#/.NET, Node.js): setup-dev [fedora|arch]
+setup-dev distro="":
+    @/usr/bin/ujust koon-dev {{ quote(distro) }}
 
 # Update the system image and all Flatpaks
 koon-update:

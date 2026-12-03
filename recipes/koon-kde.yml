@@ -59,9 +59,10 @@ modules:
         - papirus-icon-theme
         - papirus-icon-theme-dark
 
-  # Kvantum draws the "Deepin Style" widgets (ujust layout-deepin). Nothing uses
-  # it until the user runs that command. Fedora has no deepin-icon-theme; the
-  # preset uses Papirus, installed above. Both packages together are about 9 MB.
+  # Kvantum draws the "Deepin Style" widgets (ujust layout-deepin, or the
+  # Kōon OS Deepin global theme) with its KvGnomeDark theme, from the
+  # kvantum-data package it pulls in. Nothing uses it until then. Fedora has
+  # no deepin-icon-theme; the preset uses Papirus-Dark, installed above. Both packages together are about 9 MB.
   - type: dnf
     install:
       packages:
@@ -74,7 +75,8 @@ modules:
         - python3-pyside6
 
   # KDE Edition overlay, copied to /: Plasma and Konsole settings, the global
-  # theme, login screen, welcome window and its run-recipe, the Deepin global theme and preset,
+  # theme, login screen, welcome window and its run-recipe, the Deepin global
+  # theme, its preset and koon-theme-sync (usr/lib/systemd/user),
   # the KDE commands (61-koon-edition.just) and the edition marker read by
   # koon-branding.sh. Files for every edition are in files/system (common.yml).
   - type: files
@@ -86,6 +88,14 @@ modules:
   - type: script
     snippets:
       - chmod 0755 /usr/bin/koon-welcome /usr/libexec/koon/run-recipe /usr/libexec/koon/layout /usr/libexec/koon/kvantum-sync
+
+  # Picking "Kōon OS Deepin" in System Settings > Global Theme applies its
+  # Kvantum theme and KWin effects at once: this user unit runs kvantum-sync
+  # whenever ~/.config/kdeglobals changes. Enabled for every account.
+  - type: systemd
+    user:
+      enabled:
+        - koon-theme-sync.path
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
   # persistence and power daemons are started by udev only on NVIDIA hardware,

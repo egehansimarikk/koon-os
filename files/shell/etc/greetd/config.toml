@@ -8,14 +8,20 @@
 #
 # This file replaces the greetd package's default (the agreety prompt). On an
 # installed system, /etc/greetd/config.toml is yours to edit; image updates
-# keep your changes.
+# keep your changes. A copy edited before Kōon OS v0.1.2.1 lacks the "-c"
+# below and still lets labwc's shortcuts work on the login screen.
 
 [terminal]
 # The VT to run the greeter on. greetd.service takes tty1 over from getty.
 vt = 1
 
 [default_session]
-command = "labwc -s koon-greeter"
+# -c loads koon-shell's locked-down labwc config (one rc.xml file; -C would
+# expect a directory). It has no key or mouse bindings, so nobody at the login
+# screen can open a terminal (Super+Enter), the root menu or the window
+# switcher. Without it labwc applies its default bindings. Ctrl+Alt+F1...F12
+# still switches to a text console for recovery.
+command = "labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter"
 # The account the greeter runs as. Fedora's greetd package creates it as
 # "greetd" (/usr/lib/sysusers.d/greetd.conf); koon-shell's example file says
 # "greeter", which is Arch's name and does not exist here.

@@ -1,0 +1,8 @@
+# Started by koon-theme-sync.path. The script does nothing unless the global
+# theme changed to or from Kōon OS Deepin.
+[Unit]
+Description=Apply the Kōon OS Deepin effects and Kvantum theme
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/koon/kvantum-sync

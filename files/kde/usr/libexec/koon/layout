@@ -9,7 +9,9 @@
 # applies that same package: colours, icons, widget style, window decoration,
 # dock and wallpaper come from it, so both ways give one look. The preset in
 # /usr/share/koon-os/presets/deepin-style adds what a global theme cannot carry
-# (the Kvantum theme and the KWin effects). The image's own defaults are never
+# (the dark KvGnomeDark Kvantum theme and the KWin glass effects). The same
+# preset is merged by /usr/libexec/koon/kvantum-sync when the theme is picked
+# in System Settings, so both ways stay one look. The image's own defaults are never
 # changed: everything here happens in the user's ~/.config.
 #
 # Environment (for tests): KOON_PRESET_DIR, XDG_CONFIG_HOME.
@@ -94,6 +96,12 @@ start_plasmashell() {
 
 reload_session() {
     # KWin re-reads kwinrc, so blur and Magic Lamp work without a restart.
+    local q
+    for q in qdbus6 qdbus-qt6; do
+        if command -v "$q" >/dev/null; then
+            "$q" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 && return 0
+        fi
+    done
     busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
 }
 
@@ -146,11 +154,15 @@ apply_deepin() {
 
     reload_session
     # Updates the colours of running apps too. Not essential.
-    plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
+    plasma-apply-colorscheme KoonDark >/dev/null 2>&1 || true
+    # Running KDE apps reload their widget style, now with the Kvantum theme.
+    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 \
+        >/dev/null 2>&1 || true
 
     echo
-    echo "The Deepin Style layout is applied."
-    echo "Apps that are already open keep their old widget style until you restart them."
+    echo "The Deepin Style layout is applied: Kōon Dark glass, floating dock."
+    echo "An app that is already open and does not follow KDE's style change"
+    echo "gets the new widget style when you restart it."
     echo "Go back with: ujust layout-default"
 }
 
