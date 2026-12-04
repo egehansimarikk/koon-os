@@ -32,6 +32,13 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new in v1.2.2.3
+
+- **New: the GNOME Edition** (`koon-os-gnome`): GNOME as Fedora Silverblue ships it. You create your account at the first boot (GNOME Initial Setup). See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
+- **New: the COSMIC Edition** (`koon-os-cosmic`): System76's COSMIC desktop from Fedora's packages, with its own login screen. The installer asks for your account, and a system installed without one asks at the first boot.
+- **Four installer ISOs:** each release has one per edition, and run by hand, build-iso's `edition` input also takes `gnome` and `cosmic`.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.3"`.
+
 ## What's new in v0.1.2.2
 
 - **Version in the system:** `/etc/os-release` records the Kōon OS version as `IMAGE_VERSION="0.1.2.2"`. `VERSION_ID` stays Fedora's.
@@ -297,7 +304,7 @@ systemctl reboot
 
 ### Download from GitHub Releases (recommended)
 
-Each release, from `v0.1.2` on, has one ISO per edition: `koon-kde-45-x86_64.iso` and `koon-shell-45-x86_64.iso`, and from the first release after `v0.1.2.2` also `koon-gnome-45-x86_64.iso` and `koon-cosmic-45-x86_64.iso` (45 is the Fedora release). Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.part-*` files of the edition you want, plus its `.sha256` file, into one folder. GitHub limits release files to 2 GB, so each ISO is split. Put the parts back together and verify them (for another edition, write `koon-shell`, `koon-gnome` or `koon-cosmic` instead of `koon-kde`):
+Each release, from `v0.1.2` on, has one ISO per edition: `koon-kde-45-x86_64.iso` and `koon-shell-45-x86_64.iso`, and from `v1.2.2.3` on also `koon-gnome-45-x86_64.iso` and `koon-cosmic-45-x86_64.iso` (45 is the Fedora release). Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.part-*` files of the edition you want, plus its `.sha256` file, into one folder. GitHub limits release files to 2 GB, so each ISO is split. Put the parts back together and verify them (for another edition, write `koon-shell`, `koon-gnome` or `koon-cosmic` instead of `koon-kde`):
 
 ```bash
 # Linux / macOS (on macOS, use: shasum -a 256 -c koon-kde-45-x86_64.iso.sha256)

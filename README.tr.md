@@ -32,6 +32,13 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.3'teki yenilikler
+
+- **Yeni: GNOME Sürümü** (`koon-os-gnome`): Fedora Silverblue'nun sunduğu gibi GNOME. Hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). Bkz. [GNOME ve COSMIC Sürümleri](#gnome-ve-cosmic-sürümleri).
+- **Yeni: COSMIC Sürümü** (`koon-os-cosmic`): Fedora paketlerinden, kendi giriş ekranıyla System76'nın COSMIC masaüstü. Kurulum aracı hesabınızı sorar; hesapsız kurulan sistem ilk açılışta bir hesap ister.
+- **Dört kurulum ISO'su:** her yayında her sürüm için bir tane vardır; elle çalıştırıldığında build-iso'nun `edition` girdisi `gnome` ve `cosmic` değerlerini de alır.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.3"` yazar.
+
 ## v0.1.2.2'deki yenilikler
 
 - **Sistemde sürüm bilgisi:** `/etc/os-release`, Kōon OS sürümünü `IMAGE_VERSION="0.1.2.2"` olarak kaydeder. `VERSION_ID` Fedora'nın sürümü olarak kalır.
@@ -297,7 +304,7 @@ systemctl reboot
 
 ### GitHub Releases'ten indirin (önerilir)
 
-`v0.1.2` ve sonraki her sürümde her yayın için bir ISO vardır: `koon-kde-45-x86_64.iso` ve `koon-shell-45-x86_64.iso`; `v0.1.2.2`'den sonraki ilk sürümden itibaren ayrıca `koon-gnome-45-x86_64.iso` ve `koon-cosmic-45-x86_64.iso` (45, Fedora sürümüdür). [Sürümler sayfasını](https://github.com/egehansimarikk/koon-os/releases) açın ve istediğiniz sürümün **tüm** `.part-*` dosyalarını ve `.sha256` dosyasını aynı klasöre indirin. GitHub sürüm dosyalarını 2 GB ile sınırladığı için her ISO bölünmüştür. Parçaları birleştirip doğrulayın (başka bir sürüm için `koon-kde` yerine `koon-shell`, `koon-gnome` veya `koon-cosmic` yazın):
+`v0.1.2` ve sonraki her sürümde her yayın için bir ISO vardır: `koon-kde-45-x86_64.iso` ve `koon-shell-45-x86_64.iso`; `v1.2.2.3`'ten itibaren ayrıca `koon-gnome-45-x86_64.iso` ve `koon-cosmic-45-x86_64.iso` (45, Fedora sürümüdür). [Sürümler sayfasını](https://github.com/egehansimarikk/koon-os/releases) açın ve istediğiniz sürümün **tüm** `.part-*` dosyalarını ve `.sha256` dosyasını aynı klasöre indirin. GitHub sürüm dosyalarını 2 GB ile sınırladığı için her ISO bölünmüştür. Parçaları birleştirip doğrulayın (başka bir sürüm için `koon-kde` yerine `koon-shell`, `koon-gnome` veya `koon-cosmic` yazın):
 
 ```bash
 # Linux / macOS (macOS'ta: shasum -a 256 -c koon-kde-45-x86_64.iso.sha256)

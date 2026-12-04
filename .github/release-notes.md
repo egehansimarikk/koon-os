@@ -1,6 +1,6 @@
 ## English
 
-**Kōon OS v0.1.2.2.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.2.3.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -9,20 +9,11 @@
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### Shell Edition: koon-shell v0.1.4 and the Kōon apps
-- **Kōon apps** ([koon-apps](https://github.com/egehansimarikk/koon-apps) v0.1.0): Kōon Hub (updates and setup), Performance, Audio (system-wide equaliser), Capture, Clipboard (history on **Super+V**) and Wallpapers.
-- **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page. An applied display layout is kept at the next login.
-- **Accent colour** follows the wallpaper picked in Kōon Wallpapers.
-- **Shortcuts changed:** **Print** selects a region, **Shift+Print** takes the whole screen, reloading labwc is **Super+Ctrl+R**. Accounts that already logged in keep their old files; the README shows how to update them.
-- **A user account is always there:** the installer shows the account screen, and a system installed without an account asks for one at the first boot.
-
-### KDE Edition: Kōon Dark in koon-shell's colours
-- Night `#0b0e17` surfaces and a sky blue `#38bdf8` accent, flat title bars, blur behind panels and menus, a translucent Konsole and double-click to open. **Meta+Space** opens KRunner. For an existing account, run `ujust koon-defaults`.
-
-### Commands and fixes (every edition)
-- `ujust setup-gaming` also installs Heroic, ProtonUp-Qt and Vesktop.
-- New: `ujust setup-codecs` installs VLC.
-- One Secure Boot password: `ujust enroll-secure-boot-key` now uses `koonos`, like the installer.
+### New: the GNOME and COSMIC Editions
+- **GNOME Edition:** GNOME as Fedora Silverblue ships it. You create your user account at the first boot (GNOME Initial Setup).
+- **COSMIC Edition:** System76's COSMIC desktop from Fedora's packages, with its own login screen. The installer asks for your user account, and a system installed without one asks at the first boot.
+- Both keep their desktop's own look and have no Kōon welcome window.
+- Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
@@ -56,7 +47,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v0.1.2.2.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.2.3.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
@@ -65,20 +56,11 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### Shell Sürümü: koon-shell v0.1.4 ve Kōon uygulamaları
-- **Kōon uygulamaları** ([koon-apps](https://github.com/egehansimarikk/koon-apps) v0.1.0): Kōon Hub (güncellemeler ve kurulum), Performance, Audio (sistem geneli ekolayzer), Capture, Clipboard (**Super+V** ile pano geçmişi) ve Wallpapers.
-- **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile bir Hakkında sayfası. Uygulanan ekran düzeni sonraki girişte de korunur.
-- **Vurgu rengi**, Kōon Wallpapers'ta seçilen duvar kâğıdını izler.
-- **Kısayollar değişti:** **Print** bir alan seçer, **Shift+Print** tüm ekranı alır, labwc'yi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncelleme adımları README'dedir.
-- **Her zaman bir kullanıcı hesabı vardır:** kurulum aracı hesap ekranını gösterir; hesapsız kurulan sistem ilk açılışta bir hesap ister.
-
-### KDE Sürümü: koon-shell renklerinde Kōon Dark
-- Gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu, düz başlık çubukları, panel ve menülerin arkasında bulanıklık, yarı saydam Konsole ve çift tıkla açma. **Meta+Space** KRunner'ı açar. Var olan bir hesap için `ujust koon-defaults` çalıştırın.
-
-### Komutlar ve düzeltmeler (tüm sürümlerde)
-- `ujust setup-gaming` artık Heroic, ProtonUp-Qt ve Vesktop'u da kurar.
-- Yeni: `ujust setup-codecs` VLC'yi kurar.
-- Tek Secure Boot parolası: `ujust enroll-secure-boot-key` artık kurulum aracı gibi `koonos` kullanır.
+### Yeni: GNOME ve COSMIC Sürümleri
+- **GNOME Sürümü:** Fedora Silverblue'nun sunduğu gibi GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup).
+- **COSMIC Sürümü:** Fedora paketlerinden, kendi giriş ekranıyla System76'nın COSMIC masaüstü. Kurulum aracı kullanıcı hesabınızı sorar; hesapsız kurulan sistem ilk açılışta bir hesap ister.
+- İkisi de masaüstünün kendi görünümünü korur; Kōon karşılama penceresi yoktur.
+- Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).

@@ -4,7 +4,7 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC added after v0.1.2.2; current version v0.1.2.2; the Shell Edition pins koon-shell `v0.1.4` and koon-apps `v0.1.0`). Each has its own image and ISO:
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.3; the Shell Edition pins koon-shell `v0.1.4` and koon-apps `v0.1.0`). Each has its own image and ISO:
 
 | Edition | Recipe | Image | Base (`image-version: latest`) |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 - **The script is in `common.yml` and picks the edition's values** (`PRETTY_NAME`, `VARIANT`, `VARIANT_ID=kde`, `shell`, `gnome` or `cosmic`) from `/usr/share/koon-os/edition`. It fails on a missing or unknown edition; a new edition must be added to its `case`.
 - **ISO:** `bluebuild generate-iso` has no product name option. Its `--variant` picks Fedora's installer packages, not the installed desktop, and must stay `kinoite` for **every** edition. `.github/scripts/koon-iso-branding.sh <iso> kde|shell|gnome|cosmic` renames the finished ISO's boot menus (including the copy in the UEFI partition) and adds `images/product.img`.
   - ISO names: `koon-<edition>-<fedora>-x86_64.iso`, with `<fedora>` from the image's `org.opencontainers.image.version` label (never hardcoded). A release carries all four, split into `.part-NN` files, with one `<iso>.sha256` each covering the ISO and its parts. Its notes come from `.github/release-notes.md` (placeholders `@KDE_ISO@`, `@SHELL_ISO@`, `@GNOME_ISO@`, `@COSMIC_ISO@`, `@FEDORA@`, `@PASSWORD@`; the workflow fails on any left over). The edition list is in `build-iso.yml` three times: the `edition` input's options, the `editions` array in `prepare` and the ISO name check; plus one `prepare` output and one release-notes variable per edition.
-  - `build-iso.yml`: `prepare` checks the images and creates a new release as a **draft**; one `iso` job per edition builds and uploads; `publish` makes the release public only after every one succeeds. Releases before v0.1.2 have a single `koon-os-kde-<tag>.iso` with `.partNN` files and `SHA256SUMS.txt`; v0.1.2 to v0.1.2.2 have only the KDE and Shell ISOs.
+  - `build-iso.yml`: `prepare` checks the images and creates a new release as a **draft**; one `iso` job per edition builds and uploads; `publish` makes the release public only after every one succeeds. Releases before v0.1.2 have a single `koon-os-kde-<tag>.iso` with `.partNN` files and `SHA256SUMS.txt`; releases from v0.1.2 up to, but not including, v1.2.2.3 have only the KDE and Shell ISOs.
   - The installer is Anaconda's **web UI**, even with `WEB_UI=false`. Its header and welcome text come from the installer's `os-release`, not from `.buildstamp`. Override only `NAME` and `PRETTY_NAME` there; Anaconda selects its profile with `ID` and `VARIANT_ID`.
   - Keep the boot menu titles and `.buildstamp`'s `Product=` ASCII (`Koon OS`, the same for every edition). GRUB's text menu draws `ō` as a gap, and `Product=` also goes into a Latin-1 HTTP User-Agent, device names and boot entry names.
   - Keep the volume label, `inst.stage2` arguments and the version unchanged.
