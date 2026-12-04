@@ -86,15 +86,24 @@ modules:
         - wl-clipboard
         - wlr-randr
         - kanshi
+        # Used by the koon-apps suite, with grim, slurp, wl-clipboard and
+        # swaybg above: notify-send (koon-capture's notifications). Not
+        # installed, and the apps do without them: swww (swaybg sets the
+        # wallpaper), gpu-screen-recorder and wf-recorder (instant replay),
+        # supergfxctl (GPU mode switching).
+        - libnotify
 
   # The koon-shell release (panel with system tray, dock, launcher,
   # notifications, lock and login screens, welcome window, Kōon Settings
   # (koon-settings and its desktop entry), the login screen's
   # kiosk labwc config, session files, /etc/pam.d/koon-lock), pinned by
   # version and checksum in the script.
+  # Then the koon-apps release (koon-hub, koon-perf, koon-audio, koon-capture,
+  # koon-clip and koon-wall, which koon-shell works with), pinned the same way.
   - type: script
     scripts:
       - koon-shell.sh
+      - koon-apps.sh
 
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the

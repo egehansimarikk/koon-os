@@ -11,7 +11,7 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. T
 | Sürüm | Masaüstü | İmaj | Taban |
 |---|---|---|---|
 | **KDE Sürümü** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Sürümü** | Kōon Masaüstü: labwc üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell). KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Sürümü** | Kōon Masaüstü: labwc üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) ve [koon-apps](https://github.com/egehansimarikk/koon-apps) araçları. KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 ## Özellikler
 
@@ -22,7 +22,7 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. T
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
 - **KDE Sürümü masaüstü:** Kōon Dark renkleri (koon-shell paleti: gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu) ve Papirus-Dark simgeleriyle Breeze, yüzen panel, düz başlık çubukları, yarı saydam panel ve menülerin arkasında bulanıklık, yarı saydam Kōon Konsole profili, çift tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni. Tam ekran oyunlar daha düşük giriş gecikmesi için yırtılmaya izin verebilir. Kısayollar: **Meta+Space** KRunner (arama ve hesap makinesi), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect güvenlik duvarı ayarı gerektirmeden çalışır: Fedora'nın varsayılan bölgesi bağlantı noktalarını zaten açar.
-- **Shell Sürümü masaüstü:** labwc bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
+- **Shell Sürümü masaüstü:** labwc bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
 - **Görsel kimlik:** iki sürümde de Kōon önyükleme menüsü, açılış ekranı ve duvar kâğıtları; KDE Sürümü'nde ayrıca giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
 - **Karşılama penceresi:** KDE Sürümü'nde sistem özeti ve tek tıkla kurulum kartları; Shell Sürümü'nde koon-shell'in dil, klavye ve kısayol rehberi. İkisi de Türkçe ve İngilizce.
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
@@ -31,7 +31,9 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. T
 
 ## v0.1.2.1'den bu yana yenilikler
 
-- **Shell Sürümü: koon-shell `v0.1.3`.** **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile Secure Boot anahtar kaydı içeren bir Hakkında sayfası. Başlatıcıdan kopyalama, ekran ayarları ve kalıcı monitör düzenleri için `wl-clipboard`, `wlr-randr` ve `kanshi` kurulu gelir.
+- **Shell Sürümü: koon-shell `v0.1.4`.** **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile Secure Boot anahtar kaydı içeren bir Hakkında sayfası. Orada uygulanan ekran düzeni sonraki girişte de korunur; vurgu rengi Kōon Wallpapers'ta seçilen duvar kâğıdını izler. Başlatıcıdan kopyalama, ekran ayarları ve kalıcı monitör düzenleri için `wl-clipboard`, `wlr-randr` ve `kanshi` kurulu gelir.
+- **Shell Sürümü: [Kōon uygulamaları](#kōon-uygulamaları)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard ve Wallpapers.
+- **Shell Sürümü kısayolları değişti:** **Print** artık bir alan seçer, **Shift+Print** tüm ekranı alır (önceden tersiydi), **Super+V** pano geçmişini açar ve labwc'yi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncellemek için bkz. [Shell Sürümü](#shell-sürümü).
 - **Tek Secure Boot parolası: `koonos`.** `ujust enroll-secure-boot-key` artık `ujust koon-secureboot` komutunu çalıştırır; böylece her düğme ve komut, kurulum aracıyla aynı parolayı kullanır.
 - **build-iso:** elle çalıştırıldığında `edition` girdisi tek bir ISO (`kde` veya `shell`) ya da ikisini (`all`) oluşturur.
 - **KDE Sürümü: koon-shell renklerinde Kōon Dark.** Shell Sürümü'nün gece rengi `#0b0e17` yüzeyleri ve gök mavisi `#38bdf8` vurgusu, düz başlık çubukları, panel ve menülerin arkasında bulanıklık, yarı saydam Konsole ve çift tıkla açma. **Meta+Space** KRunner'ı açar. Var olan bir hesaba uygulamak için `ujust koon-defaults` çalıştırın (Meta+Space'i **Sistem Ayarları > Klavye > Kısayollar > KRunner** bölümünden ekleyin).
@@ -127,7 +129,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.3` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.4` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: labwc onu koon-shell'in hiçbir tuş veya fare kısayolu içermeyen kiosk yapılandırmasıyla (`/usr/share/koon/labwc-greeter.xml`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**), kök menü veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -138,7 +140,7 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | Sistem tepsisi | panelde, bildirim zilinin solunda: arka plan uygulamalarının simgeleri (Steam, Discord veya bir VPN istemcisi gibi StatusNotifierItem/AppIndicator kullananlar). Sol tık uygulamayı, sağ tık menüsünü açar |
 | Karşılama penceresi | `koon-welcome`, **Başlangıçta göster** işaretini kaldırana kadar her girişte: dil ve klavye düzeni, kısayol rehberi, Secure Boot anahtar kaydı ve Flathub. Başlatıcıdan (**Kōon'a Hoş Geldiniz**) veya `ujust koon-welcome` ile yeniden açın |
-| Ayarlar | **Kōon Ayarları** (`koon-settings`, başlatıcıda): duvar kâğıdı ve vurgu rengi, panel ve dock, ekranlar (`wlr-randr` ile çözünürlük, yenileme hızı ve ölçek), klavye, işaretçi, ağ ve Bluetooth ile bir Hakkında sayfası. Ekran değişiklikleri oturum boyunca geçerlidir; her girişte kullanılacak bir düzeni `kanshi` ile kaydedin (`~/.config/kanshi/config`) |
+| Ayarlar | **Kōon Ayarları** (`koon-settings`, başlatıcıda): duvar kâğıdı ve vurgu rengi, panel ve dock, ekranlar (`wlr-randr` ile çözünürlük, yenileme hızı ve ölçek), klavye, işaretçi, ağ ve Bluetooth ile bir Hakkında sayfası. Ekran sayfasındaki **Uygula** düzeni `~/.config/kanshi/config` dosyasına da kaydeder (kendi `kanshi` profilleriniz korunur), böylece sonraki girişte geri gelir |
 | Hızlı Ayarlar | panelde (**Super+A** ya da sistem alanına tıklayın): Wi-Fi, Bluetooth, Rahatsız Etmeyin, güç profili, ses düzeyi ve çıkış aygıtı, parlaklık, medya denetimleri, pil, güç menüsü |
 | Ses ve parlaklık göstergesi (OSD) | ses veya parlaklık tuşuna basınca dock'un üstünde görünür |
 | Bildirimler | `koon-notify`: sağ üst köşede açılır pencereler ve Rahatsız Etmeyin seçeneği olan geçmiş çekmecesi (**Super+N**) |
@@ -151,8 +153,9 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Müzik ve video | mpv (Fedora'nın derlemesi ffmpeg-free'deki özgür kodeklerin çözdüklerini oynatır; diğerleri için VLC gibi bir Flatpak oynatıcı kullanın) |
 | Arşivler | zip, unzip ve 7-Zip ile LXQt Archiver |
 | Sistem izleyici | qps (grafik) ve btop (terminalde) |
-| Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/labwc/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın |
-| Ekran görüntüsü | grim ve slurp (**Print**) |
+| Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/labwc/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın. **Kōon Wallpapers**'ta seçilen duvar kâğıdı her girişte bunun yerini alır ve vurgu rengini belirler |
+| Ekran görüntüsü | **Print** bir alan seçer, **Shift+Print** tüm ekranı alır (grim ve slurp ile Kōon Capture); `~/Pictures/Screenshots` klasörüne kaydedilir |
+| Pano geçmişi | **Super+V** (Kōon Clipboard) |
 
 Bluetooth BlueZ'yi, güç profili power-profiles-daemon'ı kullanır; iki servis de varsayılan olarak çalışır.
 
@@ -164,7 +167,32 @@ Shell Sürümü'ne koon-shell `v0.1.1`'den önce giriş yaptıysanız `~/.config
 rm -rf ~/.config/koon/labwc
 ```
 
+Bu klasör yalnızca bir kez oluşturulur; koon-shell `v0.1.4`'ten önce giriş yapmış bir hesap eski kısayolları korur ve pano geçmişini, kayıtlı duvar kâğıdını ve `kanshi`'yi başlatmaz. Yeni dosyaları almak için aşağıdakini çalıştırın, ardından oturumu kapatıp yeniden girin. Bu iki dosyadaki değişikliklerinizin, Kōon Ayarları'nda yaptığınız fare ve dokunmatik yüzey ayarları dahil, yerine yenileri gelir (yedekleri yanlarında kalır); `environment` dosyanıza dokunulmaz.
+
+```bash
+cd ~/.config/koon/labwc
+cp rc.xml rc.xml.bak && cp autostart autostart.bak
+cp /usr/share/koon-shell/labwc/rc.xml /usr/share/koon-shell/labwc/autostart .
+```
+
 Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
+
+### Kōon uygulamaları
+
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.0` ile gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE Sürümü'nde yoktur.
+
+| Uygulama | Ne yapar |
+|---|---|
+| **Kōon Hub** (`koon-hub`) | Sistem ve Flatpak güncellemelerini denetleyip kurar; `ujust setup-gaming`, `ujust setup-codecs` ve `ujust koon-audio-eq` komutlarını düğmelerle çalıştırır. Yönetici yetkisi gerekince parola penceresi açılır |
+| **Kōon Performance** (`koon-perf`) | Güç profili ve canlı sistem ölçümleri |
+| **Kōon Audio** (`koon-audio`) | Çıkış aygıtları, uygulama başına ses düzeyi ve sistem geneli 10 bantlı ekolayzer |
+| **Kōon Capture** (`koon-capture`) | Ekran görüntüsü |
+| **Kōon Clipboard** (`koon-clip`) | Pano geçmişi ve hızlı notlar. **Super+V** ile açılır; başlatıcıda girdisi yoktur |
+| **Kōon Wallpapers** (`koon-wall`) | Duvar kâğıdı galerisi; kabuğun vurgu rengi duvar kâğıdını izler |
+
+Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon Audio açılır.
+
+Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık tekrar (**Super+Shift+R**) ve `supergfxctl` gerektiren GPU modu değiştirme. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, labwc'de çalışmaz.
 
 ## Karşılama penceresi
 
@@ -302,7 +330,7 @@ recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, �
 recipes/koon-shell.yml        Shell Sürümü: labwc, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
 files/system/                 her sürüm için / dizinine kopyalanan dosyalar (etc, usr)
 files/kde/, files/shell/      her sürümün kendi dosyaları
-files/scripts/                derleme adımları (NVIDIA, koon-shell, açılış ekranı, sistem adı)
+files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      iki imajın derlenmesi, imzalanması ve yayımlanması
 .github/workflows/build-iso.yml  iki kurulum ISO'su ve GitHub sürümü

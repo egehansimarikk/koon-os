@@ -11,6 +11,10 @@
 # greetd) come from koon-shell.yml, before this script. Never add this to
 # koon-kde.yml: the KDE Edition stays Plasma only.
 #
+# Its labwc autostart (seeded to ~/.config/koon/labwc at first login) also
+# starts kanshi and, from the koon-apps suite that koon-apps.sh installs next,
+# the clipboard recorder and the saved wallpaper.
+#
 # The release archive holds files under usr/ and one file in /etc:
 # etc/pam.d/koon-lock, the lock screen's PAM service. This script verifies it
 # against the checksum pinned below (the .sha256 asset is checked too, but it
@@ -21,8 +25,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.3"
-SHA256="90f7071090e473188d64f1eaa5a60b5a62089f7fee98ab6ecad273059325ad38"
+VERSION="v0.1.4"
+SHA256="9565a2d1d394919e37526f027d371dd94cbfbefec316e5860d1a7341b4c00775"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
