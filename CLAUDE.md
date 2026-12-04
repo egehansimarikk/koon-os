@@ -121,6 +121,7 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 - The READMEs cover the manual, ISO, `ujust koon-secureboot` and `ujust enroll-secure-boot-key` methods. Keep all four.
 - `koon-secureboot` is allowlisted in `run-recipe` and run by the welcome window's Secure Boot row, which is not a card. It reads the key from `/etc/pki/akmods/certs/akmods-blue-build.der`.
 - If the base image changes, check the password and key in its files before editing these docs.
+- The bases ship `/etc/pki/akmods/certs` as `0750 root:akmods` (nobody is in that group), so `koon-secureboot` and the welcome window could not read the public certificate. `files/scripts/koon-secureboot-perms.sh` (in `common.yml`) sets the folder to `0755` and the certificate to `0644`; keep it. It keeps `/etc/pki/akmods/private` at `0700` if one exists, and fails the build if `certs` holds anything but certificates. Test Secure Boot commands as a normal user: running them as root hides this.
 
 ## 4. Fast ISO download (`aria2c`, 16 connections)
 
