@@ -1,17 +1,19 @@
 name: build-iso
 
 # One installer ISO per edition:
-#   koon-kde-<fedora>-x86_64.iso    from ghcr.io/egehansimarikk/koon-os-kde
-#   koon-shell-<fedora>-x86_64.iso  from ghcr.io/egehansimarikk/koon-os-shell
+#   koon-kde-<fedora>-x86_64.iso     from ghcr.io/egehansimarikk/koon-os-kde
+#   koon-shell-<fedora>-x86_64.iso   from ghcr.io/egehansimarikk/koon-os-shell
+#   koon-gnome-<fedora>-x86_64.iso   from ghcr.io/egehansimarikk/koon-os-gnome
+#   koon-cosmic-<fedora>-x86_64.iso  from ghcr.io/egehansimarikk/koon-os-cosmic
 # <fedora> is the Fedora release of the image (45 today), read from its
 # org.opencontainers.image.version label, never written here.
 #
 # Run by hand (Actions > build-iso > Run workflow), or push a tag such as
-# v0.1.2 to also publish a GitHub Release. A tag push builds both editions
+# v0.1.2 to also publish a GitHub Release. A tag push builds every edition
 # from the "latest" images. Run by hand, the "edition" input picks one
-# edition (kde or shell) or both (all). A release carries both ISOs, each
-# split into .part-NN files with a .sha256 file; its notes come from
-# .github/release-notes.md.
+# edition (kde, shell, gnome or cosmic) or all of them (all). A release
+# carries every edition's ISO, each split into .part-NN files with a .sha256
+# file; its notes come from .github/release-notes.md.
 on:
   push:
     tags: ["v*"]
@@ -23,11 +25,11 @@ on:
         default: latest
         type: string
       edition:
-        description: Edition to build (all builds both)
+        description: Edition to build (all builds every edition)
         required: true
         default: all
         type: choice
-        options: ["all", "kde", "shell"]
+        options: ["all", "kde", "shell", "gnome", "cosmic"]
       retention_days:
         description: Days to keep the ISO artifacts
         required: true
@@ -41,7 +43,8 @@ on:
         type: string
 
 concurrency:
-  # A kde run and a shell run of the same image tag must not cancel each other.
+  # Runs for different editions of the same image tag must not cancel each
+  # other.
   group: ${{ github.workflow }}-${{ inputs.image_tag || 'latest' }}-${{ inputs.edition || 'all' }}
   cancel-in-progress: true
 
@@ -54,13 +57,13 @@ env:
   # Not EDITION: the iso job sets that to its matrix value.
   EDITION_INPUT: ${{ inputs.edition || 'all' }}
   RETENTION_DAYS: ${{ inputs.retention_days || '7' }}
-  # Followed by -kde or -shell. Do not rename: installed systems update from
-  # these images.
+  # Followed by -kde, -shell, -gnome or -cosmic. Do not rename: installed
+  # systems update from these images.
   IMAGE_PREFIX: ghcr.io/egehansimarikk/koon-os
   # Keep in step with the CLI releases: https://github.com/blue-build/cli/releases
   BLUEBUILD_CLI: ghcr.io/blue-build/cli:v0.9.42-installer
-  # The key that signs the base images' kernel and NVIDIA modules (both
-  # editions' bases come from blue-build/base-images). The CLI's default is a
+  # The key that signs the base images' kernel and NVIDIA modules (every
+  # edition's base comes from blue-build/base-images). The CLI's default is a
   # Universal Blue key, which does not match.
   SECURE_BOOT_KEY_URL: https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
   # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
@@ -78,6 +81,8 @@ jobs:
       editions: ${{ steps.images.outputs.editions }}
       kde_iso: ${{ steps.images.outputs.kde_iso }}
       shell_iso: ${{ steps.images.outputs.shell_iso }}
+      gnome_iso: ${{ steps.images.outputs.gnome_iso }}
+      cosmic_iso: ${{ steps.images.outputs.cosmic_iso }}
     steps:
       # For .github/release-notes.md.
       - name: Check out the repository
@@ -105,8 +110,8 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       # The image tag is passed through the environment, never pasted into a
-      # script. A release's notes name both ISOs, so a release checks both
-      # images even when only one edition is built.
+      # script. A release's notes name every edition's ISO, so a release
+      # checks every image even when only one edition is built.
       - name: Check the images and name the ISOs
         id: images
         env:
@@ -116,13 +121,14 @@ jobs:
             echo "::error::Invalid image tag."
             exit 1
           fi
+          editions=(kde shell gnome cosmic)
           case "$EDITION_INPUT" in
-            all) build=(kde shell) ;;
-            kde | shell) build=("$EDITION_INPUT") ;;
+            all) build=("${editions[@]}") ;;
+            kde | shell | gnome | cosmic) build=("$EDITION_INPUT") ;;
             *) echo "::error::Unknown edition '$EDITION_INPUT'."; exit 1 ;;
           esac
           check=("${build[@]}")
-          [[ -n "$TAG" ]] && check=(kde shell)
+          [[ -n "$TAG" ]] && check=("${editions[@]}")
 
           for edition in "${check[@]}"; do
             image="$IMAGE_PREFIX-$edition:$IMAGE_TAG"
@@ -152,16 +158,19 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           KDE_ISO: ${{ steps.images.outputs.kde_iso }}
           SHELL_ISO: ${{ steps.images.outputs.shell_iso }}
+          GNOME_ISO: ${{ steps.images.outputs.gnome_iso }}
+          COSMIC_ISO: ${{ steps.images.outputs.cosmic_iso }}
           FEDORA: ${{ steps.images.outputs.fedora }}
         run: |
           sed -e "s|@KDE_ISO@|$KDE_ISO|g" -e "s|@SHELL_ISO@|$SHELL_ISO|g" \
+            -e "s|@GNOME_ISO@|$GNOME_ISO|g" -e "s|@COSMIC_ISO@|$COSMIC_ISO|g" \
             -e "s|@FEDORA@|$FEDORA|g" -e "s|@PASSWORD@|$ENROLLMENT_PASSWORD|g" \
             .github/release-notes.md > release-notes.md
           if grep -q '@[A-Z_]*@' release-notes.md; then
             echo "::error::release-notes.md has a placeholder this step does not fill."
             exit 1
           fi
-          title="Kōon OS $TAG (KDE Edition and Shell Edition)"
+          title="Kōon OS $TAG (KDE, Shell, GNOME and COSMIC Editions)"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "$title" --notes-file release-notes.md
@@ -207,11 +216,11 @@ jobs:
           bluebuild --version
 
       # --variant picks Fedora's installer packages, not the desktop that gets
-      # installed. Keep kinoite for both editions: the Shell Edition's image
-      # is installed as it is.
+      # installed. Keep kinoite for every edition: each edition's image is
+      # installed as it is.
       - name: Generate the ISO
         run: |
-          [[ "$ISO" =~ ^koon-(kde|shell)-[0-9]+-x86_64\.iso$ ]] || { echo "::error::Bad ISO name '$ISO'."; exit 1; }
+          [[ "$ISO" =~ ^koon-(kde|shell|gnome|cosmic)-[0-9]+-x86_64\.iso$ ]] || { echo "::error::Bad ISO name '$ISO'."; exit 1; }
           sudo "$(command -v bluebuild)" generate-iso \
             --variant kinoite \
             --iso-name "$ISO" \

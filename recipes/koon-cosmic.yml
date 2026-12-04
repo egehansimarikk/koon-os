@@ -1,0 +1,119 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+#
+# Kōon OS COSMIC Edition: the COSMIC desktop (by System76, written in Rust) as
+# Fedora packages it, with COSMIC's own login screen. The other editions are
+# koon-kde.yml (KDE Plasma), koon-shell.yml (the Kōon Desktop) and
+# koon-gnome.yml (GNOME). Keep this recipe COSMIC only.
+#
+# Published as ghcr.io/<repository owner>/koon-os-cosmic. Do not rename it:
+# installed systems update from this name.
+name: koon-os-cosmic
+description: Kōon OS (COSMIC) - the COSMIC desktop; an immutable desktop for developers, gamers and Hi-Res audio.
+
+# Fedora Atomic without a desktop, with NVIDIA's open kernel modules built for
+# its kernel and signed with the BlueBuild key, as in koon-shell.yml. COSMIC is
+# installed on top from Fedora's own repositories.
+base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
+# "latest" follows new Fedora releases, as in koon-kde.yml.
+image-version: latest
+
+modules:
+  # Fedora's "COSMIC Desktop" package group: the session (compositor, panel,
+  # dock, launcher, notifications, settings), Files, Terminal, Text Editor,
+  # Store, Media Player and COSMIC Initial Setup. Initial Setup only runs at an
+  # account's first login (appearance, layout); it does not create accounts
+  # here. The list below names what this edition relies on; names that are
+  # already installed are left as they are.
+  - type: dnf
+    group-install:
+      packages:
+        - cosmic-desktop
+    install:
+      packages:
+        - cosmic-session
+        # Login screen: greetd with COSMIC's greeter, started by
+        # cosmic-greeter.service with /etc/greetd/cosmic-greeter.toml. It can
+        # only log in to an existing account (see koon-firstboot-user below).
+        - cosmic-greeter
+        # File dialogs, screenshots and screen sharing for Flatpak apps.
+        - xdg-desktop-portal-cosmic
+        # Sound, network and administrator password prompts.
+        - pipewire
+        - pipewire-pulseaudio
+        - wireplumber
+        - NetworkManager
+        - NetworkManager-wifi
+        - polkit
+        # Battery and Bluetooth, read by COSMIC's panel and settings. The power
+        # profile service is tuned-ppd, which the group brings in for
+        # cosmic-settings (Fedora's choice). Do not add power-profiles-daemon:
+        # the two conflict, and the build fails. Fedora's presets enable
+        # bluetooth.service, tuned.service and tuned-ppd.service.
+        - upower
+        - bluez
+        - xdg-user-dirs
+        - xdg-utils
+        # The static Noto Sans files koon-grub-theme.sh makes the boot menu's
+        # fonts from. This base has only the variable fonts, and the build
+        # fails without these (as in koon-shell.yml).
+        - google-noto-sans-fonts
+        - google-noto-sans-mono-fonts
+
+  # COSMIC Edition overlay, copied to /: stand-ins for the KDE Edition's
+  # commands (61-koon-edition.just) and the edition marker read by
+  # koon-branding.sh. Then the first-account guard (koon-firstboot-user.service
+  # and its script), shared with the Shell Edition in files/firstboot.
+  - type: files
+    files:
+      - source: cosmic
+        destination: /
+      - source: firstboot
+        destination: /
+
+  # Same reason as the chmod in common.yml.
+  - type: script
+    snippets:
+      - chmod 0755 /usr/libexec/koon/firstboot-user
+
+  # Start COSMIC's login screen at boot. The base has no display manager of
+  # its own; its default target is already graphical.target. Do not also
+  # enable greetd.service (installed with cosmic-greeter): both are
+  # display-manager.service.
+  # koon-firstboot-user runs before it and asks for an account only if the
+  # system has none: this edition has no first-boot wizard that creates one
+  # (the KDE Edition's is plasma-setup, the GNOME Edition's GNOME Initial
+  # Setup), and the greeter cannot create one.
+  - type: systemd
+    system:
+      enabled:
+        - cosmic-greeter.service
+        - koon-firstboot-user.service
+
+  # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
+  # in koon-kde.yml. The persistence and power daemons stay disabled.
+  - type: script
+    scripts:
+      - koon-nvidia.sh
+
+  # Installed after boot, as in koon-kde.yml.
+  - type: default-flatpaks@v2
+    configurations:
+      - scope: system
+        notify: true
+        install:
+          - com.github.tchx84.Flatseal
+          - com.github.wwmm.easyeffects
+          - me.timschneeberger.jdsp4linux
+          - dev.vencord.Vesktop
+
+  # The same four as koon-kde.yml; see the comment there.
+  - type: kargs
+    kargs:
+      - rd.driver.blacklist=nouveau
+      - modprobe.blacklist=nouveau
+      - nvidia-drm.modeset=1
+      - nvidia-drm.fbdev=1
+
+  # Shared core. Must stay last (see common.yml).
+  - from-file: common.yml

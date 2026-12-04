@@ -1,9 +1,10 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 #
-# Kōon OS KDE Edition: KDE Plasma 6 on Wayland. The other edition is
-# koon-shell.yml (the Kōon Desktop on labwc). Keep this recipe Plasma only: the
-# Kōon Desktop and its tools belong to the Shell Edition.
+# Kōon OS KDE Edition: KDE Plasma 6 on Wayland. The other editions are
+# koon-shell.yml (the Kōon Desktop on labwc), koon-gnome.yml (GNOME) and
+# koon-cosmic.yml (COSMIC). Keep this recipe Plasma only: the Kōon Desktop and
+# its tools belong to the Shell Edition.
 #
 # Published as ghcr.io/<repository owner>/koon-os-kde. Do not rename it:
 # installed systems update from this name.

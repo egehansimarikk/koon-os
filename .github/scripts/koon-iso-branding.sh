@@ -2,17 +2,17 @@
 # Rename the installer on a finished ISO to Kōon OS.
 #
 # "bluebuild generate-iso" has no option for this. The installer it runs
-# (JasonN3/build-container-installer) uses the image name (koon-os-kde or
-# koon-os-shell) as the
-# product name, and its environment calls itself Fedora Linux. This script
-# changes names:
+# (JasonN3/build-container-installer) uses the image name (koon-os-kde,
+# koon-os-shell, koon-os-gnome or koon-os-cosmic) as the product name, and its
+# environment calls itself Fedora Linux. This script changes names:
 #   * boot menu titles, in the ISO's files and in its UEFI boot partition
 #   * through images/product.img, which Anaconda unpacks over its own files:
 #       - NAME and PRETTY_NAME in the installer's os-release. The web
 #         installer's header and welcome text come from these.
 #       - Product= in .buildstamp, used for Anaconda's other messages
-# On the Shell Edition it also makes the installer ask for a user account:
-# product.img adds /etc/anaconda/conf.d/90-koon-shell.conf (see below).
+# On the Shell and COSMIC Editions it also makes the installer ask for a user
+# account: product.img adds /etc/anaconda/conf.d/90-koon-<edition>.conf (see
+# below).
 # The volume label, the kernel arguments (inst.stage2=hd:LABEL=...), the
 # version, and the installer's ID, VERSION_ID and VARIANT_ID stay as they
 # were. Anaconda picks its Fedora settings with ID and VARIANT_ID. The media
@@ -21,8 +21,10 @@
 # Needs: xorriso, mtools, isomd5sum, squashfs-tools, cpio, xz and gzip, and
 # about 10 GB of free disk space next to the ISO.
 #
-# Usage: koon-iso-branding.sh path/to.iso kde|shell
+# Usage: koon-iso-branding.sh path/to.iso kde|shell|gnome|cosmic
 set -euo pipefail
+
+usage="usage: koon-iso-branding.sh path/to.iso kde|shell|gnome|cosmic"
 
 fail() {
     echo "koon-iso-branding: $*" >&2
@@ -34,14 +36,17 @@ new_name="Kōon OS"
 case "${2:-}" in
     kde) new_pretty_name="Kōon OS (KDE Plasma)" ;;
     shell) new_pretty_name="Kōon OS (Shell Edition)" ;;
-    *) fail "usage: koon-iso-branding.sh path/to.iso kde|shell" ;;
+    gnome) new_pretty_name="Kōon OS (GNOME)" ;;
+    cosmic) new_pretty_name="Kōon OS (COSMIC)" ;;
+    *) fail "$usage" ;;
 esac
+edition="$2"
 # Keep this ASCII. GRUB's text menu has no "ō" and draws a gap ("K on OS").
 # Anaconda also puts Product= into its HTTP User-Agent, which Python can only
 # encode as Latin-1 (no "ō"), and into device and boot entry names.
 ascii_name="Koon OS"
 
-[[ $# == 2 && -f "$1" ]] || fail "usage: koon-iso-branding.sh path/to.iso kde|shell"
+[[ $# == 2 && -f "$1" ]] || fail "$usage"
 iso="$(realpath "$1")"
 
 for tool in xorriso mcopy implantisomd5 checkisomd5 unsquashfs cpio xzcat gzip; do
@@ -142,17 +147,24 @@ chmod 0755 "$work/product/usr" "$work/product/usr/lib"
 chmod 0644 "$work/product/.buildstamp" "$work/product/usr/lib/os-release"
 product_files=(.buildstamp usr usr/lib usr/lib/os-release)
 
-# Both ISOs are built with --variant kinoite, so the installer uses Anaconda's
-# Fedora Kinoite profile. It hides the account screen, because Plasma creates
-# the account at first boot (plasma-setup). The Shell Edition has no such wizard
-# and would install with no account at all. Anaconda reads conf.d after the
-# profile, so these shorter lists replace the profile's: they keep its other
-# hidden screens and leave out anaconda-screen-accounts and UserSpoke.
-if [[ "$2" == shell ]]; then
+# Every ISO is built with --variant kinoite, so the installer uses Anaconda's
+# Fedora Kinoite profile. It hides the account screen, because the desktop
+# creates the account at first boot: plasma-setup in the KDE Edition, GNOME
+# Initial Setup in the GNOME Edition. The Shell and COSMIC Editions have no such
+# wizard and would install with no account at all. Anaconda reads conf.d after
+# the profile, so these shorter lists replace the profile's: they keep its
+# other hidden screens and leave out anaconda-screen-accounts and UserSpoke.
+case "$edition" in
+    shell) edition_title="Shell Edition" ;;
+    cosmic) edition_title="COSMIC Edition" ;;
+    *) edition_title="" ;;
+esac
+if [[ -n "$edition_title" ]]; then
     conf_dir="$work/product/etc/anaconda/conf.d"
+    conf_name="90-koon-$edition.conf"
     mkdir -p "$conf_dir"
-    cat > "$conf_dir/90-koon-shell.conf" << 'EOF'
-# Kōon OS Shell Edition: show the account screen.
+    cat > "$conf_dir/$conf_name" << EOF
+# Kōon OS $edition_title: show the account screen.
 [User Interface]
 hidden_spokes =
     NetworkSpoke
@@ -162,8 +174,8 @@ hidden_webui_pages =
     anaconda-screen-network
 EOF
     chmod 0755 "$work/product/etc" "$work/product/etc/anaconda" "$conf_dir"
-    chmod 0644 "$conf_dir/90-koon-shell.conf"
-    product_files+=(etc etc/anaconda etc/anaconda/conf.d etc/anaconda/conf.d/90-koon-shell.conf)
+    chmod 0644 "$conf_dir/$conf_name"
+    product_files+=(etc etc/anaconda etc/anaconda/conf.d "etc/anaconda/conf.d/$conf_name")
 fi
 
 (cd "$work/product" &&
