@@ -12,8 +12,9 @@
 # koon-kde.yml: the KDE Edition stays Plasma only.
 #
 # Its labwc autostart (seeded to ~/.config/koon/labwc at first login) also
-# starts kanshi and, from the koon-apps suite that koon-apps.sh installs next,
-# the clipboard recorder and the saved wallpaper.
+# starts kanshi and, from the koon-apps suite that koon-apps.sh installs later
+# (common.yml), the clipboard recorder and the saved wallpaper.
+# koon-labwc-migration.sh appends Kōon Hub's error watcher to it.
 #
 # The release archive holds files under usr/ and one file in /etc:
 # etc/pam.d/koon-lock, the lock screen's PAM service. This script verifies it

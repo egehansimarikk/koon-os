@@ -3,7 +3,8 @@
 #
 # Kōon OS GNOME Edition: GNOME on Wayland, as Fedora Silverblue ships it. The
 # other editions are koon-kde.yml (KDE Plasma), koon-shell.yml (the Kōon
-# Desktop) and koon-cosmic.yml (COSMIC). Keep this recipe GNOME only.
+# Desktop) and koon-cosmic.yml (COSMIC). Keep this recipe GNOME only (Kōon Hub,
+# for every edition, comes from common.yml).
 #
 # Published as ghcr.io/<repository owner>/koon-os-gnome. Do not rename it:
 # installed systems update from this name.

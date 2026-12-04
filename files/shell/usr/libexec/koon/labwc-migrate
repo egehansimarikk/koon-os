@@ -7,6 +7,10 @@ version stamp there with the one in /etc/xdg/koon/labwc and, when the image's
 is newer, replaces the two files. A file with the user's own changes is backed
 up first. environment, menu.xml and themerc-override are never touched.
 
+/etc/xdg/koon/labwc/.<file>.version says in which version a file last changed.
+An account stamped with that version or a newer one keeps its file, so a change
+to autostart does not reset an edited rc.xml.
+
 Usage:
   labwc-migrate                      migrate (koon-session, before labwc)
   labwc-migrate --notify             tell the user about backups, once the
@@ -157,7 +161,8 @@ def migrate():
         return 1
     directory = config_dir()
     # Equal: done before. Higher: a rollback to an older image; keep the files.
-    if (read_version(directory / STAMP) or 0) >= system:
+    account = read_version(directory / STAMP) or 0
+    if account >= system:
         return 0
 
     defaults = {name: (DEFAULTS / name).read_bytes() for name in FILES}
@@ -178,6 +183,9 @@ def migrate():
 
     for name in FILES:
         path, new = directory / name, defaults[name]
+        changed = read_version(DEFAULTS / f".{name}.version")
+        if changed is not None and account >= changed and (path.exists() or path.is_symlink()):
+            continue  # The default is the one this account already got.
         if path.is_symlink():
             # The user manages it elsewhere (dotfiles). Writing would break that.
             note(directory, "link", path)

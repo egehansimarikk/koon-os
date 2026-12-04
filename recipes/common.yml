@@ -53,6 +53,15 @@ modules:
     snippets:
       - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme
 
+  # Kōon Hub from the koon-apps release, pinned by version and checksum in the
+  # script: visual bootc maintenance, and the error watcher that XDG autostart
+  # starts at login. The Shell Edition also gets the rest of the suite (the
+  # script reads /usr/share/koon-os/edition). Keep after the dnf module above
+  # (just, for ujust) and after the edition's overlay and modules.
+  - type: script
+    scripts:
+      - koon-apps.sh
+
   # Secure Boot: the bases close the folder of the public key to normal users,
   # which breaks "ujust koon-secureboot".
   - type: script
