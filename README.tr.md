@@ -284,6 +284,8 @@ Secure Boot açıksa iki sürümün kurulum aracı da anahtarı kayıt sırasın
 
 Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (iki sürümde de) veya KDE Sürümü'nün karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `bluebuild` parolasıyla tanımladığı `ujust enroll-secure-boot-key` komutu Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır; bu yüzden onun parolası da `koonos`'tur.
 
+**Kullanıcı hesabı:** Shell Sürümü'nün kurulum aracında bir **Hesap Oluştur** ekranı vardır; hesabınızı orada oluşturun. KDE Sürümü'nde ise hesabı ilk açılışta oluşturursunuz. Kurulu bir Shell Sürümü'nde hiç kullanıcı hesabı yoksa (örneğin yalnızca root parolası belirlediyseniz), giriş ekranından önce metin konsolunda Türkçe veya İngilizce olarak bir kullanıcı adı ve parola sorulur ve bir yönetici hesabı oluşturulur. Eski bir ISO'dan hesapsız kurulmuş bir Shell sistemi, güncellenmiş bir imajı açtığında bu soruyu görür. Yalnızca ağ hesapları kullanıyorsanız `sudo systemctl mask koon-firstboot-user.service` ile kapatın.
+
 İlk açılıştan sonra eksik çekirdek parametresi varsa `ujust koon-kargs` çalıştırın, ardından yeniden başlatın. KDE Sürümü'nde karşılama penceresi bunu gösterir ve bunun için bir **Çekirdek parametreleri** kartı sunar.
 
 ## Notlar

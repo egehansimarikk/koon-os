@@ -5,12 +5,14 @@
 # (JasonN3/build-container-installer) uses the image name (koon-os-kde or
 # koon-os-shell) as the
 # product name, and its environment calls itself Fedora Linux. This script
-# changes only names:
+# changes names:
 #   * boot menu titles, in the ISO's files and in its UEFI boot partition
 #   * through images/product.img, which Anaconda unpacks over its own files:
 #       - NAME and PRETTY_NAME in the installer's os-release. The web
 #         installer's header and welcome text come from these.
 #       - Product= in .buildstamp, used for Anaconda's other messages
+# On the Shell Edition it also makes the installer ask for a user account:
+# product.img adds /etc/anaconda/conf.d/90-koon-shell.conf (see below).
 # The volume label, the kernel arguments (inst.stage2=hd:LABEL=...), the
 # version, and the installer's ID, VERSION_ID and VARIANT_ID stay as they
 # were. Anaconda picks its Fedora settings with ID and VARIANT_ID. The media
@@ -138,8 +140,34 @@ cmp -s <(other_fields "$work/os-release") <(other_fields "$work/product/usr/lib/
     fail "a field other than NAME and PRETTY_NAME changed"
 chmod 0755 "$work/product/usr" "$work/product/usr/lib"
 chmod 0644 "$work/product/.buildstamp" "$work/product/usr/lib/os-release"
+product_files=(.buildstamp usr usr/lib usr/lib/os-release)
+
+# Both ISOs are built with --variant kinoite, so the installer uses Anaconda's
+# Fedora Kinoite profile. It hides the account screen, because Plasma creates
+# the account at first boot (plasma-setup). The Shell Edition has no such wizard
+# and would install with no account at all. Anaconda reads conf.d after the
+# profile, so these shorter lists replace the profile's: they keep its other
+# hidden screens and leave out anaconda-screen-accounts and UserSpoke.
+if [[ "$2" == shell ]]; then
+    conf_dir="$work/product/etc/anaconda/conf.d"
+    mkdir -p "$conf_dir"
+    cat > "$conf_dir/90-koon-shell.conf" << 'EOF'
+# Kōon OS Shell Edition: show the account screen.
+[User Interface]
+hidden_spokes =
+    NetworkSpoke
+    PasswordSpoke
+hidden_webui_pages =
+    anaconda-screen-date-time
+    anaconda-screen-network
+EOF
+    chmod 0755 "$work/product/etc" "$work/product/etc/anaconda" "$conf_dir"
+    chmod 0644 "$conf_dir/90-koon-shell.conf"
+    product_files+=(etc etc/anaconda etc/anaconda/conf.d etc/anaconda/conf.d/90-koon-shell.conf)
+fi
+
 (cd "$work/product" &&
-    printf '%s\n' .buildstamp usr usr/lib usr/lib/os-release |
+    printf '%s\n' "${product_files[@]}" |
     cpio --create --quiet --format=newc --owner=0:0) |
     gzip -9n > "$work/product.img"
 

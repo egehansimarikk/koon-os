@@ -99,18 +99,28 @@ modules:
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the
   # Shell commands and stand-ins for the KDE Edition's commands
-  # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
+  # (61-koon-edition.just), the first-account guard (koon-firstboot-user)
+  # and the edition marker read by koon-branding.sh.
   - type: files
     files:
       - source: shell
         destination: /
 
+  # Same reason as the chmod in common.yml.
+  - type: script
+    snippets:
+      - chmod 0755 /usr/libexec/koon/firstboot-user
+
   # Start the greeter at boot. The base has no display manager of its own;
   # its default target is already graphical.target.
+  # koon-firstboot-user runs before it and asks for an account only if the
+  # system has none: this edition has no first-boot wizard (the KDE Edition's
+  # is plasma-setup), and the greeter cannot create one.
   - type: systemd
     system:
       enabled:
         - greetd.service
+        - koon-firstboot-user.service
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
   # in koon-kde.yml. The persistence and power daemons stay disabled.

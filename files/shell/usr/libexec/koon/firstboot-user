@@ -1,0 +1,100 @@
+#!/usr/bin/bash
+# Kōon OS Shell Edition: create the first account on a system that has none.
+#
+# koon-greeter can only log in to an existing account, and root is locked, so a
+# system installed without one cannot be used. koon-firstboot-user.service runs
+# this on tty1 before the login screen. With any regular account present it
+# exits at once and shows nothing. The KDE Edition has plasma-setup instead.
+#
+# On a system that only has network accounts (not listed by getent), turn it
+# off with: systemctl mask koon-firstboot-user.service
+set -euo pipefail
+
+# Regular accounts: UID 1000 to 60513 (60001-60513 are systemd-homed's) with a
+# login shell.
+has_user() {
+    getent passwd | awk -F: '
+        $3 >= 1000 && $3 <= 60513 && $7 !~ /\/(nologin|false)$/ { found = 1 }
+        END { exit !found }
+    '
+}
+
+if has_user; then
+    exit 0
+fi
+
+if [[ "${LC_ALL:-${LANG:-}}" == tr_* ]]; then
+    title="Kōon OS: ilk kullanıcı hesabı"
+    intro="Bu sistemde henüz kullanıcı hesabı yok. Giriş yapabilmek için bir yönetici hesabı oluşturun."
+    ask_name="Kullanıcı adı: "
+    ask_password="Parola (en az 6 karakter): "
+    ask_again="Parola (tekrar): "
+    bad_name="Küçük harfle (a-z) veya _ ile başlayın; yalnızca a-z, 0-9, _ ve - kullanın (en çok 32 karakter)."
+    taken_name="Bu ad kullanılıyor."
+    short_password="Parola en az 6 karakter olmalı."
+    mismatch="Parolalar eşleşmiyor."
+    failed="Hesap oluşturulamadı. Yeniden deneyin."
+    created="Hesap oluşturuldu. Giriş ekranı açılıyor."
+else
+    title="Kōon OS: first user account"
+    intro="This system has no user account yet. Create an administrator account to log in with."
+    ask_name="User name: "
+    ask_password="Password (at least 6 characters): "
+    ask_again="Password (again): "
+    bad_name="Start with a lowercase letter (a-z) or _; use only a-z, 0-9, _ and - (32 characters at most)."
+    taken_name="That name is already in use."
+    short_password="The password needs at least 6 characters."
+    mismatch="The passwords do not match."
+    failed="The account could not be created. Try again."
+    created="Account created. Starting the login screen."
+fi
+
+# Ctrl+C must not skip this and leave the system without an account.
+trap '' INT QUIT TSTP
+
+# ask VARIABLE PROMPT [read options]. A closed input ends the script with an
+# error, instead of looping.
+ask() {
+    local variable="$1" prompt="$2"
+    shift 2
+    printf '%s' "$prompt"
+    IFS= read -r "$@" "$variable" || exit 1
+}
+
+printf '\n%s\n\n%s\n\n' "$title" "$intro"
+
+while true; do
+    ask name "$ask_name"
+    # The C locale keeps [a-z] to ASCII.
+    if ! (LC_ALL=C; [[ "$name" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]); then
+        echo "$bad_name"
+        continue
+    fi
+    if getent passwd "$name" > /dev/null || getent group "$name" > /dev/null; then
+        echo "$taken_name"
+        continue
+    fi
+
+    ask password "$ask_password" -s
+    echo
+    if ((${#password} < 6)); then
+        echo "$short_password"
+        continue
+    fi
+    ask again "$ask_again" -s
+    echo
+    if [[ "$password" != "$again" ]]; then
+        echo "$mismatch"
+        continue
+    fi
+
+    # One step: a power cut cannot leave an account without a password. The
+    # password goes to openssl on standard input, never on a command line.
+    if hash="$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" &&
+        useradd --create-home --groups wheel --password "$hash" "$name"; then
+        break
+    fi
+    echo "$failed"
+done
+
+printf '\n%s\n' "$created"

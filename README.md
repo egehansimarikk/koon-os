@@ -284,6 +284,8 @@ With Secure Boot on, the installer of either edition queues the key for enrolmen
 
 On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (both editions) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
 
+**User account:** the Shell Edition's installer has a **Create Account** screen; create your account there. In the KDE Edition you create it at the first boot instead. If an installed Shell Edition has no user account (for example, you set only a root password), it asks for a user name and password on the text console before the login screen, in Turkish or English, and creates an administrator account. A Shell system installed from an older ISO without an account gets this question once it boots an updated image. If you only use network accounts, turn it off with `sudo systemctl mask koon-firstboot-user.service`.
+
 After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot. In the KDE Edition, the welcome window shows this and has a **Kernel arguments** card for it.
 
 ## Notes
