@@ -53,6 +53,12 @@ modules:
     snippets:
       - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme
 
+  # Secure Boot: the bases close the folder of the public key to normal users,
+  # which breaks "ujust koon-secureboot".
+  - type: script
+    scripts:
+      - koon-secureboot-perms.sh
+
   # Boot splash: finish the Kōon Plymouth theme and make it the default.
   - type: script
     scripts:
