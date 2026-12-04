@@ -4,7 +4,7 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in two editions (since v0.1.2; current release v0.1.2.1; the Shell Edition pins koon-shell `v0.1.4` and koon-apps `v0.1.0`). Each has its own image and ISO:
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in two editions (since v0.1.2; current version v0.1.2.2; the Shell Edition pins koon-shell `v0.1.4` and koon-apps `v0.1.0`). Each has its own image and ISO:
 
 | Edition | Recipe | Image | Base (`image-version: latest`) |
 |---|---|---|---|
@@ -77,6 +77,7 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 
 ### OS branding (do not break repository resolution)
 
+- **Kōon OS version:** `KOON_VERSION` in `koon-branding.sh`, written to os-release as `IMAGE_VERSION` (no `v`). Never put it in `VERSION` or `VERSION_ID`. For a release, change it together with this file's section 1, the "What's new" heading in both READMEs and `.github/release-notes.md`; merge, wait for green CI on `main`, then tag `v<version>`.
 - **Never change `ID=fedora`, `VERSION_ID` or `PLATFORM_ID`**, and do not add `ID_LIKE`. Tools use them to recognise Fedora and to pick repositories and containers. Do not hardcode `VERSION_ID` either (45 today); it follows the base image. Fedora 45 has no `PLATFORM_ID` line, so none is added.
 - **Do not bring back the BlueBuild `os-release` module** with `ID`. Change names and links in `koon-branding.sh`, which fails the build if the base's `ID` is not `fedora` or a protected line changes. `PRETTY_NAME` also titles the installed system's boot menu entries.
 - **Keep the installed `PRETTY_NAME` ASCII** (`Koon OS (KDE Plasma)`, `Koon OS (Shell Edition)`): GRUB's text menu draws `ō` as a gap. `NAME` stays `Kōon OS`. The installer's own `PRETTY_NAME`, set by the ISO script, keeps `ō` because the web installer displays it.

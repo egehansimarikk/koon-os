@@ -29,8 +29,10 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
-## What's new since v0.1.2.1
+## What's new in v0.1.2.2
 
+- **Version in the system:** `/etc/os-release` records the Kōon OS version as `IMAGE_VERSION="0.1.2.2"`. `VERSION_ID` stays Fedora's.
+- **Shell Edition: a user account is always there.** The installer shows the account screen, and a system installed without an account asks for one at the first boot.
 - **Shell Edition: koon-shell `v0.1.4`.** **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page with Secure Boot key enrolment. A display layout applied there is kept at the next login, and the accent colour follows the wallpaper picked in Kōon Wallpapers. `wl-clipboard`, `wlr-randr` and `kanshi` are installed for copying from the launcher, display settings and saved monitor layouts.
 - **Shell Edition: the [Kōon apps](#kōon-apps)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard and Wallpapers.
 - **Shell Edition shortcuts changed:** **Print** now selects a region and **Shift+Print** takes the whole screen (they were the other way round), **Super+V** opens the clipboard history, and reloading labwc moved to **Super+Ctrl+R**. Accounts that already logged in keep their old files; see [Shell Edition](#shell-edition) to update them.

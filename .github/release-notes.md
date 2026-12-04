@@ -1,6 +1,6 @@
 ## English
 
-Kōon OS comes in two editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v0.1.2.2.** Kōon OS comes in two editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -54,7 +54,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-Kōon OS iki sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v0.1.2.2.** Kōon OS iki sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|

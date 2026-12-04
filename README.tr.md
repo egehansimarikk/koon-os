@@ -29,8 +29,10 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan iki sürümle gelir. T
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
-## v0.1.2.1'den bu yana yenilikler
+## v0.1.2.2'deki yenilikler
 
+- **Sistemde sürüm bilgisi:** `/etc/os-release`, Kōon OS sürümünü `IMAGE_VERSION="0.1.2.2"` olarak kaydeder. `VERSION_ID` Fedora'nın sürümü olarak kalır.
+- **Shell Sürümü: her zaman bir kullanıcı hesabı vardır.** Kurulum aracı hesap ekranını gösterir; hesapsız kurulan sistem ilk açılışta bir hesap ister.
 - **Shell Sürümü: koon-shell `v0.1.4`.** **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile Secure Boot anahtar kaydı içeren bir Hakkında sayfası. Orada uygulanan ekran düzeni sonraki girişte de korunur; vurgu rengi Kōon Wallpapers'ta seçilen duvar kâğıdını izler. Başlatıcıdan kopyalama, ekran ayarları ve kalıcı monitör düzenleri için `wl-clipboard`, `wlr-randr` ve `kanshi` kurulu gelir.
 - **Shell Sürümü: [Kōon uygulamaları](#kōon-uygulamaları)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard ve Wallpapers.
 - **Shell Sürümü kısayolları değişti:** **Print** artık bir alan seçer, **Shift+Print** tüm ekranı alır (önceden tersiydi), **Super+V** pano geçmişini açar ve labwc'yi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncellemek için bkz. [Shell Sürümü](#shell-sürümü).
