@@ -35,6 +35,19 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.4 Yenilikleri
+
+- **Dört sürümün hepsinde Kōon Hub** (KDE, GNOME, COSMIC ve Shell), koon-apps `v0.1.1` paketinden. **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır. Bkz. [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları).
+- **Hata ve sistem sağlığı uyarıları:** `koon-hub --watch-errors` girişte başlar. Bir bildirim ve bir pencere sorunu anlatır; pencerede sorunu gidermeyi deneyen bir düğme bulunur:
+  - hata veren ağ, Bluetooth, ses veya NVIDIA güç servisi: **Hizmeti Yeniden Başlat** (sistem servisleri parolanızı sorar);
+  - başarısız arka plan güncellemesi: **Güncellemeyi Yeniden Dene** veya **Sistemi Geri Al**;
+  - azalan disk alanı: kullanılmayan Flatpak çalışma zamanlarını ve eski sistem günlüklerini silen, dosyalarınıza dokunmayan **Önbellekleri Temizle**;
+  - Secure Boot'un reddettiği NVIDIA sürücüsü: **Secure Boot Anahtarını Kaydet**; başka bir nedenle çalışmayan sürücü: **Sistemi Geri Al**.
+- **`ujust` ile güncelleme ve geri alma:** yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır. Arka plan güncellemeleri yalnızca indirir ve hazırlar; sistem kendiliğinden asla yeniden başlamaz.
+- **Shell Sürümü: var olan hesaplar yeni labwc varsayılanlarını alır** (şema 2); hata izleyicisi de buna dahildir. Değiştirdiğiniz dosya önce `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın. `v1.2.2.3`'ten geliyorsanız bu, değiştirilmiş `autostart` ve değiştirilmiş `rc.xml` için geçerlidir. Hesabınız o sürümden sonraki bir güncellemeyle sürüm 1'i aldıysa yalnızca `autostart` değişir. Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur, sembolik bağlantılara dokunulmaz. Bkz. [İmaj güncellemesinden sonra labwc ayarları](#i̇maj-güncellemesinden-sonra-labwc-ayarları).
+- **Düzeltildi: Secure Boot anahtar kaydı.** `v1.2.2.3`'te `ujust koon-secureboot` anahtarı okuyamıyor ve bulunamadığını bildiriyordu.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.4"` yazar.
+
 ## v1.2.2.3'teki yenilikler
 
 - **Yeni: GNOME Sürümü** (`koon-os-gnome`): Fedora Silverblue'nun sunduğu gibi GNOME. Hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). Bkz. [GNOME ve COSMIC Sürümleri](#gnome-ve-cosmic-sürümleri).

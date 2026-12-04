@@ -35,6 +35,19 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts): vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new in v1.2.2.4
+
+- **Kōon Hub in all four editions** (KDE, GNOME, COSMIC and Shell), from koon-apps `v0.1.1`. Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal. See [Kōon Hub](#kōon-hub-maintenance-and-error-alerts).
+- **Error and health alerts:** `koon-hub --watch-errors` starts at login. A notification and a window tell you what is wrong, with a button that tries to fix it:
+  - a network, Bluetooth, audio or NVIDIA power service that failed: **Restart Service** (system services ask for your password);
+  - a failed background update: **Retry Update** or **Rollback OS**;
+  - low disk space: **Clean Caches**, which removes unused Flatpak runtimes and old system logs and leaves your files alone;
+  - an NVIDIA driver that Secure Boot rejected: **Enroll Secure Boot Key**; one that fails for another reason: **Rollback OS**.
+- **Update and roll back with `ujust`:** the new `ujust koon-rollback` returns to the previous image, and `ujust koon-update` now uses `bootc upgrade`. Background updates only download and stage; the system never reboots by itself.
+- **Shell Edition: existing accounts get new labwc defaults** (schema 2), including the error watcher. A file you edited is first saved as `<name>.bak.<date>-<time>`, then replaced, and a notification says where; copy your changes back from the backup. Coming from `v1.2.2.3`, this applies to an edited `autostart` and an edited `rc.xml`. If your account already got version 1 from an update since then, only `autostart` changes. Pointer and touchpad settings from Kōon Settings are kept, and symbolic links are left alone. See [labwc settings after an image update](#labwc-settings-after-an-image-update).
+- **Fixed: Secure Boot key enrolment.** In `v1.2.2.3`, `ujust koon-secureboot` could not read the key and reported it as missing.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.4"`.
+
 ## What's new in v1.2.2.3
 
 - **New: the GNOME Edition** (`koon-os-gnome`): GNOME as Fedora Silverblue ships it. You create your account at the first boot (GNOME Initial Setup). See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).

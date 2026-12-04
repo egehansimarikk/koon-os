@@ -1,6 +1,6 @@
 ## English
 
-**Kōon OS v1.2.2.3.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.2.4.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -9,14 +9,41 @@
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### New: the GNOME and COSMIC Editions
-- **GNOME Edition:** GNOME as Fedora Silverblue ships it. You create your user account at the first boot (GNOME Initial Setup).
-- **COSMIC Edition:** System76's COSMIC desktop from Fedora's packages, with its own login screen. The installer asks for your user account, and a system installed without one asks at the first boot.
-- Both keep their desktop's own look and have no Kōon welcome window.
-- Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
+### What's new in v1.2.2.4
+
+#### Kōon Hub in all four editions
+- **Kōon Hub** (`koon-hub`, from koon-apps v0.1.1) is now in the KDE, Shell, GNOME and COSMIC Editions.
+- Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal.
+
+#### Error and health alerts
+`koon-hub --watch-errors` starts at login. A notification and a window tell you what is wrong, with a button that tries to fix it:
+
+| Problem | Button |
+|---|---|
+| A network, Bluetooth, audio or NVIDIA power service failed | **Restart Service** (system services ask for your password) |
+| A background update failed | **Retry Update** or **Rollback OS** |
+| Disk space is running low | **Clean Caches** (unused Flatpak runtimes and old system logs; not your files) |
+| Secure Boot rejected the NVIDIA driver | **Enroll Secure Boot Key** |
+| The NVIDIA driver fails for another reason | **Rollback OS** |
+
+#### Updates and rollback
+- New `ujust koon-rollback` returns to the previous image; `ujust koon-update` now uses `bootc upgrade`.
+- Background updates only download and stage. The system never reboots by itself.
+
+#### Shell Edition: labwc settings follow updates
+- Existing accounts now get new labwc defaults at login (schema 2), including the error watcher.
+- **If you edited these files:** each one is first saved as `<name>.bak.<date>-<time>` in `~/.config/koon/labwc/`, then replaced, and a notification says where. Copy your changes back from the backup.
+- Coming from v1.2.2.3, this applies to an edited `autostart` and an edited `rc.xml`. If your account already got version 1 from an update since then, only `autostart` changes.
+- Pointer and touchpad settings from Kōon Settings are kept. Symbolic links are left alone: add `koon-hub --watch-errors &` to a linked `autostart` yourself.
+
+#### Fixed
+- Secure Boot key enrolment: in v1.2.2.3, `ujust koon-secureboot` could not read the key and reported it as missing.
+
+Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
+- Kōon Hub for maintenance without a terminal, with error alerts.
 - Pre-signed `nvidia-open` drivers (GTX 16-series / RTX 20-series and newer), with the 32-bit libraries.
 - Kōon GRUB2 theme, Plymouth boot splash and wallpapers.
 - PipeWire Hi-Res audio tuning, WebHID rules, and `ujust` commands for gaming, audio, development and kernel arguments.
@@ -47,7 +74,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.2.3.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.2.4.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
@@ -56,14 +83,41 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### Yeni: GNOME ve COSMIC Sürümleri
-- **GNOME Sürümü:** Fedora Silverblue'nun sunduğu gibi GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup).
-- **COSMIC Sürümü:** Fedora paketlerinden, kendi giriş ekranıyla System76'nın COSMIC masaüstü. Kurulum aracı kullanıcı hesabınızı sorar; hesapsız kurulan sistem ilk açılışta bir hesap ister.
-- İkisi de masaüstünün kendi görünümünü korur; Kōon karşılama penceresi yoktur.
-- Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
+### v1.2.2.4 Yenilikleri
+
+#### Dört sürümün hepsinde Kōon Hub
+- **Kōon Hub** (`koon-hub`, koon-apps v0.1.1 paketinden) artık KDE, Shell, GNOME ve COSMIC Sürümleri'nin hepsinde bulunur.
+- **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır.
+
+#### Hata ve sistem sağlığı uyarıları
+`koon-hub --watch-errors` girişte başlar. Bir bildirim ve bir pencere sorunu anlatır; pencerede sorunu gidermeyi deneyen bir düğme bulunur:
+
+| Sorun | Düğme |
+|---|---|
+| Ağ, Bluetooth, ses veya NVIDIA güç servisi hata verdi | **Hizmeti Yeniden Başlat** (sistem servisleri parolanızı sorar) |
+| Arka plan güncellemesi başarısız oldu | **Güncellemeyi Yeniden Dene** veya **Sistemi Geri Al** |
+| Disk alanı azalıyor | **Önbellekleri Temizle** (kullanılmayan Flatpak çalışma zamanları ve eski sistem günlükleri; dosyalarınız değil) |
+| Secure Boot NVIDIA sürücüsünü reddetti | **Secure Boot Anahtarını Kaydet** |
+| NVIDIA sürücüsü başka bir nedenle çalışmıyor | **Sistemi Geri Al** |
+
+#### Güncelleme ve geri alma
+- Yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır.
+- Arka plan güncellemeleri yalnızca indirir ve hazırlar. Sistem kendiliğinden asla yeniden başlamaz.
+
+#### Shell Sürümü: labwc ayarları artık güncellemeleri izler
+- Var olan hesaplar yeni labwc varsayılanlarını girişte alır (şema 2); hata izleyicisi de buna dahildir.
+- **Bu dosyaları değiştirdiyseniz:** her biri önce `~/.config/koon/labwc/` içinde `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın.
+- v1.2.2.3'ten geliyorsanız bu, değiştirilmiş `autostart` ve değiştirilmiş `rc.xml` için geçerlidir. Hesabınız o sürümden sonraki bir güncellemeyle sürüm 1'i aldıysa yalnızca `autostart` değişir.
+- Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur. Sembolik bağlantılara dokunulmaz: bağlantı olan `autostart` dosyasına `koon-hub --watch-errors &` satırını kendiniz ekleyin.
+
+#### Düzeltildi
+- Secure Boot anahtar kaydı: v1.2.2.3'te `ujust koon-secureboot` anahtarı okuyamıyor ve bulunamadığını bildiriyordu.
+
+Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).
+- Terminalsiz bakım ve hata uyarıları için Kōon Hub.
 - 32 bit kitaplıklarıyla önceden imzalanmış `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
 - Kōon GRUB2 teması, Plymouth açılış ekranı ve duvar kâğıtları.
 - PipeWire Hi-Res ses ayarları, WebHID kuralları; oyun, ses, geliştirme ve çekirdek argümanları için `ujust` komutları.
