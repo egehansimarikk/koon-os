@@ -174,7 +174,7 @@ koon-gaming:
     export LC_ALL=C.UTF-8
 
     if (( EUID == 0 )); then
-        echo "Run this as your normal user. It asks for sudo when needed." >&2
+        echo "Run this as your normal user. It asks for a password when needed." >&2
         exit 1
     fi
 
@@ -190,17 +190,20 @@ koon-gaming:
     relogin=0
     user="$(id -un)"
     if ! id -nG "$user" | tr ' ' '\n' | grep -qx gamemode; then
-        echo "Adding $user to the 'gamemode' group (needs sudo)."
+        # sudo needs a terminal to ask for the password. Kōon Hub runs this
+        # command without one; pkexec asks in a window there.
+        if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+        echo "Adding $user to the 'gamemode' group (needs an administrator password)."
         # usermod only edits /etc/group. Atomic systems may keep the group
         # in /usr/lib/group, or not have it yet.
         if ! grep -q '^gamemode:' /etc/group; then
             if grep -q '^gamemode:' /usr/lib/group; then
-                grep '^gamemode:' /usr/lib/group | sudo tee -a /etc/group >/dev/null
+                grep '^gamemode:' /usr/lib/group | "$elevate" tee -a /etc/group >/dev/null
             else
-                sudo systemd-sysusers /usr/lib/sysusers.d/gamemode.conf
+                "$elevate" systemd-sysusers /usr/lib/sysusers.d/gamemode.conf
             fi
         fi
-        sudo usermod -aG gamemode "$user"
+        "$elevate" usermod -aG gamemode "$user"
         relogin=1
     fi
 

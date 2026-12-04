@@ -10,6 +10,10 @@
 # no version number belongs here. Fedora 45 has no PLATFORM_ID line; do not
 # add one.
 #
+# The Kōon OS version is KOON_VERSION below, written as IMAGE_VERSION. Change
+# it with each release; the git tag is "v" and the same number. VERSION and
+# VERSION_ID are Fedora's.
+#
 # Run this after every module that installs packages (an update of
 # fedora-release rewrites the file) and before the initramfs module.
 #
@@ -18,6 +22,8 @@
 #
 # Usage: koon-branding.sh [os-release file] [edition file]
 set -euo pipefail
+
+KOON_VERSION="0.1.2.2"
 
 os_release="${1:-/usr/lib/os-release}"
 edition_file="${2:-/usr/share/koon-os/edition}"
@@ -73,6 +79,7 @@ set_field NAME "Kōon OS"
 set_field PRETTY_NAME "$pretty"
 set_field VARIANT "$variant"
 set_field VARIANT_ID "$edition"
+set_field IMAGE_VERSION "$KOON_VERSION"
 set_field LOGO "koon-os-logo"
 set_field DEFAULT_HOSTNAME "koonos"
 set_field HOME_URL "https://github.com/egehansimarikk/koon-os"

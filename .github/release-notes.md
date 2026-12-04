@@ -1,28 +1,26 @@
 ## English
 
-Kōon OS comes in two editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v0.1.2.2.** Kōon OS comes in two editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
 | **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look, the welcome window and the optional Deepin layout (`ujust layout-deepin`, or **Kōon OS Deepin** in System Settings > Global Theme). |
-| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.2 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
+| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.4 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
 
-### Shell Edition: koon-shell v0.1.2
-- **System tray** in the panel: icons of background apps that use StatusNotifierItem/AppIndicator (Steam, Discord, VPN clients…), with their menus on right click.
-- **Welcome window** (`koon-welcome`) at first login: language and keyboard layout, a shortcut guide, Secure Boot key enrolment and Flathub. Reopen it with `ujust koon-welcome`.
-- **Locked-down login screen**: labwc runs koon-greeter with a kiosk configuration that has no shortcuts, so **Super+Enter** or the root menu can no longer open a terminal on the login screen. If you edited `/etc/greetd/config.toml` yourself, set its command to `labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter`.
-- **One look from power-on to desktop**: the login screen, lock screen and desktop show the Kōon OS wallpaper, on the same night colour as the boot menu and boot splash.
-- **Everyday apps**: FeatherPad (text), LXImage-Qt (images), mpv (music and video), LXQt Archiver (archives, with zip and 7-Zip) and qps (processes), next to Firefox and PCManFM-Qt.
+### Shell Edition: koon-shell v0.1.4 and the Kōon apps
+- **Kōon apps** ([koon-apps](https://github.com/egehansimarikk/koon-apps) v0.1.0): Kōon Hub (updates and setup), Performance, Audio (system-wide equaliser), Capture, Clipboard (history on **Super+V**) and Wallpapers.
+- **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page. An applied display layout is kept at the next login.
+- **Accent colour** follows the wallpaper picked in Kōon Wallpapers.
+- **Shortcuts changed:** **Print** selects a region, **Shift+Print** takes the whole screen, reloading labwc is **Super+Ctrl+R**. Accounts that already logged in keep their old files; the README shows how to update them.
+- **A user account is always there:** the installer shows the account screen, and a system installed without an account asks for one at the first boot.
 
-### KDE Edition: Kōon OS Deepin, redesigned
-- **Kōon Dark glass** instead of light colours: Kōon Dark colours, Papirus-Dark icons, the dark KvGnomeDark Kvantum theme, blur behind the dock and popups, rounded Breeze windows and Magic Lamp.
-- **A 46 px floating, translucent dock** with a compact Kickoff menu in place of the full-screen launcher.
-- **Applies at once**: picking **Kōon OS Deepin** in System Settings > Global Theme sets the Kvantum theme and KWin effects without logging out.
+### KDE Edition: Kōon Dark in koon-shell's colours
+- Night `#0b0e17` surfaces and a sky blue `#38bdf8` accent, flat title bars, blur behind panels and menus, a translucent Konsole and double-click to open. **Meta+Space** opens KRunner. For an existing account, run `ujust koon-defaults`.
 
-### New commands (both editions)
-- `ujust setup-gaming`: installs Steam (Flatpak) with the NVIDIA GL/Vulkan extension for your driver, larger kept shader caches, GameMode and MangoHud.
-- `ujust setup-audio`: Hi-Res profile for USB DACs (up to 24-bit / 192 kHz, low latency); `ujust setup-audio off` removes it.
-- `ujust setup-dev`: the `koon-dev` Distrobox with Rust, C#/.NET and Node.js.
+### Commands and fixes (both editions)
+- `ujust setup-gaming` also installs Heroic, ProtonUp-Qt and Vesktop.
+- New: `ujust setup-codecs` installs VLC.
+- One Secure Boot password: `ujust enroll-secure-boot-key` now uses `koonos`, like the installer.
 
 ### In both editions
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
@@ -56,29 +54,27 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-Kōon OS iki sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v0.1.2.2.** Kōon OS iki sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
 | **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü, karşılama penceresi ve isteğe bağlı Deepin düzeni (`ujust layout-deepin` ya da Sistem Ayarları > Global Tema'dan **Kōon OS Deepin**). |
-| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.2; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
+| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.4; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
 
-### Shell Sürümü: koon-shell v0.1.2
-- Panelde **sistem tepsisi**: StatusNotifierItem/AppIndicator kullanan arka plan uygulamalarının (Steam, Discord, VPN istemcileri…) simgeleri; sağ tıkla menüleri.
-- İlk girişte **karşılama penceresi** (`koon-welcome`): dil ve klavye düzeni, kısayol rehberi, Secure Boot anahtar kaydı ve Flathub. `ujust koon-welcome` ile yeniden açılır.
-- **Kilitli giriş ekranı**: labwc, koon-greeter'ı kısayolsuz bir kiosk yapılandırmasıyla çalıştırır; giriş ekranında **Super+Enter** veya kök menü artık terminal açamaz. `/etc/greetd/config.toml` dosyasını kendiniz düzenlediyseniz komutunu `labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter` yapın.
-- **Açılıştan masaüstüne tek görünüm**: giriş ekranı, kilit ekranı ve masaüstü, önyükleme menüsü ve açılış ekranıyla aynı gece renginde Kōon OS duvar kâğıdını gösterir.
-- **Günlük uygulamalar**: Firefox ve PCManFM-Qt'nin yanında FeatherPad (metin), LXImage-Qt (resim), mpv (müzik ve video), LXQt Archiver (zip ve 7-Zip ile arşivler) ve qps (süreçler).
+### Shell Sürümü: koon-shell v0.1.4 ve Kōon uygulamaları
+- **Kōon uygulamaları** ([koon-apps](https://github.com/egehansimarikk/koon-apps) v0.1.0): Kōon Hub (güncellemeler ve kurulum), Performance, Audio (sistem geneli ekolayzer), Capture, Clipboard (**Super+V** ile pano geçmişi) ve Wallpapers.
+- **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile bir Hakkında sayfası. Uygulanan ekran düzeni sonraki girişte de korunur.
+- **Vurgu rengi**, Kōon Wallpapers'ta seçilen duvar kâğıdını izler.
+- **Kısayollar değişti:** **Print** bir alan seçer, **Shift+Print** tüm ekranı alır, labwc'yi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncelleme adımları README'dedir.
+- **Her zaman bir kullanıcı hesabı vardır:** kurulum aracı hesap ekranını gösterir; hesapsız kurulan sistem ilk açılışta bir hesap ister.
 
-### KDE Sürümü: Kōon OS Deepin yenilendi
-- Açık renkler yerine **Kōon Dark cam görünümü**: Kōon Dark renkleri, Papirus-Dark simgeleri, koyu KvGnomeDark Kvantum teması, dock ve açılır pencerelerin arkasında bulanıklık, yuvarlak köşeli Breeze pencereleri ve Magic Lamp.
-- Tam ekran başlatıcı yerine kompakt Kickoff menülü **46 px yüzen, yarı saydam dock**.
-- **Anında uygulanır**: Sistem Ayarları > Global Tema'da **Kōon OS Deepin** seçilince Kvantum teması ve KWin efektleri oturumu kapatmadan ayarlanır.
+### KDE Sürümü: koon-shell renklerinde Kōon Dark
+- Gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu, düz başlık çubukları, panel ve menülerin arkasında bulanıklık, yarı saydam Konsole ve çift tıkla açma. **Meta+Space** KRunner'ı açar. Var olan bir hesap için `ujust koon-defaults` çalıştırın.
 
-### Yeni komutlar (iki sürümde de)
-- `ujust setup-gaming`: Steam'i (Flatpak) sürücünüze uygun NVIDIA GL/Vulkan eklentisi, daha büyük ve korunan gölgelendirici önbellekleri, GameMode ve MangoHud ile kurar.
-- `ujust setup-audio`: USB DAC'ler için Hi-Res profili (24 bit / 192 kHz'e kadar, düşük gecikme); `ujust setup-audio off` kaldırır.
-- `ujust setup-dev`: Rust, C#/.NET ve Node.js içeren `koon-dev` Distrobox konteyneri.
+### Komutlar ve düzeltmeler (iki sürümde de)
+- `ujust setup-gaming` artık Heroic, ProtonUp-Qt ve Vesktop'u da kurar.
+- Yeni: `ujust setup-codecs` VLC'yi kurar.
+- Tek Secure Boot parolası: `ujust enroll-secure-boot-key` artık kurulum aracı gibi `koonos` kullanır.
 
 ### İki sürümde de
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).

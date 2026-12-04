@@ -11,7 +11,7 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
 | **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on labwc. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on labwc, with the [koon-apps](https://github.com/egehansimarikk/koon-apps) utilities. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 ## Features
 
@@ -22,16 +22,20 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **KDE Edition desktop:** Breeze with the Kōon Dark colours (the koon-shell palette: night `#0b0e17` surfaces and a sky blue `#38bdf8` accent) and Papirus-Dark icons, a floating panel, flat title bars, blur behind translucent panels and menus, a translucent Kōon Konsole profile, double-click to open, short window animations, NumLock on, and a Kōon fastfetch layout. Full-screen games may tear for lower input lag. Shortcuts: **Meta+Space** KRunner (search and calculator), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect works without firewall changes: Fedora's default zone already opens its ports.
-- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the labwc compositor, with a locked-down graphical login screen, a welcome window and light everyday apps. See [Shell Edition](#shell-edition).
+- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the labwc compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
 - **Branding:** Kōon boot menu, boot splash and wallpapers in both editions; in the KDE Edition also the login screen, lock screen and About page.
 - **Welcome window:** in the KDE Edition, a system overview with one-click setup cards; in the Shell Edition, koon-shell's language, keyboard and shortcut guide. Both in English and Turkish.
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
-## What's new since v0.1.2.1
+## What's new in v0.1.2.2
 
-- **Shell Edition: koon-shell `v0.1.3`.** **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page with Secure Boot key enrolment. `wl-clipboard`, `wlr-randr` and `kanshi` are installed for copying from the launcher, display settings and saved monitor layouts.
+- **Version in the system:** `/etc/os-release` records the Kōon OS version as `IMAGE_VERSION="0.1.2.2"`. `VERSION_ID` stays Fedora's.
+- **Shell Edition: a user account is always there.** The installer shows the account screen, and a system installed without an account asks for one at the first boot.
+- **Shell Edition: koon-shell `v0.1.4`.** **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page with Secure Boot key enrolment. A display layout applied there is kept at the next login, and the accent colour follows the wallpaper picked in Kōon Wallpapers. `wl-clipboard`, `wlr-randr` and `kanshi` are installed for copying from the launcher, display settings and saved monitor layouts.
+- **Shell Edition: the [Kōon apps](#kōon-apps)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard and Wallpapers.
+- **Shell Edition shortcuts changed:** **Print** now selects a region and **Shift+Print** takes the whole screen (they were the other way round), **Super+V** opens the clipboard history, and reloading labwc moved to **Super+Ctrl+R**. Accounts that already logged in keep their old files; see [Shell Edition](#shell-edition) to update them.
 - **One Secure Boot password: `koonos`.** `ujust enroll-secure-boot-key` now runs `ujust koon-secureboot`, so every button and command uses the same password as the installer.
 - **build-iso:** run by hand, the `edition` input builds one ISO (`kde` or `shell`) or both (`all`).
 - **KDE Edition: Kōon Dark in koon-shell's colours.** The night `#0b0e17` surfaces and sky blue `#38bdf8` accent of the Shell Edition, flat title bars, blur behind panels and menus, a translucent Konsole and double-click to open. **Meta+Space** opens KRunner. Run `ujust koon-defaults` to apply this to an existing account (add Meta+Space in **System Settings > Keyboard > Shortcuts > KRunner**).
@@ -127,7 +131,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.3` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.4` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: labwc runs it with koon-shell's kiosk configuration (`/usr/share/koon/labwc-greeter.xml`), which has no key or mouse bindings, so nobody can open a terminal (**Super+Enter**), the root menu or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -138,7 +142,7 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | System tray | in the panel, left of the notification bell: icons of background apps (StatusNotifierItem/AppIndicator, such as Steam, Discord or a VPN client). Left click opens the app, right click its menu |
 | Welcome window | `koon-welcome`, at every login until you untick **Show at startup**: language and keyboard layout, a shortcut guide, Secure Boot key enrolment and Flathub. Reopen it from the launcher (**Welcome to Kōon**) or with `ujust koon-welcome` |
-| Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), keyboard, pointer, network and Bluetooth, and an About page. Display changes last for the session; save a layout for every login with `kanshi` (`~/.config/kanshi/config`) |
+| Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), keyboard, pointer, network and Bluetooth, and an About page. **Apply** on the display page also saves the layout to `~/.config/kanshi/config` (your own `kanshi` profiles are kept), so it comes back at the next login |
 | Quick Settings | in the panel (**Super+A**, or click the system area): Wi-Fi, Bluetooth, Do Not Disturb, power profile, volume and output device, brightness, media controls, battery, power menu |
 | Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
 | Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
@@ -151,8 +155,9 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Music and video | mpv (Fedora's build plays what the free codecs in ffmpeg-free decode; for others use a Flatpak player such as VLC) |
 | Archives | LXQt Archiver, with zip, unzip and 7-Zip |
 | System monitor | qps (graphical) and btop (in the terminal) |
-| Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/labwc/environment` for your own |
-| Screenshots | grim and slurp (**Print**) |
+| Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/labwc/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
+| Screenshots | **Print** selects a region, **Shift+Print** takes the whole screen (Kōon Capture, with grim and slurp); saved to `~/Pictures/Screenshots` |
+| Clipboard history | **Super+V** (Kōon Clipboard) |
 
 Bluetooth uses BlueZ and the power profile uses power-profiles-daemon; both services run by default.
 
@@ -164,7 +169,32 @@ If you logged in to the Shell Edition before koon-shell `v0.1.1`, your `~/.confi
 rm -rf ~/.config/koon/labwc
 ```
 
+That folder is created only once, so an account that logged in before koon-shell `v0.1.4` keeps the old shortcuts and does not start the clipboard history, the saved wallpaper or `kanshi`. To take the new files, run this, then log out and back in. It replaces your changes to these two files, including pointer and touchpad settings made in Kōon Settings (backups are kept next to them); your `environment` file is not touched.
+
+```bash
+cd ~/.config/koon/labwc
+cp rc.xml rc.xml.bak && cp autostart autostart.bak
+cp /usr/share/koon-shell/labwc/rc.xml /usr/share/koon-shell/labwc/autostart .
+```
+
 The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
+
+### Kōon apps
+
+The Shell Edition includes [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.0` (checked against a pinned SHA-256 when the image is built). The KDE Edition does not.
+
+| App | What it does |
+|---|---|
+| **Kōon Hub** (`koon-hub`) | Checks for and installs system and Flatpak updates, and runs `ujust setup-gaming`, `ujust setup-codecs` and `ujust koon-audio-eq` from buttons. When administrator rights are needed, a password window opens |
+| **Kōon Performance** (`koon-perf`) | Power profile and live system readings |
+| **Kōon Audio** (`koon-audio`) | Output devices, per-app volume and a system-wide 10-band equaliser |
+| **Kōon Capture** (`koon-capture`) | Screenshots |
+| **Kōon Clipboard** (`koon-clip`) | Clipboard history and quick notes. Opened with **Super+V**; it has no launcher entry |
+| **Kōon Wallpapers** (`koon-wall`) | Wallpaper gallery; the shell's accent colour follows the wallpaper |
+
+The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon Audio.
+
+Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on labwc.
 
 ## Welcome window
 
@@ -302,7 +332,7 @@ recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel argume
 recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
 files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/      each edition's own overlay
-files/scripts/                build steps (NVIDIA, koon-shell, boot splash, OS name)
+files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish both images
 .github/workflows/build-iso.yml  both installer ISOs and the release
