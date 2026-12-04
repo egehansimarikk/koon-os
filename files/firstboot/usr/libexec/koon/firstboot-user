@@ -1,10 +1,13 @@
 #!/usr/bin/bash
-# Kōon OS Shell Edition: create the first account on a system that has none.
+# Kōon OS Shell and COSMIC Editions: create the first account on a system that
+# has none.
 #
-# koon-greeter can only log in to an existing account, and root is locked, so a
-# system installed without one cannot be used. koon-firstboot-user.service runs
-# this on tty1 before the login screen. With any regular account present it
-# exits at once and shows nothing. The KDE Edition has plasma-setup instead.
+# Their login screens (koon-greeter, cosmic-greeter) can only log in to an
+# existing account, and root is locked, so a system installed without one
+# cannot be used. koon-firstboot-user.service runs this on tty1 before the
+# login screen. With any regular account present it exits at once and shows
+# nothing. The KDE Edition has plasma-setup and the GNOME Edition GNOME
+# Initial Setup instead, so they do not ship this.
 #
 # On a system that only has network accounts (not listed by getent), turn it
 # off with: systemctl mask koon-firstboot-user.service

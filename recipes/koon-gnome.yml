@@ -1,0 +1,72 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+#
+# Kōon OS GNOME Edition: GNOME on Wayland, as Fedora Silverblue ships it. The
+# other editions are koon-kde.yml (KDE Plasma), koon-shell.yml (the Kōon
+# Desktop) and koon-cosmic.yml (COSMIC). Keep this recipe GNOME only.
+#
+# Published as ghcr.io/<repository owner>/koon-os-gnome. Do not rename it:
+# installed systems update from this name.
+name: koon-os-gnome
+description: Kōon OS (GNOME) - an immutable desktop for developers, gamers and Hi-Res audio.
+
+# Fedora Silverblue with NVIDIA's open kernel modules (Turing / GTX 16 series
+# and newer), built for the image's kernel and signed with the BlueBuild key:
+# the same family, kernel modules and Secure Boot key as the other editions'
+# bases. (ghcr.io/ublue-os/silverblue-nvidia and the other Universal Blue
+# NVIDIA images stopped being updated on 2026-11-07.)
+base-image: ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open
+# "latest" follows new Fedora releases, as in koon-kde.yml.
+image-version: latest
+
+modules:
+  # Names that are already installed are left as they are.
+  - type: dnf
+    install:
+      packages:
+        # The first account. GDM starts GNOME Initial Setup at the first boot
+        # when the system has no user account, so this edition, like the KDE
+        # Edition (plasma-setup), needs no koon-firstboot-user, and its ISO
+        # keeps the installer's account screen hidden. The base has it; listed
+        # so that it stays if the base drops it.
+        - gnome-initial-setup
+        # The static Noto Sans files koon-grub-theme.sh makes the boot menu's
+        # fonts from. The build fails without them (see koon-shell.yml).
+        - google-noto-sans-fonts
+        - google-noto-sans-mono-fonts
+
+  # GNOME Edition overlay, copied to /: stand-ins for the KDE Edition's
+  # commands (61-koon-edition.just) and the edition marker read by
+  # koon-branding.sh. Files for every edition are in files/system (common.yml).
+  - type: files
+    files:
+      - source: gnome
+        destination: /
+
+  # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
+  # in koon-kde.yml. The persistence and power daemons stay disabled.
+  - type: script
+    scripts:
+      - koon-nvidia.sh
+
+  # Installed after boot, as in koon-kde.yml.
+  - type: default-flatpaks@v2
+    configurations:
+      - scope: system
+        notify: true
+        install:
+          - com.github.tchx84.Flatseal
+          - com.github.wwmm.easyeffects
+          - me.timschneeberger.jdsp4linux
+          - dev.vencord.Vesktop
+
+  # The same four as koon-kde.yml; see the comment there.
+  - type: kargs
+    kargs:
+      - rd.driver.blacklist=nouveau
+      - modprobe.blacklist=nouveau
+      - nvidia-drm.modeset=1
+      - nvidia-drm.fbdev=1
+
+  # Shared core. Must stay last (see common.yml).
+  - from-file: common.yml

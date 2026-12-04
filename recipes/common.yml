@@ -1,13 +1,15 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
 #
-# Core shared by every Kōon OS edition (koon-kde.yml, koon-shell.yml).
+# Core shared by every Kōon OS edition (koon-kde.yml, koon-shell.yml,
+# koon-gnome.yml, koon-cosmic.yml).
 #
 # Include this LAST in an edition recipe. It ends with the OS branding and the
 # initramfs rebuild, which must come after every other module.
 modules:
   # Shared overlay, copied to /. Every edition also has its own (files/kde,
-  # files/shell), copied by its recipe before this one.
+  # files/shell, files/gnome, files/cosmic), copied by its recipe before this
+  # one. files/firstboot is copied only by the Shell and COSMIC recipes.
   #   audio       etc/pipewire
   #   devices     etc/udev (WebHID)
   #   tuning      etc/sysctl.d, etc/modules-load.d

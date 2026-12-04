@@ -6,12 +6,14 @@
 
 An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio listeners. Built with [BlueBuild](https://blue-build.org) on Fedora Atomic.
 
-Kōon OS comes in two editions, each with its own image and installer ISO. They share the base system, NVIDIA drivers, audio tuning, boot theme and most `ujust` commands; only the desktop differs.
+Kōon OS comes in four editions, each with its own image and installer ISO. They share the base system, NVIDIA drivers, audio tuning, boot theme and most `ujust` commands; only the desktop differs.
 
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
 | **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
 | **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on labwc, with the [koon-apps](https://github.com/egehansimarikk/koon-apps) utilities. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
+| **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 ## Features
 
@@ -23,8 +25,9 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **KDE Edition desktop:** Breeze with the Kōon Dark colours (the koon-shell palette: night `#0b0e17` surfaces and a sky blue `#38bdf8` accent) and Papirus-Dark icons, a floating panel, flat title bars, blur behind translucent panels and menus, a translucent Kōon Konsole profile, double-click to open, short window animations, NumLock on, and a Kōon fastfetch layout. Full-screen games may tear for lower input lag. Shortcuts: **Meta+Space** KRunner (search and calculator), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect works without firewall changes: Fedora's default zone already opens its ports.
 - **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the labwc compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
-- **Branding:** Kōon boot menu, boot splash and wallpapers in both editions; in the KDE Edition also the login screen, lock screen and About page.
-- **Welcome window:** in the KDE Edition, a system overview with one-click setup cards; in the Shell Edition, koon-shell's language, keyboard and shortcut guide. Both in English and Turkish.
+- **GNOME and COSMIC Edition desktops:** GNOME as Fedora Silverblue ships it, and COSMIC from Fedora's packages with its own login screen. Both keep their own look. See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
+- **Branding:** Kōon boot menu and boot splash in every edition, Kōon wallpapers in the KDE and Shell Editions; in the KDE Edition also the login screen, lock screen and About page.
+- **Welcome window:** in the KDE Edition, a system overview with one-click setup cards; in the Shell Edition, koon-shell's language, keyboard and shortcut guide. Both in English and Turkish. The GNOME and COSMIC Editions have none.
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
@@ -51,9 +54,9 @@ Kōon OS comes in two editions, each with its own image and installer ISO. They 
 
 There are two ways: a [fresh install from an ISO](#install-from-an-iso), or a rebase from an existing system.
 
-To rebase, you need an existing **Fedora Atomic** system on x86_64, such as [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). You cannot rebase a traditional (non-atomic) distribution. Coming from another desktop edition, such as Silverblue, is not recommended.
+To rebase, you need an existing **Fedora Atomic** system on x86_64. You cannot rebase a traditional (non-atomic) distribution. Start from the same desktop: [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/) for the KDE Edition, [Fedora Silverblue](https://fedoraproject.org/atomic-desktops/silverblue/) for the GNOME Edition, [Fedora COSMIC Atomic](https://fedoraproject.org/atomic-desktops/cosmic/) for the COSMIC Edition. Coming from another desktop is not recommended.
 
-The commands below use the KDE Edition. For the Shell Edition, write `koon-os-shell` instead of `koon-os-kde`. A fresh install from its ISO is the cleaner way to get the Shell Edition, because a rebase keeps the old desktop's settings in your home folder.
+The commands below use the KDE Edition. For another edition, write `koon-os-shell`, `koon-os-gnome` or `koon-os-cosmic` instead of `koon-os-kde`. A fresh install from its ISO is the cleaner way to get the Shell Edition, because a rebase keeps the old desktop's settings in your home folder.
 
 ### 1. Secure Boot
 
@@ -99,7 +102,7 @@ The boot splash, login screen, lock screen default and About page are system-wid
 
 ## Look and feel
 
-This section describes the KDE Edition. The boot menu, boot splash and wallpapers are the same in the Shell Edition; its desktop is described in [Shell Edition](#shell-edition).
+This section describes the KDE Edition. The boot menu and boot splash are the same in every edition, and the wallpapers in the Shell Edition too; the other desktops are described in [Shell Edition](#shell-edition) and [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
 
 | Where | What you get |
 |---|---|
@@ -114,7 +117,7 @@ This section describes the KDE Edition. The boot menu, boot splash and wallpaper
 
 The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
 
-The KDE Edition uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed in either edition. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
+The KDE Edition uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed in any edition. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
 
 ### Boot menu
 
@@ -196,9 +199,19 @@ The clipboard history is recorded from login and stored in `~/.local/share/koon-
 
 Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on labwc.
 
+## GNOME and COSMIC Editions
+
+These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme, welcome window or Kōon apps, and they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+
+**GNOME Edition:** GNOME on Wayland from the Fedora Silverblue base, with GDM as the login screen. At the first boot, GNOME Initial Setup asks for your language and keyboard and creates your user account, as plasma-setup does in the KDE Edition.
+
+**COSMIC Edition:** the COSMIC desktop by System76, written in Rust, installed from Fedora's own packages (the "COSMIC Desktop" package group): panel, dock, launcher, workspaces, COSMIC Files, Terminal, Text Editor, Store, Media Player and Settings. The login screen is COSMIC's greeter (`cosmic-greeter.service`, which runs greetd with `/etc/greetd/cosmic-greeter.toml`). COSMIC Initial Setup opens at an account's first login for appearance and layout choices; it does not create accounts. You create your account in the installer instead (see [Install from an ISO](#install-from-an-iso)). Bluetooth uses BlueZ, and power profiles use tuned-ppd, as in Fedora's COSMIC packages.
+
+In both, `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default` only print a note and change nothing. All other [commands](#commands) work the same, including Secure Boot key enrolment with the password `koonos`.
+
 ## Welcome window
 
-This section describes the KDE Edition's window. The Shell Edition has koon-shell's own, smaller welcome window; see [Shell Edition](#shell-edition).
+This section describes the KDE Edition's window. The Shell Edition has koon-shell's own, smaller welcome window; see [Shell Edition](#shell-edition). The GNOME and COSMIC Editions have none.
 
 It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
 
@@ -220,7 +233,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 
 | Command | What it does |
 |---|---|
-| `ujust koon-welcome` | Opens the welcome window: the KDE Edition's, or koon-shell's in the Shell Edition. |
+| `ujust koon-welcome` | Opens the welcome window: the KDE Edition's, or koon-shell's in the Shell Edition. The GNOME and COSMIC Editions have none; there it only prints a note. |
 | `ujust koon-audio` | Switches between the low-latency buffer (256) and the safe buffer (512), then shows PipeWire settings, outputs, the rate of each playing sound card and a `pw-top` snapshot. The choice survives reboots. |
 | `ujust koon-audio status` | Shows the same information without changing anything. `low` and `safe` select a mode directly. |
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
@@ -284,7 +297,7 @@ systemctl reboot
 
 ### Download from GitHub Releases (recommended)
 
-Each release, from `v0.1.2` on, has one ISO per edition: `koon-kde-45-x86_64.iso` and `koon-shell-45-x86_64.iso` (45 is the Fedora release). Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.part-*` files of the edition you want, plus its `.sha256` file, into one folder. GitHub limits release files to 2 GB, so each ISO is split. Put the parts back together and verify them (for the Shell Edition, write `koon-shell` instead of `koon-kde`):
+Each release, from `v0.1.2` on, has one ISO per edition: `koon-kde-45-x86_64.iso` and `koon-shell-45-x86_64.iso`, and from the first release after `v0.1.2.2` also `koon-gnome-45-x86_64.iso` and `koon-cosmic-45-x86_64.iso` (45 is the Fedora release). Open the [Releases page](https://github.com/egehansimarikk/koon-os/releases) and download **all** `.part-*` files of the edition you want, plus its `.sha256` file, into one folder. GitHub limits release files to 2 GB, so each ISO is split. Put the parts back together and verify them (for another edition, write `koon-shell`, `koon-gnome` or `koon-cosmic` instead of `koon-kde`):
 
 ```bash
 # Linux / macOS (on macOS, use: shasum -a 256 -c koon-kde-45-x86_64.iso.sha256)
@@ -297,24 +310,24 @@ cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
 Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
-A release is published when a `v*` tag (for example `v0.1.2`) is pushed, or when **build-iso** is run by hand with a `release_tag`. It stays a draft until both ISOs are uploaded. Releases before `v0.1.2` have a single KDE ISO named `koon-os-kde-<tag>.iso` with `.part00` files and `SHA256SUMS.txt`.
+A release is published when a `v*` tag (for example `v0.1.2`) is pushed, or when **build-iso** is run by hand with a `release_tag`. It stays a draft until every edition's ISO is uploaded. Releases before `v0.1.2` have a single KDE ISO named `koon-os-kde-<tag>.iso` with `.part00` files and `SHA256SUMS.txt`.
 
 ### Or build the ISO yourself
 
 1. Make sure the `build` workflow has published the images and the packages are public.
-2. On GitHub, open **Actions → build-iso → Run workflow**. Choose the `edition`: `all` (both ISOs), `kde` or `shell`. A tag push always builds both. Leave `release_tag` empty to get artifacts only.
-3. Download the artifact of the edition you want from the finished run (`koon-kde-45-x86_64-iso` or `koon-shell-45-x86_64-iso`). You need to be signed in to GitHub, and the artifacts expire after the number of days you chose.
-4. Unzip it and check it with `sha256sum -c koon-kde-45-x86_64.iso.sha256` (or the `koon-shell` file).
+2. On GitHub, open **Actions → build-iso → Run workflow**. Choose the `edition`: `all` (every edition), `kde`, `shell`, `gnome` or `cosmic`. A tag push always builds all of them. Leave `release_tag` empty to get artifacts only.
+3. Download the artifact of the edition you want from the finished run (`koon-kde-45-x86_64-iso`, `koon-shell-45-x86_64-iso`, `koon-gnome-45-x86_64-iso` or `koon-cosmic-45-x86_64-iso`). You need to be signed in to GitHub, and the artifacts expire after the number of days you chose.
+4. Unzip it and check it with `sha256sum -c koon-kde-45-x86_64.iso.sha256` (or the file of your edition).
 
 ### Write the ISO to a USB drive
 
 Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS and Linux; on Linux also `flatpak install flathub org.fedoraproject.MediaWriter`). Choose **Select .iso file** at the bottom of its start screen. It is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode, so with Rufus you must pick **DD Image mode**. Ventoy is not recommended.
 
-With Secure Boot on, the installer of either edition queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
+With Secure Boot on, the installer of every edition queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
-On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (both editions) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
+On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (every edition) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
 
-**User account:** the Shell Edition's installer has a **Create Account** screen; create your account there. In the KDE Edition you create it at the first boot instead. If an installed Shell Edition has no user account (for example, you set only a root password), it asks for a user name and password on the text console before the login screen, in Turkish or English, and creates an administrator account. A Shell system installed from an older ISO without an account gets this question once it boots an updated image. If you only use network accounts, turn it off with `sudo systemctl mask koon-firstboot-user.service`.
+**User account:** the installer of the Shell and COSMIC Editions has a **Create Account** screen; create your account there. In the KDE and GNOME Editions you create it at the first boot instead (plasma-setup, GNOME Initial Setup). If an installed Shell or COSMIC Edition has no user account (for example, you set only a root password), it asks for a user name and password on the text console before the login screen, in Turkish or English, and creates an administrator account. A Shell system installed from an older ISO without an account gets this question once it boots an updated image. If you only use network accounts, turn it off with `sudo systemctl mask koon-firstboot-user.service`.
 
 After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot. In the KDE Edition, the welcome window shows this and has a **Kernel arguments** card for it.
 
@@ -330,12 +343,16 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 recipes/common.yml            shared core for all editions
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
 recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
+recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
+recipes/koon-cosmic.yml       COSMIC Edition: COSMIC, cosmic-greeter, Flatpaks, kernel arguments
 files/system/                 overlay for every edition, copied to / (etc, usr)
-files/kde/, files/shell/      each edition's own overlay
+files/kde/, files/shell/,     each edition's own overlay
+files/gnome/, files/cosmic/
+files/firstboot/              first-account guard for the Shell and COSMIC Editions
 files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
-.github/workflows/build.yml      build, sign and publish both images
-.github/workflows/build-iso.yml  both installer ISOs and the release
+.github/workflows/build.yml      build, sign and publish every edition's image
+.github/workflows/build-iso.yml  every edition's installer ISO and the release
 .github/release-notes.md      release notes template
 .github/scripts/              names the installer on the finished ISO
 ```
@@ -343,8 +360,8 @@ branding/                     artwork generator and wallpaper source
 To add an edition such as Hyprland:
 
 1. Create `recipes/koon-hyprland.yml` with `name: koon-os-hyprland` and a suitable base image.
-2. Add a `files/hyprland/` overlay with `usr/share/koon-os/edition` (`hyprland`) and `usr/share/ublue-os/just/61-koon-edition.just`, and add the edition to `files/scripts/koon-branding.sh` and `.github/scripts/koon-iso-branding.sh`.
-3. Add the desktop's modules, then put `- from-file: common.yml` **last**.
+2. Add a `files/hyprland/` overlay with `usr/share/koon-os/edition` (`hyprland`) and `usr/share/ublue-os/just/61-koon-edition.just` (with the stand-ins the GNOME and COSMIC Editions have), and add the edition to `files/scripts/koon-branding.sh` and `.github/scripts/koon-iso-branding.sh`.
+3. Add the desktop's modules, then put `- from-file: common.yml` **last**. If nothing in the desktop creates the first user account, also copy `files/firstboot/`, enable `koon-firstboot-user.service` (as `koon-shell.yml` and `koon-cosmic.yml` do) and let the ISO show the account screen (the `case` in `koon-iso-branding.sh`).
 4. Add `koon-hyprland.yml` to the matrix in `.github/workflows/build.yml`, and the edition to `.github/workflows/build-iso.yml` and the release notes.
 
 Each edition is published as its own image: `ghcr.io/egehansimarikk/koon-os-hyprland:latest`.
@@ -358,6 +375,8 @@ Validate a recipe before pushing. The validator also checks the included `common
 ```bash
 bluebuild validate recipes/koon-kde.yml
 bluebuild validate recipes/koon-shell.yml
+bluebuild validate recipes/koon-gnome.yml
+bluebuild validate recipes/koon-cosmic.yml
 ```
 
 To verify an image from a clone of this repository:
@@ -365,4 +384,6 @@ To verify an image from a clone of this repository:
 ```bash
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-kde:latest
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-shell:latest
+cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-gnome:latest
+cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-cosmic:latest
 ```

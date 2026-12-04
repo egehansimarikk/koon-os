@@ -1,8 +1,9 @@
 # Kōon OS KDE Edition commands. Run `ujust` to list them.
 #
-# Every edition ships a file at this path; the justfile imports it. The Shell
-# Edition's copy has the same recipe names as private stubs, so these names
-# never fail there. Commands for every edition are in 60-koon.just.
+# Every edition ships a file at this path; the justfile imports it. The other
+# editions' copies have the same recipe names as private stubs (the Shell
+# Edition's koon-welcome opens its own window), so these names never fail
+# there. Commands for every edition are in 60-koon.just.
 
 # Open the Kōon OS welcome window
 koon-welcome:

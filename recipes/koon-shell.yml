@@ -2,8 +2,8 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 #
 # Kōon OS Shell Edition: the Kōon Desktop (koon-shell, written in Rust) on the
-# labwc Wayland compositor. No KDE Plasma or GNOME. The other edition is
-# koon-kde.yml.
+# labwc Wayland compositor. No KDE Plasma, GNOME or COSMIC. The other editions
+# are koon-kde.yml, koon-gnome.yml and koon-cosmic.yml.
 #
 # Published as ghcr.io/<repository owner>/koon-os-shell. Do not rename it:
 # installed systems update from this name.
@@ -12,7 +12,7 @@ description: Kōon OS (Shell Edition) - the Kōon Desktop on labwc; an immutable
 
 # Fedora Atomic without a desktop, with NVIDIA's open kernel modules built for
 # its kernel and signed with the BlueBuild key: the same family, kernel
-# modules and Secure Boot key as the KDE Edition's base.
+# modules and Secure Boot key as the other editions' bases.
 # (ghcr.io/ublue-os/base-nvidia-open does not exist; Universal Blue retired
 # its NVIDIA images on 2026-11-07.)
 base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
@@ -108,11 +108,14 @@ modules:
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the
   # Shell commands and stand-ins for the KDE Edition's commands
-  # (61-koon-edition.just), the first-account guard (koon-firstboot-user)
-  # and the edition marker read by koon-branding.sh.
+  # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
+  # Then the first-account guard (koon-firstboot-user.service and its
+  # script), shared with the COSMIC Edition in files/firstboot.
   - type: files
     files:
       - source: shell
+        destination: /
+      - source: firstboot
         destination: /
 
   # Same reason as the chmod in common.yml.
@@ -124,7 +127,8 @@ modules:
   # its default target is already graphical.target.
   # koon-firstboot-user runs before it and asks for an account only if the
   # system has none: this edition has no first-boot wizard (the KDE Edition's
-  # is plasma-setup), and the greeter cannot create one.
+  # is plasma-setup, the GNOME Edition's GNOME Initial Setup), and the greeter
+  # cannot create one.
   - type: systemd
     system:
       enabled:

@@ -37,9 +37,12 @@ jobs:
       matrix:
         recipe:
           # One entry per edition. Each publishes and signs its own image:
-          # ghcr.io/<owner>/koon-os-kde and ghcr.io/<owner>/koon-os-shell.
+          # ghcr.io/<owner>/koon-os-kde, koon-os-shell, koon-os-gnome and
+          # koon-os-cosmic.
           - koon-kde.yml
           - koon-shell.yml
+          - koon-gnome.yml
+          - koon-cosmic.yml
     steps:
       # The action checks out the repository, builds, pushes and signs.
       # Pull requests push too, as :pr-<number> tags (push defaults to true).

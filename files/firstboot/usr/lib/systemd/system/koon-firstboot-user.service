@@ -2,9 +2,11 @@
 Description=Kōon OS: create the first user account if there is none
 Documentation=https://github.com/egehansimarikk/koon-os
 After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service
-# The login screen waits for this; it exits at once when an account exists. No
-# Conflicts=: greetd is only ordered after it, so neither can block the other.
-Before=greetd.service display-manager.service getty@tty1.service
+# The login screen (greetd in the Shell Edition, cosmic-greeter in the COSMIC
+# Edition) waits for this; it exits at once when an account exists. No
+# Conflicts=: the login screen is only ordered after it, so neither can block
+# the other.
+Before=greetd.service cosmic-greeter.service display-manager.service getty@tty1.service
 ConditionKernelCommandLine=!rd.live.image
 
 [Service]

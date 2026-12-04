@@ -18,7 +18,8 @@
 # fedora-release rewrites the file) and before the initramfs module.
 #
 # The edition comes from /usr/share/koon-os/edition, which each edition's
-# overlay (files/kde, files/shell) ships with its name.
+# overlay (files/kde, files/shell, files/gnome, files/cosmic) ships with its
+# name.
 #
 # Usage: koon-branding.sh [os-release file] [edition file]
 set -euo pipefail
@@ -71,6 +72,14 @@ case "$edition" in
     shell)
         pretty="Koon OS (Shell Edition)"
         variant="Shell Edition"
+        ;;
+    gnome)
+        pretty="Koon OS (GNOME)"
+        variant="GNOME"
+        ;;
+    cosmic)
+        pretty="Koon OS (COSMIC)"
+        variant="COSMIC"
         ;;
     *) fail "unknown edition '$edition' in $edition_file" ;;
 esac
