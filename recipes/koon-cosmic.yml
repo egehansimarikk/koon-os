@@ -4,7 +4,8 @@
 # Kōon OS COSMIC Edition: the COSMIC desktop (by System76, written in Rust) as
 # Fedora packages it, with COSMIC's own login screen. The other editions are
 # koon-kde.yml (KDE Plasma), koon-shell.yml (the Kōon Desktop) and
-# koon-gnome.yml (GNOME). Keep this recipe COSMIC only.
+# koon-gnome.yml (GNOME). Keep this recipe COSMIC only (Kōon Hub, for every
+# edition, comes from common.yml).
 #
 # Published as ghcr.io/<repository owner>/koon-os-cosmic. Do not rename it:
 # installed systems update from this name.

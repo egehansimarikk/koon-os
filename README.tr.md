@@ -15,9 +15,12 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 | **GNOME Sürümü** | Fedora Silverblue'daki gibi GNOME (Wayland) | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Sürümü** | COSMIC (Wayland): System76'nın Rust ile yazdığı masaüstü, Fedora paketlerinden | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
+Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır: görsel `bootc` bakımı ve hata uyarıları.
+
 ## Özellikler
 
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
+- **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
 - **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır.
 - **Hi-Res ses:** PipeWire ile 44,1–192 kHz arasında örnekleme hızı geçişi ve 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
@@ -175,7 +178,7 @@ Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]`
 
 #### İmaj güncellemesinden sonra labwc ayarları
 
-koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml` veya `autostart` için yeni varsayılanlar getirdiğinde olur; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
+koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml` veya `autostart` için yeni varsayılanlar getirdiğinde olur ve yalnızca varsayılanları hesabınızın sürümünden sonra değişen dosya güncellenir; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
 
 - Hiç değiştirmediğiniz dosya yenisiyle değiştirilir.
 - Kendi değişikliklerinizi içeren dosya önce yanına `rc.xml.bak.<tarih>-<saat>` veya `autostart.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir. Girişten sonra bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten yeni dosyaya kopyalayın; dosya, bir sonraki yeni varsayılanlara kadar tekrar üzerine yazılmaz.
@@ -183,15 +186,17 @@ koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Va
 - Sembolik bağlantı olan dosya olduğu gibi bırakılır ve bildirim bunu belirtir.
 - `environment`, `menu.xml` ve `themerc-override` dosyalarına hiç dokunulmaz.
 
+[Hata izleyicisini](#kōon-hub-bakım-ve-hata-uyarıları) ekleyen güncelleme yalnızca `autostart` dosyasını değiştirir (sürüm 2): sürüm 1'i zaten almış bir hesabın `rc.xml` dosyasına dokunulmaz. `autostart` dosyanız sembolik bağlantıysa veya `KOON_LABWC_DIR` ayarladıysanız `koon-hub --watch-errors &` satırını kendiniz ekleyin.
+
 Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.0` ile gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE Sürümü'nde yoktur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir.
 
 | Uygulama | Ne yapar |
 |---|---|
-| **Kōon Hub** (`koon-hub`) | Sistem ve Flatpak güncellemelerini denetleyip kurar; `ujust setup-gaming`, `ujust setup-codecs` ve `ujust koon-audio-eq` komutlarını düğmelerle çalıştırır. Yönetici yetkisi gerekince parola penceresi açılır |
+| **Kōon Hub** (`koon-hub`) | [Sistem bakımı ve hata uyarıları](#kōon-hub-bakım-ve-hata-uyarıları) ile düğme olarak `ujust` kurulum komutları |
 | **Kōon Performance** (`koon-perf`) | Güç profili ve canlı sistem ölçümleri |
 | **Kōon Audio** (`koon-audio`) | Çıkış aygıtları, uygulama başına ses düzeyi ve sistem geneli 10 bantlı ekolayzer |
 | **Kōon Capture** (`koon-capture`) | Ekran görüntüsü |
@@ -204,7 +209,7 @@ Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık
 
 ## GNOME ve COSMIC Sürümleri
 
-Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması, karşılama penceresi ve Kōon uygulamaları içermezler ve kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması ve karşılama penceresi içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Sürümü:** Fedora Silverblue tabanından Wayland üzerinde GNOME; giriş ekranı GDM'dir. İlk açılışta GNOME Initial Setup dilinizi ve klavyenizi sorar ve kullanıcı hesabınızı oluşturur; KDE Sürümü'ndeki plasma-setup gibi.
 
@@ -308,6 +313,22 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 **`rpm-ostree install` kullanmaktan kaçının.** Sisteme bir paket eklendiğinde (layering) `bootc` güncellemeyi reddeder ve arka plan güncellemeleri durur. Bunun yerine Flatpak veya Distrobox kullanın. `rpm-ostree reset`, eklenen paketleri ve diğer yerel değişiklikleri kaldırır.
 
+### Kōon Hub: bakım ve hata uyarıları
+
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; dili İngilizce, Türkçe yerel ayarda Türkçedir. Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+
+**Sistem & Bakım** sekmesi:
+
+- çalışan, indirilmiş (sıradaki) ve önceki sistem imajlarını gösterir;
+- **Güncellemeyi Denetle ve Hazırla** düğmesi `bootc upgrade`, ardından `flatpak update` çalıştırır. Yeni sistem imajı bir sonraki yeniden başlatmada açılır;
+- **Önceki Sürüme Geri Dön** düğmesi önce arka plan güncelleme zamanlayıcısını durdurur; böylece siz yeniden başlatmadan bir güncelleme geri almanın yerini alamaz;
+- sisteme paket eklenmişse (layering) bunu bildirir, güncellemeyi `rpm-ostree` ile yapar ve eklenen paketleri kaldırmayı önerir;
+- Secure Boot anahtarını sıraya alır ve sonraki açılışta ne yapılacağını gösterir (parola `koonos`).
+
+Diğer kartlar `setup-gaming`, `setup-codecs`, `koon-kargs` ve `koon-audio-eq` gibi `ujust` komutlarını çalıştırır.
+
+**Hata uyarıları:** `koon-hub --watch-errors` girişten itibaren arka planda çalışır. Arka plan güncellemeleri, NetworkManager, Bluetooth, PipeWire veya NVIDIA güç servisi hata verdiğinde, disk alanı azaldığında ya da NVIDIA sürücüsü çalışmadığında bir bildirim ve günlüğü gösteren bir pencere açılır; mümkünse pencerede sorunu gidermeyi deneyen bir düğme de olur. KDE, GNOME ve COSMIC onu `/etc/xdg/autostart/org.koon.Hub.Watch.desktop` dosyasından, Kōon Masaüstü ise labwc `autostart` dosyasından başlatır.
+
 ## ISO ile kurulum
 
 ### GitHub Releases'ten indirin (önerilir)
@@ -355,7 +376,7 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde)
 ## Geliştirme
 
 ```
-recipes/common.yml            tüm sürümlerin ortak çekirdeği
+recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub dahil)
 recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
 recipes/koon-shell.yml        Shell Sürümü: labwc, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
 recipes/koon-gnome.yml        GNOME Sürümü: Silverblue tabanı, Flatpak'ler, çekirdek parametreleri

@@ -1,28 +1,34 @@
 #!/usr/bin/env bash
-# Build step (Shell Edition only): install the koon-apps suite from its release.
+# Build step (every edition, from common.yml): install Kōon Hub and, in the
+# Shell Edition, the rest of the koon-apps suite from its release.
 #
-# koon-apps is the Kōon Desktop's utilities: koon-hub (updates and the ujust
-# setup recipes), koon-perf, koon-audio, koon-capture, koon-clip and koon-wall.
-# koon-shell shows their state and binds their shortcuts, so this runs after
-# koon-shell.sh. The tools they call (grim, slurp, wl-clipboard, swaybg,
-# notify-send) come from koon-shell.yml. Never add this to koon-kde.yml: the
-# KDE Edition stays Plasma only.
+# koon-hub is the zero-terminal maintenance app (bootc update and rollback,
+# Secure Boot key, the ujust setup recipes) and, with "--watch-errors", the
+# service that raises an alert when something breaks. Every edition gets it,
+# its menu entry and its XDG autostart entry (org.koon.Hub.Watch.desktop).
+#
+# koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
+# Desktop's utilities and go to the Shell Edition only: koon-shell shows their
+# state and binds their shortcuts, the tools they call come from
+# koon-shell.yml, and their autostart entries would record the clipboard on
+# the other desktops. The edition comes from /usr/share/koon-os/edition.
 #
 # The archive's install.sh is not run: "--system" installs to /usr/local, which
 # is under /var on this image and so is not updated with it, and it has no
-# prefix option. This script puts the same files in /usr/bin,
+# prefix option. This script puts the files in /usr/bin,
 # /usr/share/applications and /etc/xdg/autostart.
 #
-# labwc does not run XDG autostart: in the Kōon Desktop, koon-shell's labwc
-# autostart starts the two programs the autostart entries name.
+# labwc does not run XDG autostart: in the Kōon Desktop, the labwc autostart
+# starts the three programs the autostart entries name (koon-shell's own file
+# starts two; koon-labwc-migration.sh adds the error watcher).
 #
 # To update: change the default VERSION and SHA256 together. Both can be set
 # for a one-off build with KOON_APPS_VERSION and KOON_APPS_SHA256; another
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.1.0}"
-SHA256="${KOON_APPS_SHA256:-3dadb0b5b5c4cd717ebcc7f3b258c5ec31488800f7c26dd58d7882769a10fda7}"
+VERSION="${KOON_APPS_VERSION:-v0.1.1}"
+SHA256="${KOON_APPS_SHA256:-5e56e1829749865347eeb6b90f4c0ddca0c4202afb898e3a77094abfcaae34a4}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
@@ -30,12 +36,33 @@ URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${
 BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall)
 ENTRIES=(org.koon.Audio.desktop org.koon.Capture.desktop org.koon.Clip.desktop
     org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop)
-AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Wall.Restore.desktop)
+AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Watch.desktop
+    org.koon.Wall.Restore.desktop)
 
 fail() {
     echo "koon-apps: $*" >&2
     exit 1
 }
+
+# --- what this edition gets -----------------------------------------------------
+
+edition_file=/usr/share/koon-os/edition
+[[ -f "$edition_file" ]] ||
+    fail "$edition_file is missing. The edition's overlay must be copied first"
+edition="$(<"$edition_file")"
+case "$edition" in
+    shell)
+        install_bins=("${BINS[@]}")
+        install_entries=("${ENTRIES[@]}")
+        install_autostart=("${AUTOSTART[@]}")
+        ;;
+    kde | gnome | cosmic)
+        install_bins=(koon-hub)
+        install_entries=(org.koon.Hub.desktop)
+        install_autostart=(org.koon.Hub.Watch.desktop)
+        ;;
+    *) fail "unknown edition '$edition' in $edition_file" ;;
+esac
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -69,8 +96,8 @@ while read -r type path; do
     [[ "/$path/" != */../* ]] || fail "entry with '..': $path"
 done < <(tar -tvzf "$work/$ARCHIVE" | awk '{ print substr($1, 1, 1), $NF }')
 
-# Exactly these files. A release that adds or drops one would otherwise be
-# installed only in part.
+# Exactly these files, in every edition. A release that adds or drops one would
+# otherwise be installed only in part.
 expected="$({
     printf '%s\n' LICENSE install.sh
     printf 'bin/%s\n' "${BINS[@]}"
@@ -93,13 +120,13 @@ install_file() { # mode source destination
     install -D -m "$1" "$2" "$3"
 }
 
-for name in "${BINS[@]}"; do
+for name in "${install_bins[@]}"; do
     install_file 0755 "$src/bin/$name" "/usr/bin/$name"
 done
-for name in "${ENTRIES[@]}"; do
+for name in "${install_entries[@]}"; do
     install_file 0644 "$src/share/applications/$name" "/usr/share/applications/$name"
 done
-for name in "${AUTOSTART[@]}"; do
+for name in "${install_autostart[@]}"; do
     install_file 0644 "$src/etc/xdg/autostart/$name" "/etc/xdg/autostart/$name"
 done
 install_file 0644 "$src/LICENSE" /usr/share/licenses/koon-apps/LICENSE
@@ -107,30 +134,41 @@ install_file 0644 "$src/LICENSE" /usr/share/licenses/koon-apps/LICENSE
 # --- check that they can run ----------------------------------------------------
 
 # The programs link only against glibc, which must be as new as the one they
-# were built with. These three print their version without a display.
-for name in koon-capture koon-clip koon-wall; do
-    "/usr/bin/$name" --version || fail "/usr/bin/$name does not run on this image"
-done
+# were built with. koon-hub prints its version without a display.
+/usr/bin/koon-hub --version || fail "/usr/bin/koon-hub does not run on this image"
 
-# koon-shell's labwc autostart starts these; the XDG entries do not run there.
-shell_autostart=/usr/share/koon-shell/labwc/autostart
-code="$(grep -v '^[[:space:]]*#' "$shell_autostart")" ||
-    fail "$shell_autostart is missing. koon-shell.sh must run first"
-for command in 'koon-clip --daemon' 'koon-wall --restore'; do
-    [[ "$code" == *"$command"* ]] ||
-        fail "$shell_autostart no longer runs '$command'. Check koon-shell"
-done
-
-# External tools. (ujust and pactl come from common.yml, which runs later.)
-for cmd in grim slurp wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl \
-    pkexec flatpak rpm-ostree; do
+# What koon-hub calls. (ujust is common.yml's, installed before this script.)
+for cmd in pkexec flatpak rpm-ostree bootc systemctl journalctl ujust; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
+recipes=/usr/share/ublue-os/just/60-koon.just
+[[ -f "$recipes" ]] || fail "$recipes, whose recipes koon-hub runs, is missing"
 # Loaded at run time for the windows.
 libs="$(ldconfig -p)"
 for lib in libwayland-client.so.0 libwayland-egl.so.1 libxkbcommon.so.0 libEGL.so.1; do
     [[ "$libs" == *"$lib "* ]] || fail "$lib is missing"
 done
+
+if [[ "$edition" == shell ]]; then
+    # These three print their version without a display too.
+    for name in koon-capture koon-clip koon-wall; do
+        "/usr/bin/$name" --version || fail "/usr/bin/$name does not run on this image"
+    done
+
+    # The labwc autostart starts these; the XDG entries do not run there.
+    shell_autostart=/usr/share/koon-shell/labwc/autostart
+    code="$(grep -v '^[[:space:]]*#' "$shell_autostart")" ||
+        fail "$shell_autostart is missing. koon-shell.sh must run first"
+    for command in 'koon-clip --daemon' 'koon-wall --restore' 'koon-hub --watch-errors'; do
+        [[ "$code" == *"$command"* ]] ||
+            fail "$shell_autostart does not run '$command'. Check koon-shell and koon-labwc-migration.sh"
+    done
+
+    # External tools of the other five apps.
+    for cmd in grim slurp wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl; do
+        command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
+    done
+fi
 
 # --- SELinux labels ------------------------------------------------------------
 
@@ -141,11 +179,11 @@ if command -v matchpathcon >/dev/null; then
         got="$(matchpathcon -n "$2" | cut -d: -f3)"
         [[ "$got" == "$1" ]] || fail "$2 would be labelled $got, not $1"
     }
-    for name in "${BINS[@]}"; do check_type bin_t "/usr/bin/$name"; done
-    for name in "${ENTRIES[@]}"; do check_type usr_t "/usr/share/applications/$name"; done
-    for name in "${AUTOSTART[@]}"; do check_type etc_t "/etc/xdg/autostart/$name"; done
+    for name in "${install_bins[@]}"; do check_type bin_t "/usr/bin/$name"; done
+    for name in "${install_entries[@]}"; do check_type usr_t "/usr/share/applications/$name"; done
+    for name in "${install_autostart[@]}"; do check_type etc_t "/etc/xdg/autostart/$name"; done
 else
     echo "koon-apps: matchpathcon not found; SELinux types not checked" >&2
 fi
 
-echo "koon-apps ${VERSION} installed: ${#BINS[@]} programs"
+echo "koon-apps ${VERSION} installed for the $edition edition: ${install_bins[*]}"

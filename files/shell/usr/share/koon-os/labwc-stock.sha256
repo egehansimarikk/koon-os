@@ -30,3 +30,7 @@ c5f396bf5f4ec262033434560c5960c6ad0e4890ca7c3b7c05bf6379ba00011e libinput
 5d6f61f700cbd993d1f5d40b8f412951c374d82c4dce984d179197aaa4c4294e rc.xml
 a7017db1bab4181e92fe1f853ecdd7c83bc112783b5ecf2512d905c9450e3397 rc.xml:no-libinput
 0f5aba7e042672e17b76968e8d4b0f96d0374fd5f5c97e8c1e8da6c55b6d1165 autostart
+
+# Kōon OS schema 2: koon-shell v0.1.4's autostart plus the error watcher that
+# koon-labwc-migration.sh appends
+4aa2897886ce1f73cf1b16dc1fc5c5d6aa3e34c7776d707554cd5c0175e157c1 autostart

@@ -15,9 +15,12 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 | **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
+Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts): visual `bootc` maintenance and error alerts.
+
 ## Features
 
 - **Immutable and atomic:** image-based updates with rollback.
+- **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
 - **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on.
 - **Hi-Res audio:** PipeWire sample rate switching from 44.1 to 192 kHz, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
@@ -175,7 +178,7 @@ Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, includ
 
 #### labwc settings after an image update
 
-koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml` or `autostart`, not at every update; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
+koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml` or `autostart`, not at every update, and only the file whose defaults changed since your account's version is updated; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
 
 - A file you never changed is replaced.
 - A file with your own changes is saved next to it as `rc.xml.bak.<date>-<time>` or `autostart.bak.<date>-<time>`, then replaced. A notification after login says where. Copy your changes from the backup into the new file; it is not overwritten again until the next new defaults.
@@ -183,15 +186,17 @@ koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts 
 - A file that is a symbolic link is left as it is, and the notification says so.
 - `environment`, `menu.xml` and `themerc-override` are never touched.
 
+The update that adds the [error watcher](#kōon-hub-maintenance-and-error-alerts) changes only `autostart` (version 2): the `rc.xml` of an account that already had version 1 is left alone. If your `autostart` is a symbolic link, or you set `KOON_LABWC_DIR`, add `koon-hub --watch-errors &` to it yourself.
+
 The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
 ### Kōon apps
 
-The Shell Edition includes [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.0` (checked against a pinned SHA-256 when the image is built). The KDE Edition does not.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it.
 
 | App | What it does |
 |---|---|
-| **Kōon Hub** (`koon-hub`) | Checks for and installs system and Flatpak updates, and runs `ujust setup-gaming`, `ujust setup-codecs` and `ujust koon-audio-eq` from buttons. When administrator rights are needed, a password window opens |
+| **Kōon Hub** (`koon-hub`) | [System maintenance and error alerts](#kōon-hub-maintenance-and-error-alerts), and `ujust` setup recipes as buttons |
 | **Kōon Performance** (`koon-perf`) | Power profile and live system readings |
 | **Kōon Audio** (`koon-audio`) | Output devices, per-app volume and a system-wide 10-band equaliser |
 | **Kōon Capture** (`koon-capture`) | Screenshots |
@@ -204,7 +209,7 @@ Not available in this image: instant replay (**Super+Shift+R**), which needs `gp
 
 ## GNOME and COSMIC Editions
 
-These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme, welcome window or Kōon apps, and they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme or welcome window, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts); they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Edition:** GNOME on Wayland from the Fedora Silverblue base, with GDM as the login screen. At the first boot, GNOME Initial Setup asks for your language and keyboard and creates your user account, as plasma-setup does in the KDE Edition.
 
@@ -308,6 +313,22 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 **Avoid `rpm-ostree install`.** Once a package is layered, `bootc` refuses to upgrade the system, so background updates stop. Use Flatpak or Distrobox instead. `rpm-ostree reset` removes layered packages and other local overrides.
 
+### Kōon Hub: maintenance and error alerts
+
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1`, in English or, with a Turkish locale, Turkish. It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+
+**System & Maintenance** tab:
+
+- shows the running, downloaded (staged) and previous system images;
+- **Check & Stage Update** runs `bootc upgrade`, then `flatpak update`. A new system image starts at your next reboot;
+- **Rollback to Previous Version** stops the background update timer first, so an update cannot replace the rollback before you reboot;
+- if packages are layered, says so, updates with `rpm-ostree` instead and offers to remove them;
+- queues the Secure Boot key and shows what to do at the next boot (password `koonos`).
+
+Other cards run `ujust` recipes such as `setup-gaming`, `setup-codecs`, `koon-kargs` and `koon-audio-eq`.
+
+**Error alerts:** from login, `koon-hub --watch-errors` runs in the background. When background updates, NetworkManager, Bluetooth, PipeWire or the NVIDIA power service fail, when disk space runs low or when the NVIDIA driver is not working, you get a notification and a window with the log and, where there is one, a button that tries to fix it. KDE, GNOME and COSMIC start it from `/etc/xdg/autostart/org.koon.Hub.Watch.desktop`, the Kōon Desktop from its labwc `autostart`.
+
 ## Install from an ISO
 
 ### Download from GitHub Releases (recommended)
@@ -355,7 +376,7 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 ## Development
 
 ```
-recipes/common.yml            shared core for all editions
+recipes/common.yml            shared core for all editions, including Kōon Hub
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
 recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
 recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
