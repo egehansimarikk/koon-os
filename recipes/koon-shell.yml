@@ -106,6 +106,7 @@ modules:
       - koon-apps.sh
 
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
+  # labwc config migration (usr/libexec/koon, usr/share/koon-os), the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the
   # Shell commands and stand-ins for the KDE Edition's commands
   # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
@@ -121,7 +122,14 @@ modules:
   # Same reason as the chmod in common.yml.
   - type: script
     snippets:
-      - chmod 0755 /usr/libexec/koon/firstboot-user
+      - chmod 0755 /usr/libexec/koon/firstboot-user /usr/libexec/koon/koon-session /usr/libexec/koon/labwc-migrate
+
+  # Existing accounts get new labwc defaults after an image update: publishes
+  # them in /etc/xdg/koon/labwc and points the session at koon-session. Keep
+  # after the files and chmod modules above.
+  - type: script
+    scripts:
+      - koon-labwc-migration.sh
 
   # Start the greeter at boot. The base has no display manager of its own;
   # its default target is already graphical.target.

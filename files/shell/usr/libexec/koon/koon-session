@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# Kōon OS Shell Edition: what koon-desktop.desktop runs (set at build time by
+# koon-labwc-migration.sh). Updates the account's labwc config if the image has
+# newer defaults, then starts the Kōon Desktop. This must happen before labwc,
+# which reads the config as it starts; greetd runs the session directly, so a
+# systemd user service would be too late.
+#
+# No "set -e": nothing here may stop the login.
+
+# KOON_LABWC_DIR is a config the user manages; start-koon-desktop uses it as is.
+if [[ -z "${KOON_LABWC_DIR:-}" ]]; then
+    timeout 30 /usr/libexec/koon/labwc-migrate ||
+        echo "koon-session: could not update the labwc config; it is tried again at the next login" >&2
+    # Waits for the notification service, which starts after labwc.
+    /usr/libexec/koon/labwc-migrate --notify </dev/null &
+fi
+
+exec /usr/bin/start-koon-desktop "$@"
