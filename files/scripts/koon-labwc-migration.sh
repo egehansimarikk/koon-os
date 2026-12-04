@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Build step (Shell Edition only): set up the labwc config migration.
+#
+# koon-shell copies its labwc files to ~/.config/koon/labwc only at an
+# account's first login. This publishes the image's rc.xml and autostart, with
+# a version stamp, in /etc/xdg/koon/labwc, and makes the Kōon Desktop session
+# run /usr/libexec/koon/koon-session, which updates older accounts before
+# labwc starts.
+#
+# SCHEMA counts changes to those two files, not Kōon OS releases: accounts with
+# their own edits get a backup and new files only when it goes up.
+#
+# When a new koon-shell changes rc.xml or autostart, the build fails here:
+#   1. raise SCHEMA by one,
+#   2. set the two checksums below,
+#   3. add the new lines to files/shell/usr/share/koon-os/labwc-stock.sha256
+#      (keep the old ones).
+#
+# Run this after koon-shell.sh, the files module (shell) and its chmod.
+set -euo pipefail
+
+SCHEMA=1
+RC_SHA256="5d6f61f700cbd993d1f5d40b8f412951c374d82c4dce984d179197aaa4c4294e"
+AUTOSTART_SHA256="0f5aba7e042672e17b76968e8d4b0f96d0374fd5f5c97e8c1e8da6c55b6d1165"
+
+source_dir=/usr/share/koon-shell/labwc
+defaults=/etc/xdg/koon/labwc
+session=/usr/share/wayland-sessions/koon-desktop.desktop
+wrapper=/usr/libexec/koon/koon-session
+migrate=/usr/libexec/koon/labwc-migrate
+stock=/usr/share/koon-os/labwc-stock.sha256
+
+fail() {
+    echo "koon-labwc-migration: $*" >&2
+    exit 1
+}
+
+for program in "$wrapper" "$migrate"; do
+    [[ -x "$program" ]] || fail "$program is missing or not executable"
+done
+
+for entry in "rc.xml $RC_SHA256" "autostart $AUTOSTART_SHA256"; do
+    read -r name expected <<<"$entry"
+    got="$(sha256sum "$source_dir/$name" | cut -d' ' -f1)"
+    [[ "$got" == "$expected" ]] ||
+        fail "$source_dir/$name changed ($got). Raise SCHEMA and update the checksums; see the top of this script"
+done
+"$migrate" --check-stock "$source_dir" || fail "$stock does not list the new defaults"
+
+install -d -m 0755 "$defaults"
+install -m 0644 "$source_dir/rc.xml" "$source_dir/autostart" "$defaults/"
+printf '%s\n' "$SCHEMA" >"$defaults/.version"
+chmod 0644 "$defaults/.version"
+
+# The file keeps its name, so the greeter's default_session still finds it.
+sed -i "s|^Exec=start-koon-desktop\$|Exec=$wrapper|" "$session"
+grep -qx "Exec=$wrapper" "$session" || fail "could not point $session at $wrapper"
+grep -q "exec /usr/bin/start-koon-desktop" "$wrapper" ||
+    fail "$wrapper no longer runs start-koon-desktop"
+
+# As in koon-shell.sh: check the types the policy will give the files.
+if command -v matchpathcon >/dev/null; then
+    check_type() { # type path
+        local got
+        got="$(matchpathcon -n "$2" | cut -d: -f3)"
+        [[ "$got" == "$1" ]] || fail "$2 would be labelled $got, not $1"
+    }
+    check_type bin_t "$wrapper"
+    check_type bin_t "$migrate"
+    check_type usr_t "$stock"
+    check_type etc_t "$defaults/rc.xml"
+    check_type etc_t "$defaults/.version"
+else
+    echo "koon-labwc-migration: matchpathcon not found; SELinux types not checked" >&2
+fi
+
+echo "labwc config migration set up (schema $SCHEMA)"

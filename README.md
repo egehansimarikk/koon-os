@@ -171,21 +171,17 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 
 Bluetooth uses BlueZ and the power profile uses power-profiles-daemon; both services run by default.
 
-Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back. More is in `/usr/share/doc/koon-shell/README.md`.
+Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back (this also resets the language, keyboard and wallpaper kept in its `environment` file). More is in `/usr/share/doc/koon-shell/README.md`.
 
-If you logged in to the Shell Edition before koon-shell `v0.1.1`, your `~/.config/koon/labwc/` still starts swaylock, which is no longer installed: the screen would not lock when idle, and **Super+L**, **Super+A**, **Super+N** and the indicator would not work. Delete the folder once and log in again:
+#### labwc settings after an image update
 
-```bash
-rm -rf ~/.config/koon/labwc
-```
+koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml` or `autostart`, not at every update; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
 
-That folder is created only once, so an account that logged in before koon-shell `v0.1.4` keeps the old shortcuts and does not start the clipboard history, the saved wallpaper or `kanshi`. To take the new files, run this, then log out and back in. It replaces your changes to these two files, including pointer and touchpad settings made in Kōon Settings (backups are kept next to them); your `environment` file is not touched.
-
-```bash
-cd ~/.config/koon/labwc
-cp rc.xml rc.xml.bak && cp autostart autostart.bak
-cp /usr/share/koon-shell/labwc/rc.xml /usr/share/koon-shell/labwc/autostart .
-```
+- A file you never changed is replaced.
+- A file with your own changes is saved next to it as `rc.xml.bak.<date>-<time>` or `autostart.bak.<date>-<time>`, then replaced. A notification after login says where. Copy your changes from the backup into the new file; it is not overwritten again until the next new defaults.
+- Pointer and touchpad settings made in Kōon Settings (the `<libinput>` part of `rc.xml`) are kept. If they are your only change, no backup or notification is made.
+- A file that is a symbolic link is left as it is, and the notification says so.
+- `environment`, `menu.xml` and `themerc-override` are never touched.
 
 The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
@@ -251,7 +247,8 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
 | `ujust koon-audio-eq` | Installs EasyEffects from Flathub if needed and writes a flat 10-band preset, `Koon IEM Flat`, as a starting point for in-ear monitors. It never replaces an existing preset. Import your AutoEQ correction on top, and check the sample rate with `ujust koon-audio status`. |
 | `ujust koon-secureboot` | Also `ujust enroll-secure-boot-key`. Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
-| `ujust koon-update` | Runs `rpm-ostree upgrade` and `flatpak update -y`. |
+| `ujust koon-update` | Runs `bootc upgrade` and `flatpak update -y`. The new system image starts at your next reboot. |
+| `ujust koon-rollback` | Shows `bootc status`, then, after you type `yes`, queues `bootc rollback`: the previous system image starts at your next reboot. `ujust koon-rollback yes` skips the question. See [Updates and rollback](#updates-and-rollback). |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
 | `ujust koon-defaults` | **KDE.** Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
 | `ujust layout-deepin` | **KDE.** Optional "Deepin Style" desktop in Kōon Dark glass: a 46 px floating, translucent dock centred at the bottom with blur behind it, a compact Kickoff menu, Magic Lamp minimise, Papirus-Dark icons and the dark KvGnomeDark Kvantum theme. Window corners are rounded by Breeze. The same look is also a global theme: pick **Kōon OS Deepin** next to `Kōon OS Dark` in **System Settings > Global Theme** (tick "Use desktop layout from theme" for the dock); its Kvantum theme and KWin effects then apply at once, without logging out. The command first backs up your KDE settings to `~/.config/koon-backup-default/` (once, so the original is never overwritten), then applies that theme and its dock layout without logging you out. The Kōon desktop stays the default for every account. Run it from a terminal inside Plasma. |
@@ -287,16 +284,27 @@ These settings have not been benchmarked on Kōon OS.
 
 ## Updates and rollback
 
-Updates are downloaded in the background and apply at your next reboot. To update now, run `ujust koon-update`. If the command reports missing kernel arguments, run `ujust koon-kargs`. An update made this way does not add *new* kernel arguments by itself, so run `ujust koon-kargs` after rebooting too.
+Updates are downloaded in the background (`bootc-fetch-apply-updates.timer`: an hour after boot, then about every eight hours) and apply at your next reboot. The system **never reboots by itself**, so a game or your work is not interrupted. To update now, run `ujust koon-update`. If the command reports missing kernel arguments, run `ujust koon-kargs`. An update made this way does not add *new* kernel arguments by itself, so run `ujust koon-kargs` after rebooting too.
 
 Images are rechunked: their layers are rebuilt from the final system and compressed with zstd. The first update from an image published before this change downloads nearly the whole image once.
 
 If an update causes problems:
 
 ```bash
-rpm-ostree rollback
+ujust koon-rollback
 systemctl reboot
 ```
+
+The command shows the installed images and asks before doing anything. A rollback:
+
+- discards an update that is downloaded but not applied yet;
+- returns `/etc` to how it was in the previous image, so later changes there are not carried over;
+- leaves your home folder as it is (in the Shell Edition, migrated labwc files stay, with their backups next to them);
+- is cancelled by running the command again before you reboot.
+
+About an hour after you boot the previous image, background updates fetch the newest image again, and the reboot after that applies it. To stay on the previous image, run `sudo systemctl disable --now bootc-fetch-apply-updates.timer` after rebooting, and later turn updates back on with `sudo systemctl enable --now bootc-fetch-apply-updates.timer`.
+
+If the system cannot be started far enough to run a command, pick the previous entry in the boot menu.
 
 **Avoid `rpm-ostree install`.** Once a package is layered, `bootc` refuses to upgrade the system, so background updates stop. Use Flatpak or Distrobox instead. `rpm-ostree reset` removes layered packages and other local overrides.
 

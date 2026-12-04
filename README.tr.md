@@ -171,21 +171,17 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 
 Bluetooth BlueZ'yi, güç profili power-profiles-daemon'ı kullanır; iki servis de varsayılan olarak çalışır.
 
-Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin. Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
+Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin (bu, `environment` dosyasında tutulan dil, klavye ve duvar kâğıdı seçimlerini de sıfırlar). Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
 
-Shell Sürümü'ne koon-shell `v0.1.1`'den önce giriş yaptıysanız `~/.config/koon/labwc/` hâlâ artık kurulu olmayan swaylock'u başlatır: ekran boşta kilitlenmez, **Super+L**, **Super+A**, **Super+N** ve gösterge çalışmaz. Klasörü bir kez silip yeniden giriş yapın:
+#### İmaj güncellemesinden sonra labwc ayarları
 
-```bash
-rm -rf ~/.config/koon/labwc
-```
+koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml` veya `autostart` için yeni varsayılanlar getirdiğinde olur; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
 
-Bu klasör yalnızca bir kez oluşturulur; koon-shell `v0.1.4`'ten önce giriş yapmış bir hesap eski kısayolları korur ve pano geçmişini, kayıtlı duvar kâğıdını ve `kanshi`'yi başlatmaz. Yeni dosyaları almak için aşağıdakini çalıştırın, ardından oturumu kapatıp yeniden girin. Bu iki dosyadaki değişikliklerinizin, Kōon Ayarları'nda yaptığınız fare ve dokunmatik yüzey ayarları dahil, yerine yenileri gelir (yedekleri yanlarında kalır); `environment` dosyanıza dokunulmaz.
-
-```bash
-cd ~/.config/koon/labwc
-cp rc.xml rc.xml.bak && cp autostart autostart.bak
-cp /usr/share/koon-shell/labwc/rc.xml /usr/share/koon-shell/labwc/autostart .
-```
+- Hiç değiştirmediğiniz dosya yenisiyle değiştirilir.
+- Kendi değişikliklerinizi içeren dosya önce yanına `rc.xml.bak.<tarih>-<saat>` veya `autostart.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir. Girişten sonra bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten yeni dosyaya kopyalayın; dosya, bir sonraki yeni varsayılanlara kadar tekrar üzerine yazılmaz.
+- Kōon Ayarları'nda yaptığınız fare ve dokunmatik yüzey ayarları (`rc.xml` dosyasının `<libinput>` bölümü) korunur. Tek değişikliğiniz buysa yedek alınmaz ve bildirim gösterilmez.
+- Sembolik bağlantı olan dosya olduğu gibi bırakılır ve bildirim bunu belirtir.
+- `environment`, `menu.xml` ve `themerc-override` dosyalarına hiç dokunulmaz.
 
 Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
@@ -251,7 +247,8 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
 | `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
 | `ujust koon-secureboot` | `ujust enroll-secure-boot-key` de aynısıdır. Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
-| `ujust koon-update` | `rpm-ostree upgrade` ve `flatpak update -y` komutlarını çalıştırır. |
+| `ujust koon-update` | `bootc upgrade` ve `flatpak update -y` komutlarını çalıştırır. Yeni sistem imajı bir sonraki yeniden başlatmada açılır. |
+| `ujust koon-rollback` | `bootc status` çıktısını gösterir, ardından siz `yes` yazınca `bootc rollback` işlemini sıraya alır: bir sonraki yeniden başlatmada önceki sistem imajı açılır. `ujust koon-rollback yes` onay sormaz. Bkz. [Güncelleme ve geri alma](#güncelleme-ve-geri-alma). |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
 | `ujust koon-defaults` | **KDE.** Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
 | `ujust layout-deepin` | **KDE.** Kōon Dark cam görünümünde isteğe bağlı "Deepin Style" masaüstü: altta ortalanmış, arkası bulanıklaştırılan 46 px yüzen, yarı saydam dock, kompakt Kickoff menüsü, Magic Lamp küçültme efekti, Papirus-Dark simgeleri ve koyu KvGnomeDark Kvantum teması. Pencere köşelerini Breeze yuvarlatır. Aynı görünüm genel tema olarak da vardır: **Sistem Ayarları > Global Tema** ekranında `Kōon OS Dark` yanında **Kōon OS Deepin** seçilebilir (dock için "Temadaki masaüstü düzenini kullan" kutusunu işaretleyin); Kvantum teması ve KWin efektleri o zaman oturumu kapatmadan, anında uygulanır. Komut önce KDE ayarlarınızı `~/.config/koon-backup-default/` dizinine yedekler (yalnızca bir kez; özgün yedek asla ezilmez), ardından oturumu kapatmadan bu temayı ve dock düzenini uygular. Kōon masaüstü her hesap için varsayılan olarak kalır. Plasma içindeki bir terminalden çalıştırın. |
@@ -287,16 +284,27 @@ Bu ayarlar Kōon OS üzerinde kıyaslama testinden geçirilmedi.
 
 ## Güncelleme ve geri alma
 
-Güncellemeler arka planda indirilir ve bir sonraki yeniden başlatmada uygulanır. Hemen güncellemek için `ujust koon-update` komutunu çalıştırın. Komut eksik çekirdek parametresi bildirirse `ujust koon-kargs` çalıştırın. Bu yolla yapılan güncelleme *yeni* çekirdek parametrelerini kendiliğinden eklemez; bu yüzden yeniden başlattıktan sonra da `ujust koon-kargs` çalıştırın.
+Güncellemeler arka planda indirilir (`bootc-fetch-apply-updates.timer`: açılıştan bir saat sonra, ardından yaklaşık sekiz saatte bir) ve bir sonraki yeniden başlatmada uygulanır. Sistem **kendiliğinden asla yeniden başlamaz**; oyununuz veya işiniz bölünmez. Hemen güncellemek için `ujust koon-update` komutunu çalıştırın. Komut eksik çekirdek parametresi bildirirse `ujust koon-kargs` çalıştırın. Bu yolla yapılan güncelleme *yeni* çekirdek parametrelerini kendiliğinden eklemez; bu yüzden yeniden başlattıktan sonra da `ujust koon-kargs` çalıştırın.
 
 İmajlar yeniden parçalanır (rechunk): katmanlar son sistem dosyalarından yeniden oluşturulur ve zstd ile sıkıştırılır. Bu değişiklikten önce yayımlanan bir imajdan yapılan ilk güncelleme, imajın neredeyse tamamını bir kez indirir.
 
 Bir güncelleme sorun çıkarırsa:
 
 ```bash
-rpm-ostree rollback
+ujust koon-rollback
 systemctl reboot
 ```
+
+Komut kurulu imajları gösterir ve bir şey yapmadan önce onay ister. Geri alma:
+
+- indirilmiş ama henüz uygulanmamış bir güncellemeyi iptal eder;
+- `/etc` dizinini önceki imajdaki hâline döndürür; orada sonradan yaptığınız değişiklikler taşınmaz;
+- ev dizininizi olduğu gibi bırakır (Shell Sürümü'nde taşınan labwc dosyaları, yanlarındaki yedeklerle birlikte kalır);
+- yeniden başlatmadan önce komutu tekrar çalıştırırsanız iptal olur.
+
+Önceki imajı açtıktan yaklaşık bir saat sonra arka plan güncellemeleri en yeni imajı yeniden indirir ve ondan sonraki yeniden başlatma onu uygular. Önceki imajda kalmak için yeniden başlattıktan sonra `sudo systemctl disable --now bootc-fetch-apply-updates.timer` komutunu çalıştırın; güncellemeleri daha sonra `sudo systemctl enable --now bootc-fetch-apply-updates.timer` ile yeniden açın.
+
+Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden önceki girdiyi seçin.
 
 **`rpm-ostree install` kullanmaktan kaçının.** Sisteme bir paket eklendiğinde (layering) `bootc` güncellemeyi reddeder ve arka plan güncellemeleri durur. Bunun yerine Flatpak veya Distrobox kullanın. `rpm-ostree reset`, eklenen paketleri ve diğer yerel değişiklikleri kaldırır.
 

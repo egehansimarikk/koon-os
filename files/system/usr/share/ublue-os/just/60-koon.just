@@ -416,14 +416,26 @@ setup-audio action="on":
 setup-dev distro="":
     @/usr/bin/ujust koon-dev {{ quote(distro) }}
 
-# Update the system image and all Flatpaks
+# Update the system image and all Flatpaks (the image applies at the next reboot)
 koon-update:
     #!/usr/bin/bash
     set -uo pipefail
     failed=()
 
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user. It asks for a password when needed." >&2
+        exit 1
+    fi
+    # sudo needs a terminal to ask for the password; pkexec asks in a window.
+    if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+
+    # Stages the new image only: nothing changes until you reboot.
     echo "== System image =="
-    rpm-ostree upgrade || failed+=("system image")
+    if ! "$elevate" bootc upgrade; then
+        failed+=("system image")
+        echo "If you added packages with rpm-ostree, bootc does not update this system." >&2
+        echo "Use 'rpm-ostree upgrade', or 'rpm-ostree reset' to remove them." >&2
+    fi
 
     echo
     echo "== Flatpaks =="
@@ -440,6 +452,64 @@ koon-update:
         exit 1
     fi
     echo "Done. A new system image takes effect after you reboot."
+
+# Go back to the previous system image at the next reboot: koon-rollback [yes]
+koon-rollback confirm="":
+    #!/usr/bin/bash
+    set -euo pipefail
+    confirm={{ quote(confirm) }}
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user. It asks for a password when needed." >&2
+        exit 1
+    fi
+    if [[ -n "$confirm" && "$confirm" != yes ]]; then
+        echo "Usage: ujust koon-rollback [yes]" >&2
+        exit 1
+    fi
+    # sudo needs a terminal to ask for the password; pkexec asks in a window.
+    if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+
+    "$elevate" bootc status --format=humanreadable
+
+    echo
+    echo "Rolling back makes the 'Rollback' image above the one that starts at the next reboot."
+    echo "  - An update that is downloaded but not applied yet is discarded."
+    echo "  - /etc returns to how it was in that image; later changes there are not carried over."
+    echo "  - Your home folder is not changed."
+    echo "  - If a rollback is already queued, this cancels it."
+    if [[ "$confirm" != yes ]]; then
+        if [[ ! -t 0 ]]; then
+            echo "No terminal to confirm in. Nothing was changed. To go ahead: ujust koon-rollback yes" >&2
+            exit 1
+        fi
+        answer=""
+        read -r -p "Type 'yes' to roll back: " answer || true
+        if [[ "$answer" != yes ]]; then
+            echo "Nothing was changed."
+            exit 0
+        fi
+    fi
+
+    # The update timer could stage a new image before you reboot, which would
+    # discard the rollback, so stop it until then. One elevated shell, so the
+    # password is asked once.
+    "$elevate" bash -c '
+        systemctl stop bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service
+        if ! bootc rollback; then
+            systemctl start bootc-fetch-apply-updates.timer
+            exit 1
+        fi
+    '
+
+    echo
+    echo "Done. Reboot to start the previous image: systemctl reboot"
+    echo "About an hour after that boot, automatic updates fetch the newest image again,"
+    echo "and the reboot after that applies it. To stay on the previous image, run this"
+    echo "after rebooting:"
+    echo "  sudo systemctl disable --now bootc-fetch-apply-updates.timer"
+    echo "Turn automatic updates back on with:"
+    echo "  sudo systemctl enable --now bootc-fetch-apply-updates.timer"
 
 # Add any kernel arguments from the image that are not applied yet
 koon-kargs:
@@ -471,7 +541,7 @@ koon-secureboot:
     password=koonos
 
     if (( EUID == 0 )); then
-        echo "Run this as your normal user. It asks for sudo when needed." >&2
+        echo "Run this as your normal user. It asks for a password when needed." >&2
         exit 1
     fi
     if [[ ! -r "$cert" ]]; then
@@ -492,7 +562,9 @@ koon-secureboot:
     hash_file="$(mktemp)"
     trap 'rm -f "$hash_file"' EXIT
     mokutil --generate-hash="$password" > "$hash_file"
-    sudo mokutil --import "$cert" --hash-file "$hash_file"
+    # sudo needs a terminal to ask for the password; pkexec asks in a window.
+    if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+    "$elevate" mokutil --import "$cert" --hash-file "$hash_file"
 
     echo
     echo "The key is queued. Reboot, then at the blue screen choose:"

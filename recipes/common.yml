@@ -10,6 +10,7 @@ modules:
   # Shared overlay, copied to /. Every edition also has its own (files/kde,
   # files/shell, files/gnome, files/cosmic), copied by its recipe before this
   # one. files/firstboot is copied only by the Shell and COSMIC recipes.
+  #   updates     usr/lib/systemd/system/bootc-fetch-apply-updates.service.d
   #   audio       etc/pipewire
   #   devices     etc/udev (WebHID)
   #   tuning      etc/sysctl.d, etc/modules-load.d
@@ -66,6 +67,10 @@ modules:
     system:
       enabled:
         - koon-grub-theme.service
+        # Background updates. The base images enable it already; listed so a
+        # change there cannot drop it. It only stages (see the drop-in in
+        # files/system/usr/lib/systemd/system).
+        - bootc-fetch-apply-updates.timer
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.
