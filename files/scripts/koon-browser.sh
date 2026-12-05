@@ -19,9 +19,9 @@
 # neither.
 set -euo pipefail
 
-VERSION="${KOON_BROWSER_VERSION:-browser-v0.1.1}"
+VERSION="${KOON_BROWSER_VERSION:-browser-v0.1.2}"
 # From the release's .sha256.
-SHA256="${KOON_BROWSER_SHA256:-38541d128d819583bae82d0bd4b06e58a9466cf656a39277c7b341fd24228c76}"
+SHA256="${KOON_BROWSER_SHA256:-a129c4ed8e6107471b26e573b25b73c99cf8f8976e4901461f26c8bc552ba159}"
 NAME="koon-browser-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"

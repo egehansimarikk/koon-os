@@ -4,7 +4,7 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.5; every edition pins koon-apps `v0.1.3` for Kōon Hub and Kōon Browser `browser-v0.1.1`, and the Shell Edition pins koon-shell `v0.1.4`). Each has its own image and ISO:
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.5; every edition pins koon-apps `v0.1.3` for Kōon Hub and Kōon Browser `browser-v0.1.2`, and the Shell Edition pins koon-shell `v0.1.4`). Each has its own image and ISO:
 
 | Edition | Recipe | Image | Base (`image-version: latest`) |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
   - `koon-hub` has the System & Maintenance tab (`bootc` upgrade and rollback, Secure Boot key) and the setup cards. `koon-hub --watch-errors` is the error watcher (failed system and PipeWire units, low disk space, a broken NVIDIA driver, overheating, memory pressure, drive health) and `koon-hub --alert` its dialog. KDE, GNOME and COSMIC start the watcher through XDG autostart; the Shell Edition through labwc's autostart (below).
   - `koon-hub` reads `/usr/share/ublue-os/just/60-koon.just` and runs `ujust koon-secureboot`, `setup-gaming`, `koon-gaming`, `setup-codecs`, `koon-kargs`, `koon-audio-eq` and `install-nocturne` **without a terminal**, in every edition. Keep those names and that path, and never rely on `sudo` asking in them: use `pkexec` when stdin is not a terminal, as `koon-gaming` does.
   - `koon-hub` can offer `rpm-ostree install` for a missing `gamemode` or `mangohud` on a system that is not `bootc`. Keep both in `common.yml`.
-- **Kōon Browser (every edition):** `files/scripts/koon-browser.sh`, run by `common.yml` right after `koon-apps.sh`, installs its own koon-apps release (`koon-browser-linux-x86_64.tar.gz`, tag `browser-v0.1.1`) with `VERSION` and `SHA256` pinned (change both; `KOON_BROWSER_VERSION` and `KOON_BROWSER_SHA256` override them for a one-off build). It unpacks a `usr/` tree (program and CEF in `/usr/lib/koon-browser`) and never replaces a file.
+- **Kōon Browser (every edition):** `files/scripts/koon-browser.sh`, run by `common.yml` right after `koon-apps.sh`, installs its own koon-apps release (`koon-browser-linux-x86_64.tar.gz`, tag `browser-v0.1.2`) with `VERSION` and `SHA256` pinned (change both; `KOON_BROWSER_VERSION` and `KOON_BROWSER_SHA256` override them for a one-off build). It unpacks a `usr/` tree (program and CEF in `/usr/lib/koon-browser`) and never replaces a file.
   - **CEF security fixes reach users only through this pin.** Check for a newer `browser-v*` release when preparing a Kōon OS release.
   - Its WebHID grant and Widevine installer are in `koon-hub`: keep koon-apps at a release with `koon-hub --webhid-access` (`v0.1.2` or newer).
   - It also refreshes the hicolor icon cache, for its own icon and koon-apps'. Keep that at the end of the two installs.

@@ -248,7 +248,7 @@ In both, `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-defa
 
 ## Kōon Browser
 
-Every edition includes **Kōon Browser** 0.1.1 (`koon-browser`, in the application menu or launcher), released on its own as `browser-v0.1.1` in [koon-apps](https://github.com/egehansimarikk/koon-apps) and checked against a pinned SHA-256 when the image is built. It is Chromium (through CEF) with Chromium's own tabs, address bar, downloads, bookmarks and permission prompts. Firefox stays available.
+Every edition includes **Kōon Browser** 0.1.2 (`koon-browser`, in the application menu or launcher), released on its own as `browser-v0.1.2` in [koon-apps](https://github.com/egehansimarikk/koon-apps) and checked against a pinned SHA-256 when the image is built. It is Chromium (through CEF) with Chromium's own tabs, address bar, downloads, bookmarks and permission prompts. Firefox stays available.
 
 **Know these limits before you use it:**
 
