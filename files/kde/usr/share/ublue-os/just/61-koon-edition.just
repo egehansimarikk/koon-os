@@ -44,7 +44,7 @@ koon-defaults confirm="":
     target_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
     stamp="$(date +%Y%m%d-%H%M%S)"
     backup_dir="$target_dir/koon-backup-$stamp"
-    mkdir -p "$backup_dir" "$target_dir/fastfetch" "$target_dir/autostart"
+    mkdir -p "$backup_dir" "$target_dir/autostart"
 
     for file in kdeglobals kcminputrc kwinrc konsolerc breezerc fastfetch/config.jsonc \
         plasma-org.kde.plasma.desktop-appletsrc plasmashellrc; do
@@ -74,7 +74,9 @@ koon-defaults confirm="":
         done < "$source_dir/$file"
     done
 
-    cp "$source_dir/fastfetch/config.jsonc" "$target_dir/fastfetch/config.jsonc"
+    # fastfetch reads /etc/xdg/fastfetch/config.jsonc, which image updates keep
+    # current. A copy of your own (backed up above) would hide it.
+    rm -f "$target_dir/fastfetch/config.jsonc"
 
     # Show the welcome window at the next login, unless "Show on startup" was
     # turned off. Without that setting, the old "Finish" marker decides.

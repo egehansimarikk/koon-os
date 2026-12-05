@@ -16,7 +16,7 @@ modules:
   #   tuning      etc/sysctl.d, etc/modules-load.d
   #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon
   #               (61-koon-edition.just comes from the edition's overlay)
-  #   terminal    etc/skel/.config/fastfetch, usr/share/koon
+  #   terminal    etc/xdg/fastfetch, usr/share/koon
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
   #               usr/share/plymouth/themes/koon, usr/share/grub/themes/koon,
   #               koon-grub-theme.service
