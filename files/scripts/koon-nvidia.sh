@@ -62,6 +62,14 @@ snapshot() {
 }
 before="$(snapshot)"
 
+# The Vulkan loader's two architectures share files under /usr/share, so they
+# must be the same version. Fedora can publish a newer one before the base image
+# has it: ask for the base's version, not the newest.
+loader=""
+if installed="$(rpm -q --qf '%{EVR}' vulkan-loader.x86_64)"; then
+    loader="-$installed"
+fi
+
 # Packages already in the base are left as they are. The 32-bit driver does not
 # depend on the 32-bit Vulkan loader, so that is listed too.
 dnf install -y --setopt=install_weak_deps=False \
@@ -69,9 +77,9 @@ dnf install -y --setopt=install_weak_deps=False \
     "nvidia-driver-cuda-$evr.x86_64" \
     "nvidia-driver-libs-$evr.i686" \
     libva-nvidia-driver.x86_64 \
-    vulkan-loader.x86_64 \
-    vulkan-loader.i686 ||
-    fail "cannot install driver $evr. If negativo17 no longer has it, wait for a newer base image"
+    "vulkan-loader$loader.x86_64" \
+    "vulkan-loader$loader.i686" ||
+    fail "cannot install driver $evr and its libraries; see dnf's error above. If negativo17 no longer has the driver, wait for a newer base image"
 
 # Nothing that was installed may have changed.
 changed="$(comm -23 <(echo "$before") <(snapshot))"

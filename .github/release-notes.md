@@ -12,8 +12,16 @@
 ### What's new in v1.2.2.4
 
 #### Kōon Hub in all four editions
-- **Kōon Hub** (`koon-hub`, from koon-apps v0.1.1) is now in the KDE, Shell, GNOME and COSMIC Editions.
+- **Kōon Hub** (`koon-hub`, from koon-apps v0.1.2) is now in the KDE, Shell, GNOME and COSMIC Editions.
 - Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal.
+- Its **Apps & Gaming** tab installs and uninstalls Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub. Uninstalling keeps games, saves and settings.
+- Kōon Hub and Kōon Browser speak English, Turkish, German, Russian, French, Spanish and Japanese. The last five have not been reviewed by native speakers.
+
+#### Kōon Browser in all four editions
+- **Kōon Browser** 0.1.0, a Chromium-based browser with WebHID for keyboard and mouse configurators (VIA, QMK, Wooting and others). Firefox stays available.
+- **Before you use it:** it has no Google Safe Browsing (no phishing or malware warnings), plays no H.264 or AAC (so no Twitch) and has no Google account sign-in or sync.
+- Widevine for DRM video is not included; install it on request from Kōon Hub.
+- It updates only with the OS image, security fixes included.
 
 #### Error and health alerts
 `koon-hub --watch-errors` starts at login. A notification and a window tell you what is wrong, with a button that tries to fix it:
@@ -25,6 +33,8 @@
 | Disk space is running low | **Clean Caches** (unused Flatpak runtimes and old system logs; not your files) |
 | Secure Boot rejected the NVIDIA driver | **Enroll Secure Boot Key** |
 | The NVIDIA driver fails for another reason | **Rollback OS** |
+
+It also warns about overheating, nearly exhausted memory (both as notifications only) and drive health problems.
 
 #### Updates and rollback
 - New `ujust koon-rollback` returns to the previous image; `ujust koon-update` now uses `bootc upgrade`.
@@ -44,6 +54,7 @@ Installed systems receive these changes through background updates; reboot to ap
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
 - Kōon Hub for maintenance without a terminal, with error alerts.
+- Kōon Browser.
 - Pre-signed `nvidia-open` drivers (GTX 16-series / RTX 20-series and newer), with the 32-bit libraries.
 - Kōon GRUB2 theme, Plymouth boot splash and wallpapers.
 - PipeWire Hi-Res audio tuning, WebHID rules, and `ujust` commands for gaming, audio, development and kernel arguments.
@@ -86,8 +97,16 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 ### v1.2.2.4 Yenilikleri
 
 #### Dört sürümün hepsinde Kōon Hub
-- **Kōon Hub** (`koon-hub`, koon-apps v0.1.1 paketinden) artık KDE, Shell, GNOME ve COSMIC Sürümleri'nin hepsinde bulunur.
+- **Kōon Hub** (`koon-hub`, koon-apps v0.1.2 paketinden) artık KDE, Shell, GNOME ve COSMIC Sürümleri'nin hepsinde bulunur.
 - **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır.
+- **Uygulamalar ve Oyun** sekmesi Steam, Heroic Games Launcher, Lutris ve ProtonUp-Qt'yi Flathub'dan kurar ve kaldırır. Kaldırmak oyunları, kayıtları ve ayarları silmez.
+- Kōon Hub ve Kōon Browser İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca ve Japonca konuşur. Son beşini ana dili konuşanlar gözden geçirmedi.
+
+#### Dört sürümün hepsinde Kōon Browser
+- **Kōon Browser** 0.1.0: klavye ve fare yapılandırıcıları (VIA, QMK, Wooting ve diğerleri) için WebHID destekli, Chromium tabanlı tarayıcı. Firefox kullanılmaya devam edilebilir.
+- **Kullanmadan önce:** Google Güvenli Tarama yoktur (kimlik avı ve kötü amaçlı yazılım uyarısı verilmez), H.264 ve AAC oynatmaz (Twitch çalışmaz), Google hesabıyla oturum açma ve eşitleme yoktur.
+- DRM video için Widevine dahil değildir; isterseniz Kōon Hub'dan kurun.
+- Güvenlik düzeltmeleri dahil yalnızca sistem imajıyla güncellenir.
 
 #### Hata ve sistem sağlığı uyarıları
 `koon-hub --watch-errors` girişte başlar. Bir bildirim ve bir pencere sorunu anlatır; pencerede sorunu gidermeyi deneyen bir düğme bulunur:
@@ -99,6 +118,8 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 | Disk alanı azalıyor | **Önbellekleri Temizle** (kullanılmayan Flatpak çalışma zamanları ve eski sistem günlükleri; dosyalarınız değil) |
 | Secure Boot NVIDIA sürücüsünü reddetti | **Secure Boot Anahtarını Kaydet** |
 | NVIDIA sürücüsü başka bir nedenle çalışmıyor | **Sistemi Geri Al** |
+
+Ayrıca aşırı ısınma, tükenmek üzere olan bellek (ikisi yalnızca bildirim olarak) ve disk sağlığı sorunları için uyarır.
 
 #### Güncelleme ve geri alma
 - Yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır.
@@ -118,6 +139,7 @@ Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulan
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).
 - Terminalsiz bakım ve hata uyarıları için Kōon Hub.
+- Kōon Browser.
 - 32 bit kitaplıklarıyla önceden imzalanmış `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
 - Kōon GRUB2 teması, Plymouth açılış ekranı ve duvar kâğıtları.
 - PipeWire Hi-Res ses ayarları, WebHID kuralları; oyun, ses, geliştirme ve çekirdek argümanları için `ujust` komutları.

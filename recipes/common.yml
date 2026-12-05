@@ -58,9 +58,12 @@ modules:
   # starts at login. The Shell Edition also gets the rest of the suite (the
   # script reads /usr/share/koon-os/edition). Keep after the dnf module above
   # (just, for ujust) and after the edition's overlay and modules.
+  # Kōon Browser, in every edition, from its own koon-apps release, pinned the
+  # same way. It needs the Kōon Hub installed just before it.
   - type: script
     scripts:
       - koon-apps.sh
+      - koon-browser.sh
 
   # Secure Boot: the bases close the folder of the public key to normal users,
   # which breaks "ujust koon-secureboot".
