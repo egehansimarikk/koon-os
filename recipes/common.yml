@@ -58,6 +58,8 @@ modules:
         # into ~/.local and needs GTK 3 and WebKitGTK 4.1 on the host.
         - gtk3
         - webkit2gtk4.1
+        # update-desktop-database, for koon-browser.sh.
+        - desktop-file-utils
 
   # git records the executable bit. Setting it here too keeps the commands
   # working if the files pass through something that drops it.
