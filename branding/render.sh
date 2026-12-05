@@ -58,6 +58,8 @@ fi
 # The logo ships as SVG too: in pixmaps by path, and in the icon theme by name.
 cp "$work/koon-os-logo.svg" "$share/pixmaps/koon-os-logo.svg"
 cp "$work/koon-os-logo.svg" "$share/icons/hicolor/scalable/apps/koon-os-logo.svg"
+# The text logo for fastfetch (every edition).
+cp "$work/logo.txt" "$share/koon/logo.txt"
 # Editable copy of the wallpaper source.
 cp "$work/wallpaper.svg" "$root/branding/wallpaper.svg"
 

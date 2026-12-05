@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Kōon OS artwork as SVG.
+"""Generate the Kōon OS artwork as SVG, and the text logo for fastfetch.
 
 Run branding/render.sh to rebuild the SVG files and render the PNG files.
 All lettering is drawn as paths, so the result does not depend on any font.
@@ -52,6 +52,56 @@ def mark_body(ident="mark"):
             f'rx="12" fill="url(#{ident})"/>'
         )
     return "\n".join(parts)
+
+
+# --- the mark as text, for fastfetch ------------------------------------------
+
+def ascii_logo(columns=36):
+    """mark_body() in half blocks: each cell is two square pixels, one above
+    the other. $1 and $2 are fastfetch's logo colours (violet, cyan)."""
+    left, top, size = 64, 34, 384          # the mark's bounding box and width
+    unit = size / columns                  # canvas units per pixel
+    rows = math.ceil((492 - top) / unit / 2)
+    samples = [(i + 0.5) / 4 for i in range(4)]
+
+    def solid(x, y):
+        """The macron (a rounded bar) and the ring."""
+        near_x = min(max(x, 158), 354)
+        return (x - near_x) ** 2 + (y - 56) ** 2 <= 22 ** 2 or (
+            148 <= math.hypot(x - 256, y - 300) <= 192
+        )
+
+    def bar(px, py):
+        """The sound wave, snapped to whole pixels so the bars stay even."""
+        offset = px - columns // 2 + 9
+        if not 0 <= offset < 18 or offset % 4 > 1:
+            return False
+        height = (52, 118, 188, 118, 52)[offset // 4]
+        return abs(top + (py + 0.5) * unit - 300) <= height / 2
+
+    def filled(px, py):
+        covered = sum(
+            solid(left + (px + dx) * unit, top + (py + dy) * unit)
+            for dx in samples for dy in samples
+        )
+        return covered >= len(samples) ** 2 / 2 or bar(px, py)
+
+    lines = []
+    for row in range(rows):
+        line, colour = "", 0
+        for column in range(columns):
+            upper, lower = filled(column, 2 * row), filled(column, 2 * row + 1)
+            glyph = {(0, 0): " ", (1, 0): "▀", (0, 1): "▄", (1, 1): "█"}[upper, lower]
+            if glyph != " ":
+                # The same diagonal as the gradient: violet below, cyan above.
+                x = left + (column + 0.5) * unit
+                y = top + (2 * row + 1) * unit
+                wanted = 2 if 340 * (x - 90) - 400 * (y - 460) > 137800 else 1
+                if wanted != colour:
+                    line, colour = line + f"${wanted}", wanted
+            line += glyph
+        lines.append(line.rstrip())
+    return "\n".join(lines) + "\n"
 
 
 # --- wordmark "Kōon OS", cap height 140 --------------------------------------
@@ -419,6 +469,7 @@ def main():
         "koon-os-logo.svg": svg(512, 512, mark_body()),
         "plymouth-watermark.svg": plymouth_watermark(),
         "avatar.svg": avatar(),
+        "logo.txt": ascii_logo(),
     }
     for frame in range(30):
         files[f"throbber-{frame + 1:04d}.svg"] = throbber(frame)
