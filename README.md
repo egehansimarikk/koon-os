@@ -36,6 +36,14 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new in v1.2.2.5
+
+- **Fixed: Flatpak setup on the Shell, GNOME and COSMIC Editions.** Kōon Hub's **Gaming Setup** and **Multimedia Codecs** cards (`ujust setup-gaming`, `ujust setup-codecs`) could fail with "remote flathub not found" until the first Flatpak setup after boot had run with a network. These editions now add the Flathub remote at boot from a copy in the image, without a network, and both commands add it themselves if it is still missing (in every edition).
+- **Audio and video out of the box:** GStreamer's base, good, bad-free and libav plugins are in every edition, so GStreamer apps play FLAC, AAC and ALAC up to 24-bit / 192 kHz without extra installs.
+- **Nocturne:** the new `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. WebKitGTK 4.1, which it needs, is now in every edition.
+- **Build check:** the Shell Edition's build fails if a wallpaper setting (desktop, login or lock screen) names a missing picture.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.5"`.
+
 ## What's new in v1.2.2.4
 
 - **Kōon Hub in all four editions** (KDE, GNOME, COSMIC and Shell), from koon-apps `v0.1.2`. Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal. See [Kōon Hub](#kōon-hub-maintenance-and-error-alerts).
@@ -285,6 +293,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. |
 | `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (192 kHz clock, switching from 44.1 to 192 kHz to match the music, 1024-sample buffer = 5.3 ms, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. `koon-audio low` and `safe` scale their buffers to the 192 kHz clock while it is on. |
 | `ujust setup-codecs` | Installs the VLC Flatpak, a media player that brings its own codecs and plays almost any audio or video file. |
+| `ujust install-nocturne` | Installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer desktop client) release into `~/.local`, without a password: it downloads `nocturne-linux-x86_64.tar.gz` to `/tmp/nocturne-install`, checks it against the SHA-256 GitHub records for it, runs its `install.sh` and removes the folder. Run it again to reinstall or update. To remove it, delete `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` and `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` (its settings stay in `~/.local/share/Nocturne`). It needs no terminal, so Kōon Hub can run it. |
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
 | `ujust koon-audio-eq` | Installs EasyEffects from Flathub if needed and writes a flat 10-band preset, `Koon IEM Flat`, as a starting point for in-ear monitors. It never replaces an existing preset. Import your AutoEQ correction on top, and check the sample rate with `ujust koon-audio status`. |
 | `ujust koon-secureboot` | Also `ujust enroll-secure-boot-key`. Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |

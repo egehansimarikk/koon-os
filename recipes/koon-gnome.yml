@@ -39,10 +39,21 @@ modules:
   # GNOME Edition overlay, copied to /: stand-ins for the KDE Edition's
   # commands (61-koon-edition.just) and the edition marker read by
   # koon-branding.sh. Files for every edition are in files/system (common.yml).
+  # Last, Flathub's .flatpakrepo and koon-flathub-remote.service, shared by
+  # the Shell, GNOME and COSMIC Editions in files/flathub.
   - type: files
     files:
       - source: gnome
         destination: /
+      - source: flathub
+        destination: /
+
+  # Flathub before default-flatpaks (see files/flathub): added at boot from
+  # the .flatpakrepo in the image, without a network.
+  - type: systemd
+    system:
+      enabled:
+        - koon-flathub-remote.service
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
   # in koon-kde.yml. The persistence and power daemons stay disabled.

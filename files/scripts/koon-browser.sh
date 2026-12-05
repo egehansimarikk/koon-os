@@ -107,6 +107,19 @@ done <"$files"
 grep -qx 'Exec=koon-browser %U' "/$ENTRY" ||
     fail "/$ENTRY no longer runs koon-browser. Check the new release"
 
+# Default browser: the desktop entry must claim web pages and links, and the
+# wrapper should name the entry in CHROME_DESKTOP, which Chromium uses to tell
+# whether it is the default browser. browser-v0.1.0 lacks CHROME_DESKTOP, so a
+# missing one only warns; make it fatal with the release that adds it.
+mime="$(sed -n 's/^MimeType=//p' "/$ENTRY")"
+for type in x-scheme-handler/http x-scheme-handler/https text/html; do
+    [[ ";$mime" == *";$type;"* ]] ||
+        fail "/$ENTRY does not list $type in MimeType. Check the new release"
+done
+if ! grep -q 'CHROME_DESKTOP=org\.koon\.Browser\.desktop' "/$WRAPPER"; then
+    echo "koon-browser: warning: /$WRAPPER does not set CHROME_DESKTOP=org.koon.Browser.desktop" >&2
+fi
+
 # CEF needs the desktop's usual libraries; a base without them fails here, not
 # on the user's machine.
 missing="$(ldd "/$BINARY" /usr/lib/koon-browser/libcef.so | grep 'not found' || true)"

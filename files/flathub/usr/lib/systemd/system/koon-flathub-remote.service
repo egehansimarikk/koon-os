@@ -1,0 +1,15 @@
+[Unit]
+Description=Add the Flathub Flatpak remote (system-wide) if it is missing
+Documentation=https://github.com/egehansimarikk/koon-os
+# Reads the .flatpakrepo shipped in the image, so it needs no network.
+# default-flatpaks configures the same remote later, once there is a network;
+# both use the name "flathub", so the two do not conflict.
+After=local-fs.target
+ConditionPathExists=/usr/share/koon-os/flathub.flatpakrepo
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak remote-add --if-not-exists --system flathub /usr/share/koon-os/flathub.flatpakrepo
+
+[Install]
+WantedBy=multi-user.target

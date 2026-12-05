@@ -110,11 +110,15 @@ modules:
   # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
   # Then the first-account guard (koon-firstboot-user.service and its
   # script), shared with the COSMIC Edition in files/firstboot.
+  # Last, Flathub's .flatpakrepo and koon-flathub-remote.service, shared by
+  # the Shell, GNOME and COSMIC Editions in files/flathub.
   - type: files
     files:
       - source: shell
         destination: /
       - source: firstboot
+        destination: /
+      - source: flathub
         destination: /
 
   # Same reason as the chmod in common.yml.
@@ -141,6 +145,8 @@ modules:
       enabled:
         - greetd.service
         - koon-firstboot-user.service
+        # Flathub before default-flatpaks (see files/flathub).
+        - koon-flathub-remote.service
 
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
   # in koon-kde.yml. The persistence and power daemons stay disabled.

@@ -46,6 +46,18 @@ modules:
         - gamemode
         - mangohud
         - steam-devices
+        # Audio and video decoding for GStreamer apps out of the box: FLAC
+        # (good), AAC and ALAC (Fedora's libav plugin, built on ffmpeg-free),
+        # up to 24-bit / 192 kHz. Fedora's name for the libav plugin is
+        # gstreamer1-plugin-libav (it provides gstreamer1-libav).
+        - gstreamer1-plugins-base
+        - gstreamer1-plugins-good
+        - gstreamer1-plugins-bad-free
+        - gstreamer1-plugin-libav
+        # Nocturne (ujust install-nocturne, Kōon Hub's Nocturne card) installs
+        # into ~/.local and needs GTK 3 and WebKitGTK 4.1 on the host.
+        - gtk3
+        - webkit2gtk4.1
 
   # git records the executable bit. Setting it here too keeps the commands
   # working if the files pass through something that drops it.
@@ -70,6 +82,12 @@ modules:
   - type: script
     scripts:
       - koon-secureboot-perms.sh
+
+  # Shell Edition: its wallpaper settings must name pictures in the image (the
+  # wallpapers come from the files module above). Does nothing elsewhere.
+  - type: script
+    scripts:
+      - koon-wallpaper-check.sh
 
   # Boot splash: finish the Kōon Plymouth theme and make it the default.
   - type: script
