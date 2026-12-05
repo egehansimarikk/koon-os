@@ -139,6 +139,20 @@ if [[ -f "$icons/icon-theme.cache" ]] && command -v gtk-update-icon-cache >/dev/
     gtk-update-icon-cache -f "$icons"
 fi
 
+# --- desktop database -----------------------------------------------------------
+
+# Only packages refresh it by themselves too. Without this, GIO (GNOME Settings
+# and others) does not know that the browser opens web pages and links, and
+# does not offer it as the default browser.
+apps=/usr/share/applications
+command -v update-desktop-database >/dev/null ||
+    fail "update-desktop-database is not installed (desktop-file-utils)"
+update-desktop-database "$apps"
+for type in x-scheme-handler/http x-scheme-handler/https text/html; do
+    grep -Eq "^$type=(.*;)?org\.koon\.Browser\.desktop;" "$apps/mimeinfo.cache" ||
+        fail "$apps/mimeinfo.cache does not list org.koon.Browser.desktop for $type"
+done
+
 # --- SELinux labels ------------------------------------------------------------
 
 # SELinux is off inside the build container, so restorecon cannot label files
