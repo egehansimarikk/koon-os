@@ -15,7 +15,7 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 | **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
-Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts): visual `bootc` maintenance and error alerts.
+Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (visual `bootc` maintenance and error alerts) and [Kōon Browser](#kōon-browser).
 
 ## Features
 
@@ -25,6 +25,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts): vis
 - **Hi-Res audio:** PipeWire sample rate switching from 44.1 to 192 kHz, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
+- **Web:** [Kōon Browser](#kōon-browser), a Chromium-based browser with WebHID for keyboard and mouse configurators, in every edition. It has no Google Safe Browsing and plays no H.264 or AAC.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **KDE Edition desktop:** Breeze with the Kōon Dark colours (the koon-shell palette: night `#0b0e17` surfaces and a sky blue `#38bdf8` accent) and Papirus-Dark icons, a floating panel, flat title bars, blur behind translucent panels and menus, a translucent Kōon Konsole profile, double-click to open, short window animations, NumLock on, and a Kōon fastfetch layout. Full-screen games may tear for lower input lag. Shortcuts: **Meta+Space** KRunner (search and calculator), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect works without firewall changes: Fedora's default zone already opens its ports.
 - **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the labwc compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
@@ -37,12 +38,16 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts): vis
 
 ## What's new in v1.2.2.4
 
-- **Kōon Hub in all four editions** (KDE, GNOME, COSMIC and Shell), from koon-apps `v0.1.1`. Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal. See [Kōon Hub](#kōon-hub-maintenance-and-error-alerts).
+- **Kōon Hub in all four editions** (KDE, GNOME, COSMIC and Shell), from koon-apps `v0.1.2`. Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal. See [Kōon Hub](#kōon-hub-maintenance-and-error-alerts).
 - **Error and health alerts:** `koon-hub --watch-errors` starts at login. A notification and a window tell you what is wrong, with a button that tries to fix it:
   - a network, Bluetooth, audio or NVIDIA power service that failed: **Restart Service** (system services ask for your password);
   - a failed background update: **Retry Update** or **Rollback OS**;
   - low disk space: **Clean Caches**, which removes unused Flatpak runtimes and old system logs and leaves your files alone;
   - an NVIDIA driver that Secure Boot rejected: **Enroll Secure Boot Key**; one that fails for another reason: **Rollback OS**.
+- **Game launchers:** Kōon Hub's **Apps & Gaming** tab installs and uninstalls Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub.
+- **Hardware warnings:** the watcher also warns about overheating, memory that is nearly exhausted and drive health problems.
+- **[Kōon Browser](#kōon-browser) 0.1.0 in all four editions**, next to Firefox. Read its limits before you use it.
+- **Languages and icons:** Kōon Hub and Kōon Browser speak English, Turkish, German, Russian, French, Spanish and Japanese (the last five have not been reviewed by native speakers). Each Kōon app has its own icon.
 - **Update and roll back with `ujust`:** the new `ujust koon-rollback` returns to the previous image, and `ujust koon-update` now uses `bootc upgrade`. Background updates only download and stage; the system never reboots by itself.
 - **Shell Edition: existing accounts get new labwc defaults** (schema 2), including the error watcher. A file you edited is first saved as `<name>.bak.<date>-<time>`, then replaced, and a notification says where; copy your changes back from the backup. Coming from `v1.2.2.3`, this applies to an edited `autostart` and an edited `rc.xml`. If your account already got version 1 from an update since then, only `autostart` changes. Pointer and touchpad settings from Kōon Settings are kept, and symbolic links are left alone. See [labwc settings after an image update](#labwc-settings-after-an-image-update).
 - **Fixed: Secure Boot key enrolment.** In `v1.2.2.3`, `ujust koon-secureboot` could not read the key and reported it as missing.
@@ -175,7 +180,7 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Lock screen | `koon-lock` (**Super+L**), checks your password through PAM (`/etc/pam.d/koon-lock`); swayidle starts it after 10 minutes idle and before suspend |
 | Terminal | foot (**Super+Enter**) |
 | Files | PCManFM-Qt |
-| Browser | Firefox, installed as a Flatpak after the first boot |
+| Browser | [Kōon Browser](#kōon-browser), and Firefox, installed as a Flatpak after the first boot |
 | Text editor | FeatherPad |
 | Images | LXImage-Qt |
 | Music and video | mpv (Fedora's build plays what the free codecs in ffmpeg-free decode; for others use a Flatpak player such as VLC) |
@@ -205,7 +210,7 @@ The Secure Boot button of the welcome window and of Kōon Settings runs `ujust e
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -222,13 +227,31 @@ Not available in this image: instant replay (**Super+Shift+R**), which needs `gp
 
 ## GNOME and COSMIC Editions
 
-These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme or welcome window, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts); they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme or welcome window, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) and [Kōon Browser](#kōon-browser); they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Edition:** GNOME on Wayland from the Fedora Silverblue base, with GDM as the login screen. At the first boot, GNOME Initial Setup asks for your language and keyboard and creates your user account, as plasma-setup does in the KDE Edition.
 
 **COSMIC Edition:** the COSMIC desktop by System76, written in Rust, installed from Fedora's own packages (the "COSMIC Desktop" package group): panel, dock, launcher, workspaces, COSMIC Files, Terminal, Text Editor, Store, Media Player and Settings. The login screen is COSMIC's greeter (`cosmic-greeter.service`, which runs greetd with `/etc/greetd/cosmic-greeter.toml`). COSMIC Initial Setup opens at an account's first login for appearance and layout choices; it does not create accounts. You create your account in the installer instead (see [Install from an ISO](#install-from-an-iso)). Bluetooth uses BlueZ, and power profiles use tuned-ppd, as in Fedora's COSMIC packages.
 
 In both, `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default` only print a note and change nothing. All other [commands](#commands) work the same, including Secure Boot key enrolment with the password `koonos`.
+
+## Kōon Browser
+
+Every edition includes **Kōon Browser** 0.1.0 (`koon-browser`, in the application menu or launcher), released on its own as `browser-v0.1.0` in [koon-apps](https://github.com/egehansimarikk/koon-apps) and checked against a pinned SHA-256 when the image is built. It is Chromium (through CEF) with Chromium's own tabs, address bar, downloads, bookmarks and permission prompts. Firefox stays available.
+
+**Know these limits before you use it:**
+
+- **No Google Safe Browsing:** there are no warnings for phishing or malware sites.
+- **No H.264 or AAC:** YouTube plays (VP9, AV1, Opus); Twitch does not, and neither do services that send only H.264.
+- No Google account sign-in or sync.
+
+**Updates** arrive only with the OS image, security fixes included. The browser tells you when a system update is staged or a newer release exists; for the latter it asks GitHub once a day, without any identifier. `koon://settings` turns the notice off.
+
+**WebHID** configurators (VIA, QMK, Wooting and others) use Chromium's device chooser. If a connected device is not accessible, a notification offers **Grant access**: after your confirmation and password, Kōon Hub adds a udev rule for that device to `/etc/udev/rules.d/70-koon-webhid-user.rules`. To take access back, delete its line and run `sudo udevadm control --reload`.
+
+**DRM video:** Widevine is not included. Install it on request from Kōon Hub (**Apps & Gaming**, **Media & DRM Support**), then restart the browser. It is downloaded from Google into your home folder.
+
+`koon://settings` also holds the language and hardware acceleration. Your profile is in `~/.local/share/koon-browser/`.
 
 ## Welcome window
 
@@ -328,7 +351,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1`, in English or, with a Turkish locale, Turkish. It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 
@@ -340,7 +363,20 @@ All four editions include **Kōon Hub** (`koon-hub`, in the application menu or 
 
 Other cards run `ujust` recipes such as `setup-gaming`, `setup-codecs`, `koon-kargs` and `koon-audio-eq`.
 
+**Apps & Gaming** tab:
+
+- installs Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub, or uninstalls them after you confirm, and shows how much disk space each uses. Uninstalling keeps games, saves and settings;
+- installs and removes Widevine for [Kōon Browser](#kōon-browser).
+
 **Error alerts:** from login, `koon-hub --watch-errors` runs in the background. When background updates, NetworkManager, Bluetooth, PipeWire or the NVIDIA power service fail, when disk space runs low or when the NVIDIA driver is not working, you get a notification and a window with the log and, where there is one, a button that tries to fix it. KDE, GNOME and COSMIC start it from `/etc/xdg/autostart/org.koon.Hub.Watch.desktop`, the Kōon Desktop from its labwc `autostart`.
+
+It also warns about hardware trouble, with advice on what to do:
+
+- **Overheating:** CPU or GPU above 90 °C for about half a minute, with **Use Power Saver** where power profiles are available;
+- **Memory pressure:** RAM and swap nearly exhausted, naming the program that uses the most;
+- **Drive health:** S.M.A.R.T. warnings reported by UDisks2.
+
+Heat and memory warnings are notifications only, so no window opens over a game; **Show Details** opens the window.
 
 ## Install from an ISO
 
@@ -383,13 +419,13 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 ## Notes
 
 - **Audio:** the rate changes when the audio graph is idle. Play something, then run `ujust koon-audio status` to see the rate your sound card is using. If you hear crackles, use `ujust koon-audio safe`.
-- **WebHID:** use a Chromium-based browser. A Flatpak browser also needs device access, which you can grant in Flatseal ("All devices"). This widens its sandbox. If your device is not detected, add its ID to `/etc/udev/rules.d/99-webhid.rules`.
+- **WebHID:** use [Kōon Browser](#kōon-browser) or another Chromium-based browser. A Flatpak browser also needs device access, which you can grant in Flatseal ("All devices"). This widens its sandbox. If your device is not detected, add its ID to `/etc/udev/rules.d/99-webhid.rules`.
 - **Device security:** the base image includes a `92-viia.rules` file that makes every `hidraw` device, including all keyboards, readable and writable by any user. Kōon OS disables it with an empty file of the same name in `/etc/udev/rules.d/`. Deleting that file restores the broad access, which is not recommended.
 
 ## Development
 
 ```
-recipes/common.yml            shared core for all editions, including Kōon Hub
+recipes/common.yml            shared core for all editions, including Kōon Hub and Browser
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
 recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
 recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
@@ -398,7 +434,7 @@ files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/,     each edition's own overlay
 files/gnome/, files/cosmic/
 files/firstboot/              first-account guard for the Shell and COSMIC Editions
-files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, boot splash, OS name)
+files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, Kōon Browser, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish every edition's image
 .github/workflows/build-iso.yml  every edition's installer ISO and the release

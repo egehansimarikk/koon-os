@@ -5,7 +5,8 @@
 # koon-hub is the zero-terminal maintenance app (bootc update and rollback,
 # Secure Boot key, the ujust setup recipes) and, with "--watch-errors", the
 # service that raises an alert when something breaks. Every edition gets it,
-# its menu entry and its XDG autostart entry (org.koon.Hub.Watch.desktop).
+# its menu entry, its icon and its XDG autostart entry
+# (org.koon.Hub.Watch.desktop).
 #
 # koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
 # Desktop's utilities and go to the Shell Edition only: koon-shell shows their
@@ -16,7 +17,9 @@
 # The archive's install.sh is not run: "--system" installs to /usr/local, which
 # is under /var on this image and so is not updated with it, and it has no
 # prefix option. This script puts the files in /usr/bin,
-# /usr/share/applications and /etc/xdg/autostart.
+# /usr/share/applications, /usr/share/icons/hicolor/scalable/apps and
+# /etc/xdg/autostart. koon-browser.sh, which runs next, refreshes the icon
+# cache for these icons and its own.
 #
 # labwc does not run XDG autostart: in the Kōon Desktop, the labwc autostart
 # starts the three programs the autostart entries name (koon-shell's own file
@@ -27,8 +30,8 @@
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.1.1}"
-SHA256="${KOON_APPS_SHA256:-5e56e1829749865347eeb6b90f4c0ddca0c4202afb898e3a77094abfcaae34a4}"
+VERSION="${KOON_APPS_VERSION:-v0.1.2}"
+SHA256="${KOON_APPS_SHA256:-2e05cf424d6d7c882a8574f5ba1eef7e4a4292ea379271dbe6a92d33cf7cf6ce}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
@@ -38,6 +41,9 @@ ENTRIES=(org.koon.Audio.desktop org.koon.Capture.desktop org.koon.Clip.desktop
     org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop)
 AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Watch.desktop
     org.koon.Wall.Restore.desktop)
+ICONS=(org.koon.Audio.svg org.koon.Capture.svg org.koon.Clip.svg
+    org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg)
+ICON_DIR=share/icons/hicolor/scalable/apps
 
 fail() {
     echo "koon-apps: $*" >&2
@@ -55,11 +61,13 @@ case "$edition" in
         install_bins=("${BINS[@]}")
         install_entries=("${ENTRIES[@]}")
         install_autostart=("${AUTOSTART[@]}")
+        install_icons=("${ICONS[@]}")
         ;;
     kde | gnome | cosmic)
         install_bins=(koon-hub)
         install_entries=(org.koon.Hub.desktop)
         install_autostart=(org.koon.Hub.Watch.desktop)
+        install_icons=(org.koon.Hub.svg)
         ;;
     *) fail "unknown edition '$edition' in $edition_file" ;;
 esac
@@ -103,6 +111,7 @@ expected="$({
     printf 'bin/%s\n' "${BINS[@]}"
     printf 'share/applications/%s\n' "${ENTRIES[@]}"
     printf 'etc/xdg/autostart/%s\n' "${AUTOSTART[@]}"
+    printf '%s\n' "${ICONS[@]/#/$ICON_DIR/}"
 } | sed "s|^|$NAME/|" | LC_ALL=C sort)"
 actual="$(grep -v '/$' "$files" | LC_ALL=C sort)"
 [[ "$actual" == "$expected" ]] ||
@@ -128,6 +137,9 @@ for name in "${install_entries[@]}"; do
 done
 for name in "${install_autostart[@]}"; do
     install_file 0644 "$src/etc/xdg/autostart/$name" "/etc/xdg/autostart/$name"
+done
+for name in "${install_icons[@]}"; do
+    install_file 0644 "$src/$ICON_DIR/$name" "/usr/$ICON_DIR/$name"
 done
 install_file 0644 "$src/LICENSE" /usr/share/licenses/koon-apps/LICENSE
 
@@ -182,6 +194,7 @@ if command -v matchpathcon >/dev/null; then
     for name in "${install_bins[@]}"; do check_type bin_t "/usr/bin/$name"; done
     for name in "${install_entries[@]}"; do check_type usr_t "/usr/share/applications/$name"; done
     for name in "${install_autostart[@]}"; do check_type etc_t "/etc/xdg/autostart/$name"; done
+    for name in "${install_icons[@]}"; do check_type usr_t "/usr/$ICON_DIR/$name"; done
 else
     echo "koon-apps: matchpathcon not found; SELinux types not checked" >&2
 fi

@@ -15,7 +15,7 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 | **GNOME Sürümü** | Fedora Silverblue'daki gibi GNOME (Wayland) | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Sürümü** | COSMIC (Wayland): System76'nın Rust ile yazdığı masaüstü, Fedora paketlerinden | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
-Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır: görsel `bootc` bakımı ve hata uyarıları.
+Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görsel `bootc` bakımı ve hata uyarıları) ile [Kōon Browser](#kōon-browser) vardır.
 
 ## Özellikler
 
@@ -25,6 +25,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır
 - **Hi-Res ses:** PipeWire ile 44,1–192 kHz arasında örnekleme hızı geçişi ve 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
+- **Web:** her sürümde [Kōon Browser](#kōon-browser): klavye ve fare yapılandırıcıları için WebHID destekli, Chromium tabanlı tarayıcı. Google Güvenli Tarama yoktur; H.264 ve AAC oynatmaz.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
 - **KDE Sürümü masaüstü:** Kōon Dark renkleri (koon-shell paleti: gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu) ve Papirus-Dark simgeleriyle Breeze, yüzen panel, düz başlık çubukları, yarı saydam panel ve menülerin arkasında bulanıklık, yarı saydam Kōon Konsole profili, çift tıkla açma, kısa pencere animasyonları, açık NumLock ve Kōon fastfetch düzeni. Tam ekran oyunlar daha düşük giriş gecikmesi için yırtılmaya izin verebilir. Kısayollar: **Meta+Space** KRunner (arama ve hesap makinesi), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect güvenlik duvarı ayarı gerektirmeden çalışır: Fedora'nın varsayılan bölgesi bağlantı noktalarını zaten açar.
 - **Shell Sürümü masaüstü:** labwc bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
@@ -37,12 +38,16 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır
 
 ## v1.2.2.4 Yenilikleri
 
-- **Dört sürümün hepsinde Kōon Hub** (KDE, GNOME, COSMIC ve Shell), koon-apps `v0.1.1` paketinden. **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır. Bkz. [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları).
+- **Dört sürümün hepsinde Kōon Hub** (KDE, GNOME, COSMIC ve Shell), koon-apps `v0.1.2` paketinden. **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır. Bkz. [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları).
 - **Hata ve sistem sağlığı uyarıları:** `koon-hub --watch-errors` girişte başlar. Bir bildirim ve bir pencere sorunu anlatır; pencerede sorunu gidermeyi deneyen bir düğme bulunur:
   - hata veren ağ, Bluetooth, ses veya NVIDIA güç servisi: **Hizmeti Yeniden Başlat** (sistem servisleri parolanızı sorar);
   - başarısız arka plan güncellemesi: **Güncellemeyi Yeniden Dene** veya **Sistemi Geri Al**;
   - azalan disk alanı: kullanılmayan Flatpak çalışma zamanlarını ve eski sistem günlüklerini silen, dosyalarınıza dokunmayan **Önbellekleri Temizle**;
   - Secure Boot'un reddettiği NVIDIA sürücüsü: **Secure Boot Anahtarını Kaydet**; başka bir nedenle çalışmayan sürücü: **Sistemi Geri Al**.
+- **Oyun başlatıcıları:** Kōon Hub'ın **Uygulamalar ve Oyun** sekmesi Steam, Heroic Games Launcher, Lutris ve ProtonUp-Qt'yi Flathub'dan kurar ve kaldırır.
+- **Donanım uyarıları:** izleyici artık aşırı ısınma, tükenmek üzere olan bellek ve disk sağlığı sorunları için de uyarır.
+- **Dört sürümün hepsinde [Kōon Browser](#kōon-browser) 0.1.0**, Firefox'un yanında. Kullanmadan önce sınırlamalarını okuyun.
+- **Diller ve simgeler:** Kōon Hub ve Kōon Browser İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca ve Japonca konuşur (son beşini ana dili konuşanlar gözden geçirmedi). Her Kōon uygulamasının kendi simgesi var.
 - **`ujust` ile güncelleme ve geri alma:** yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır. Arka plan güncellemeleri yalnızca indirir ve hazırlar; sistem kendiliğinden asla yeniden başlamaz.
 - **Shell Sürümü: var olan hesaplar yeni labwc varsayılanlarını alır** (şema 2); hata izleyicisi de buna dahildir. Değiştirdiğiniz dosya önce `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın. `v1.2.2.3`'ten geliyorsanız bu, değiştirilmiş `autostart` ve değiştirilmiş `rc.xml` için geçerlidir. Hesabınız o sürümden sonraki bir güncellemeyle sürüm 1'i aldıysa yalnızca `autostart` değişir. Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur, sembolik bağlantılara dokunulmaz. Bkz. [İmaj güncellemesinden sonra labwc ayarları](#i̇maj-güncellemesinden-sonra-labwc-ayarları).
 - **Düzeltildi: Secure Boot anahtar kaydı.** `v1.2.2.3`'te `ujust koon-secureboot` anahtarı okuyamıyor ve bulunamadığını bildiriyordu.
@@ -175,7 +180,7 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Kilit ekranı | `koon-lock` (**Super+L**), parolanızı PAM ile denetler (`/etc/pam.d/koon-lock`); swayidle onu 10 dakika boşta kalınca ve uyku öncesinde başlatır |
 | Terminal | foot (**Super+Enter**) |
 | Dosyalar | PCManFM-Qt |
-| Tarayıcı | Firefox, ilk açılıştan sonra Flatpak olarak kurulur |
+| Tarayıcı | [Kōon Browser](#kōon-browser) ve ilk açılıştan sonra Flatpak olarak kurulan Firefox |
 | Metin düzenleyici | FeatherPad |
 | Resimler | LXImage-Qt |
 | Müzik ve video | mpv (Fedora'nın derlemesi ffmpeg-free'deki özgür kodeklerin çözdüklerini oynatır; diğerleri için VLC gibi bir Flatpak oynatıcı kullanın) |
@@ -205,7 +210,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -222,13 +227,31 @@ Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık
 
 ## GNOME ve COSMIC Sürümleri
 
-Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması ve karşılama penceresi içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması ve karşılama penceresi içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) ve [Kōon Browser](#kōon-browser) vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Sürümü:** Fedora Silverblue tabanından Wayland üzerinde GNOME; giriş ekranı GDM'dir. İlk açılışta GNOME Initial Setup dilinizi ve klavyenizi sorar ve kullanıcı hesabınızı oluşturur; KDE Sürümü'ndeki plasma-setup gibi.
 
 **COSMIC Sürümü:** System76'nın Rust ile yazdığı COSMIC masaüstü, Fedora'nın kendi paketlerinden ("COSMIC Desktop" paket grubu) kurulur: panel, dock, başlatıcı, çalışma alanları, COSMIC Files, Terminal, Text Editor, Store, Media Player ve Settings. Giriş ekranı COSMIC'in karşılayıcısıdır (`cosmic-greeter.service`; greetd'yi `/etc/greetd/cosmic-greeter.toml` ile çalıştırır). COSMIC Initial Setup bir hesabın ilk girişinde görünüm ve düzen seçenekleri için açılır; hesap oluşturmaz. Hesabınızı bunun yerine kurulum aracında oluşturursunuz (bkz. [ISO ile kurulum](#iso-ile-kurulum)). Bluetooth BlueZ'yi, güç profilleri Fedora'nın COSMIC paketlerindeki gibi tuned-ppd'yi kullanır.
 
 İkisinde de `ujust koon-welcome`, `koon-defaults`, `layout-deepin` ve `layout-default` yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar), `koonos` parolasıyla Secure Boot anahtar kaydı dahil, aynı şekilde çalışır.
+
+## Kōon Browser
+
+Her sürümde **Kōon Browser** 0.1.0 (Türkçe menüde **Kōon Tarayıcı**, `koon-browser`) bulunur. [koon-apps](https://github.com/egehansimarikk/koon-apps) deposunda `browser-v0.1.0` olarak ayrıca yayımlanır ve imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır. Chromium'dur (CEF ile): sekmeler, adres çubuğu, indirmeler, yer imleri ve izin pencereleri Chromium'unkilerdir. Firefox kullanılmaya devam edilebilir.
+
+**Kullanmadan önce bu sınırlamaları bilin:**
+
+- **Google Güvenli Tarama yoktur:** kimlik avı veya kötü amaçlı yazılım siteleri için uyarı verilmez.
+- **H.264 ve AAC yoktur:** YouTube oynar (VP9, AV1, Opus); Twitch ve yalnızca H.264 gönderen hizmetler oynamaz.
+- Google hesabıyla oturum açma ve eşitleme yoktur.
+
+**Güncellemeler**, güvenlik düzeltmeleri dahil, yalnızca sistem imajıyla gelir. Tarayıcı bir sistem güncellemesi hazır olduğunda veya yeni bir sürüm çıktığında haber verir; ikincisi için GitHub'a günde bir kez, hiçbir kimlik bilgisi göndermeden sorar. Bildirim `koon://settings` sayfasından kapatılır.
+
+**WebHID** yapılandırıcıları (VIA, QMK, Wooting ve diğerleri) Chromium'un aygıt seçicisini kullanır. Bağlı bir aygıta erişilemiyorsa bir bildirim **Erişim ver** seçeneğini sunar: onayınız ve parolanızdan sonra Kōon Hub o aygıt için `/etc/udev/rules.d/70-koon-webhid-user.rules` dosyasına bir udev kuralı ekler. Erişimi geri almak için ilgili satırı silip `sudo udevadm control --reload` çalıştırın.
+
+**DRM video:** Widevine imaja dahil değildir. İsterseniz Kōon Hub'dan kurun (**Uygulamalar ve Oyun**, **Medya ve DRM Desteği**), sonra tarayıcıyı yeniden başlatın. Google'dan ev klasörünüze indirilir.
+
+Dil ve donanım hızlandırma ayarları da `koon://settings` sayfasındadır. Profiliniz `~/.local/share/koon-browser/` klasöründedir.
 
 ## Karşılama penceresi
 
@@ -328,7 +351,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.1` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; dili İngilizce, Türkçe yerel ayarda Türkçedir. Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 
@@ -340,7 +363,20 @@ Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-app
 
 Diğer kartlar `setup-gaming`, `setup-codecs`, `koon-kargs` ve `koon-audio-eq` gibi `ujust` komutlarını çalıştırır.
 
+**Uygulamalar ve Oyun** sekmesi:
+
+- Steam, Heroic Games Launcher, Lutris ve ProtonUp-Qt'yi Flathub'dan kurar veya onayınızdan sonra kaldırır ve her birinin kapladığı disk alanını gösterir. Kaldırmak oyunları, kayıtları ve ayarları silmez;
+- [Kōon Browser](#kōon-browser) için Widevine'i kurar ve kaldırır.
+
 **Hata uyarıları:** `koon-hub --watch-errors` girişten itibaren arka planda çalışır. Arka plan güncellemeleri, NetworkManager, Bluetooth, PipeWire veya NVIDIA güç servisi hata verdiğinde, disk alanı azaldığında ya da NVIDIA sürücüsü çalışmadığında bir bildirim ve günlüğü gösteren bir pencere açılır; mümkünse pencerede sorunu gidermeyi deneyen bir düğme de olur. KDE, GNOME ve COSMIC onu `/etc/xdg/autostart/org.koon.Hub.Watch.desktop` dosyasından, Kōon Masaüstü ise labwc `autostart` dosyasından başlatır.
+
+Donanım sorunlarında da, ne yapılacağına dair öneriyle uyarır:
+
+- **Aşırı ısınma:** CPU veya GPU yaklaşık yarım dakika boyunca 90 °C üzerinde; güç profillerinin bulunduğu yerde **Güç Tasarrufuna Geç** düğmesiyle;
+- **Bellek baskısı:** RAM ve takas alanı tükenmek üzere; en çok kullanan program belirtilir;
+- **Disk sağlığı:** UDisks2'nin bildirdiği S.M.A.R.T. uyarıları.
+
+Isı ve bellek uyarıları yalnızca bildirimdir, böylece oyunun üstüne pencere açılmaz; **Ayrıntıları Göster** pencereyi açar.
 
 ## ISO ile kurulum
 
@@ -383,13 +419,13 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde)
 ## Notlar
 
 - **Ses:** örnekleme hızı, ses grafiği boştayken değişir. Ses kartınızın kullandığı hızı görmek için bir şey çalarken `ujust koon-audio status` komutunu çalıştırın. Cızırtı duyarsanız `ujust koon-audio safe` kullanın.
-- **WebHID:** Chromium tabanlı bir tarayıcı kullanın. Flatpak tarayıcılara ayrıca Flatseal üzerinden aygıt erişimi ("All devices") vermeniz gerekir. Bu, tarayıcının korumalı alanını (sandbox) genişletir. Aygıtınız algılanmazsa kimliğini `/etc/udev/rules.d/99-webhid.rules` dosyasına ekleyin.
+- **WebHID:** [Kōon Browser](#kōon-browser) veya Chromium tabanlı başka bir tarayıcı kullanın. Flatpak tarayıcılara ayrıca Flatseal üzerinden aygıt erişimi ("All devices") vermeniz gerekir. Bu, tarayıcının korumalı alanını (sandbox) genişletir. Aygıtınız algılanmazsa kimliğini `/etc/udev/rules.d/99-webhid.rules` dosyasına ekleyin.
 - **Aygıt güvenliği:** taban imaj, tüm klavyeler dahil her `hidraw` aygıtını her kullanıcının okuyup yazabilmesine izin veren bir `92-viia.rules` dosyası içerir. Kōon OS, `/etc/udev/rules.d/` içindeki aynı adlı boş bir dosyayla bunu devre dışı bırakır. Bu dosyayı silmek geniş erişimi geri getirir; önerilmez.
 
 ## Geliştirme
 
 ```
-recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub dahil)
+recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub ve Browser dahil)
 recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
 recipes/koon-shell.yml        Shell Sürümü: labwc, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
 recipes/koon-gnome.yml        GNOME Sürümü: Silverblue tabanı, Flatpak'ler, çekirdek parametreleri
@@ -398,7 +434,7 @@ files/system/                 her sürüm için / dizinine kopyalanan dosyalar (
 files/kde/, files/shell/,     her sürümün kendi dosyaları
 files/gnome/, files/cosmic/
 files/firstboot/              Shell ve COSMIC Sürümleri için ilk hesap koruması
-files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, açılış ekranı, sistem adı)
+files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, Kōon Browser, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      tüm sürümlerin imajlarının derlenmesi, imzalanması ve yayımlanması
 .github/workflows/build-iso.yml  tüm sürümlerin kurulum ISO'ları ve GitHub sürümü
