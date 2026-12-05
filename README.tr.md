@@ -248,7 +248,7 @@ Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla ça
 
 ## Kōon Browser
 
-Her sürümde **Kōon Browser** 0.1.1 (Türkçe menüde **Kōon Tarayıcı**, `koon-browser`) bulunur. [koon-apps](https://github.com/egehansimarikk/koon-apps) deposunda `browser-v0.1.1` olarak ayrıca yayımlanır ve imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır. Chromium'dur (CEF ile): sekmeler, adres çubuğu, indirmeler, yer imleri ve izin pencereleri Chromium'unkilerdir. Firefox kullanılmaya devam edilebilir.
+Her sürümde **Kōon Browser** 0.1.2 (Türkçe menüde **Kōon Tarayıcı**, `koon-browser`) bulunur. [koon-apps](https://github.com/egehansimarikk/koon-apps) deposunda `browser-v0.1.2` olarak ayrıca yayımlanır ve imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır. Chromium'dur (CEF ile): sekmeler, adres çubuğu, indirmeler, yer imleri ve izin pencereleri Chromium'unkilerdir. Firefox kullanılmaya devam edilebilir.
 
 **Kullanmadan önce bu sınırlamaları bilin:**
 
