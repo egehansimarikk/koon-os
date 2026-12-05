@@ -1,6 +1,6 @@
 ## English
 
-**Kōon OS v1.2.2.4.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.2.5.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -9,45 +9,30 @@
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### What's new in v1.2.2.4
+### What's new in v1.2.2.5
 
-#### Kōon Hub in all four editions
-- **Kōon Hub** (`koon-hub`, from koon-apps v0.1.2) is now in the KDE, Shell, GNOME and COSMIC Editions.
-- Its **System & Maintenance** tab shows the running, staged and previous system images, updates the system, rolls it back and queues the Secure Boot key, without a terminal.
-- Its **Apps & Gaming** tab installs and uninstalls Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub. Uninstalling keeps games, saves and settings.
-- Kōon Hub and Kōon Browser speak English, Turkish, German, Russian, French, Spanish and Japanese. The last five have not been reviewed by native speakers.
+#### Flatpak setup works on every edition right away
+- **Fixed:** in the Shell, GNOME and COSMIC Editions, Kōon Hub's **Gaming Setup** and **Multimedia Codecs** cards (`ujust setup-gaming`, `ujust setup-codecs`) could fail with "remote flathub not found" until the first Flatpak setup after boot had run with a network.
+- These editions now add the Flathub remote at boot from a copy in the image, without a network, and both commands add it themselves if it is still missing (in every edition).
 
-#### Kōon Browser in all four editions
-- **Kōon Browser** 0.1.0, a Chromium-based browser with WebHID for keyboard and mouse configurators (VIA, QMK, Wooting and others). Firefox stays available.
-- **Before you use it:** it has no Google Safe Browsing (no phishing or malware warnings), plays no H.264 or AAC (so no Twitch) and has no Google account sign-in or sync.
-- Widevine for DRM video is not included; install it on request from Kōon Hub.
-- It updates only with the OS image, security fixes included.
+#### Audio and video out of the box
+- GStreamer's base, good, bad-free and libav plugins are now in every edition: FLAC, AAC and ALAC up to 24-bit / 192 kHz play in GStreamer apps without extra installs.
 
-#### Error and health alerts
-`koon-hub --watch-errors` starts at login. A notification and a window tell you what is wrong, with a button that tries to fix it:
+#### Kōon Hub (koon-apps v0.1.3)
+- A new **Nocturne** card in **System & Maintenance** installs, reinstalls or updates Nocturne without a terminal, with live output.
 
-| Problem | Button |
-|---|---|
-| A network, Bluetooth, audio or NVIDIA power service failed | **Restart Service** (system services ask for your password) |
-| A background update failed | **Retry Update** or **Rollback OS** |
-| Disk space is running low | **Clean Caches** (unused Flatpak runtimes and old system logs; not your files) |
-| Secure Boot rejected the NVIDIA driver | **Enroll Secure Boot Key** |
-| The NVIDIA driver fails for another reason | **Rollback OS** |
+#### Kōon Browser 0.1.1
+- It can now tell whether it is the default browser and set itself as one.
+- The bookmark bar shows on every tab by default; Ctrl+Shift+B hides it.
 
-It also warns about overheating, nearly exhausted memory (both as notifications only) and drive health problems.
+#### Nocturne
+- New `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. It checks the download against the SHA-256 GitHub records for it. Run it again to reinstall. WebKitGTK 4.1, which Nocturne needs, is now in every edition.
 
-#### Updates and rollback
-- New `ujust koon-rollback` returns to the previous image; `ujust koon-update` now uses `bootc upgrade`.
-- Background updates only download and stage. The system never reboots by itself.
+#### Boot menu
+- The boot menu is now always shown, for 8 seconds, in every edition, so the previous system image is easy to pick. A `/boot/grub2/custom.cfg` of your own is left alone.
 
-#### Shell Edition: labwc settings follow updates
-- Existing accounts now get new labwc defaults at login (schema 2), including the error watcher.
-- **If you edited these files:** each one is first saved as `<name>.bak.<date>-<time>` in `~/.config/koon/labwc/`, then replaced, and a notification says where. Copy your changes back from the backup.
-- Coming from v1.2.2.3, this applies to an edited `autostart` and an edited `rc.xml`. If your account already got version 1 from an update since then, only `autostart` changes.
-- Pointer and touchpad settings from Kōon Settings are kept. Symbolic links are left alone: add `koon-hub --watch-errors &` to a linked `autostart` yourself.
-
-#### Fixed
-- Secure Boot key enrolment: in v1.2.2.3, `ujust koon-secureboot` could not read the key and reported it as missing.
+#### Checks
+- The Shell Edition's build now fails if its desktop, login or lock screen wallpaper setting names a missing picture.
 
 Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
@@ -85,7 +70,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.2.4.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.2.5.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
@@ -94,45 +79,30 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### v1.2.2.4 Yenilikleri
+### v1.2.2.5 Yenilikleri
 
-#### Dört sürümün hepsinde Kōon Hub
-- **Kōon Hub** (`koon-hub`, koon-apps v0.1.2 paketinden) artık KDE, Shell, GNOME ve COSMIC Sürümleri'nin hepsinde bulunur.
-- **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır.
-- **Uygulamalar ve Oyun** sekmesi Steam, Heroic Games Launcher, Lutris ve ProtonUp-Qt'yi Flathub'dan kurar ve kaldırır. Kaldırmak oyunları, kayıtları ve ayarları silmez.
-- Kōon Hub ve Kōon Browser İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca ve Japonca konuşur. Son beşini ana dili konuşanlar gözden geçirmedi.
+#### Flatpak kurulumu her sürümde hemen çalışır
+- **Düzeltildi:** Shell, GNOME ve COSMIC Sürümleri'nde Kōon Hub'ın **Oyun Kurulumu** ve **Çoklu Ortam Kodekleri** kartları (`ujust setup-gaming`, `ujust setup-codecs`), açılıştan sonraki ilk Flatpak kurulumu ağ bağlantısıyla çalışana kadar "remote flathub not found" hatasıyla başarısız olabiliyordu.
+- Bu sürümler artık Flathub uzak deposunu açılışta, imajdaki kopyasından ve ağ gerektirmeden ekler; iki komut da depo hâlâ yoksa kendisi ekler (tüm sürümlerde).
 
-#### Dört sürümün hepsinde Kōon Browser
-- **Kōon Browser** 0.1.0: klavye ve fare yapılandırıcıları (VIA, QMK, Wooting ve diğerleri) için WebHID destekli, Chromium tabanlı tarayıcı. Firefox kullanılmaya devam edilebilir.
-- **Kullanmadan önce:** Google Güvenli Tarama yoktur (kimlik avı ve kötü amaçlı yazılım uyarısı verilmez), H.264 ve AAC oynatmaz (Twitch çalışmaz), Google hesabıyla oturum açma ve eşitleme yoktur.
-- DRM video için Widevine dahil değildir; isterseniz Kōon Hub'dan kurun.
-- Güvenlik düzeltmeleri dahil yalnızca sistem imajıyla güncellenir.
+#### Kutudan çıktığı gibi ses ve video
+- GStreamer'ın base, good, bad-free ve libav eklentileri artık tüm sürümlerde: FLAC, AAC ve ALAC, 24 bit / 192 kHz'e kadar, ek kurulum gerektirmeden GStreamer uygulamalarında çalar.
 
-#### Hata ve sistem sağlığı uyarıları
-`koon-hub --watch-errors` girişte başlar. Bir bildirim ve bir pencere sorunu anlatır; pencerede sorunu gidermeyi deneyen bir düğme bulunur:
+#### Kōon Hub (koon-apps v0.1.3)
+- **Sistem & Bakım** sekmesindeki yeni **Nocturne** kartı, Nocturne'ü terminalsiz kurar, yeniden kurar veya günceller ve çıktıyı canlı gösterir.
 
-| Sorun | Düğme |
-|---|---|
-| Ağ, Bluetooth, ses veya NVIDIA güç servisi hata verdi | **Hizmeti Yeniden Başlat** (sistem servisleri parolanızı sorar) |
-| Arka plan güncellemesi başarısız oldu | **Güncellemeyi Yeniden Dene** veya **Sistemi Geri Al** |
-| Disk alanı azalıyor | **Önbellekleri Temizle** (kullanılmayan Flatpak çalışma zamanları ve eski sistem günlükleri; dosyalarınız değil) |
-| Secure Boot NVIDIA sürücüsünü reddetti | **Secure Boot Anahtarını Kaydet** |
-| NVIDIA sürücüsü başka bir nedenle çalışmıyor | **Sistemi Geri Al** |
+#### Kōon Browser 0.1.1
+- Artık varsayılan tarayıcı olup olmadığını anlayabiliyor ve kendini varsayılan yapabiliyor.
+- Yer imi çubuğu varsayılan olarak her sekmede gösterilir; Ctrl+Shift+B gizler.
 
-Ayrıca aşırı ısınma, tükenmek üzere olan bellek (ikisi yalnızca bildirim olarak) ve disk sağlığı sorunları için uyarır.
+#### Nocturne
+- Yeni `ujust install-nocturne`, en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. İndirilen dosyayı GitHub'ın kaydettiği SHA-256 ile denetler. Yeniden kurmak için tekrar çalıştırın. Nocturne'ün gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.
 
-#### Güncelleme ve geri alma
-- Yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır.
-- Arka plan güncellemeleri yalnızca indirir ve hazırlar. Sistem kendiliğinden asla yeniden başlamaz.
+#### Önyükleme menüsü
+- Önyükleme menüsü artık tüm sürümlerde her zaman 8 saniye gösterilir; önceki sistem imajını seçmek kolaylaşır. Kendinize ait bir `/boot/grub2/custom.cfg` dosyasına dokunulmaz.
 
-#### Shell Sürümü: labwc ayarları artık güncellemeleri izler
-- Var olan hesaplar yeni labwc varsayılanlarını girişte alır (şema 2); hata izleyicisi de buna dahildir.
-- **Bu dosyaları değiştirdiyseniz:** her biri önce `~/.config/koon/labwc/` içinde `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın.
-- v1.2.2.3'ten geliyorsanız bu, değiştirilmiş `autostart` ve değiştirilmiş `rc.xml` için geçerlidir. Hesabınız o sürümden sonraki bir güncellemeyle sürüm 1'i aldıysa yalnızca `autostart` değişir.
-- Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur. Sembolik bağlantılara dokunulmaz: bağlantı olan `autostart` dosyasına `koon-hub --watch-errors &` satırını kendiniz ekleyin.
-
-#### Düzeltildi
-- Secure Boot anahtar kaydı: v1.2.2.3'te `ujust koon-secureboot` anahtarı okuyamıyor ve bulunamadığını bildiriyordu.
+#### Denetimler
+- Shell Sürümü'nün masaüstü, giriş veya kilit ekranı duvar kâğıdı ayarı eksik bir resmi gösterirse derleme artık başarısız olur.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 

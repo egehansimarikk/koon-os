@@ -19,9 +19,9 @@
 # neither.
 set -euo pipefail
 
-VERSION="${KOON_BROWSER_VERSION:-browser-v0.1.0}"
+VERSION="${KOON_BROWSER_VERSION:-browser-v0.1.1}"
 # From the release's .sha256.
-SHA256="${KOON_BROWSER_SHA256:-2c9e63c90a7582ba53b92519208573fdfe65447a3f705d781f3d7b13ee39c52e}"
+SHA256="${KOON_BROWSER_SHA256:-38541d128d819583bae82d0bd4b06e58a9466cf656a39277c7b341fd24228c76}"
 NAME="koon-browser-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
@@ -106,6 +106,17 @@ done <"$files"
 
 grep -qx 'Exec=koon-browser %U' "/$ENTRY" ||
     fail "/$ENTRY no longer runs koon-browser. Check the new release"
+
+# Default browser: the desktop entry must claim web pages and links, and the
+# wrapper must name the entry in CHROME_DESKTOP, which Chromium uses to tell
+# whether it is the default browser.
+mime="$(sed -n 's/^MimeType=//p' "/$ENTRY")"
+for type in x-scheme-handler/http x-scheme-handler/https text/html; do
+    [[ ";$mime" == *";$type;"* ]] ||
+        fail "/$ENTRY does not list $type in MimeType. Check the new release"
+done
+grep -qx 'export CHROME_DESKTOP=org\.koon\.Browser\.desktop' "/$WRAPPER" ||
+    fail "/$WRAPPER does not export CHROME_DESKTOP=org.koon.Browser.desktop. Check the new release"
 
 # CEF needs the desktop's usual libraries; a base without them fails here, not
 # on the user's machine.

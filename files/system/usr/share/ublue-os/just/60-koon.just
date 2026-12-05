@@ -265,6 +265,18 @@ setup-gaming:
         exit 1
     fi
 
+    # The system Flathub remote. default-flatpaks adds it only after boot and
+    # with a network, and the Shell, GNOME and COSMIC Editions also add it at
+    # boot from the image (koon-flathub-remote.service). Add it here if it is
+    # still missing; flatpak asks for a password through polkit, which also
+    # works from Kōon Hub, without a terminal.
+    if ! grep -qx flathub < <(flatpak remotes --system --columns=name); then
+        src=/usr/share/koon-os/flathub.flatpakrepo
+        [[ -r "$src" ]] || src=https://dl.flathub.org/repo/flathub.flatpakrepo
+        echo "== Adding the Flathub remote (system-wide) =="
+        flatpak remote-add --if-not-exists --system flathub "$src"
+    fi
+
     # Flatpak, never rpm-ostree: layered packages stop bootc updates.
     if ! flatpak info "$steam" >/dev/null 2>&1; then
         echo "== Installing Steam from Flathub (system-wide) =="
@@ -336,6 +348,18 @@ setup-codecs:
         exit 1
     fi
 
+    # The system Flathub remote. default-flatpaks adds it only after boot and
+    # with a network, and the Shell, GNOME and COSMIC Editions also add it at
+    # boot from the image (koon-flathub-remote.service). Add it here if it is
+    # still missing; flatpak asks for a password through polkit, which also
+    # works from Kōon Hub, without a terminal.
+    if ! grep -qx flathub < <(flatpak remotes --system --columns=name); then
+        src=/usr/share/koon-os/flathub.flatpakrepo
+        [[ -r "$src" ]] || src=https://dl.flathub.org/repo/flathub.flatpakrepo
+        echo "== Adding the Flathub remote (system-wide) =="
+        flatpak remote-add --if-not-exists --system flathub "$src"
+    fi
+
     # Flatpak, never rpm-ostree: layered packages stop bootc updates. VLC
     # carries its own codecs, so it needs nothing from the system.
     if flatpak info "$app" >/dev/null 2>&1; then
@@ -345,6 +369,101 @@ setup-codecs:
         flatpak install -y --system flathub "$app"
     fi
     echo "Open media files with VLC, or right-click > Open With > VLC."
+
+# Nocturne (Deezer desktop client): the latest release, installed into ~/.local without a password
+install-nocturne:
+    #!/usr/bin/bash
+    set -euo pipefail
+    export LC_ALL=C.UTF-8
+    api=https://api.github.com/repos/egehansimarikk/Nocturne/releases/latest
+    asset=nocturne-linux-x86_64.tar.gz
+    bundle=nocturne-linux-x86_64
+    # Kōon Hub's Nocturne card runs this recipe without a terminal and shows
+    # its output; it detects the program at this path.
+    target="$HOME/.local/bin/nocturne-deezer"
+    work=/tmp/nocturne-install
+
+    if (( EUID == 0 )); then
+        echo "Run this as your normal user, without sudo. Nocturne installs into your home folder." >&2
+        exit 1
+    fi
+
+    echo "== Looking up the latest Nocturne release =="
+    release="$(curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' "$api")"
+    # Tag, download URL and SHA-256 digest of the archive, one per line.
+    mapfile -t info < <(python3 -I -c 'import json, sys
+    d = json.load(sys.stdin)
+    a = [x for x in d.get("assets", []) if x.get("name") == sys.argv[1]]
+    if a:
+        print(d.get("tag_name", ""), a[0].get("browser_download_url", ""), a[0].get("digest") or "", sep="\n")' "$asset" <<< "$release")
+    tag="${info[0]:-}" url="${info[1]:-}" digest="${info[2]:-}"
+    if [[ -z "$url" ]]; then
+        echo "The latest Nocturne release has no $asset. Try again later." >&2
+        exit 1
+    fi
+    if [[ "$url" != https://github.com/egehansimarikk/Nocturne/releases/download/* ]]; then
+        echo "Unexpected download address: $url" >&2
+        exit 1
+    fi
+    # GitHub records each asset's SHA-256 when it is uploaded. It catches a
+    # broken or cut-off download; it cannot vouch for the release itself.
+    if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo "GitHub gives no SHA-256 for $asset in $tag, so it cannot be checked." >&2
+        exit 1
+    fi
+
+    rm -rf "$work"
+    mkdir -m 700 "$work"
+    trap 'rm -rf "$work"' EXIT
+
+    echo "== Downloading Nocturne $tag =="
+    curl -fL --retry 3 --progress-bar -o "$work/$asset" "$url"
+    echo "${digest#sha256:}  $work/$asset" | sha256sum -c --quiet -
+    echo "Checksum OK."
+
+    # Only directories, regular files and links within the bundle (the
+    # release has nocturne-deezer as a hard link to nocturne), all under
+    # $bundle/; no absolute paths or "..". LC_ALL=C.UTF-8 above keeps tar's
+    # "link to" wording in English.
+    while read -r type path link; do
+        case "$type" in
+            d | -) ;;
+            h)
+                case "$link" in "$bundle"/*) ;; *) echo "Hard link out of the bundle: $path -> $link" >&2; exit 1 ;; esac
+                if [[ "/$link/" == */../* ]]; then echo "Hard link with '..': $path -> $link" >&2; exit 1; fi
+                ;;
+            l)
+                if [[ ! "$link" =~ ^[A-Za-z0-9._-]+$ || "$link" == .. ]]; then
+                    echo "Link out of its folder: $path -> $link" >&2
+                    exit 1
+                fi
+                ;;
+            *) echo "Unexpected entry in the archive: $path" >&2; exit 1 ;;
+        esac
+        case "$path" in "$bundle/" | "$bundle"/*) ;; *) echo "Entry outside $bundle/: $path" >&2; exit 1 ;; esac
+        if [[ "/$path/" == */../* ]]; then echo "Entry with '..': $path" >&2; exit 1; fi
+    done < <(tar -tvzf "$work/$asset" | awk '{
+        t = substr($1, 1, 1)
+        if (t == "h") print t, $(NF - 3), $NF
+        else if (t == "l") print t, $(NF - 2), $NF
+        else print t, $NF
+    }')
+
+    tar -xzf "$work/$asset" -C "$work" --no-same-owner
+    if [[ ! -x "$work/$bundle/install.sh" ]]; then
+        echo "The archive has no install.sh." >&2
+        exit 1
+    fi
+
+    echo "== Installing into ~/.local =="
+    "$work/$bundle/install.sh"
+    if [[ ! -x "$target" ]]; then
+        echo "install.sh finished, but $target is missing." >&2
+        exit 1
+    fi
+    echo
+    echo "Nocturne $tag is installed: $target"
+    echo "Open it from the app menu. Later updates install from within Nocturne."
 
 # Hi-Res USB DAC profile: up to 24-bit / 192 kHz at low latency. setup-audio [on|off|status]
 setup-audio action="on":

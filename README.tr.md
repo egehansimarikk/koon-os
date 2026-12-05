@@ -36,6 +36,16 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.5 Yenilikleri
+
+- **Düzeltildi: Shell, GNOME ve COSMIC Sürümleri'nde Flatpak kurulumu.** Kōon Hub'ın **Oyun Kurulumu** ve **Çoklu Ortam Kodekleri** kartları (`ujust setup-gaming`, `ujust setup-codecs`), açılıştan sonraki ilk Flatpak kurulumu ağ bağlantısıyla çalışana kadar "remote flathub not found" hatasıyla başarısız olabiliyordu. Bu sürümler artık Flathub uzak deposunu açılışta, imajdaki kopyasından ve ağ gerektirmeden ekler; iki komut da depo hâlâ yoksa kendisi ekler (tüm sürümlerde).
+- **Kutudan çıktığı gibi ses ve video:** GStreamer'ın base, good, bad-free ve libav eklentileri tüm sürümlerde; GStreamer uygulamaları FLAC, AAC ve ALAC'ı 24 bit / 192 kHz'e kadar ek kurulum gerektirmeden çalar.
+- **Nocturne:** Kōon Hub'da (**Sistem & Bakım**), Nocturne'ü terminalsiz kuran, yeniden kuran veya güncelleyen yeni bir **Nocturne** kartı var. Kart yeni `ujust install-nocturne` komutunu çalıştırır; komut en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. Gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.
+- **Kōon Browser 0.1.1** (ve koon-apps `v0.1.3`): artık varsayılan tarayıcı olup olmadığını anlayabiliyor ve kendini varsayılan yapabiliyor; yer imi çubuğu varsayılan olarak her sekmede gösterilir (Ctrl+Shift+B gizler).
+- **Önyükleme menüsü:** tüm sürümlerde gizlenmek veya 1 saniye gösterilmek yerine her zaman 8 saniye gösterilir. Bkz. [Önyükleme menüsü](#önyükleme-menüsü).
+- **Derleme denetimi:** Shell Sürümü'nün bir duvar kâğıdı ayarı (masaüstü, giriş veya kilit ekranı) eksik bir resmi gösterirse derleme başarısız olur.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.5"` yazar.
+
 ## v1.2.2.4 Yenilikleri
 
 - **Dört sürümün hepsinde Kōon Hub** (KDE, GNOME, COSMIC ve Shell), koon-apps `v0.1.2` paketinden. **Sistem & Bakım** sekmesi çalışan, sıradaki ve önceki sistem imajlarını gösterir; terminal kullanmadan sistemi günceller, geri alır ve Secure Boot anahtarını sıraya alır. Bkz. [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları).
@@ -149,11 +159,11 @@ KDE Sürümü, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. Hiçbi
 
 ### Önyükleme menüsü
 
-Fedora, başarılı bir açılıştan sonra önyükleme menüsünü gizler. Görmek için bilgisayar açılırken **Esc** veya **F8** tuşuna basın (ya da **Shift** tuşunu basılı tutun).
+Önyükleme menüsü her zaman 8 saniye gösterilir; böylece her açılışta önceki sistem imajını seçebilirsiniz. Kōon OS bunu `/boot/grub2/custom.cfg` dosyasında ayarlar: önyükleme yapılandırması bootupd'nin sabit yapılandırmasıdır, `/etc/default/grub` yoktur ve `GRUB_TIMEOUT` etkisizdir. Kendinize ait bir `custom.cfg` varsa ona dokunulmaz ve menü bootupd'nin 1 saniyelik süresini korur.
 
-`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` dosyasını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
+`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` ile `custom.cfg` dosyalarını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
 
-Düz metin menüsüne dönmek için:
+bootupd'nin 1 saniyelik süresiyle düz metin menüsüne dönmek için:
 
 ```bash
 sudo systemctl disable koon-grub-theme.service
@@ -210,7 +220,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -237,7 +247,7 @@ Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla ça
 
 ## Kōon Browser
 
-Her sürümde **Kōon Browser** 0.1.0 (Türkçe menüde **Kōon Tarayıcı**, `koon-browser`) bulunur. [koon-apps](https://github.com/egehansimarikk/koon-apps) deposunda `browser-v0.1.0` olarak ayrıca yayımlanır ve imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır. Chromium'dur (CEF ile): sekmeler, adres çubuğu, indirmeler, yer imleri ve izin pencereleri Chromium'unkilerdir. Firefox kullanılmaya devam edilebilir.
+Her sürümde **Kōon Browser** 0.1.1 (Türkçe menüde **Kōon Tarayıcı**, `koon-browser`) bulunur. [koon-apps](https://github.com/egehansimarikk/koon-apps) deposunda `browser-v0.1.1` olarak ayrıca yayımlanır ve imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır. Chromium'dur (CEF ile): sekmeler, adres çubuğu, indirmeler, yer imleri ve izin pencereleri Chromium'unkilerdir. Firefox kullanılmaya devam edilebilir.
 
 **Kullanmadan önce bu sınırlamaları bilin:**
 
@@ -285,6 +295,7 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. |
 | `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (192 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, 1024 örneklik = 5,3 ms arabellek, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Profil açıkken `koon-audio low` ve `safe` arabelleklerini 192 kHz saate göre ölçekler. |
 | `ujust setup-codecs` | Kendi kodekleriyle gelen ve neredeyse her ses ve video dosyasını oynatan VLC Flatpak'ini kurar. |
+| `ujust install-nocturne` | En son [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer masaüstü istemcisi) sürümünü parola sormadan `~/.local` altına kurar: `nocturne-linux-x86_64.tar.gz` dosyasını `/tmp/nocturne-install` klasörüne indirir, GitHub'ın kaydettiği SHA-256 ile denetler, içindeki `install.sh`'yi çalıştırır ve klasörü siler. Yeniden kurmak veya güncellemek için tekrar çalıştırın. Kaldırmak için `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` ve `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` dosyalarını silin (ayarları `~/.local/share/Nocturne` içinde kalır). Terminal gerektirmediği için Kōon Hub da çalıştırabilir. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
 | `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
 | `ujust koon-secureboot` | `ujust enroll-secure-boot-key` de aynısıdır. Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
@@ -351,7 +362,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.2` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 
