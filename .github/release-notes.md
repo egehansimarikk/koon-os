@@ -18,6 +18,13 @@
 #### Audio and video out of the box
 - GStreamer's base, good, bad-free and libav plugins are now in every edition: FLAC, AAC and ALAC up to 24-bit / 192 kHz play in GStreamer apps without extra installs.
 
+#### Kōon Hub (koon-apps v0.1.3)
+- A new **Nocturne** card in **System & Maintenance** installs, reinstalls or updates Nocturne without a terminal, with live output.
+
+#### Kōon Browser 0.1.1
+- It can now tell whether it is the default browser and set itself as one.
+- The bookmark bar shows on every tab by default; Ctrl+Shift+B hides it.
+
 #### Nocturne
 - New `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. It checks the download against the SHA-256 GitHub records for it. Run it again to reinstall. WebKitGTK 4.1, which Nocturne needs, is now in every edition.
 
@@ -80,6 +87,13 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 #### Kutudan çıktığı gibi ses ve video
 - GStreamer'ın base, good, bad-free ve libav eklentileri artık tüm sürümlerde: FLAC, AAC ve ALAC, 24 bit / 192 kHz'e kadar, ek kurulum gerektirmeden GStreamer uygulamalarında çalar.
+
+#### Kōon Hub (koon-apps v0.1.3)
+- **Sistem & Bakım** sekmesindeki yeni **Nocturne** kartı, Nocturne'ü terminalsiz kurar, yeniden kurar veya günceller ve çıktıyı canlı gösterir.
+
+#### Kōon Browser 0.1.1
+- Artık varsayılan tarayıcı olup olmadığını anlayabiliyor ve kendini varsayılan yapabiliyor.
+- Yer imi çubuğu varsayılan olarak her sekmede gösterilir; Ctrl+Shift+B gizler.
 
 #### Nocturne
 - Yeni `ujust install-nocturne`, en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. İndirilen dosyayı GitHub'ın kaydettiği SHA-256 ile denetler. Yeniden kurmak için tekrar çalıştırın. Nocturne'ün gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.
