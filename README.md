@@ -41,6 +41,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Fixed: Flatpak setup on the Shell, GNOME and COSMIC Editions.** Kōon Hub's **Gaming Setup** and **Multimedia Codecs** cards (`ujust setup-gaming`, `ujust setup-codecs`) could fail with "remote flathub not found" until the first Flatpak setup after boot had run with a network. These editions now add the Flathub remote at boot from a copy in the image, without a network, and both commands add it themselves if it is still missing (in every edition).
 - **Audio and video out of the box:** GStreamer's base, good, bad-free and libav plugins are in every edition, so GStreamer apps play FLAC, AAC and ALAC up to 24-bit / 192 kHz without extra installs.
 - **Nocturne:** the new `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. WebKitGTK 4.1, which it needs, is now in every edition.
+- **Boot menu:** always shown, for 8 seconds, in every edition, instead of being hidden or shown for 1 second. See [Boot menu](#boot-menu).
 - **Build check:** the Shell Edition's build fails if a wallpaper setting (desktop, login or lock screen) names a missing picture.
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.5"`.
 
@@ -157,11 +158,11 @@ The KDE Edition uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM i
 
 ### Boot menu
 
-Fedora hides the boot menu after a successful boot. To see it, press **Esc** or **F8** (or hold **Shift**) while the computer starts.
+The boot menu is always shown, for 8 seconds, so you can pick the previous system image at any start. Kōon OS sets this in `/boot/grub2/custom.cfg`: the boot configuration is bootupd's fixed one, so there is no `/etc/default/grub`, and `GRUB_TIMEOUT` would have no effect. If you already have a `custom.cfg` of your own, it is left alone, and the menu keeps bootupd's 1-second timeout.
 
-`/boot` is set up by the installer, not shipped in the image. At each start, `koon-grub-theme.service` copies the theme there and writes `/boot/grub2/console.cfg`. The menu therefore shows the theme from the second boot after installing, rebasing or an update that changes it. The service does not touch the boot entries or run `grub2-mkconfig`. With Secure Boot on, Fedora's GRUB does not load other fonts, so the menu text uses GRUB's smaller built-in font.
+`/boot` is set up by the installer, not shipped in the image. At each start, `koon-grub-theme.service` copies the theme there and writes `/boot/grub2/console.cfg` and `custom.cfg`. The menu therefore shows the theme from the second boot after installing, rebasing or an update that changes it. The service does not touch the boot entries or run `grub2-mkconfig`. With Secure Boot on, Fedora's GRUB does not load other fonts, so the menu text uses GRUB's smaller built-in font.
 
-For the plain text menu:
+For the plain text menu with bootupd's 1-second timeout:
 
 ```bash
 sudo systemctl disable koon-grub-theme.service

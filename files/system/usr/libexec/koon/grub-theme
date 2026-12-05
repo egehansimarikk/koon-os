@@ -1,8 +1,9 @@
 #!/usr/bin/bash
 # Install or remove the Kōon GRUB theme in /boot.
 #
-#   grub-theme install   copy the theme and write console.cfg, if anything changed
-#   grub-theme remove    delete both (the plain text menu comes back)
+#   grub-theme install   copy the theme and write console.cfg and custom.cfg,
+#                        if anything changed
+#   grub-theme remove    delete all three (bootupd's plain 1-second menu returns)
 #
 # Run at boot by koon-grub-theme.service; "remove" is for people who want the
 # plain menu. /boot is not part of the image, so the theme is copied from
@@ -10,14 +11,24 @@
 #
 # Kōon OS boots through bootupd's fixed GRUB configuration, which reads
 # /boot/grub2/console.cfg (if it exists) before showing the menu. Writing that
-# one file is enough. Do not run grub2-mkconfig here: it would replace the
-# fixed configuration with a generated one.
+# one file is enough for the theme. Do not run grub2-mkconfig here: it would
+# replace the fixed configuration with a generated one.
+#
+# Boot menu timeout: there is no /etc/default/grub, so GRUB_TIMEOUT and
+# GRUB_TIMEOUT_STYLE mean nothing here. The fixed grub.cfg sets
+# "timeout_style=menu" and "timeout=1" right after sourcing console.cfg, so the
+# timeout cannot go there. It goes in /boot/grub2/custom.cfg, which grub.cfg
+# sources at its end (41_custom.cfg): 8 seconds, menu always shown. The fixed
+# configuration never reads menu_auto_hide (only grub2-mkconfig's does), but a
+# leftover one in grubenv is removed too, so nothing can hide the menu.
 set -euo pipefail
 
 source_dir=/usr/share/grub/themes/koon
 grub=/boot/grub2
 target="$grub/themes/koon"
 config="$grub/console.cfg"
+custom="$grub/custom.cfg"
+grubenv="$grub/grubenv"
 marker="# Managed by koon-grub-theme.service (Kōon OS)."
 
 action="${1:-install}"
@@ -41,6 +52,15 @@ fi
 if [[ -e "$config" ]] && [[ "$(head -n 1 "$config")" != "$marker" ]]; then
     echo "$config was not written by Kōon OS; leaving it as it is."
     exit 0
+fi
+# custom.cfg is also where people put their own entries: one that Kōon OS did
+# not write is left alone (the menu then keeps bootupd's 1-second timeout).
+manage_custom=1
+if [[ -e "$custom" ]] && [[ "$(head -n 1 "$custom")" != "$marker" ]]; then
+    echo "$custom was not written by Kōon OS; leaving it and the boot menu timeout as they are."
+    manage_custom=0
+elif ! grep -q 'custom\.cfg' "$grub/grub.cfg"; then
+    manage_custom=0
 fi
 
 # The $ variables in these lines are GRUB's, so they must not be expanded here.
@@ -76,12 +96,36 @@ render_config() {
         'fi'
 }
 
+# GRUB's own variable, as in render_config.
+# shellcheck disable=SC2016
+render_custom() {
+    printf '%s\n' \
+        "$marker" \
+        "# Boot menu: always shown, for 8 seconds. Sourced by grub.cfg after its own" \
+        "# \"set timeout=1\". A one-time timeout (menu_show_once_timeout) is kept." \
+        'if [ "${timeout}" = "1" ]; then' \
+        '  set timeout=8' \
+        'fi' \
+        'set timeout_style=menu'
+}
+
+# menu_auto_hide=1 in grubenv, from Fedora's grub2-mkconfig setups.
+auto_hide() {
+    [[ -f "$grubenv" ]] && command -v grub2-editenv > /dev/null &&
+        grep -q '^menu_auto_hide=' < <(grub2-editenv "$grubenv" list 2> /dev/null)
+}
+
 changed=0
 if [[ "$action" == install ]]; then
     diff -rq "$source_dir" "$target" > /dev/null 2>&1 || changed=1
     cmp -s <(render_config) "$config" 2> /dev/null || changed=1
+    if (( manage_custom )); then
+        cmp -s <(render_custom) "$custom" 2> /dev/null || changed=1
+        auto_hide && changed=1
+    fi
 else
     [[ -e "$config" || -e "$target" ]] && changed=1
+    (( manage_custom )) && [[ -e "$custom" ]] && changed=1
 fi
 if (( ! changed )); then
     exit 0
@@ -89,13 +133,14 @@ fi
 
 # /boot may be mounted read-only. Make it writable for this change only.
 if [[ "$(findmnt -no TARGET --target "$grub")" == /boot ]] &&
-    findmnt -no OPTIONS /boot | tr ',' '\n' | grep -qx ro; then
+    grep -qx ro < <(findmnt -no OPTIONS /boot | tr ',' '\n'); then
     mount -o remount,rw /boot
     trap 'mount -o remount,ro /boot' EXIT
 fi
 
 if [[ "$action" == remove ]]; then
     rm -f "$config"
+    (( manage_custom )) && rm -f "$custom"
     rm -rf "$target"
     rmdir --ignore-fail-on-non-empty "$grub/themes" 2> /dev/null || true
     sync -f "$grub"
@@ -106,11 +151,20 @@ fi
 # Copy beside the old theme, then swap, so a power cut leaves one whole copy.
 mkdir -p "$grub/themes"
 rm -rf "$target.new"
-cp -r "$source_dir" "$target.new"
+cp -R "$source_dir" "$target.new"
 rm -rf "$target"
 mv "$target.new" "$target"
 
 render_config > "$config.new"
 mv "$config.new" "$config"
+if (( manage_custom )); then
+    render_custom > "$custom.new"
+    mv "$custom.new" "$custom"
+    if auto_hide; then
+        # Never fail the boot service over it: the fixed grub.cfg ignores it.
+        grub2-editenv "$grubenv" unset menu_auto_hide ||
+            echo "Could not remove menu_auto_hide from $grubenv; the boot menu ignores it." >&2
+    fi
+fi
 sync -f "$grub"
 echo "Installed the Kōon GRUB theme in $target."

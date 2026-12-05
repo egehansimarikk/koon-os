@@ -41,6 +41,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Düzeltildi: Shell, GNOME ve COSMIC Sürümleri'nde Flatpak kurulumu.** Kōon Hub'ın **Oyun Kurulumu** ve **Çoklu Ortam Kodekleri** kartları (`ujust setup-gaming`, `ujust setup-codecs`), açılıştan sonraki ilk Flatpak kurulumu ağ bağlantısıyla çalışana kadar "remote flathub not found" hatasıyla başarısız olabiliyordu. Bu sürümler artık Flathub uzak deposunu açılışta, imajdaki kopyasından ve ağ gerektirmeden ekler; iki komut da depo hâlâ yoksa kendisi ekler (tüm sürümlerde).
 - **Kutudan çıktığı gibi ses ve video:** GStreamer'ın base, good, bad-free ve libav eklentileri tüm sürümlerde; GStreamer uygulamaları FLAC, AAC ve ALAC'ı 24 bit / 192 kHz'e kadar ek kurulum gerektirmeden çalar.
 - **Nocturne:** yeni `ujust install-nocturne`, en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. Gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.
+- **Önyükleme menüsü:** tüm sürümlerde gizlenmek veya 1 saniye gösterilmek yerine her zaman 8 saniye gösterilir. Bkz. [Önyükleme menüsü](#önyükleme-menüsü).
 - **Derleme denetimi:** Shell Sürümü'nün bir duvar kâğıdı ayarı (masaüstü, giriş veya kilit ekranı) eksik bir resmi gösterirse derleme başarısız olur.
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.5"` yazar.
 
@@ -157,11 +158,11 @@ KDE Sürümü, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. Hiçbi
 
 ### Önyükleme menüsü
 
-Fedora, başarılı bir açılıştan sonra önyükleme menüsünü gizler. Görmek için bilgisayar açılırken **Esc** veya **F8** tuşuna basın (ya da **Shift** tuşunu basılı tutun).
+Önyükleme menüsü her zaman 8 saniye gösterilir; böylece her açılışta önceki sistem imajını seçebilirsiniz. Kōon OS bunu `/boot/grub2/custom.cfg` dosyasında ayarlar: önyükleme yapılandırması bootupd'nin sabit yapılandırmasıdır, `/etc/default/grub` yoktur ve `GRUB_TIMEOUT` etkisizdir. Kendinize ait bir `custom.cfg` varsa ona dokunulmaz ve menü bootupd'nin 1 saniyelik süresini korur.
 
-`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` dosyasını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
+`/boot` imajla gelmez, kurulum programı tarafından oluşturulur. `koon-grub-theme.service` her açılışta temayı oraya kopyalar ve `/boot/grub2/console.cfg` ile `custom.cfg` dosyalarını yazar. Bu yüzden menü, kurulumdan, rebase'den ya da temayı değiştiren bir güncellemeden sonraki ikinci açılıştan itibaren temalı görünür. Servis önyükleme girdilerine dokunmaz ve `grub2-mkconfig` çalıştırmaz. Secure Boot açıkken Fedora'nın GRUB'u başka yazı tipi yüklemediği için menü yazıları GRUB'un daha küçük yerleşik yazı tipiyle görünür.
 
-Düz metin menüsüne dönmek için:
+bootupd'nin 1 saniyelik süresiyle düz metin menüsüne dönmek için:
 
 ```bash
 sudo systemctl disable koon-grub-theme.service

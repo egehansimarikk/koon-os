@@ -21,6 +21,9 @@
 #### Nocturne
 - New `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. It checks the download against the SHA-256 GitHub records for it. Run it again to reinstall. WebKitGTK 4.1, which Nocturne needs, is now in every edition.
 
+#### Boot menu
+- The boot menu is now always shown, for 8 seconds, in every edition, so the previous system image is easy to pick. A `/boot/grub2/custom.cfg` of your own is left alone.
+
 #### Checks
 - The Shell Edition's build now fails if its desktop, login or lock screen wallpaper setting names a missing picture.
 
@@ -80,6 +83,9 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 #### Nocturne
 - Yeni `ujust install-nocturne`, en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. İndirilen dosyayı GitHub'ın kaydettiği SHA-256 ile denetler. Yeniden kurmak için tekrar çalıştırın. Nocturne'ün gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.
+
+#### Önyükleme menüsü
+- Önyükleme menüsü artık tüm sürümlerde her zaman 8 saniye gösterilir; önceki sistem imajını seçmek kolaylaşır. Kendinize ait bir `/boot/grub2/custom.cfg` dosyasına dokunulmaz.
 
 #### Denetimler
 - Shell Sürümü'nün masaüstü, giriş veya kilit ekranı duvar kâğıdı ayarı eksik bir resmi gösterirse derleme artık başarısız olur.
