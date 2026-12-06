@@ -36,16 +36,16 @@ terminal-border: "0"
 
 + boot_menu {
 	left = 50%-330
-	top = 50%-20
+	top = 50%-36
 	width = 660
-	height = 216
+	height = 256
 	item_font = "Noto Sans Regular 24"
 	selected_item_font = "Noto Sans Bold 24"
 	item_color = "#a1a9b1"
 	selected_item_color = "#ffffff"
-	item_height = 46
-	item_padding = 18
-	item_spacing = 8
+	item_height = 52
+	item_padding = 20
+	item_spacing = 12
 	icon_width = 0
 	icon_height = 0
 	item_icon_space = 0
@@ -57,7 +57,7 @@ terminal-border: "0"
 + progress_bar {
 	id = "__timeout__"
 	left = 50%-330
-	top = 50%+206
+	top = 50%+228
 	width = 660
 	height = 4
 	show_text = false
@@ -69,7 +69,7 @@ terminal-border: "0"
 + label {
 	id = "__timeout__"
 	left = 50%-330
-	top = 50%+218
+	top = 50%+240
 	width = 660
 	height = 24
 	align = "center"

@@ -221,7 +221,7 @@ The Secure Boot button of the welcome window and of Kōon Settings runs `ujust e
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -363,7 +363,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 

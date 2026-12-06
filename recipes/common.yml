@@ -46,6 +46,9 @@ modules:
         - gamemode
         - mangohud
         - steam-devices
+        # certutil, which Kōon Hub uses to register certificates with Firefox
+        # and Chromium-based browsers (Kōon Browser).
+        - nss-tools
         # Audio and video decoding for GStreamer apps out of the box: FLAC
         # (good), AAC and ALAC (Fedora's libav plugin, built on ffmpeg-free),
         # up to 24-bit / 192 kHz. Fedora's name for the libav plugin is

@@ -221,7 +221,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -363,7 +363,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.3` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 

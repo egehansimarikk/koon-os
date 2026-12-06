@@ -5,8 +5,9 @@
 # koon-hub is the zero-terminal maintenance app (bootc update and rollback,
 # Secure Boot key, the ujust setup recipes) and, with "--watch-errors", the
 # service that raises an alert when something breaks. Every edition gets it,
-# its menu entry, its icon and its XDG autostart entry
-# (org.koon.Hub.Watch.desktop).
+# its menu entry, its icon and its XDG autostart entries
+# (org.koon.Hub.Watch.desktop, and org.koon.Hub.Background.desktop for the tray
+# icon and update notices).
 #
 # koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
 # Desktop's utilities and go to the Shell Edition only: koon-shell shows their
@@ -30,8 +31,8 @@
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.1.3}"
-SHA256="${KOON_APPS_SHA256:-78f9f50487d84eece25c20e2cfe331d693c4188de5c915659d66c64b9ba15683}"
+VERSION="${KOON_APPS_VERSION:-v0.1.4}"
+SHA256="${KOON_APPS_SHA256:-b38fb947ee808e616105d2083399c923264f837ed01fa11eb6d0f7c3a0c84d77}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
@@ -39,8 +40,8 @@ URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${
 BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall)
 ENTRIES=(org.koon.Audio.desktop org.koon.Capture.desktop org.koon.Clip.desktop
     org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop)
-AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Watch.desktop
-    org.koon.Wall.Restore.desktop)
+AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Background.desktop
+    org.koon.Hub.Watch.desktop org.koon.Wall.Restore.desktop)
 ICONS=(org.koon.Audio.svg org.koon.Capture.svg org.koon.Clip.svg
     org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg)
 ICON_DIR=share/icons/hicolor/scalable/apps
@@ -66,7 +67,7 @@ case "$edition" in
     kde | gnome | cosmic)
         install_bins=(koon-hub)
         install_entries=(org.koon.Hub.desktop)
-        install_autostart=(org.koon.Hub.Watch.desktop)
+        install_autostart=(org.koon.Hub.Background.desktop org.koon.Hub.Watch.desktop)
         install_icons=(org.koon.Hub.svg)
         ;;
     *) fail "unknown edition '$edition' in $edition_file" ;;
