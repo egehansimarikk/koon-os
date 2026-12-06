@@ -18,7 +18,7 @@
 #### Audio and video out of the box
 - GStreamer's base, good, bad-free and libav plugins are now in every edition: FLAC, AAC and ALAC up to 24-bit / 192 kHz play in GStreamer apps without extra installs.
 
-#### Kōon Hub (koon-apps v0.1.3)
+#### Kōon Hub (koon-apps v0.1.4)
 - A new **Nocturne** card in **System & Maintenance** installs, reinstalls or updates Nocturne without a terminal, with live output.
 
 #### Kōon Browser 0.1.1
@@ -88,7 +88,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 #### Kutudan çıktığı gibi ses ve video
 - GStreamer'ın base, good, bad-free ve libav eklentileri artık tüm sürümlerde: FLAC, AAC ve ALAC, 24 bit / 192 kHz'e kadar, ek kurulum gerektirmeden GStreamer uygulamalarında çalar.
 
-#### Kōon Hub (koon-apps v0.1.3)
+#### Kōon Hub (koon-apps v0.1.4)
 - **Sistem & Bakım** sekmesindeki yeni **Nocturne** kartı, Nocturne'ü terminalsiz kurar, yeniden kurar veya günceller ve çıktıyı canlı gösterir.
 
 #### Kōon Browser 0.1.1
