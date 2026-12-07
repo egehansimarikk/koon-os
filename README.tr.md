@@ -22,7 +22,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
 - **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
 - **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır.
-- **Hi-Res ses:** PipeWire ile 44,1–192 kHz arasında örnekleme hızı geçişi ve 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
+- **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Web:** her sürümde [Kōon Browser](#kōon-browser): klavye ve fare yapılandırıcıları için WebHID destekli, Chromium tabanlı tarayıcı. Google Güvenli Tarama yoktur; H.264 ve AAC oynatmaz.
@@ -36,6 +36,13 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
+
+## v1.2.2.5'ten sonra
+
+Bu değişiklikler kurulu sistemlere arka plan güncellemeleriyle ulaşır.
+
+- **Kōon Hub (koon-apps `v0.1.5`):** `.tar.gz`, `.tar.xz` veya `.tar.zst` arşivinden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir. Daha önce kurduğunuz bir uygulamada bunları almak için aynı adla yeniden kurun.
+- **`ujust setup-audio`:** profili artık varsayılan olarak 192 kHz yerine 24 bit / 48 kHz'de çalışır, 192 kHz'e kadar geçiş sürer. Daha önce kullandıysanız bir kez daha çalıştırın.
 
 ## v1.2.2.5 Yenilikleri
 
@@ -221,7 +228,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -294,7 +301,7 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust koon-dev` | Rust, .NET (C#) ve Node.js içeren bir `koon-dev` Distrobox konteyneri oluşturur. Varsayılan Fedora'dır; `ujust koon-dev arch` Arch kullanır. Yeniden çalıştırmak eksik araçları kurar (Arch'ta konteyneri de günceller). |
 | `ujust koon-gaming` | Sizi `gamemode` grubuna ekler ve MangoHud ayar dosyanız yoksa oluşturur. Steam Flatpak kuruluysa MangoHud katmanını da ayarlar. |
 | `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. |
-| `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (192 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, 1024 örneklik = 5,3 ms arabellek, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Profil açıkken `koon-audio low` ve `safe` arabelleklerini 192 kHz saate göre ölçekler. |
+| `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (48 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Komutu eski bir imajda çalıştırmış hesaplar, yeniden çalıştırana kadar 192 kHz saati korur. |
 | `ujust setup-codecs` | Kendi kodekleriyle gelen ve neredeyse her ses ve video dosyasını oynatan VLC Flatpak'ini kurar. |
 | `ujust install-nocturne` | En son [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer masaüstü istemcisi) sürümünü parola sormadan `~/.local` altına kurar: `nocturne-linux-x86_64.tar.gz` dosyasını `/tmp/nocturne-install` klasörüne indirir, GitHub'ın kaydettiği SHA-256 ile denetler, içindeki `install.sh`'yi çalıştırır ve klasörü siler. Yeniden kurmak veya güncellemek için tekrar çalıştırın. Kaldırmak için `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` ve `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` dosyalarını silin (ayarları `~/.local/share/Nocturne` içinde kalır). Terminal gerektirmediği için Kōon Hub da çalıştırabilir. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
@@ -363,7 +370,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 

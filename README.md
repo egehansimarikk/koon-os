@@ -22,7 +22,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Immutable and atomic:** image-based updates with rollback.
 - **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
 - **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on.
-- **Hi-Res audio:** PipeWire sample rate switching from 44.1 to 192 kHz, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
+- **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Web:** [Kōon Browser](#kōon-browser), a Chromium-based browser with WebHID for keyboard and mouse configurators, in every edition. It has no Google Safe Browsing and plays no H.264 or AAC.
@@ -36,6 +36,13 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
+
+## Since v1.2.2.5
+
+These changes reach installed systems through background updates.
+
+- **Kōon Hub (koon-apps `v0.1.5`):** apps installed from a `.tar.gz`, `.tar.xz` or `.tar.zst` archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied. Install an earlier app again under the same name to get them.
+- **`ujust setup-audio`:** its profile now runs at 24-bit / 48 kHz by default instead of 192 kHz, still switching up to 192 kHz. If you used it before, run it once more.
 
 ## What's new in v1.2.2.5
 
@@ -221,7 +228,7 @@ The Secure Boot button of the welcome window and of Kōon Settings runs `ujust e
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -294,7 +301,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
 | `ujust koon-gaming` | Adds you to the `gamemode` group and writes a MangoHud config if you have none. If the Steam Flatpak is installed, it also sets up its MangoHud layer. |
 | `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. |
-| `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (192 kHz clock, switching from 44.1 to 192 kHz to match the music, 1024-sample buffer = 5.3 ms, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. `koon-audio low` and `safe` scale their buffers to the 192 kHz clock while it is on. |
+| `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (48 kHz clock, switching from 44.1 to 192 kHz to match the music, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. An account that ran it on an older image keeps its 192 kHz clock until you run it again. |
 | `ujust setup-codecs` | Installs the VLC Flatpak, a media player that brings its own codecs and plays almost any audio or video file. |
 | `ujust install-nocturne` | Installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer desktop client) release into `~/.local`, without a password: it downloads `nocturne-linux-x86_64.tar.gz` to `/tmp/nocturne-install`, checks it against the SHA-256 GitHub records for it, runs its `install.sh` and removes the folder. Run it again to reinstall or update. To remove it, delete `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` and `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` (its settings stay in `~/.local/share/Nocturne`). It needs no terminal, so Kōon Hub can run it. |
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
@@ -363,7 +370,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.4`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 
