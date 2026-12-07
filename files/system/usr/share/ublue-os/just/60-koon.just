@@ -24,11 +24,11 @@ koon-audio action="toggle":
         echo "PipeWire is not running in this session." >&2
         exit 1
     fi
-    # "ujust setup-audio" runs the graph at 192 kHz instead of 48 kHz. Buffers
-    # are counted in samples, so they are 4 times larger there for the same
-    # time (256 samples = 5.3 ms at 48 kHz = 1024 samples at 192 kHz).
+    # Older images' "ujust setup-audio" wrote a 192 kHz clock to the account.
+    # Buffers are counted in samples, so they are 4 times larger there for the
+    # same time (256 samples = 5.3 ms at 48 kHz = 1024 samples at 192 kHz).
     scale=1
-    [[ -f "$conf_dir/99-koon-hifi.conf" ]] && scale=4
+    grep -qsE 'default\.clock\.rate *= *192000' "$conf_dir/99-koon-hifi.conf" && scale=4
 
     # Change the running server too, so audio does not need a restart.
     set_live() {
@@ -465,7 +465,7 @@ install-nocturne:
     echo "Nocturne $tag is installed: $target"
     echo "Open it from the app menu. Later updates install from within Nocturne."
 
-# Hi-Res USB DAC profile: up to 24-bit / 192 kHz at low latency. setup-audio [on|off|status]
+# Hi-Res USB DAC profile: 48 kHz, switching up to 192 kHz. setup-audio [on|off|status]
 setup-audio action="on":
     #!/usr/bin/bash
     set -euo pipefail
@@ -485,27 +485,28 @@ setup-audio action="on":
         sleep 2
     }
 
+    # "koon-audio safe" under an older 192 kHz profile saved 2048 samples,
+    # which would be four times too long at 48 kHz.
+    rescale_safe_buffer() {
+        local quantum="$conf_dir/99-koon-quantum.conf"
+        if [[ -f "$quantum" ]]; then sed -i 's/= 2048$/= 512/' "$quantum"; fi
+    }
+
     case "$action" in
         on)
             mkdir -p "$conf_dir"
-            # Written as one block: koon-audio reads this file's name to scale
-            # its buffers to the 192 kHz clock.
+            rescale_safe_buffer
             printf '%s\n' \
                 '# Kōon OS Hi-Res profile, written by "ujust setup-audio".' \
                 '# "ujust setup-audio off" removes it.' \
                 '#' \
-                '# The graph runs at 192 kHz when nothing asks for another rate, and' \
+                '# The graph runs at 48 kHz when nothing asks for another rate, and' \
                 '# switches to the rate of what plays (44.1 to 192 kHz) when the DAC' \
                 '# supports it, so music is not resampled. PipeWire opens the DAC with' \
                 '# its best sample format, 24 or 32 bits on Hi-Res USB DACs.' \
                 'context.properties = {' \
-                '    default.clock.rate          = 192000' \
+                '    default.clock.rate          = 48000' \
                 '    default.clock.allowed-rates = [ 44100 48000 88200 96000 176400 192000 ]' \
-                '    # 1024 samples at 192 kHz = 5.3 ms, the same time as 256 at 48 kHz.' \
-                '    # "ujust koon-audio safe" raises it if you hear crackles.' \
-                '    default.clock.quantum       = 1024' \
-                '    default.clock.min-quantum   = 256' \
-                '    default.clock.max-quantum   = 8192' \
                 '}' \
                 'stream.properties = {' \
                 '    # Best resampler quality, for streams that must be converted.' \
@@ -517,6 +518,7 @@ setup-audio action="on":
             ;;
         off)
             if [[ -f "$conf" ]]; then
+                rescale_safe_buffer
                 rm -f "$conf"
                 echo "Removed $conf"
                 restart_audio
@@ -527,7 +529,13 @@ setup-audio action="on":
         *) echo "Usage: ujust setup-audio [on|off|status]" >&2; exit 1 ;;
     esac
 
-    if [[ -f "$conf" ]]; then echo "Profile: Hi-Res (192 kHz)"; else echo "Profile: default (48 kHz)"; fi
+    if grep -qsE 'default\.clock\.rate *= *192000' "$conf"; then
+        echo "Profile: old Hi-Res (192 kHz). Run 'ujust setup-audio' to change it to 48 kHz."
+    elif [[ -f "$conf" ]]; then
+        echo "Profile: Hi-Res (48 kHz, up to 192 kHz)"
+    else
+        echo "Profile: default (48 kHz)"
+    fi
     echo "Play something, then check the rate and bit depth your DAC runs at with:"
     echo "  ujust koon-audio status"
 

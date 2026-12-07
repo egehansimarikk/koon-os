@@ -18,12 +18,16 @@
 #### Audio and video out of the box
 - GStreamer's base, good, bad-free and libav plugins are now in every edition: FLAC, AAC and ALAC up to 24-bit / 192 kHz play in GStreamer apps without extra installs.
 
-#### Kōon Hub (koon-apps v0.1.4)
+#### Kōon Hub (koon-apps v0.1.5)
+- Apps installed from a `.tar.gz`, `.tar.xz` or `.tar.zst` archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied.
 - A new **Nocturne** card in **System & Maintenance** installs, reinstalls or updates Nocturne without a terminal, with live output.
 
 #### Kōon Browser 0.1.1
 - It can now tell whether it is the default browser and set itself as one.
 - The bookmark bar shows on every tab by default; Ctrl+Shift+B hides it.
+
+#### Audio default
+- PipeWire runs at 24-bit / 48 kHz by default and switches up to 192 kHz for Hi-Res sources. `ujust setup-audio` now keeps that 48 kHz default too; if you used it before, run it once more.
 
 #### Nocturne
 - New `ujust install-nocturne` installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (a Deezer desktop client) into `~/.local`, without a password. It checks the download against the SHA-256 GitHub records for it. Run it again to reinstall. WebKitGTK 4.1, which Nocturne needs, is now in every edition.
@@ -88,12 +92,16 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 #### Kutudan çıktığı gibi ses ve video
 - GStreamer'ın base, good, bad-free ve libav eklentileri artık tüm sürümlerde: FLAC, AAC ve ALAC, 24 bit / 192 kHz'e kadar, ek kurulum gerektirmeden GStreamer uygulamalarında çalar.
 
-#### Kōon Hub (koon-apps v0.1.4)
+#### Kōon Hub (koon-apps v0.1.5)
+- `.tar.gz`, `.tar.xz` veya `.tar.zst` arşivinden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir.
 - **Sistem & Bakım** sekmesindeki yeni **Nocturne** kartı, Nocturne'ü terminalsiz kurar, yeniden kurar veya günceller ve çıktıyı canlı gösterir.
 
 #### Kōon Browser 0.1.1
 - Artık varsayılan tarayıcı olup olmadığını anlayabiliyor ve kendini varsayılan yapabiliyor.
 - Yer imi çubuğu varsayılan olarak her sekmede gösterilir; Ctrl+Shift+B gizler.
+
+#### Varsayılan ses ayarı
+- PipeWire varsayılan olarak 24 bit / 48 kHz'de çalışır ve Hi-Res kaynaklar için 192 kHz'e kadar geçiş yapar. `ujust setup-audio` artık bu 48 kHz varsayılanını korur; daha önce kullandıysanız bir kez daha çalıştırın.
 
 #### Nocturne
 - Yeni `ujust install-nocturne`, en son [Nocturne](https://github.com/egehansimarikk/Nocturne) sürümünü (Deezer masaüstü istemcisi) parola sormadan `~/.local` altına kurar. İndirilen dosyayı GitHub'ın kaydettiği SHA-256 ile denetler. Yeniden kurmak için tekrar çalıştırın. Nocturne'ün gerektirdiği WebKitGTK 4.1 artık tüm sürümlerde.

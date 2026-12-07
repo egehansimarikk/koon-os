@@ -31,8 +31,8 @@
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.1.4}"
-SHA256="${KOON_APPS_SHA256:-b38fb947ee808e616105d2083399c923264f837ed01fa11eb6d0f7c3a0c84d77}"
+VERSION="${KOON_APPS_VERSION:-v0.1.5}"
+SHA256="${KOON_APPS_SHA256:-ee06bdabf452a84928d15ed50e98a7fa7c5e0205368b599b01c8f9280443b28f}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
