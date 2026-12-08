@@ -81,8 +81,27 @@ printf '%s\n' "$AUTOSTART_SCHEMA" >"$defaults/.autostart.version"
 chmod 0644 "$defaults/.version" "$defaults/.rc.xml.version" "$defaults/.autostart.version"
 
 # The file keeps its name, so the greeter's default_session still finds it.
-sed -i "s|^Exec=start-koon-desktop\$|Exec=$wrapper|" "$session"
-grep -qx "Exec=$wrapper" "$session" || fail "could not point $session at $wrapper"
+#
+# The "true &" is what makes logging in work. koon-greeter sends greetd the
+# arguments "/bin/sh", "-c", "exec <Exec>", and greetd joins them with spaces,
+# unquoted, into "exec /bin/sh -c exec <Exec>". With a plain path as Exec the
+# inner shell runs only "exec", exits 0, and the login screen comes back. With
+# this line the outer shell starts that no-op in the background and then execs
+# the wrapper. It also works with a greeter that sends Exec as it is, so keep
+# it until no supported koon-shell release has the old greeter.
+session_exec="/usr/bin/true & exec $wrapper"
+[[ -x /usr/bin/true ]] || fail "/usr/bin/true is missing"
+# "&" in a sed replacement means "the matched text", so escape it.
+sed -i "s|^Exec=start-koon-desktop\$|Exec=${session_exec//&/\\&}|" "$session"
+grep -qxF "Exec=$session_exec" "$session" || fail "could not point $session at $wrapper"
+
+# Run the line as greetd would, with a marker in place of the wrapper, both
+# for koon-greeter's three arguments and for Exec sent on its own.
+probe="${session_exec/"$wrapper"/echo started}"
+for command in "exec /bin/sh -c exec $probe" "exec $probe"; do
+    [[ "$(/bin/sh -c "$command")" == started ]] ||
+        fail "greetd would not start the session with '$command'"
+done
 grep -q "exec /usr/bin/start-koon-desktop" "$wrapper" ||
     fail "$wrapper no longer runs start-koon-desktop"
 
