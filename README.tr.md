@@ -37,12 +37,18 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
-## v1.2.2.5'ten sonra
+## v1.2.2.6 Yenilikleri
 
-Bu değişiklikler kurulu sistemlere arka plan güncellemeleriyle ulaşır.
-
-- **Kōon Hub (koon-apps `v0.1.6`):** `.tar.gz`, `.tar.xz` ve `.tar.zst` arşivlerinin yanında artık `.AppImage` dosyalarını da kurar. AppImage açılarak (extract) kurulur, bu yüzden FUSE (`libfuse.so.2`) gerekmez. Arşivden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir. Daha önce kurduğunuz bir uygulamada bunları almak için aynı adla yeniden kurun.
+- **Düzeltildi: Shell Sürümü'nde oturum açma.** Parola girildikten sonra Kōon Masaüstü yerine giriş ekranı geri geliyordu.
+- **Kōon Hub (koon-apps `v0.1.6`):**
+  - `.AppImage` dosyalarından ve `.tar.gz`, `.tar.xz`, `.tar.zst` arşivlerinden uygulama kurar ve kaldırır. AppImage açılarak (extract) kurulur, bu yüzden FUSE (`libfuse.so.2`) gerekmez. Kurulan uygulamalar menü girdisi ve simge alır.
+  - Sistem ve Flatpak güncellemelerini arka planda denetleyip bildirim gönderir; sistem tepsisi olan masaüstlerinde tepsi simgesi de gösterir. KDE, GNOME ve COSMIC Sürümleri'nde girişte başlar, Shell Sürümü'nde başlamaz.
+  - Bir sertifikayı sisteme ve tarayıcılarınıza (Firefox, Chromium ve Kōon Browser) kurar. Tarayıcılar için gereken `nss-tools` paketi artık tüm sürümlerde.
+- **Kōon Browser 0.1.2:** ayarlarındaki **Varsayılan yap** artık çalışır ve sistem ayarları onu varsayılan tarayıcı olarak sunar.
+- **Önyükleme menüsü:** girdiler daha yüksek ve daha aralıklı, üst üste binmez.
 - **`ujust setup-audio`:** profili artık varsayılan olarak 192 kHz yerine 24 bit / 48 kHz'de çalışır, 192 kHz'e kadar geçiş sürer. Daha önce kullandıysanız bir kez daha çalıştırın.
+- **fastfetch:** daha ayrıntılı bir düzen ve yeni bir Kōon OS logosu; artık imaj güncellemeleriyle güncel kalır. Zaten `~/.config/fastfetch/config.jsonc` dosyası olan bir hesap, dosya silinene kadar eski düzeni korur.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.6"` yazar.
 
 ## v1.2.2.5 Yenilikleri
 

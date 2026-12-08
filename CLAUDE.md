@@ -4,7 +4,7 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.5; every edition pins koon-apps `v0.1.6` for Kōon Hub and Kōon Browser `browser-v0.1.2`, and the Shell Edition pins koon-shell `v0.1.4`). Each has its own image and ISO:
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.6; every edition pins koon-apps `v0.1.6` for Kōon Hub and Kōon Browser `browser-v0.1.2`, and the Shell Edition pins koon-shell `v0.1.4`). Each has its own image and ISO:
 
 | Edition | Recipe | Image | Base (`image-version: latest`) |
 |---|---|---|---|

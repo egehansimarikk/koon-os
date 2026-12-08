@@ -37,12 +37,18 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
-## Since v1.2.2.5
+## What's new in v1.2.2.6
 
-These changes reach installed systems through background updates.
-
-- **Kōon Hub (koon-apps `v0.1.6`):** it now installs `.AppImage` files too, besides `.tar.gz`, `.tar.xz` and `.tar.zst` archives. An AppImage is extracted, so it needs no FUSE (`libfuse.so.2`). Apps installed from an archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied. Install an earlier app again under the same name to get them.
+- **Fixed: logging in to the Shell Edition.** After the password, the login screen came back instead of the Kōon Desktop.
+- **Kōon Hub (koon-apps `v0.1.6`):**
+  - It installs apps from `.AppImage` files and from `.tar.gz`, `.tar.xz` and `.tar.zst` archives, and uninstalls them. An AppImage is extracted, so it needs no FUSE (`libfuse.so.2`). Installed apps get a menu entry and icon.
+  - It checks for system and Flatpak updates in the background and notifies you, with a tray icon where the desktop has a tray. This starts at login in the KDE, GNOME and COSMIC Editions, not in the Shell Edition.
+  - It installs a certificate into the system and into your browsers (Firefox, Chromium and Kōon Browser). The `nss-tools` package it needs for the browsers is now in every edition.
+- **Kōon Browser 0.1.2:** **Make default** in its settings works, and system settings now offer it as a default browser.
+- **Boot menu:** the entries are taller and further apart, so they do not overlap.
 - **`ujust setup-audio`:** its profile now runs at 24-bit / 48 kHz by default instead of 192 kHz, still switching up to 192 kHz. If you used it before, run it once more.
+- **fastfetch:** a fuller layout and a new Kōon OS logo, which image updates now keep current. An account that already has `~/.config/fastfetch/config.jsonc` keeps its old layout until that file is removed.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.6"`.
 
 ## What's new in v1.2.2.5
 
