@@ -18,7 +18,8 @@
 #### Audio and video out of the box
 - GStreamer's base, good, bad-free and libav plugins are now in every edition: FLAC, AAC and ALAC up to 24-bit / 192 kHz play in GStreamer apps without extra installs.
 
-#### Kōon Hub (koon-apps v0.1.5)
+#### Kōon Hub (koon-apps v0.1.6)
+- `.AppImage` files can now be installed too, besides `.tar.gz`, `.tar.xz` and `.tar.zst` archives. An AppImage is extracted, so it needs no FUSE (`libfuse.so.2`).
 - Apps installed from a `.tar.gz`, `.tar.xz` or `.tar.zst` archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied.
 - A new **Nocturne** card in **System & Maintenance** installs, reinstalls or updates Nocturne without a terminal, with live output.
 
@@ -92,7 +93,8 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 #### Kutudan çıktığı gibi ses ve video
 - GStreamer'ın base, good, bad-free ve libav eklentileri artık tüm sürümlerde: FLAC, AAC ve ALAC, 24 bit / 192 kHz'e kadar, ek kurulum gerektirmeden GStreamer uygulamalarında çalar.
 
-#### Kōon Hub (koon-apps v0.1.5)
+#### Kōon Hub (koon-apps v0.1.6)
+- `.tar.gz`, `.tar.xz` ve `.tar.zst` arşivlerinin yanında artık `.AppImage` dosyaları da kurulabilir. AppImage açılarak (extract) kurulur, bu yüzden FUSE (`libfuse.so.2`) gerekmez.
 - `.tar.gz`, `.tar.xz` veya `.tar.zst` arşivinden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir.
 - **Sistem & Bakım** sekmesindeki yeni **Nocturne** kartı, Nocturne'ü terminalsiz kurar, yeniden kurar veya günceller ve çıktıyı canlı gösterir.
 

@@ -41,7 +41,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 
 These changes reach installed systems through background updates.
 
-- **Kōon Hub (koon-apps `v0.1.5`):** apps installed from a `.tar.gz`, `.tar.xz` or `.tar.zst` archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied. Install an earlier app again under the same name to get them.
+- **Kōon Hub (koon-apps `v0.1.6`):** it now installs `.AppImage` files too, besides `.tar.gz`, `.tar.xz` and `.tar.zst` archives. An AppImage is extracted, so it needs no FUSE (`libfuse.so.2`). Apps installed from an archive now get the archive's own menu entry and icon, the desktop and KDE menu caches are refreshed, and uninstalling removes what was copied. Install an earlier app again under the same name to get them.
 - **`ujust setup-audio`:** its profile now runs at 24-bit / 48 kHz by default instead of 192 kHz, still switching up to 192 kHz. If you used it before, run it once more.
 
 ## What's new in v1.2.2.5
@@ -228,7 +228,7 @@ The Secure Boot button of the welcome window and of Kōon Settings runs `ujust e
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -370,7 +370,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 
