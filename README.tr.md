@@ -41,7 +41,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 
 Bu değişiklikler kurulu sistemlere arka plan güncellemeleriyle ulaşır.
 
-- **Kōon Hub (koon-apps `v0.1.5`):** `.tar.gz`, `.tar.xz` veya `.tar.zst` arşivinden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir. Daha önce kurduğunuz bir uygulamada bunları almak için aynı adla yeniden kurun.
+- **Kōon Hub (koon-apps `v0.1.6`):** `.tar.gz`, `.tar.xz` ve `.tar.zst` arşivlerinin yanında artık `.AppImage` dosyalarını da kurar. AppImage açılarak (extract) kurulur, bu yüzden FUSE (`libfuse.so.2`) gerekmez. Arşivden kurulan uygulamalar artık arşivin kendi menü girdisini ve simgesini alır, masaüstü ve KDE menü önbellekleri yenilenir, kaldırırken kopyalananlar silinir. Daha önce kurduğunuz bir uygulamada bunları almak için aynı adla yeniden kurun.
 - **`ujust setup-audio`:** profili artık varsayılan olarak 192 kHz yerine 24 bit / 48 kHz'de çalışır, 192 kHz'e kadar geçiş sürer. Daha önce kullandıysanız bir kez daha çalıştırın.
 
 ## v1.2.2.5 Yenilikleri
@@ -228,7 +228,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -370,7 +370,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.5` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 
