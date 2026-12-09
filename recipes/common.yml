@@ -61,6 +61,8 @@ modules:
         # into ~/.local and needs GTK 3 and WebKitGTK 4.1 on the host.
         - gtk3
         - webkit2gtk4.1
+        # notify-send, for koon-auto-update (every edition).
+        - libnotify
         # update-desktop-database, for koon-browser.sh.
         - desktop-file-utils
 
@@ -68,7 +70,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update
 
   # Kōon Hub from the koon-apps release, pinned by version and checksum in the
   # script: visual bootc maintenance, and the error watcher that XDG autostart
@@ -112,6 +114,8 @@ modules:
         # change there cannot drop it. It only stages (see the drop-in in
         # files/system/usr/lib/systemd/system).
         - bootc-fetch-apply-updates.timer
+        # Daily: stages the update, then notifies the desktop (notify-send).
+        - koon-auto-update.timer
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.
