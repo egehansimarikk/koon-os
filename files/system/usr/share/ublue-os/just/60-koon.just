@@ -332,9 +332,93 @@ setup-gaming:
     # GameMode group, MangoHud config and Steam's MangoHud layer.
     /usr/bin/ujust koon-gaming
 
+    # Proton's kernel needs ship in the image (/etc/sysctl.d/99-koon-tuning.conf).
+    # Only check them here: writing sysctl files from a recipe would shadow the
+    # image's and hide later updates.
+    echo
+    echo "== Performance settings =="
+    maps="$(sysctl -n vm.max_map_count 2>/dev/null || echo 0)"
+    if (( maps >= 1048576 )); then
+        echo "vm.max_map_count = $maps (enough for Proton games)"
+    else
+        echo "vm.max_map_count = $maps is low for Proton games. The image sets it in"
+        echo "/etc/sysctl.d/99-koon-tuning.conf; check that no file of yours overrides it."
+    fi
+    if command -v gamemoded >/dev/null 2>&1 && command -v mangohud >/dev/null 2>&1; then
+        echo "GameMode and MangoHud: installed in the image"
+    fi
+
     echo
     echo "In Steam > Settings > Downloads, keep Shader Pre-Caching on: Steam then"
     echo "downloads ready-made Vulkan shaders for your games."
+
+# Check the GPU: NVIDIA driver and modules, Secure Boot, and hybrid graphics switching tools
+setup-gpu:
+    #!/usr/bin/bash
+    set -uo pipefail
+    export LC_ALL=C.UTF-8
+
+    # Read-only: changes nothing, so it needs no password and no terminal.
+    echo "== Graphics devices =="
+    gpus="$(lspci -nn 2>/dev/null | grep -E 'VGA|3D controller|Display controller' || true)"
+    if [[ -n "$gpus" ]]; then echo "$gpus"; else echo "lspci found none (or is missing)."; fi
+    echo
+
+    if ! grep -qi nvidia <<< "$gpus"; then
+        echo "No NVIDIA GPU: the open Mesa drivers are used. Nothing to set up."
+        exit 0
+    fi
+
+    echo "== NVIDIA driver =="
+    if [[ -r /sys/module/nvidia/version ]]; then
+        echo "Loaded: nvidia $(tr -d '[:space:]' < /sys/module/nvidia/version)"
+    else
+        echo "The nvidia module is not loaded."
+        if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+            echo "Secure Boot is on: enrol the key once with 'ujust enroll-secure-boot-key'"
+            echo "(password: koonos), then reboot."
+        else
+            echo "Check: journalctl -b -k | grep -i nvidia"
+        fi
+    fi
+    if modinfo -F signer nvidia >/dev/null 2>&1; then
+        echo "Module signer: $(modinfo -F signer nvidia 2>/dev/null)"
+    fi
+    for opt in nvidia-drm.modeset nvidia-drm.fbdev; do
+        if [[ -r "/sys/module/nvidia_drm/parameters/${opt#nvidia-drm.}" ]]; then
+            echo "$opt = $(cat "/sys/module/nvidia_drm/parameters/${opt#nvidia-drm.}")"
+        fi
+    done
+    if command -v nvidia-smi >/dev/null 2>&1; then
+        nvidia-smi --query-gpu=name,driver_version,temperature.gpu --format=csv,noheader 2>/dev/null || true
+    fi
+    echo
+
+    # Hybrid laptops (an integrated GPU plus an NVIDIA one).
+    echo "== Hybrid graphics =="
+    if (( $(grep -cE 'VGA|3D controller|Display controller' <<< "$gpus") > 1 )); then
+        echo "Several GPUs found: this looks like a hybrid laptop."
+        found=0
+        for tool in supergfxctl envycontrol; do
+            if command -v "$tool" >/dev/null 2>&1; then
+                found=1
+                echo "$tool is installed."
+                case "$tool" in
+                    supergfxctl) supergfxctl -g 2>/dev/null | sed 's/^/  mode: /' || true ;;
+                    envycontrol) envycontrol --query 2>/dev/null | sed 's/^/  mode: /' || true ;;
+                esac
+            fi
+        done
+        if (( ! found )); then
+            echo "Neither supergfxctl nor envycontrol is installed in this image."
+            echo "Layering them with rpm-ostree would stop bootc updates, so this command"
+            echo "does not do it. To run one program on the NVIDIA GPU, use PRIME offload:"
+            echo "  __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only <program>"
+            echo "(Steam: put that before %command% in the launch options.)"
+        fi
+    else
+        echo "One GPU: no switching needed."
+    fi
 
 # Media player with its own codecs: VLC (Flatpak) plays almost any audio and video file
 setup-codecs:

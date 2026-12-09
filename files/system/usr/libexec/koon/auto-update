@@ -1,0 +1,64 @@
+#!/usr/bin/bash
+# Kōon OS: once a day, stage the newest image (bootc downloads it, never
+# applies or reboots) and tell logged-in graphical users when one is waiting.
+# Run by koon-auto-update.service. A failure here only skips today's check.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+state_dir="${STATE_DIRECTORY:-/var/lib/koon}"
+state="$state_dir/auto-update-notified"
+mkdir -p "$state_dir"
+
+# The base images' own unit does the download (stage only, see the drop-in).
+# Starting it here, instead of running bootc a second time, avoids two
+# upgrades fighting over the same sysroot lock. --wait returns when it ends.
+systemctl start --wait bootc-fetch-apply-updates.service ||
+    echo "koon-auto-update: the background update did not finish; checking what is staged anyway" >&2
+
+staged="$(bootc status --json 2>/dev/null | python3 -I -c '
+import json, sys
+try:
+    s = json.load(sys.stdin)["status"].get("staged") or {}
+    print((s.get("image") or {}).get("imageDigest", ""))
+except Exception:
+    pass')"
+
+if [[ -z "$staged" ]]; then
+    rm -f "$state"
+    exit 0
+fi
+if [[ "$(cat "$state" 2>/dev/null)" == "$staged" ]]; then
+    exit 0   # already announced
+fi
+
+lang="$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"')"
+case "$lang" in
+    tr_*)
+        title="Kōon OS güncellemesi hazır"
+        body="Yeni sürüme geçmek için sistemi yeniden başlatın." ;;
+    *)
+        title="Kōon OS update ready"
+        body="Restart the system to switch to the new version." ;;
+esac
+
+sent=0
+while read -r sid; do
+    [[ -n "$sid" ]] || continue
+    props="$(loginctl show-session "$sid" -p Active -p Type -p Name -p User -p Remote 2>/dev/null)"
+    grep -qx 'Active=yes' <<< "$props" || continue
+    grep -qxE 'Type=(wayland|x11)' <<< "$props" || continue
+    grep -qx 'Remote=no' <<< "$props" || continue
+    name="$(sed -n 's/^Name=//p' <<< "$props")"
+    uid="$(sed -n 's/^User=//p' <<< "$props")"
+    [[ -S "/run/user/$uid/bus" ]] || continue
+    if runuser -u "$name" -- env "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
+        notify-send --app-name="Kōon OS" --icon=system-software-update "$title" "$body"; then
+        sent=1
+    fi
+done < <(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}')
+
+# Remember the image only once somebody saw it; otherwise ask again tomorrow.
+if (( sent )); then
+    printf '%s\n' "$staged" > "$state"
+fi
+exit 0

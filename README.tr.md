@@ -37,6 +37,14 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.7 Yenilikleri
+
+- **Güncelleme bildirimi (tüm sürümler):** `koon-auto-update.timer` günde bir kez en yeni imajı, arka plan güncellemesinin zaten yaptığı gibi, hazırlar ve bekleyen bir imaj varsa masaüstü bildirimi gönderir (imaj başına bir kez). Sistemi asla yeniden başlatmaz.
+- **Kōon Hub (koon-apps `v0.1.7`):** dosyadan veya GitHub'dan kurduğunuz uygulamaları izler, sürümlerinde güncelleme arar ve yeni sürümü, hata olursa geri alarak yerine koyar. Yeni **Kōon Seçkisi** sekmesi Nocturne ve Neiro'yu tek tıkla kurar. Kaldırma menü girdisini, simgeleri ve kalıntıları siler.
+- **Shell Sürümü (koon-shell `v0.1.5`):** ekran 15 dakika boşta kalınca kapanır (bunun için `wlopm` kurulu gelir), pil %15'in altına düşünce uyarı gelir, Kōon Ayarları'nda Kısayollar sayfası vardır ve Hızlı Ayarlar çıkış örnekleme hızını gösterir. Mevcut hesaplar yeni boşta bloğunu labwc yapılandırma geçişiyle alır (şema 3).
+- **`ujust setup-gpu`:** GPU'nun, NVIDIA sürücüsünün ve hibrit dizüstülerde geçiş araçlarının salt okunur denetimi. `ujust setup-gaming` artık `vm.max_map_count` değerini de denetler.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.7"` yazar.
+
 ## v1.2.2.6 Yenilikleri
 
 - **Düzeltildi: Shell Sürümü'nde oturum açma.** Parola girildikten sonra Kōon Masaüstü yerine giriş ekranı geri geliyordu.
@@ -186,7 +194,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.4` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.5` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: labwc onu koon-shell'in hiçbir tuş veya fare kısayolu içermeyen kiosk yapılandırmasıyla (`/usr/share/koon/labwc-greeter.xml`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**), kök menü veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -234,7 +242,7 @@ Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -306,9 +314,11 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust koon-audio status` | Hiçbir şeyi değiştirmeden aynı bilgileri gösterir. `low` ve `safe` ile mod doğrudan seçilir. |
 | `ujust koon-dev` | Rust, .NET (C#) ve Node.js içeren bir `koon-dev` Distrobox konteyneri oluşturur. Varsayılan Fedora'dır; `ujust koon-dev arch` Arch kullanır. Yeniden çalıştırmak eksik araçları kurar (Arch'ta konteyneri de günceller). |
 | `ujust koon-gaming` | Sizi `gamemode` grubuna ekler ve MangoHud ayar dosyanız yoksa oluşturur. Steam Flatpak kuruluysa MangoHud katmanını da ayarlar. |
-| `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. |
+| `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. Ayrıca `vm.max_map_count` değerinin Proton için yeterli olduğunu denetler. |
 | `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (48 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Komutu eski bir imajda çalıştırmış hesaplar, yeniden çalıştırana kadar 192 kHz saati korur. |
 | `ujust setup-codecs` | Kendi kodekleriyle gelen ve neredeyse her ses ve video dosyasını oynatan VLC Flatpak'ini kurar. |
+| `ujust setup-gpu` | Salt okunur GPU denetimi: ekran aygıtlarını, NVIDIA sürücüsünü ve modül imzalayanını, `nvidia-drm` seçeneklerini, hibrit dizüstülerde `supergfxctl` veya `envycontrol` kurulu mu diye listeler (ikisi de imajda yoktur; paket katmanlamak yerine PRIME offload satırını yazar). Parola gerektirmez. |
+| `koon-auto-update.timer` | Günde bir kez (`koon-auto-update.service`) mevcut yalnızca-hazırlayan `bootc` güncellemesiyle en yeni imajı hazırlar; hazır bir imaj varsa oturum açmış grafik oturumlara masaüstü bildirimi gönderir (imaj başına bir kez). Asla yeniden başlatmaz. |
 | `ujust install-nocturne` | En son [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer masaüstü istemcisi) sürümünü parola sormadan `~/.local` altına kurar: `nocturne-linux-x86_64.tar.gz` dosyasını `/tmp/nocturne-install` klasörüne indirir, GitHub'ın kaydettiği SHA-256 ile denetler, içindeki `install.sh`'yi çalıştırır ve klasörü siler. Yeniden kurmak veya güncellemek için tekrar çalıştırın. Kaldırmak için `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` ve `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` dosyalarını silin (ayarları `~/.local/share/Nocturne` içinde kalır). Terminal gerektirmediği için Kōon Hub da çalıştırabilir. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
 | `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
@@ -376,7 +386,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 

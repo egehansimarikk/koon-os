@@ -34,3 +34,10 @@ a7017db1bab4181e92fe1f853ecdd7c83bc112783b5ecf2512d905c9450e3397 rc.xml:no-libin
 # Kōon OS schema 2: koon-shell v0.1.4's autostart plus the error watcher that
 # koon-labwc-migration.sh appends
 4aa2897886ce1f73cf1b16dc1fc5c5d6aa3e34c7776d707554cd5c0175e157c1 autostart
+
+# koon-shell v0.1.5 (rc.xml as in v0.1.4; autostart adds idle power-off)
+c86ef5d5c72e2721ba9a2b2f8f2db0ae894b048a64ff88b3f278ef026efadd55 autostart
+
+# Kōon OS schema 3: koon-shell v0.1.5's autostart plus the error watcher that
+# koon-labwc-migration.sh appends
+4041778f0dff1971878f81102fcde2a1268ac9e00dc1786102931b505cb7f84c autostart

@@ -1,0 +1,14 @@
+[Unit]
+Description=Kōon OS: stage the daily image update and tell the desktop
+Documentation=https://github.com/egehansimarikk/koon-os
+ConditionPathExists=/run/ostree-booted
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Stage only; never reboots (see bootc-fetch-apply-updates.service.d).
+ExecStart=/usr/libexec/koon/auto-update
+StateDirectory=koon
+Nice=10
+IOSchedulingClass=idle

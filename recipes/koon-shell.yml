@@ -86,6 +86,9 @@ modules:
         - wl-clipboard
         - wlr-randr
         - kanshi
+        # DPMS: koon-shell (v0.1.5 and newer) turns idle screens off with
+        # wlopm.
+        - wlopm
         # Used by the koon-apps suite (installed by common.yml), with grim,
         # slurp, wl-clipboard and swaybg above: notify-send
         # (koon-capture's notifications). Not installed, and the apps do

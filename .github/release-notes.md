@@ -1,35 +1,29 @@
 ## English
 
-**Kōon OS v1.2.2.6.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.2.7.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
 | **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look, the welcome window and the optional Deepin layout (`ujust layout-deepin`, or **Kōon OS Deepin** in System Settings > Global Theme). |
-| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.4 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
+| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.5 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### What's new in v1.2.2.6
+### What's new in v1.2.2.7
 
-#### Shell Edition login
-- **Fixed:** after the password, the login screen came back instead of the Kōon Desktop.
+#### Updates
+- **Update notice:** once a day the newest image is staged (as before) and a desktop notification tells you when one is waiting. The system never restarts by itself.
 
-#### Kōon Hub (koon-apps v0.1.6)
-- **Install apps from files:** `.AppImage` files and `.tar.gz`, `.tar.xz` and `.tar.zst` archives, with a menu entry, an icon and uninstall. An AppImage is extracted, so it needs no FUSE (`libfuse.so.2`).
-- **Update notices:** it checks for system and Flatpak updates in the background and notifies you, with a tray icon where the desktop has a tray. This starts at login in the KDE, GNOME and COSMIC Editions, not in the Shell Edition.
-- **Certificates:** it installs a certificate into the system and into your browsers (Firefox, Chromium and Kōon Browser). `nss-tools`, which the browsers' part needs, is now in every edition.
+#### Kōon Hub (koon-apps v0.1.7)
+- **App updates:** apps installed from files or GitHub are tracked; **Check for updates** shows an Update badge, and the new build is swapped in with an automatic rollback if it fails.
+- **Kōon Picks:** a new tab installs Nocturne and Neiro in one click.
+- **Clean uninstall:** the menu entry, icons and leftovers are removed.
 
-#### Kōon Browser 0.1.2
-- **Fixed:** **Make default** in its settings works, and system settings now offer it as a default browser.
+#### Shell Edition (koon-shell v0.1.5)
+- The screen switches off after 15 idle minutes, a low battery sends a warning, Kōon Settings has a Shortcuts page, and Quick Settings shows the output sample rate. Existing accounts get the new idle block through the labwc config migration.
 
-#### Boot menu
-- The entries are taller and further apart, so they do not overlap.
-
-#### Audio
-- The `ujust setup-audio` profile now runs at 24-bit / 48 kHz by default instead of 192 kHz, still switching up to 192 kHz for Hi-Res sources. If you used it before, run it once more.
-
-#### fastfetch
-- A fuller layout and a new Kōon OS logo, which image updates now keep current. An account that already has `~/.config/fastfetch/config.jsonc` keeps its old layout until that file is removed.
+#### Commands
+- **`ujust setup-gpu`:** a read-only GPU and NVIDIA driver check. `ujust setup-gaming` also checks `vm.max_map_count`.
 
 Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
@@ -67,36 +61,30 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.2.6.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.2.7.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
 | **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü, karşılama penceresi ve isteğe bağlı Deepin düzeni (`ujust layout-deepin` ya da Sistem Ayarları > Global Tema'dan **Kōon OS Deepin**). |
-| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.4; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
+| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.5; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### v1.2.2.6 Yenilikleri
+### v1.2.2.7 Yenilikleri
 
-#### Shell Sürümü'nde oturum açma
-- **Düzeltildi:** parola girildikten sonra Kōon Masaüstü yerine giriş ekranı geri geliyordu.
+#### Güncellemeler
+- **Güncelleme bildirimi:** en yeni imaj günde bir kez (eskisi gibi) hazırlanır ve bekleyen bir imaj olduğunda masaüstü bildirimi gelir. Sistem kendiliğinden yeniden başlamaz.
 
-#### Kōon Hub (koon-apps v0.1.6)
-- **Dosyadan uygulama kurma:** `.AppImage` dosyaları ile `.tar.gz`, `.tar.xz` ve `.tar.zst` arşivleri; menü girdisi, simge ve kaldırma desteğiyle. AppImage açılarak (extract) kurulur, bu yüzden FUSE (`libfuse.so.2`) gerekmez.
-- **Güncelleme bildirimleri:** sistem ve Flatpak güncellemelerini arka planda denetleyip bildirim gönderir; sistem tepsisi olan masaüstlerinde tepsi simgesi de gösterir. KDE, GNOME ve COSMIC Sürümleri'nde girişte başlar, Shell Sürümü'nde başlamaz.
-- **Sertifikalar:** bir sertifikayı sisteme ve tarayıcılarınıza (Firefox, Chromium ve Kōon Browser) kurar. Tarayıcı kısmının gerektirdiği `nss-tools` artık tüm sürümlerde.
+#### Kōon Hub (koon-apps v0.1.7)
+- **Uygulama güncellemeleri:** dosyadan veya GitHub'dan kurulan uygulamalar izlenir; **Güncellemeleri denetle** bir Güncelle rozeti gösterir, yeni sürüm hata olursa otomatik geri alınarak yerine konur.
+- **Kōon Seçkisi:** yeni sekme Nocturne ve Neiro'yu tek tıkla kurar.
+- **Temiz kaldırma:** menü girdisi, simgeler ve kalıntılar silinir.
 
-#### Kōon Browser 0.1.2
-- **Düzeltildi:** ayarlarındaki **Varsayılan yap** artık çalışır ve sistem ayarları onu varsayılan tarayıcı olarak sunar.
+#### Shell Sürümü (koon-shell v0.1.5)
+- Ekran 15 dakika boşta kalınca kapanır, pil azalınca uyarı gelir, Kōon Ayarları'nda Kısayollar sayfası vardır ve Hızlı Ayarlar çıkış örnekleme hızını gösterir. Mevcut hesaplar yeni boşta bloğunu labwc yapılandırma geçişiyle alır.
 
-#### Önyükleme menüsü
-- Girdiler daha yüksek ve daha aralıklı, üst üste binmez.
-
-#### Ses
-- `ujust setup-audio` profili artık varsayılan olarak 192 kHz yerine 24 bit / 48 kHz'de çalışır, Hi-Res kaynaklar için 192 kHz'e kadar geçiş sürer. Daha önce kullandıysanız bir kez daha çalıştırın.
-
-#### fastfetch
-- Daha ayrıntılı bir düzen ve yeni bir Kōon OS logosu; artık imaj güncellemeleriyle güncel kalır. Zaten `~/.config/fastfetch/config.jsonc` dosyası olan bir hesap, dosya silinene kadar eski düzeni korur.
+#### Komutlar
+- **`ujust setup-gpu`:** GPU ve NVIDIA sürücüsünün salt okunur denetimi. `ujust setup-gaming` ayrıca `vm.max_map_count` değerini denetler.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 
