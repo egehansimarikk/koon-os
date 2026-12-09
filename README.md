@@ -37,6 +37,14 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new in v1.2.2.7
+
+- **Update notice (every edition):** once a day `koon-auto-update.timer` stages the newest image, as the background update already did, and sends a desktop notification when one is waiting (once per image). It never restarts the system.
+- **Kōon Hub (koon-apps `v0.1.7`):** it tracks the apps you installed from files or GitHub, checks their releases for updates and swaps in the new build with a rollback if it fails. A new **Kōon Picks** tab installs Nocturne and Neiro in one click. Uninstalling removes the menu entry, icons and leftovers.
+- **Shell Edition (koon-shell `v0.1.5`):** the screen switches off after 15 idle minutes (`wlopm` is installed for it), a low battery (under 15 %) sends a warning, Kōon Settings has a Shortcuts page, and Quick Settings shows the output sample rate. Existing accounts get the new idle block through the labwc config migration (schema 3).
+- **`ujust setup-gpu`:** a read-only check of the GPU, the NVIDIA driver and, on hybrid laptops, switching tools. `ujust setup-gaming` now also checks `vm.max_map_count`.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.7"`.
+
 ## What's new in v1.2.2.6
 
 - **Fixed: logging in to the Shell Edition.** After the password, the login screen came back instead of the Kōon Desktop.
@@ -186,7 +194,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.4` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.5` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: labwc runs it with koon-shell's kiosk configuration (`/usr/share/koon/labwc-greeter.xml`), which has no key or mouse bindings, so nobody can open a terminal (**Super+Enter**), the root menu or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -234,7 +242,7 @@ The Secure Boot button of the welcome window and of Kōon Settings runs `ujust e
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -378,7 +386,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.6`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 

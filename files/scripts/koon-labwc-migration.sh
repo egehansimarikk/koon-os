@@ -31,11 +31,11 @@
 # koon-apps.sh (common.yml, later) checks that the watcher line is there.
 set -euo pipefail
 
-SCHEMA=2
+SCHEMA=3
 RC_SCHEMA=1
-AUTOSTART_SCHEMA=2
+AUTOSTART_SCHEMA=3
 RC_SHA256="5d6f61f700cbd993d1f5d40b8f412951c374d82c4dce984d179197aaa4c4294e"
-AUTOSTART_SHA256="0f5aba7e042672e17b76968e8d4b0f96d0374fd5f5c97e8c1e8da6c55b6d1165"
+AUTOSTART_SHA256="c86ef5d5c72e2721ba9a2b2f8f2db0ae894b048a64ff88b3f278ef026efadd55"
 
 source_dir=/usr/share/koon-shell/labwc
 defaults=/etc/xdg/koon/labwc

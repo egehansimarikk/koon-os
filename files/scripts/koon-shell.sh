@@ -26,8 +26,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.4"
-SHA256="9565a2d1d394919e37526f027d371dd94cbfbefec316e5860d1a7341b4c00775"
+VERSION="v0.1.5"
+SHA256="378bb4a146878ea88d601beba0c58f0e3ddac8b7768491c25ebb3f69890320cd"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
