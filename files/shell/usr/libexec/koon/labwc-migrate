@@ -1,15 +1,17 @@
 #!/usr/bin/python3 -I
 """Bring an account's labwc config up to the image's defaults (Shell Edition).
 
-koon-shell copies rc.xml and autostart to ~/.config/koon/labwc once, at the
-first login, so image updates never reach existing accounts. This compares the
-version stamp there with the one in /etc/xdg/koon/labwc and, when the image's
-is newer, replaces the two files. A file with the user's own changes is backed
-up first. environment, menu.xml and themerc-override are never touched.
+koon-shell copies rc.xml, autostart, menu.xml and themerc-override (its
+themerc) to ~/.config/koon/labwc once, at the first login, so image updates
+never reach existing accounts. This compares the version stamp there with the
+one in /etc/xdg/koon/labwc and, when the image's is newer, replaces those
+files. A file with the user's own changes is backed up first. environment is
+the user's (koon-welcome and Kōon Settings write it) and is never touched.
 
 /etc/xdg/koon/labwc/.<file>.version says in which version a file last changed.
 An account stamped with that version or a newer one keeps its file, so a change
-to autostart does not reset an edited rc.xml.
+to autostart does not reset an edited rc.xml. An image that does not publish a
+file (an older one, or the file was removed from /etc) leaves it alone.
 
 Usage:
   labwc-migrate                      migrate (koon-session, before labwc)
@@ -34,7 +36,9 @@ from pathlib import Path
 
 DEFAULTS = Path(os.environ.get("KOON_LABWC_DEFAULTS", "/etc/xdg/koon/labwc"))
 STOCK = Path(os.environ.get("KOON_LABWC_STOCK", "/usr/share/koon-os/labwc-stock.sha256"))
-FILES = ("rc.xml", "autostart")
+# themerc-override is what start-koon-desktop names its copy of the release's
+# themerc; labwc applies it on top of the selected theme.
+FILES = ("rc.xml", "autostart", "menu.xml", "themerc-override")
 STAMP = ".version"
 NOTICE = ".migration-notice"
 
@@ -165,24 +169,26 @@ def migrate():
     if account >= system:
         return 0
 
-    defaults = {name: (DEFAULTS / name).read_bytes() for name in FILES}
+    defaults = {name: (DEFAULTS / name).read_bytes() for name in FILES if (DEFAULTS / name).is_file()}
     stock = stock_checksums()
     directory.mkdir(parents=True, exist_ok=True)
 
     rc = directory / "rc.xml"
     if not rc.exists() and not rc.is_symlink():
         # A new account, or the folder was emptied. start-koon-desktop copies
-        # every file when rc.xml is missing, so only protect an own autostart.
-        autostart = directory / "autostart"
-        if autostart.is_file():
-            current = autostart.read_bytes()
-            if current != defaults["autostart"] and sha256(current) not in stock.get("autostart", ()):
-                note(directory, "backup", back_up(autostart, current))
+        # every file when rc.xml is missing, so only protect the others.
+        for name, new in defaults.items():
+            path = directory / name
+            if name == "rc.xml" or path.is_symlink() or not path.is_file():
+                continue
+            current = path.read_bytes()
+            if current != new and sha256(current) not in stock.get(name, ()):
+                note(directory, "backup", back_up(path, current))
         replace_file(directory / STAMP, f"{system}\n".encode())
         return 0
 
-    for name in FILES:
-        path, new = directory / name, defaults[name]
+    for name, new in defaults.items():
+        path = directory / name
         changed = read_version(DEFAULTS / f".{name}.version")
         if changed is not None and account >= changed and (path.exists() or path.is_symlink()):
             continue  # The default is the one this account already got.
@@ -287,6 +293,9 @@ def check_stock(source):
     wanted = {
         "rc.xml": sha256(rc),
         "autostart": sha256((source / "autostart").read_bytes()),
+        "menu.xml": sha256((source / "menu.xml").read_bytes()),
+        # The release's themerc, installed for accounts as themerc-override.
+        "themerc-override": sha256((source / "themerc").read_bytes()),
         "rc.xml:no-libinput": sha256(without_span(rc, span)),
         "libinput": sha256(rc[span[0] : span[1]]),
     }

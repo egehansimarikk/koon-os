@@ -5,15 +5,15 @@
 # change them for your account, copy that file to ~/.config/koon/shell.toml
 # and edit it.
 
-terminal = "foot"
+terminal = "kitty"
 
 [dock]
 # Desktop file IDs, in order. Missing apps are skipped, so Firefox appears once
 # its Flatpak has finished installing after the first boot.
 pinned = [
-    "pcmanfm-qt.desktop",
+    "org.gnome.Nautilus.desktop",
     "org.mozilla.firefox.desktop",
-    "foot.desktop",
+    "kitty.desktop",
     "com.github.wwmm.easyeffects.desktop",
 ]
 

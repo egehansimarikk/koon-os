@@ -11,9 +11,13 @@ modules:
   # files/shell, files/gnome, files/cosmic), copied by its recipe before this
   # one. files/firstboot is copied only by the Shell and COSMIC recipes.
   #   updates     usr/lib/systemd/system/bootc-fetch-apply-updates.service.d
-  #   audio       etc/pipewire
-  #   devices     etc/udev (WebHID)
-  #   tuning      etc/sysctl.d, etc/modules-load.d
+  #   audio       etc/pipewire, etc/wireplumber (Bluetooth codecs)
+  #   devices     etc/udev (WebHID, I/O schedulers)
+  #   tuning      etc/sysctl.d, etc/modules-load.d,
+  #               etc/systemd/zram-generator.conf.d (zstd)
+  #   video       etc/firefox/pref, etc/koon-browser/flags.conf (VA-API),
+  #               the NVIDIA VA-API variables (etc/profile.d,
+  #               usr/lib/systemd/user-environment-generators)
   #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon
   #               (61-koon-edition.just comes from the edition's overlay)
   #   terminal    etc/xdg/fastfetch, usr/share/koon
@@ -65,12 +69,34 @@ modules:
         - libnotify
         # update-desktop-database, for koon-browser.sh.
         - desktop-file-utils
+        # Power profiles (performance, balanced, power-saver) through tuned.
+        # tuned-ppd serves power-profiles-daemon's D-Bus API (Plasma, GNOME,
+        # COSMIC and koon-shell's Quick Settings use it) and, unlike
+        # power-profiles-daemon, offers "performance" without ACPI
+        # platform_profile support (virtual machines, many Clevo laptops).
+        # The KDE, GNOME and COSMIC bases already have both; the Shell
+        # Edition's base has neither. Never add power-profiles-daemon: it
+        # conflicts with tuned-ppd.
+        - tuned
+        - tuned-ppd
+        # vainfo, to check hardware video decoding (ujust setup-gpu). The
+        # VA-API drivers themselves come with the base: Mesa from negativo17
+        # with every codec (AMD), iHD and i965 (Intel) and
+        # libva-nvidia-driver (NVIDIA); koon-vaapi.sh checks them. Do not add
+        # RPM Fusion's mesa-va-drivers-freeworld: it conflicts with that Mesa.
+        - libva-utils
 
   # git records the executable bit. Setting it here too keeps the commands
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi
+
+  # Hardware video decoding: fails the build if the base stops shipping a
+  # VA-API driver (see the dnf module above).
+  - type: script
+    scripts:
+      - koon-vaapi.sh
 
   # Kōon Hub from the koon-apps release, pinned by version and checksum in the
   # script: visual bootc maintenance, and the error watcher that XDG autostart
@@ -116,6 +142,10 @@ modules:
         - bootc-fetch-apply-updates.timer
         # Daily: stages the update, then notifies the desktop (notify-send).
         - koon-auto-update.timer
+        # Power profiles (see the dnf module). tuned-ppd is also started over
+        # D-Bus when something asks for a profile.
+        - tuned.service
+        - tuned-ppd.service
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.

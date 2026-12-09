@@ -1,0 +1,8 @@
+# Kōon OS Shell Edition: dark defaults for GTK apps (GTK 3 through adw-gtk3,
+# GTK 4 and libadwaita through the colour scheme) and Papirus icons. Defaults
+# only: GNOME Tweaks, gsettings or an app's own settings still change them per
+# account. Compiled into /etc/dconf/db/local by "dconf update" (koon-shell.yml).
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='adw-gtk3-dark'
+icon-theme='Papirus-Dark'

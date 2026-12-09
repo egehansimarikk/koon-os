@@ -10,18 +10,21 @@
 # older koon-hub has no watcher.
 #
 # koon-shell copies its labwc files to ~/.config/koon/labwc only at an
-# account's first login. This publishes the image's rc.xml and autostart, with
-# a version stamp, in /etc/xdg/koon/labwc, and makes the Kōon Desktop session
-# run /usr/libexec/koon/koon-session, which updates older accounts before
-# labwc starts.
+# account's first login. This publishes the image's rc.xml, autostart,
+# menu.xml and themerc (as themerc-override, the name the account's copy has),
+# with a version stamp, in /etc/xdg/koon/labwc, and makes the Kōon Desktop
+# session run /usr/libexec/koon/koon-session, which updates older accounts
+# before labwc starts. environment is the user's and is not published.
 #
-# SCHEMA counts changes to those two files, not Kōon OS releases: accounts with
-# their own edits get a backup and new files only when it goes up. RC_SCHEMA and
-# AUTOSTART_SCHEMA are the SCHEMA in which each file last changed; an account
-# that already has that one keeps its file.
+# SCHEMA counts changes to those files, not Kōon OS releases: accounts with
+# their own edits get a backup and new files only when it goes up. RC_SCHEMA,
+# AUTOSTART_SCHEMA, MENU_SCHEMA and THEMERC_SCHEMA are the SCHEMA in which each
+# file last changed; an account that already has that one keeps its file.
+# (menu.xml and themerc-override joined in schema 4: koon-shell v0.1.6 moved
+# the root menu's terminal from foot, no longer installed, to kitty.)
 #
-# When rc.xml or autostart changes (a new koon-shell, which fails the build
-# here, or the lines appended below):
+# When one of them changes (a new koon-shell, which fails the build here, or
+# the lines appended below):
 #   1. raise SCHEMA by one and set the changed file's *_SCHEMA to it,
 #   2. set the checksums below (those of koon-shell's own files),
 #   3. add the new lines to files/shell/usr/share/koon-os/labwc-stock.sha256
@@ -31,11 +34,15 @@
 # koon-apps.sh (common.yml, later) checks that the watcher line is there.
 set -euo pipefail
 
-SCHEMA=3
-RC_SCHEMA=1
-AUTOSTART_SCHEMA=3
-RC_SHA256="5d6f61f700cbd993d1f5d40b8f412951c374d82c4dce984d179197aaa4c4294e"
-AUTOSTART_SHA256="c86ef5d5c72e2721ba9a2b2f8f2db0ae894b048a64ff88b3f278ef026efadd55"
+SCHEMA=4
+RC_SCHEMA=4
+AUTOSTART_SCHEMA=4
+MENU_SCHEMA=4
+THEMERC_SCHEMA=4
+RC_SHA256="0629e53e88201f0243a09f525f9ae6111e0b6c6c3891042df2ccfb305702aa0e"
+AUTOSTART_SHA256="8978cbe9395292b040a539e94e016125994165bcd1257904cdd3c1fc77907d1f"
+MENU_SHA256="6b70dfa2cc1b600b0ef1bc5587416fd5367065f72463e9a46b6b80752df7990a"
+THEMERC_SHA256="9fdba54222c46f09c53d97112b9e58d23197fc54f502027d4558bd0c69f31974"
 
 source_dir=/usr/share/koon-shell/labwc
 defaults=/etc/xdg/koon/labwc
@@ -53,7 +60,7 @@ for program in "$wrapper" "$migrate"; do
     [[ -x "$program" ]] || fail "$program is missing or not executable"
 done
 
-for entry in "rc.xml $RC_SHA256" "autostart $AUTOSTART_SHA256"; do
+for entry in "rc.xml $RC_SHA256" "autostart $AUTOSTART_SHA256" "menu.xml $MENU_SHA256" "themerc $THEMERC_SHA256"; do
     read -r name expected <<<"$entry"
     got="$(sha256sum "$source_dir/$name" | cut -d' ' -f1)"
     [[ "$got" == "$expected" ]] ||
@@ -74,11 +81,14 @@ APPENDED
 "$migrate" --check-stock "$source_dir" || fail "$stock does not list the new defaults"
 
 install -d -m 0755 "$defaults"
-install -m 0644 "$source_dir/rc.xml" "$source_dir/autostart" "$defaults/"
+install -m 0644 "$source_dir/rc.xml" "$source_dir/autostart" "$source_dir/menu.xml" "$defaults/"
+install -m 0644 "$source_dir/themerc" "$defaults/themerc-override"
 printf '%s\n' "$SCHEMA" >"$defaults/.version"
 printf '%s\n' "$RC_SCHEMA" >"$defaults/.rc.xml.version"
 printf '%s\n' "$AUTOSTART_SCHEMA" >"$defaults/.autostart.version"
-chmod 0644 "$defaults/.version" "$defaults/.rc.xml.version" "$defaults/.autostart.version"
+printf '%s\n' "$MENU_SCHEMA" >"$defaults/.menu.xml.version"
+printf '%s\n' "$THEMERC_SCHEMA" >"$defaults/.themerc-override.version"
+chmod 0644 "$defaults/.version" "$defaults"/.*.version
 
 # The file keeps its name, so the greeter's default_session still finds it.
 #
@@ -116,6 +126,7 @@ if command -v matchpathcon >/dev/null; then
     check_type bin_t "$migrate"
     check_type usr_t "$stock"
     check_type etc_t "$defaults/rc.xml"
+    check_type etc_t "$defaults/themerc-override"
     check_type etc_t "$defaults/.version"
     check_type etc_t "$defaults/.autostart.version"
 else

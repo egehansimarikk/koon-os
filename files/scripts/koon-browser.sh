@@ -118,6 +118,46 @@ done
 grep -qx 'export CHROME_DESKTOP=org\.koon\.Browser\.desktop' "/$WRAPPER" ||
     fail "/$WRAPPER does not export CHROME_DESKTOP=org.koon.Browser.desktop. Check the new release"
 
+# --- Chromium switches ------------------------------------------------------------
+
+# The release's wrapper starts the browser with the command line only. Make it
+# read /etc/koon-browser/flags.conf (files/system: Wayland, VA-API video
+# decoding, ANGLE) and then the account's ~/.config/koon-browser-flags.conf,
+# as Chromium packages do with chromium-flags.conf. The --version check below
+# runs the changed wrapper.
+FLAGS_CONF=/etc/koon-browser/flags.conf
+[[ -r "$FLAGS_CONF" ]] || fail "$FLAGS_CONF is missing (files/system)"
+exec_line='exec /usr/lib/koon-browser/koon-browser "$@"'
+grep -qxF "$exec_line" "/$WRAPPER" && [[ "$(grep -c '^exec ' "/$WRAPPER")" == 1 ]] ||
+    fail "/$WRAPPER no longer ends with '$exec_line'. Check the new release"
+flags_block="$(
+    cat <<'BLOCK'
+# Kōon OS: Chromium switches from /etc/koon-browser/flags.conf, then from
+# ~/.config/koon-browser-flags.conf, before the command line ("#" starts a
+# comment). Split on spaces and new lines, never expanded as file names.
+set -f
+koon_flags=
+for koon_conf in /etc/koon-browser/flags.conf "${XDG_CONFIG_HOME:-$HOME/.config}/koon-browser-flags.conf"; do
+    [ -r "$koon_conf" ] && koon_flags="$koon_flags $(sed 's/#.*//' "$koon_conf")"
+done
+# shellcheck disable=SC2086
+exec /usr/lib/koon-browser/koon-browser $koon_flags "$@"
+BLOCK
+)"
+wrapper_new="$(mktemp)"
+while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == "$exec_line" ]]; then
+        printf '%s\n' "$flags_block"
+    else
+        printf '%s\n' "$line"
+    fi
+done <"/$WRAPPER" >"$wrapper_new"
+install -m 0755 "$wrapper_new" "/$WRAPPER"
+rm -f "$wrapper_new"
+sh -n "/$WRAPPER" || fail "/$WRAPPER is no longer valid sh"
+# shellcheck disable=SC2016 # the wrapper's own text, not expanded here
+grep -q 'koon-browser \$koon_flags "\$@"$' "/$WRAPPER" || fail "could not add the switches to /$WRAPPER"
+
 # CEF needs the desktop's usual libraries; a base without them fails here, not
 # on the user's machine.
 missing="$(ldd "/$BINARY" /usr/lib/koon-browser/libcef.so | grep 'not found' || true)"

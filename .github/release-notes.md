@@ -1,29 +1,29 @@
 ## English
 
-**Kōon OS v1.2.2.7.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.2.8.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
 | **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look, the welcome window and the optional Deepin layout (`ujust layout-deepin`, or **Kōon OS Deepin** in System Settings > Global Theme). |
-| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.5 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
+| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.6 (written in Rust) on the labwc compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### What's new in v1.2.2.7
+### What's new in v1.2.2.8
 
-#### Updates
-- **Update notice:** once a day the newest image is staged (as before) and a desktop notification tells you when one is waiting. The system never restarts by itself.
+#### Performance (every edition)
+- **Power profiles:** tuned with tuned-ppd offers **Performance**, **Balanced** and **Power Saver** everywhere, including virtual machines and laptops without ACPI platform profiles (many Clevo models). It replaces power-profiles-daemon in the Shell Edition.
+- **Responsiveness:** zram swap compressed with zstd, `vm.swappiness=180` and `vm.page-cluster=0`; I/O schedulers by drive type (NVMe `none`, SSD `mq-deadline`, hard disk `bfq`).
+- **Bluetooth audio:** SBC-XQ, mSBC (wideband calls) and hardware volume.
 
-#### Kōon Hub (koon-apps v0.1.7)
-- **App updates:** apps installed from files or GitHub are tracked; **Check for updates** shows an Update badge, and the new build is swapped in with an automatic rollback if it fails.
-- **Kōon Picks:** a new tab installs Nocturne and Neiro in one click.
-- **Clean uninstall:** the menu entry, icons and leftovers are removed.
+#### Video
+- **Hardware video decoding:** Firefox and Kōon Browser decode video on the GPU (VA-API); Kōon Browser also runs natively on Wayland. On NVIDIA, the variables nvidia-vaapi-driver needs are set while the driver is loaded.
+- **`ujust setup-gpu`:** shows which GPU drives the desktop and what each GPU decodes, and recognises NVIDIA cards older than GTX 16 / RTX 20 (not supported by the open driver) with the command that lets `nouveau` drive them.
 
-#### Shell Edition (koon-shell v0.1.5)
-- The screen switches off after 15 idle minutes, a low battery sends a warning, Kōon Settings has a Shortcuts page, and Quick Settings shows the output sample rate. Existing accounts get the new idle block through the labwc config migration.
-
-#### Commands
-- **`ujust setup-gpu`:** a read-only GPU and NVIDIA driver check. `ujust setup-gaming` also checks `vm.max_map_count`.
+#### Shell Edition (koon-shell v0.1.6)
+- **One terminal, one file manager:** kitty replaces foot; Nautilus (with File Roller, previews, phones and network shares) replaces PCManFM-Qt, and File Roller replaces LXQt Archiver.
+- An instant launcher, a night light (wlsunset), darker title bars, dark GTK theme and Papirus-Dark icons by default; fish, fuzzel, cliphist and JetBrains Mono installed.
+- Existing accounts get the new labwc defaults, root menu and window theme through the labwc config migration; edited files are backed up first.
 
 Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
@@ -61,30 +61,30 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.2.7.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.2.8.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
 | **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü, karşılama penceresi ve isteğe bağlı Deepin düzeni (`ujust layout-deepin` ya da Sistem Ayarları > Global Tema'dan **Kōon OS Deepin**). |
-| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.5; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
+| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: labwc bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.6; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### v1.2.2.7 Yenilikleri
+### v1.2.2.8 Yenilikleri
 
-#### Güncellemeler
-- **Güncelleme bildirimi:** en yeni imaj günde bir kez (eskisi gibi) hazırlanır ve bekleyen bir imaj olduğunda masaüstü bildirimi gelir. Sistem kendiliğinden yeniden başlamaz.
+#### Performans (tüm sürümler)
+- **Güç profilleri:** tuned-ppd ile tuned, sanal makineler ve ACPI platform profili olmayan dizüstüler (birçok Clevo modeli) dahil her yerde **Performans**, **Dengeli** ve **Güç Tasarrufu** sunar. Shell Sürümü'nde power-profiles-daemon'ın yerini alır.
+- **Tepkisellik:** zstd ile sıkıştırılan zram takası, `vm.swappiness=180` ve `vm.page-cluster=0`; sürücü türüne göre G/Ç zamanlayıcıları (NVMe `none`, SSD `mq-deadline`, sabit disk `bfq`).
+- **Bluetooth ses:** SBC-XQ, mSBC (geniş bantlı aramalar) ve donanım ses düzeyi.
 
-#### Kōon Hub (koon-apps v0.1.7)
-- **Uygulama güncellemeleri:** dosyadan veya GitHub'dan kurulan uygulamalar izlenir; **Güncellemeleri denetle** bir Güncelle rozeti gösterir, yeni sürüm hata olursa otomatik geri alınarak yerine konur.
-- **Kōon Seçkisi:** yeni sekme Nocturne ve Neiro'yu tek tıkla kurar.
-- **Temiz kaldırma:** menü girdisi, simgeler ve kalıntılar silinir.
+#### Video
+- **Donanımla video çözme:** Firefox ve Kōon Browser videoyu GPU'da çözer (VA-API); Kōon Browser ayrıca Wayland üzerinde yerel olarak çalışır. NVIDIA'da nvidia-vaapi-driver'ın istediği değişkenler sürücü yüklüyken ayarlanır.
+- **`ujust setup-gpu`:** masaüstünü hangi GPU'nun sürdüğünü ve her GPU'nun neleri çözdüğünü gösterir; açık sürücünün desteklemediği GTX 16 / RTX 20 öncesi NVIDIA kartlarını tanır ve `nouveau`'nun onları sürmesini sağlayan komutu yazar.
 
-#### Shell Sürümü (koon-shell v0.1.5)
-- Ekran 15 dakika boşta kalınca kapanır, pil azalınca uyarı gelir, Kōon Ayarları'nda Kısayollar sayfası vardır ve Hızlı Ayarlar çıkış örnekleme hızını gösterir. Mevcut hesaplar yeni boşta bloğunu labwc yapılandırma geçişiyle alır.
-
-#### Komutlar
-- **`ujust setup-gpu`:** GPU ve NVIDIA sürücüsünün salt okunur denetimi. `ujust setup-gaming` ayrıca `vm.max_map_count` değerini denetler.
+#### Shell Sürümü (koon-shell v0.1.6)
+- **Tek terminal, tek dosya yöneticisi:** foot yerine kitty; PCManFM-Qt yerine Nautilus (File Roller, önizlemeler, telefonlar ve ağ paylaşımlarıyla); LXQt Archiver yerine File Roller.
+- Anında açılan başlatıcı, gece ışığı (wlsunset), daha koyu başlık çubukları, varsayılan koyu GTK teması ve Papirus-Dark simgeler; fish, fuzzel, cliphist ve JetBrains Mono kurulu gelir.
+- Mevcut hesaplar yeni labwc varsayılanlarını, kök menüyü ve pencere temasını labwc yapılandırma geçişiyle alır; değiştirilmiş dosyalar önce yedeklenir.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 

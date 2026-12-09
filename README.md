@@ -21,7 +21,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 
 - **Immutable and atomic:** image-based updates with rollback.
 - **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
-- **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on.
+- **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. `ujust setup-gpu` recognises older cards and shows how to let `nouveau` drive them.
 - **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
@@ -36,6 +36,15 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
+
+## What's new in v1.2.2.8
+
+- **Power profiles (every edition):** `tuned` with `tuned-ppd` is set up in every edition and replaces power-profiles-daemon in the Shell Edition. **Performance**, **Balanced** and **Power Saver** are all offered, also in virtual machines and on laptops without ACPI platform profiles (many Clevo models).
+- **Responsiveness (every edition):** zram swap is compressed with zstd, `vm.swappiness` is `180` and `vm.page-cluster` is `0`. Each drive gets the I/O scheduler that suits it: `none` for NVMe, `mq-deadline` for SSDs and SD cards, `bfq` for hard disks. Bluetooth audio turns on SBC-XQ, mSBC (wideband calls) and hardware volume. See [Performance tuning](#performance-tuning).
+- **Hardware video decoding (every edition):** Firefox and Kōon Browser decode video on the GPU (VA-API); Kōon Browser also runs natively on Wayland. On NVIDIA, `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` are set while the driver is loaded. The drivers (Mesa with every codec, Intel iHD and i965, nvidia-vaapi-driver) were already in the image; the build now checks them.
+- **`ujust setup-gpu`:** also shows which GPU drives the desktop and the screens, what each GPU decodes in hardware, and recognises NVIDIA cards older than Turing (GTX 16 / RTX 20), which the image's driver does not support, with the command that lets `nouveau` drive them.
+- **Shell Edition (koon-shell `v0.1.6`):** one terminal and one file manager: kitty replaces foot, and Nautilus (with File Roller, Sushi previews, phones over MTP and Windows shares) replaces PCManFM-Qt and opens folders; File Roller replaces LXQt Archiver. The launcher stays loaded, so **Super** opens it at once; a night light (wlsunset) follows sunset and sunrise; title bars are darker with an accent-coloured border. GTK apps default to the dark theme (adw-gtk3-dark, Papirus-Dark icons). fish, fuzzel, cliphist and JetBrains Mono are installed too. Existing accounts get the new `rc.xml`, `autostart`, root menu and window theme through the labwc config migration (schema 4), which now also covers `menu.xml` and `themerc-override`.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.8"`.
 
 ## What's new in v1.2.2.7
 
@@ -194,7 +203,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.5` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.6` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: labwc runs it with koon-shell's kiosk configuration (`/usr/share/koon/labwc-greeter.xml`), which has no key or mouse bindings, so nobody can open a terminal (**Super+Enter**), the root menu or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -210,33 +219,36 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
 | Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
 | Lock screen | `koon-lock` (**Super+L**), checks your password through PAM (`/etc/pam.d/koon-lock`); swayidle starts it after 10 minutes idle and before suspend |
-| Terminal | foot (**Super+Enter**) |
-| Files | PCManFM-Qt |
+| Terminal | kitty (**Super+Enter**), with the Kōon colours and JetBrains Mono; fish is installed for `chsh -s /usr/bin/fish` |
+| Files | Nautilus (GNOME Files), the default for folders: Space previews a file (Sushi), phones (MTP) and Windows shares (SMB) appear in the sidebar |
 | Browser | [Kōon Browser](#kōon-browser), and Firefox, installed as a Flatpak after the first boot |
 | Text editor | FeatherPad |
 | Images | LXImage-Qt |
 | Music and video | mpv (Fedora's build plays what the free codecs in ffmpeg-free decode; for others use a Flatpak player such as VLC) |
-| Archives | LXQt Archiver, with zip, unzip and 7-Zip |
+| Archives | File Roller (with Nautilus), with zip, unzip and 7-Zip |
 | System monitor | qps (graphical) and btop (in the terminal) |
 | Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/labwc/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
 | Screenshots | **Print** selects a region, **Shift+Print** takes the whole screen (Kōon Capture, with grim and slurp); saved to `~/Pictures/Screenshots` |
 | Clipboard history | **Super+V** (Kōon Clipboard) |
+| Night light | wlsunset warms the screen from sunset to sunrise. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/labwc/environment` |
 
-Bluetooth uses BlueZ and the power profile uses power-profiles-daemon; both services run by default.
+Bluetooth uses BlueZ and the power profile uses tuned (through tuned-ppd); both run by default. GTK apps start with the dark theme (`adw-gtk3-dark`, dark colour scheme, `Papirus-Dark` icons; system defaults in `/etc/dconf/db/local.d/00-koon-shell`); change them for your account with `gsettings set org.gnome.desktop.interface …`.
 
 Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back (this also resets the language, keyboard and wallpaper kept in its `environment` file). More is in `/usr/share/doc/koon-shell/README.md`.
 
 #### labwc settings after an image update
 
-koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml` or `autostart`, not at every update, and only the file whose defaults changed since your account's version is updated; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
+koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml`, `autostart`, `menu.xml` (the root menu) or `themerc-override` (the window theme), not at every update, and only the file whose defaults changed since your account's version is updated; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
 
 - A file you never changed is replaced.
-- A file with your own changes is saved next to it as `rc.xml.bak.<date>-<time>` or `autostart.bak.<date>-<time>`, then replaced. A notification after login says where. Copy your changes from the backup into the new file; it is not overwritten again until the next new defaults.
+- A file with your own changes is saved next to it as `<name>.bak.<date>-<time>` (for example `rc.xml.bak.<date>-<time>`), then replaced. A notification after login says where. Copy your changes from the backup into the new file; it is not overwritten again until the next new defaults.
 - Pointer and touchpad settings made in Kōon Settings (the `<libinput>` part of `rc.xml`) are kept. If they are your only change, no backup or notification is made.
 - A file that is a symbolic link is left as it is, and the notification says so.
-- `environment`, `menu.xml` and `themerc-override` are never touched.
+- `environment` (language, keyboard, wallpaper and your variables) is never touched.
 
 The update that adds the [error watcher](#kōon-hub-maintenance-and-error-alerts) changes only `autostart` (version 2): the `rc.xml` of an account that already had version 1 is left alone. If your `autostart` is a symbolic link, or you set `KOON_LABWC_DIR`, add `koon-hub --watch-errors &` to it yourself.
+
+Version 4 (Kōon OS v1.2.2.8, koon-shell `v0.1.6`) changes all four files and is the first to update `menu.xml` and `themerc-override`. foot is no longer installed, so a `menu.xml` or `environment` of your own that names `foot` should name `kitty` instead.
 
 The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
@@ -285,6 +297,8 @@ Every edition includes **Kōon Browser** 0.1.2 (`koon-browser`, in the applicati
 
 `koon://settings` also holds the language and hardware acceleration. Your profile is in `~/.local/share/koon-browser/`.
 
+**Wayland and video decoding:** `/etc/koon-browser/flags.conf` starts it natively on Wayland, decodes video on the GPU through VA-API (VP9 and AV1, where the GPU supports them) and draws through ANGLE. Your own Chromium switches go in `~/.config/koon-browser-flags.conf`, read after that file. Chromium keeps only the last `--enable-features`, so repeat the features from the system file that you want to keep. Firefox gets the same decoding through `/etc/firefox/pref/koon-vaapi.js` (Fedora's Firefox; the Flatpak decides for itself).
+
 ## Welcome window
 
 This section describes the KDE Edition's window. The Shell Edition has koon-shell's own, smaller welcome window; see [Shell Edition](#shell-edition). The GNOME and COSMIC Editions have none.
@@ -317,7 +331,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. It also checks that `vm.max_map_count` is high enough for Proton. |
 | `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (48 kHz clock, switching from 44.1 to 192 kHz to match the music, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. An account that ran it on an older image keeps its 192 kHz clock until you run it again. |
 | `ujust setup-codecs` | Installs the VLC Flatpak, a media player that brings its own codecs and plays almost any audio or video file. |
-| `ujust setup-gpu` | Read-only GPU check: lists the graphics devices, the NVIDIA driver and module signer, `nvidia-drm` options, and on hybrid laptops whether `supergfxctl` or `envycontrol` is installed (neither is in the image; the command prints a PRIME offload line instead of layering packages). Needs no password. |
+| `ujust setup-gpu` | Read-only GPU check: lists the graphics devices, which GPU each screen is on and which one the firmware started (the desktop renders there), what each GPU decodes in hardware (VA-API: H.264, H.265, VP9, AV1), NVIDIA cards older than Turing with the command that lets `nouveau` drive them, the NVIDIA driver and module signer, `nvidia-drm` options, the NVDEC variables, and on hybrid laptops whether `supergfxctl` or `envycontrol` is installed (neither is in the image; the command prints a PRIME offload line instead of layering packages). Needs no password. |
 | `koon-auto-update.timer` | Once a day (`koon-auto-update.service`) stages the newest image through the existing stage-only `bootc` update and, when one is waiting, sends a desktop notification to logged-in graphical sessions (once per image). It never reboots. |
 | `ujust install-nocturne` | Installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer desktop client) release into `~/.local`, without a password: it downloads `nocturne-linux-x86_64.tar.gz` to `/tmp/nocturne-install`, checks it against the SHA-256 GitHub records for it, runs its `install.sh` and removes the folder. Run it again to reinstall or update. To remove it, delete `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` and `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` (its settings stay in `~/.local/share/Nocturne`). It needs no terminal, so Kōon Hub can run it. |
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
@@ -340,21 +354,30 @@ The [BlueBuild base image](https://github.com/blue-build/base-images) provides t
 
 - **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
 - **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
+- **Video decoding (NVDEC):** nvidia-vaapi-driver gives Firefox and other VA-API programs the GPU's decoder. While the driver is loaded, every session gets `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` (Firefox's media process needs its sandbox off for it). Other systems keep the sandbox.
+- **Older cards** (Maxwell, Pascal, Volta and earlier) are not supported by the open modules, and the image blocks `nouveau`. `ujust setup-gpu` recognises them and prints the `rpm-ostree kargs` command that lifts the block, so `nouveau` can drive the card; do not run `ujust koon-kargs` afterwards.
 - **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel or the enrolled Secure Boot key.
 
 ## Performance tuning
 
-Settings are in `/etc/sysctl.d/99-koon-tuning.conf`.
+Settings are in `/etc/sysctl.d/99-koon-tuning.conf` and, for swap, `/etc/sysctl.d/99-koon-performance.conf`.
 
 | Setting | Value | Why |
 |---|---|---|
 | `vm.max_map_count` | `2147483642` | Some games run through Proton need many memory maps. SteamOS uses this value. |
-| `vm.swappiness` | `150` | Suits zram, Fedora's compressed swap in RAM. See the note below. |
+| `vm.swappiness` | `180` | Suits zram, Fedora's compressed swap in RAM. See the note below. |
+| `vm.page-cluster` | `0` | Reads one page at a time from zram instead of eight; read-ahead only helps disks. |
 | `fs.inotify.max_user_watches` | `524288` | File watchers in IDEs, Node.js, Rust and .NET tools. |
 | `net.ipv4.tcp_congestion_control` | `bbr` | Mainly affects data your machine sends, especially on lossy links. |
 | `net.core.default_qdisc` | `cake` | Fair queueing. No bandwidth limit is set, so it does not shape your router link. |
 
-**About swappiness:** Fedora swaps to zram (compressed RAM), which is much faster than disk. The [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/vm.html#swappiness) says values above 100 can suit in-memory swap. At `150`, the kernel moves idle application memory into zram sooner and keeps more file cache. If you add swap on disk, lower this value.
+**About swappiness:** Fedora swaps to zram (compressed RAM), which is much faster than disk. The [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/vm.html#swappiness) says values above 100 can suit in-memory swap. At `180`, the kernel moves idle application memory into zram sooner and keeps more file cache. If you add swap on disk, lower this value. zram compresses with zstd (`/etc/systemd/zram-generator.conf.d/99-koon-zstd.conf`), which fits more into the same RAM than the kernel's default.
+
+**Other defaults:**
+
+- **I/O schedulers** (`/etc/udev/rules.d/60-koon-ioschedulers.rules`): `none` for NVMe drives, `mq-deadline` for SSDs and SD cards, `bfq` for hard disks, which keeps the desktop responsive during large copies. Check one with `cat /sys/block/<drive>/queue/scheduler`.
+- **Power profiles:** tuned with tuned-ppd. **Performance**, **Balanced** and **Power Saver** in the desktop's power settings or Quick Settings (`tuned-adm active` shows the tuned profile behind it), also where the firmware has no ACPI platform profile, as in virtual machines and many Clevo laptops.
+- **Bluetooth audio** (`/etc/wireplumber/wireplumber.conf.d/99-koon-bluetooth.conf`): SBC-XQ for better sound on headphones that only support SBC, mSBC for wideband calls, and hardware volume.
 
 These settings have not been benchmarked on Kōon OS.
 

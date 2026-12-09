@@ -1,0 +1,14 @@
+#!/usr/bin/sh
+# Kōon OS: session variables for hardware video decoding on NVIDIA through
+# nvidia-vaapi-driver (libva-nvidia-driver, in the base image). systemd runs
+# this for every user session (KDE Plasma, GNOME, COSMIC); the Shell Edition's
+# session also reads /etc/profile.d/koon-nvidia-vaapi.sh.
+#
+# Only while the NVIDIA driver is loaded. MOZ_DISABLE_RDD_SANDBOX turns off
+# the sandbox of Firefox's media decoding process, which nvidia-vaapi-driver
+# needs, so other systems keep it.
+# NVD_BACKEND=direct: the driver's working back-end with current NVIDIA drivers.
+if [ -d /sys/module/nvidia_drm ]; then
+    echo NVD_BACKEND=direct
+    echo MOZ_DISABLE_RDD_SANDBOX=1
+fi

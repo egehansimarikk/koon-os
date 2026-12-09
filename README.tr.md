@@ -21,7 +21,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
 - **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
-- **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır.
+- **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır. `ujust setup-gpu` eski kartları tanır ve onları `nouveau` ile nasıl çalıştıracağınızı gösterir.
 - **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
@@ -36,6 +36,15 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
+
+## v1.2.2.8 Yenilikleri
+
+- **Güç profilleri (tüm sürümler):** `tuned` ve `tuned-ppd` her sürümde kurulu ve etkindir; Shell Sürümü'nde power-profiles-daemon'ın yerini alır. **Performans**, **Dengeli** ve **Güç Tasarrufu** profillerinin hepsi sunulur; sanal makinelerde ve ACPI platform profili olmayan dizüstülerde (birçok Clevo modeli) de.
+- **Tepkisellik (tüm sürümler):** zram takas alanı zstd ile sıkıştırılır, `vm.swappiness` `180`, `vm.page-cluster` `0` olur. Her sürücü kendisine uyan G/Ç zamanlayıcısını alır: NVMe için `none`, SSD ve SD kartlar için `mq-deadline`, sabit diskler için `bfq`. Bluetooth seste SBC-XQ, mSBC (geniş bantlı aramalar) ve donanım ses düzeyi açılır. Bkz. [Performans ayarları](#performans-ayarları).
+- **Donanımla video çözme (tüm sürümler):** Firefox ve Kōon Browser videoyu GPU'da çözer (VA-API); Kōon Browser ayrıca Wayland üzerinde yerel olarak çalışır. NVIDIA'da sürücü yüklüyken `NVD_BACKEND=direct` ve `MOZ_DISABLE_RDD_SANDBOX=1` ayarlanır. Sürücüler (her kodekli Mesa, Intel iHD ve i965, nvidia-vaapi-driver) imajda zaten vardı; derleme artık onları denetler.
+- **`ujust setup-gpu`:** masaüstünü ve ekranları hangi GPU'nun sürdüğünü, her GPU'nun donanımda neleri çözdüğünü de gösterir; imajdaki sürücünün desteklemediği Turing (GTX 16 / RTX 20) öncesi NVIDIA kartlarını tanır ve `nouveau`'nun onları sürmesini sağlayan komutu yazar.
+- **Shell Sürümü (koon-shell `v0.1.6`):** tek terminal ve tek dosya yöneticisi: foot yerine kitty, PCManFM-Qt yerine Nautilus gelir (File Roller, Sushi önizlemeleri, MTP ile telefonlar ve Windows paylaşımlarıyla); klasörleri Nautilus açar. LXQt Archiver yerine File Roller gelir. Başlatıcı bellekte hazır bekler, **Super** onu anında açar; gece ışığı (wlsunset) gün batımından gün doğumuna kadar çalışır; başlık çubukları daha koyu, kenarlık vurgu rengindedir. GTK uygulamaları varsayılan olarak koyu temayla açılır (adw-gtk3-dark, Papirus-Dark simgeler). fish, fuzzel, cliphist ve JetBrains Mono da kurulu gelir. Mevcut hesaplar yeni `rc.xml`, `autostart`, kök menü ve pencere temasını labwc yapılandırma geçişiyle alır (şema 4); geçiş artık `menu.xml` ve `themerc-override` dosyalarını da kapsar.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.8"` yazar.
 
 ## v1.2.2.7 Yenilikleri
 
@@ -194,7 +203,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.5` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.6` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: labwc onu koon-shell'in hiçbir tuş veya fare kısayolu içermeyen kiosk yapılandırmasıyla (`/usr/share/koon/labwc-greeter.xml`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**), kök menü veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -210,33 +219,36 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Ses ve parlaklık göstergesi (OSD) | ses veya parlaklık tuşuna basınca dock'un üstünde görünür |
 | Bildirimler | `koon-notify`: sağ üst köşede açılır pencereler ve Rahatsız Etmeyin seçeneği olan geçmiş çekmecesi (**Super+N**) |
 | Kilit ekranı | `koon-lock` (**Super+L**), parolanızı PAM ile denetler (`/etc/pam.d/koon-lock`); swayidle onu 10 dakika boşta kalınca ve uyku öncesinde başlatır |
-| Terminal | foot (**Super+Enter**) |
-| Dosyalar | PCManFM-Qt |
+| Terminal | kitty (**Super+Enter**), Kōon renkleri ve JetBrains Mono ile; `chsh -s /usr/bin/fish` için fish kurulu gelir |
+| Dosyalar | Nautilus (GNOME Dosyalar), klasörlerin varsayılanı: Boşluk tuşu dosyayı önizler (Sushi), telefonlar (MTP) ve Windows paylaşımları (SMB) kenar çubuğunda görünür |
 | Tarayıcı | [Kōon Browser](#kōon-browser) ve ilk açılıştan sonra Flatpak olarak kurulan Firefox |
 | Metin düzenleyici | FeatherPad |
 | Resimler | LXImage-Qt |
 | Müzik ve video | mpv (Fedora'nın derlemesi ffmpeg-free'deki özgür kodeklerin çözdüklerini oynatır; diğerleri için VLC gibi bir Flatpak oynatıcı kullanın) |
-| Arşivler | zip, unzip ve 7-Zip ile LXQt Archiver |
+| Arşivler | File Roller (Nautilus ile); zip, unzip ve 7-Zip ile |
 | Sistem izleyici | qps (grafik) ve btop (terminalde) |
 | Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/labwc/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın. **Kōon Wallpapers**'ta seçilen duvar kâğıdı her girişte bunun yerini alır ve vurgu rengini belirler |
 | Ekran görüntüsü | **Print** bir alan seçer, **Shift+Print** tüm ekranı alır (grim ve slurp ile Kōon Capture); `~/Pictures/Screenshots` klasörüne kaydedilir |
 | Pano geçmişi | **Super+V** (Kōon Clipboard) |
+| Gece ışığı | wlsunset gün batımından gün doğumuna kadar ekranı ısıtır. Batı Türkiye'de bir konum kullanır; kendi konumunuzu `~/.config/koon/labwc/environment` dosyasına `KOON_LATITUDE=` ve `KOON_LONGITUDE=` olarak yazın |
 
-Bluetooth BlueZ'yi, güç profili power-profiles-daemon'ı kullanır; iki servis de varsayılan olarak çalışır.
+Bluetooth BlueZ'yi, güç profili tuned'ı (tuned-ppd aracılığıyla) kullanır; ikisi de varsayılan olarak çalışır. GTK uygulamaları koyu temayla açılır (`adw-gtk3-dark`, koyu renk şeması, `Papirus-Dark` simgeler; sistem varsayılanları `/etc/dconf/db/local.d/00-koon-shell` dosyasındadır); hesabınız için `gsettings set org.gnome.desktop.interface …` ile değiştirin.
 
 Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin (bu, `environment` dosyasında tutulan dil, klavye ve duvar kâğıdı seçimlerini de sıfırlar). Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
 
 #### İmaj güncellemesinden sonra labwc ayarları
 
-koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml` veya `autostart` için yeni varsayılanlar getirdiğinde olur ve yalnızca varsayılanları hesabınızın sürümünden sonra değişen dosya güncellenir; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
+koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml`, `autostart`, `menu.xml` (kök menü) veya `themerc-override` (pencere teması) için yeni varsayılanlar getirdiğinde olur ve yalnızca varsayılanları hesabınızın sürümünden sonra değişen dosya güncellenir; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
 
 - Hiç değiştirmediğiniz dosya yenisiyle değiştirilir.
-- Kendi değişikliklerinizi içeren dosya önce yanına `rc.xml.bak.<tarih>-<saat>` veya `autostart.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir. Girişten sonra bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten yeni dosyaya kopyalayın; dosya, bir sonraki yeni varsayılanlara kadar tekrar üzerine yazılmaz.
+- Kendi değişikliklerinizi içeren dosya önce yanına `<ad>.bak.<tarih>-<saat>` (örneğin `rc.xml.bak.<tarih>-<saat>`) olarak kaydedilir, sonra değiştirilir. Girişten sonra bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten yeni dosyaya kopyalayın; dosya, bir sonraki yeni varsayılanlara kadar tekrar üzerine yazılmaz.
 - Kōon Ayarları'nda yaptığınız fare ve dokunmatik yüzey ayarları (`rc.xml` dosyasının `<libinput>` bölümü) korunur. Tek değişikliğiniz buysa yedek alınmaz ve bildirim gösterilmez.
 - Sembolik bağlantı olan dosya olduğu gibi bırakılır ve bildirim bunu belirtir.
-- `environment`, `menu.xml` ve `themerc-override` dosyalarına hiç dokunulmaz.
+- `environment` dosyasına (dil, klavye, duvar kâğıdı ve kendi değişkenleriniz) hiç dokunulmaz.
 
 [Hata izleyicisini](#kōon-hub-bakım-ve-hata-uyarıları) ekleyen güncelleme yalnızca `autostart` dosyasını değiştirir (sürüm 2): sürüm 1'i zaten almış bir hesabın `rc.xml` dosyasına dokunulmaz. `autostart` dosyanız sembolik bağlantıysa veya `KOON_LABWC_DIR` ayarladıysanız `koon-hub --watch-errors &` satırını kendiniz ekleyin.
+
+Sürüm 4 (Kōon OS v1.2.2.8, koon-shell `v0.1.6`) dört dosyanın hepsini değiştirir ve `menu.xml` ile `themerc-override` dosyalarını güncelleyen ilk sürümdür. foot artık kurulu gelmez; kendi `menu.xml` veya `environment` dosyanızda `foot` geçiyorsa yerine `kitty` yazın.
 
 Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
@@ -285,6 +297,8 @@ Her sürümde **Kōon Browser** 0.1.2 (Türkçe menüde **Kōon Tarayıcı**, `k
 
 Dil ve donanım hızlandırma ayarları da `koon://settings` sayfasındadır. Profiliniz `~/.local/share/koon-browser/` klasöründedir.
 
+**Wayland ve video çözme:** `/etc/koon-browser/flags.conf` tarayıcıyı Wayland üzerinde yerel olarak başlatır, videoyu VA-API ile GPU'da çözer (GPU destekliyorsa VP9 ve AV1) ve ANGLE ile çizer. Kendi Chromium anahtarlarınızı, o dosyadan sonra okunan `~/.config/koon-browser-flags.conf` dosyasına yazın. Chromium yalnızca son `--enable-features` anahtarını tutar; sistem dosyasındaki özelliklerden korumak istediklerinizi yineleyin. Firefox aynı çözmeyi `/etc/firefox/pref/koon-vaapi.js` ile alır (Fedora'nın Firefox'u; Flatpak sürümü kendisi karar verir).
+
 ## Karşılama penceresi
 
 Bu bölüm KDE Sürümü'nün penceresini anlatır. Shell Sürümü'nde koon-shell'in kendi, daha küçük karşılama penceresi vardır; bkz. [Shell Sürümü](#shell-sürümü). GNOME ve COSMIC Sürümleri'nde karşılama penceresi yoktur.
@@ -317,7 +331,7 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. Ayrıca `vm.max_map_count` değerinin Proton için yeterli olduğunu denetler. |
 | `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (48 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Komutu eski bir imajda çalıştırmış hesaplar, yeniden çalıştırana kadar 192 kHz saati korur. |
 | `ujust setup-codecs` | Kendi kodekleriyle gelen ve neredeyse her ses ve video dosyasını oynatan VLC Flatpak'ini kurar. |
-| `ujust setup-gpu` | Salt okunur GPU denetimi: ekran aygıtlarını, NVIDIA sürücüsünü ve modül imzalayanını, `nvidia-drm` seçeneklerini, hibrit dizüstülerde `supergfxctl` veya `envycontrol` kurulu mu diye listeler (ikisi de imajda yoktur; paket katmanlamak yerine PRIME offload satırını yazar). Parola gerektirmez. |
+| `ujust setup-gpu` | Salt okunur GPU denetimi: ekran aygıtlarını, her ekranın hangi GPU'ya bağlı olduğunu ve donanımın hangisiyle başladığını (masaüstü orada çizilir), her GPU'nun donanımda neleri çözdüğünü (VA-API: H.264, H.265, VP9, AV1), Turing öncesi NVIDIA kartlarını ve onları `nouveau` ile çalıştıran komutu, NVIDIA sürücüsünü ve modül imzalayanını, `nvidia-drm` seçeneklerini, NVDEC değişkenlerini, hibrit dizüstülerde `supergfxctl` veya `envycontrol` kurulu mu diye listeler (ikisi de imajda yoktur; paket katmanlamak yerine PRIME offload satırını yazar). Parola gerektirmez. |
 | `koon-auto-update.timer` | Günde bir kez (`koon-auto-update.service`) mevcut yalnızca-hazırlayan `bootc` güncellemesiyle en yeni imajı hazırlar; hazır bir imaj varsa oturum açmış grafik oturumlara masaüstü bildirimi gönderir (imaj başına bir kez). Asla yeniden başlatmaz. |
 | `ujust install-nocturne` | En son [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer masaüstü istemcisi) sürümünü parola sormadan `~/.local` altına kurar: `nocturne-linux-x86_64.tar.gz` dosyasını `/tmp/nocturne-install` klasörüne indirir, GitHub'ın kaydettiği SHA-256 ile denetler, içindeki `install.sh`'yi çalıştırır ve klasörü siler. Yeniden kurmak veya güncellemek için tekrar çalıştırın. Kaldırmak için `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` ve `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` dosyalarını silin (ayarları `~/.local/share/Nocturne` içinde kalır). Terminal gerektirmediği için Kōon Hub da çalıştırabilir. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
@@ -340,21 +354,30 @@ Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images
 
 - **Servisler:** `nvidia-persistenced` ve `nvidia-powerd` `disabled` görünür. Bu bilinçlidir: udev kuralları onları bir NVIDIA görüntü aygıtı varsa başlatır; böylece sanal makineler başarısız birim olmadan açılır.
 - **Steam:** Steam Flatpak, Flatpak'in kendi NVIDIA kitaplıklarını kullanır. İmajdaki 32 bit kitaplıklar, ana sistemin kitaplıklarıyla çalışan yazılımlar içindir.
+- **Video çözme (NVDEC):** nvidia-vaapi-driver, Firefox'a ve diğer VA-API programlarına GPU'nun çözücüsünü sunar. Sürücü yüklüyken her oturum `NVD_BACKEND=direct` ve `MOZ_DISABLE_RDD_SANDBOX=1` alır (Firefox'un medya süreci bunun için korumalı alanının kapalı olmasını ister). Diğer sistemler korumalı alanı korur.
+- **Eski kartlar** (Maxwell, Pascal, Volta ve öncesi) açık modüllerce desteklenmez ve imaj `nouveau`'yu engeller. `ujust setup-gpu` bu kartları tanır ve engeli kaldıran `rpm-ostree kargs` komutunu yazar, böylece kartı `nouveau` sürer; ardından `ujust koon-kargs` çalıştırmayın.
 - **Başka bir NVIDIA çekirdek modülü eklemeyin** (ör. `ublue-os/akmods`). Bu çekirdekle ve kaydedilen Secure Boot anahtarıyla uyuşmaz.
 
 ## Performans ayarları
 
-Ayarlar `/etc/sysctl.d/99-koon-tuning.conf` dosyasındadır.
+Ayarlar `/etc/sysctl.d/99-koon-tuning.conf` dosyasında, takas ayarları ise `/etc/sysctl.d/99-koon-performance.conf` dosyasındadır.
 
 | Ayar | Değer | Neden |
 |---|---|---|
 | `vm.max_map_count` | `2147483642` | Proton ile çalışan bazı oyunlar çok sayıda bellek eşlemesi ister. SteamOS bu değeri kullanır. |
-| `vm.swappiness` | `150` | Fedora'nın RAM içindeki sıkıştırılmış takas alanı zram'e uygundur. Aşağıdaki nota bakın. |
+| `vm.swappiness` | `180` | Fedora'nın RAM içindeki sıkıştırılmış takas alanı zram'e uygundur. Aşağıdaki nota bakın. |
+| `vm.page-cluster` | `0` | zram'den sekiz yerine birer sayfa okur; önden okuma yalnızca disklerde işe yarar. |
 | `fs.inotify.max_user_watches` | `524288` | IDE, Node.js, Rust ve .NET araçlarının dosya izleyicileri. |
 | `net.ipv4.tcp_congestion_control` | `bbr` | Özellikle kayıplı bağlantılarda, daha çok bilgisayarınızın gönderdiği veriyi etkiler. |
 | `net.core.default_qdisc` | `cake` | Adil kuyruklama. Bant genişliği sınırı ayarlanmadığı için modem bağlantınızı şekillendirmez. |
 
-**Swappiness hakkında:** Fedora, diskten çok daha hızlı olan zram'i (sıkıştırılmış RAM) takas alanı olarak kullanır. [Çekirdek belgeleri](https://docs.kernel.org/admin-guide/sysctl/vm.html#swappiness) bellek içi takas için 100'ün üzerindeki değerlerin uygun olabileceğini söyler. `150` değerinde çekirdek, boşta duran uygulama belleğini zram'e daha erken taşır ve daha fazla dosya önbelleği tutar. Diske takas alanı eklerseniz bu değeri düşürün.
+**Swappiness hakkında:** Fedora, diskten çok daha hızlı olan zram'i (sıkıştırılmış RAM) takas alanı olarak kullanır. [Çekirdek belgeleri](https://docs.kernel.org/admin-guide/sysctl/vm.html#swappiness) bellek içi takas için 100'ün üzerindeki değerlerin uygun olabileceğini söyler. `180` değerinde çekirdek, boşta duran uygulama belleğini zram'e daha erken taşır ve daha fazla dosya önbelleği tutar. Diske takas alanı eklerseniz bu değeri düşürün. zram, aynı RAM'e çekirdeğin varsayılanından daha fazlasını sığdıran zstd ile sıkıştırır (`/etc/systemd/zram-generator.conf.d/99-koon-zstd.conf`).
+
+**Diğer varsayılanlar:**
+
+- **G/Ç zamanlayıcıları** (`/etc/udev/rules.d/60-koon-ioschedulers.rules`): NVMe sürücüler için `none`, SSD ve SD kartlar için `mq-deadline`, sabit diskler için büyük kopyalamalarda masaüstünü tepkili tutan `bfq`. Bir sürücüyü `cat /sys/block/<sürücü>/queue/scheduler` ile denetleyin.
+- **Güç profilleri:** tuned-ppd ile tuned. **Performans**, **Dengeli** ve **Güç Tasarrufu** masaüstünün güç ayarlarında veya Hızlı Ayarlar'dadır (arkadaki tuned profilini `tuned-adm active` gösterir); sanal makineler ve birçok Clevo dizüstü gibi ACPI platform profili olmayan sistemlerde de.
+- **Bluetooth ses** (`/etc/wireplumber/wireplumber.conf.d/99-koon-bluetooth.conf`): yalnızca SBC destekleyen kulaklıklarda daha iyi ses için SBC-XQ, geniş bantlı aramalar için mSBC ve donanım ses düzeyi.
 
 Bu ayarlar Kōon OS üzerinde kıyaslama testinden geçirilmedi.
 

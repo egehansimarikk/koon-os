@@ -1,0 +1,6 @@
+# Kōon OS Shell Edition: folders open in Nautilus (the only file manager
+# installed). An account's ~/.config/mimeapps.list comes first. Web pages and
+# links are left to the desktop database, which offers Kōon Browser and
+# Firefox.
+[Default Applications]
+inode/directory=org.gnome.Nautilus.desktop

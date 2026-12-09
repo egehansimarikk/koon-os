@@ -7,7 +7,7 @@
 # centre (koon-notify), lock screen (koon-lock) and greetd login screen
 # (koon-greeter), the first-login welcome window (koon-welcome), the settings
 # app (koon-settings, with its koon-settings.desktop entry) and a system tray
-# in the panel. The packages it runs with (labwc, swaybg, swayidle, foot,
+# in the panel. The packages it runs with (labwc, swaybg, swayidle, kitty,
 # greetd) come from koon-shell.yml, before this script. Never add this to
 # koon-kde.yml: the KDE Edition stays Plasma only.
 #
@@ -26,8 +26,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.5"
-SHA256="378bb4a146878ea88d601beba0c58f0e3ddac8b7768491c25ebb3f69890320cd"
+VERSION="v0.1.6"
+SHA256="029bd8abec80da5bb70eef01f461170cb4e2c2f096ca8dcb696c6276547fc17b"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
@@ -163,7 +163,7 @@ grep -qx 'Exec=start-koon-desktop' "$session" ||
 # The session script and its helpers. koon-notify, koon-lock and
 # koon-greeter replace mako, swaylock and tuigreet; swayidle starts koon-lock
 # when the session is idle, and labwc also hosts the greeter.
-for cmd in labwc swaybg swayidle foot greetd; do
+for cmd in labwc swaybg swayidle kitty greetd; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
 # The binaries link only against libc and load these at run time (libpam for

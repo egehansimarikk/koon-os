@@ -352,7 +352,7 @@ setup-gaming:
     echo "In Steam > Settings > Downloads, keep Shader Pre-Caching on: Steam then"
     echo "downloads ready-made Vulkan shaders for your games."
 
-# Check the GPU: NVIDIA driver and modules, Secure Boot, and hybrid graphics switching tools
+# Check the GPU: driver (NVIDIA or Mesa), older NVIDIA cards, which GPU draws the desktop, and hardware video decoding
 setup-gpu:
     #!/usr/bin/bash
     set -uo pipefail
@@ -364,17 +364,116 @@ setup-gpu:
     if [[ -n "$gpus" ]]; then echo "$gpus"; else echo "lspci found none (or is missing)."; fi
     echo
 
+    # --- which GPU draws the desktop ---------------------------------------------
+    # boot_vga marks the GPU the firmware started on; compositors render on it
+    # unless told otherwise. Outputs show where the screens are plugged in.
+    cards=()
+    for dev in /sys/class/drm/card[0-9] /sys/class/drm/card[0-9][0-9]; do
+        [[ -e "$dev/device" ]] && cards+=("$dev")
+    done
+    if (( ${#cards[@]} )); then
+        echo "== Desktop GPU =="
+        for dev in "${cards[@]}"; do
+            name="${dev##*/}"
+            driver="$(basename "$(readlink -f "$dev/device/driver" 2>/dev/null)" 2>/dev/null)"
+            [[ -n "$driver" && "$driver" != . ]] || driver="no driver"
+            pci="$(basename "$(readlink -f "$dev/device" 2>/dev/null)")"
+            boot=""
+            [[ "$(cat "$dev/device/boot_vga" 2>/dev/null)" == 1 ]] && boot=" [boot GPU]"
+            outputs=""
+            for conn in "$dev"-*; do
+                [[ "$(cat "$conn/status" 2>/dev/null)" == connected ]] && outputs+=" ${conn##*/"$name"-}"
+            done
+            echo "$name ($pci, $driver)$boot${outputs:+ screens:$outputs}"
+        done
+        echo "Desktops render on the boot GPU unless set otherwise; screens can be on either."
+        if [[ -n "${WLR_DRM_DEVICES:-}" ]]; then
+            echo "This session renders on: $WLR_DRM_DEVICES (WLR_DRM_DEVICES, first one)"
+        fi
+        echo
+    fi
+
+    # --- hardware video decoding (VA-API) ----------------------------------------
+    echo "== Video decoding (VA-API) =="
+    if command -v vainfo >/dev/null 2>&1; then
+        found=0
+        for node in /dev/dri/renderD*; do
+            [[ -e "$node" ]] || continue
+            found=1
+            out="$(vainfo --display drm --device "$node" 2>&1)"
+            drv="$(sed -n 's/.*Driver version: //p' <<< "$out" | head -n1)"
+            if [[ -z "$drv" ]]; then
+                echo "$node: no VA-API driver loaded"
+                continue
+            fi
+            codecs=()
+            for codec in H264 HEVC VP9 AV1; do
+                grep -Eq "VAProfile${codec}[A-Za-z0-9]*[[:space:]]*:[[:space:]]*VAEntrypointVLD" <<< "$out" && codecs+=("$codec")
+            done
+            echo "$node: $drv"
+            echo "  decodes: ${codecs[*]:-none of H.264, H.265, VP9, AV1}"
+        done
+        (( found )) || echo "No render node in /dev/dri."
+        echo "Firefox and Kōon Browser use it (/etc/firefox/pref/koon-vaapi.js, /etc/koon-browser/flags.conf)."
+    else
+        echo "vainfo is missing (libva-utils)."
+    fi
+    echo
+
     if ! grep -qi nvidia <<< "$gpus"; then
         echo "No NVIDIA GPU: the open Mesa drivers are used. Nothing to set up."
         exit 0
     fi
 
+    # --- NVIDIA cards older than Turing -------------------------------------------
+    # The image's driver is NVIDIA's open kernel module, which supports Turing
+    # (GTX 16, RTX 20) and newer: device IDs from 10de:1e00 up. Older cards
+    # (Fermi, Kepler, Maxwell, Pascal, Volta) get no NVIDIA driver, and the
+    # image blocks nouveau, so they have no driver at all: no acceleration, a
+    # slow desktop drawn by the CPU, and on laptops a GPU that never powers
+    # down.
+    legacy=()
+    while IFS= read -r line; do
+        id="$(grep -oE '\[10de:[0-9a-fA-F]{4}\]' <<< "$line" | head -n1)"
+        [[ -n "$id" ]] || continue
+        hex="${id:6:4}"
+        (( 16#$hex < 16#1e00 )) && legacy+=("$line")
+    done < <(grep -i nvidia <<< "$gpus")
+    if (( ${#legacy[@]} )); then
+        echo "== Older NVIDIA GPU =="
+        printf '%s\n' "${legacy[@]}"
+        echo "This card is older than Turing (GTX 16 / RTX 20): the NVIDIA driver in"
+        echo "this image does not support it, and these kernel arguments block nouveau,"
+        echo "the open driver that does:"
+        blocked=0
+        for karg in rd.driver.blacklist=nouveau modprobe.blacklist=nouveau; do
+            if grep -qw -- "$karg" /proc/cmdline; then
+                echo "  $karg (set)"
+                blocked=1
+            else
+                echo "  $karg (not set)"
+            fi
+        done
+        if [[ -d /sys/module/nouveau ]]; then
+            echo "nouveau is loaded: the card has a driver."
+        elif (( blocked )); then
+            echo "To let nouveau drive the card (a responsive desktop and, on laptops, a"
+            echo "GPU that can power down), remove them and reboot:"
+            echo "  sudo rpm-ostree kargs --delete-if-present=rd.driver.blacklist=nouveau --delete-if-present=modprobe.blacklist=nouveau"
+            echo "This changes only the boot arguments; image updates keep working. Do not"
+            echo "run 'ujust koon-kargs' afterwards: it adds them back."
+        fi
+        echo
+    fi
+
     echo "== NVIDIA driver =="
     if [[ -r /sys/module/nvidia/version ]]; then
         echo "Loaded: nvidia $(tr -d '[:space:]' < /sys/module/nvidia/version)"
+    elif (( ${#legacy[@]} )) && (( ${#legacy[@]} == $(grep -ci nvidia <<< "$gpus") )); then
+        echo "Not loaded: expected, since no NVIDIA card here is supported (see above)."
     else
         echo "The nvidia module is not loaded."
-        if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+        if command -v mokutil >/dev/null 2>&1 && grep -qi enabled <<< "$(mokutil --sb-state 2>/dev/null)"; then
             echo "Secure Boot is on: enrol the key once with 'ujust enroll-secure-boot-key'"
             echo "(password: koonos), then reboot."
         else
@@ -392,12 +491,22 @@ setup-gpu:
     if command -v nvidia-smi >/dev/null 2>&1; then
         nvidia-smi --query-gpu=name,driver_version,temperature.gpu --format=csv,noheader 2>/dev/null || true
     fi
+    # NVDEC through VA-API (nvidia-vaapi-driver, in the image). The variables
+    # come from /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi
+    # and /etc/profile.d/koon-nvidia-vaapi.sh, only while the driver is loaded.
+    if [[ -d /sys/module/nvidia_drm ]]; then
+        echo "Video decoding (NVDEC): nvidia-vaapi-driver, NVD_BACKEND=${NVD_BACKEND:-not set in this shell}," \
+            "MOZ_DISABLE_RDD_SANDBOX=${MOZ_DISABLE_RDD_SANDBOX:-not set in this shell}"
+        [[ -n "${NVD_BACKEND:-}" ]] || echo "  (log out and in again after the first boot with the driver loaded)"
+    fi
     echo
 
     # Hybrid laptops (an integrated GPU plus an NVIDIA one).
     echo "== Hybrid graphics =="
     if (( $(grep -cE 'VGA|3D controller|Display controller' <<< "$gpus") > 1 )); then
-        echo "Several GPUs found: this looks like a hybrid laptop."
+        echo "Several GPUs found: this looks like a hybrid laptop. The desktop runs on the"
+        echo "boot GPU (see Desktop GPU above); programs run there too unless sent to the"
+        echo "NVIDIA GPU."
         found=0
         for tool in supergfxctl envycontrol; do
             if command -v "$tool" >/dev/null 2>&1; then

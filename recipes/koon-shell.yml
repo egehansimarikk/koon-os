@@ -22,34 +22,61 @@ image-version: latest
 modules:
   # The Kōon Desktop and what its session starts: labwc (compositor, also
   # for the login screen), swaybg (wallpaper), swayidle (runs koon-lock after
-  # 10 minutes idle and before suspend), foot (terminal), grim and slurp
+  # 10 minutes idle and before suspend), kitty (terminal), grim and slurp
   # (screenshots), brightnessctl, and a polkit agent for apps that ask for an
   # administrator password. Notifications, the lock screen and the login
   # screen are koon-shell's own (koon-notify, koon-lock, koon-greeter), so
   # mako, swaylock and tuigreet are not installed.
+  # One file manager and one terminal: koon-shell v0.1.6 defaults to Nautilus
+  # and kitty, so pcmanfm-qt and foot are no longer installed (existing
+  # accounts' labwc menu moves to kitty through the labwc config migration).
   - type: dnf
     install:
       packages:
         - labwc
         - swaybg
         - swayidle
-        - foot
         - grim
         - slurp
         - brightnessctl
         - lxqt-policykit
-        # File manager. Pinned in the dock by /etc/xdg/koon/shell.toml.
-        - pcmanfm-qt
-        # Everyday apps, light and Wayland-native, from the same Qt/LXQt
-        # family as the file manager (about 50 MB more to download): text
-        # editor, image viewer, media player (Fedora's mpv plays what
-        # ffmpeg-free can decode), archive manager with its zip and 7z
-        # back-ends, and a graphical process monitor (btop, from common.yml,
-        # is the terminal one).
+        # Terminal (Super+Enter, shell.toml's terminal = "kitty"). koon-shell
+        # seeds ~/.config/kitty/kitty.conf at login when there is none; it
+        # names "JetBrainsMono Nerd Font", which Fedora does not package, so
+        # files/shell/etc/fonts/conf.d maps it to JetBrains Mono (kitty draws
+        # the Nerd Font symbols itself). fish is there to choose with chsh;
+        # the login shell stays bash.
+        - kitty
+        - fish
+        - jetbrains-mono-fonts-all
+        # File manager (pinned in the dock by /etc/xdg/koon/shell.toml and the
+        # default for folders through /etc/xdg/mimeapps.list), with its archive
+        # tool, Space-bar previews, and phones (MTP) and Windows shares (SMB)
+        # in the sidebar.
+        - nautilus
+        - file-roller
+        - sushi
+        - gvfs-mtp
+        - gvfs-smb
+        # Fallbacks koon-shell v0.1.6 uses without koon-apps (which is
+        # installed, so its koon-capture and koon-clip come first): fuzzel for
+        # the clipboard history picker, cliphist for the history (Super+V),
+        # and wlsunset, the night light its autostart starts (location from
+        # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/labwc/environment).
+        # satty, its screenshot editor, is not in Fedora; Print falls back to
+        # koon-capture.
+        - fuzzel
+        - cliphist
+        - wlsunset
+        # Everyday apps, light and Wayland-native (Qt/LXQt): text editor,
+        # image viewer, media player (Fedora's mpv plays what ffmpeg-free can
+        # decode), the zip and 7z back-ends of the archive manager (File
+        # Roller, above; lxqt-archiver is not installed, so the menu has one),
+        # and a graphical process monitor (btop, from common.yml, is the
+        # terminal one).
         - featherpad
         - lximage-qt
         - mpv
-        - lxqt-archiver
         - zip
         - unzip
         - 7zip
@@ -59,20 +86,25 @@ modules:
         - greetd
         # Panel indicators and Quick Settings read these over D-Bus: network,
         # battery, volume, Bluetooth and power profile. Fedora's presets
-        # enable bluetooth.service and power-profiles-daemon.service.
+        # enable bluetooth.service. The power profile service is tuned-ppd
+        # (common.yml, every edition), which serves the same D-Bus API as
+        # power-profiles-daemon; never add power-profiles-daemon, which
+        # conflicts with it.
         - NetworkManager
         - NetworkManager-wifi
         - upower
         - wireplumber
         - bluez
-        - power-profiles-daemon
         # File dialogs, screenshots and screen sharing for Flatpak apps
         # (files/shell/usr/share/xdg-desktop-portal/koon-portals.conf).
         - xdg-desktop-portal-gtk
         - xdg-desktop-portal-wlr
-        # Icons for the shell and apps.
+        # Icons for the shell and apps, and the GTK 3 version of the
+        # libadwaita look, so GTK 3 and GTK 4 apps match. The dark variants
+        # are the defaults (files/shell/etc/dconf/db/local.d).
         - papirus-icon-theme
         - papirus-icon-theme-dark
+        - adw-gtk3-theme
         # The static Noto Sans files koon-grub-theme.sh makes the boot menu's
         # fonts from. The KDE base has them; this base has only the variable
         # fonts, and the build fails without these.
@@ -125,9 +157,13 @@ modules:
         destination: /
 
   # Same reason as the chmod in common.yml.
+  # Then compile the system dconf database from the overlay's keyfiles
+  # (etc/dconf/db/local.d: dark GTK theme, colour scheme and icons). The
+  # base's /etc/dconf/profile/user already reads system-db:local.
   - type: script
     snippets:
       - chmod 0755 /usr/libexec/koon/firstboot-user /usr/libexec/koon/koon-session /usr/libexec/koon/labwc-migrate
+      - grep -qx 'system-db:local' /etc/dconf/profile/user && dconf update && test -s /etc/dconf/db/local
 
   # Adds Kōon Hub's error watcher to the labwc autostart (labwc runs no XDG
   # autostart). Existing accounts get new labwc defaults after an image update:

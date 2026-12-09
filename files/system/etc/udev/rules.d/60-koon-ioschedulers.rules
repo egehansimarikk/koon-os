@@ -1,0 +1,19 @@
+# Kōon OS: I/O schedulers by drive type. Sorts after systemd's
+# 60-block-scheduler.rules (which gives every SATA, USB and SD drive bfq), so
+# these win.
+#   NVMe          none         the drive schedules itself; anything else only
+#                              adds latency
+#   SSD, SD card  mq-deadline  low overhead, keeps reads ahead of writes
+#   hard disk     bfq          fair between programs, keeps the desktop
+#                              responsive during large copies
+# To change one, edit this file, then run
+#   sudo udevadm control --reload && sudo udevadm trigger -s block
+ACTION!="add|change", GOTO="koon_iosched_end"
+SUBSYSTEM!="block", GOTO="koon_iosched_end"
+ENV{DEVTYPE}!="disk", GOTO="koon_iosched_end"
+
+KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none", GOTO="koon_iosched_end"
+KERNEL=="sd[a-z]*|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline", GOTO="koon_iosched_end"
+KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+
+LABEL="koon_iosched_end"

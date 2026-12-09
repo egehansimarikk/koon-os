@@ -7,9 +7,13 @@
 #   rc.xml:no-libinput   rc.xml without its <libinput> element, which Kōon
 #                        Settings edits (pointer and touchpad options)
 #   libinput             that element alone, as shipped
+#   menu.xml             the whole file (listed since Kōon OS schema 4)
+#   themerc-override     the release's themerc, which start-koon-desktop
+#                        copies under this name (since schema 4)
 #
-# Never remove a line. When koon-shell changes rc.xml or autostart, add the
-# new checksums (files/scripts/koon-labwc-migration.sh fails until then).
+# Never remove a line. When koon-shell changes rc.xml, autostart, menu.xml or
+# themerc, add the new checksums (files/scripts/koon-labwc-migration.sh fails
+# until then).
 
 # koon-shell v0.1.0
 8797027cbd3f622973dc0ecce12cdd4dde369f0efce7d7d06f88999b30a01c35 rc.xml
@@ -41,3 +45,21 @@ c86ef5d5c72e2721ba9a2b2f8f2db0ae894b048a64ff88b3f278ef026efadd55 autostart
 # Kōon OS schema 3: koon-shell v0.1.5's autostart plus the error watcher that
 # koon-labwc-migration.sh appends
 4041778f0dff1971878f81102fcde2a1268ac9e00dc1786102931b505cb7f84c autostart
+
+# menu.xml and themerc of the releases before v0.1.6 (added in schema 4)
+04cd868cb03ae5ac322d3cd794c940b1a625acfa0e66f50877ae953009110195 menu.xml
+4a05648000ee01f0da478bb22ec06eb8a74211b1bcd0a0e0498833ca3d1e6b9a menu.xml
+69df254724e18a5d2b62a61e3fad0658d8260003a38a070f756c7b39b6840e0b themerc-override
+01910dcabd8449c894606bd82a0f4bae650528ab37252c032dd7d5b8f7a0e06b themerc-override
+
+# koon-shell v0.1.6 (kitty as the terminal, nautilus, cliphist, wlsunset, launcher
+# daemon; libinput as in v0.1.3)
+0629e53e88201f0243a09f525f9ae6111e0b6c6c3891042df2ccfb305702aa0e rc.xml
+3f20e8923d1d62ba16039b517568ccc17907a109cb8b86d356da0b0ab6b978d4 rc.xml:no-libinput
+8978cbe9395292b040a539e94e016125994165bcd1257904cdd3c1fc77907d1f autostart
+6b70dfa2cc1b600b0ef1bc5587416fd5367065f72463e9a46b6b80752df7990a menu.xml
+9fdba54222c46f09c53d97112b9e58d23197fc54f502027d4558bd0c69f31974 themerc-override
+
+# Kōon OS schema 4: koon-shell v0.1.6's autostart plus the error watcher that
+# koon-labwc-migration.sh appends
+1a3c391036b5b173665dc8020a0299416e2d370ed69cfe3f58d32a867164bc26 autostart
