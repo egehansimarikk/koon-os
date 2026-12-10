@@ -76,7 +76,9 @@ modules:
         # platform_profile support (virtual machines, many Clevo laptops).
         # The KDE, GNOME and COSMIC bases already have both; the Shell
         # Edition's base has neither. Never add power-profiles-daemon: it
-        # conflicts with tuned-ppd.
+        # conflicts with tuned-ppd. tuned-ppd has no command-line tool, so
+        # files/system/usr/bin/powerprofilesctl provides one over the same
+        # D-Bus API (Kōon Hub's "Use Power Saver" and Kōon Performance run it).
         - tuned
         - tuned-ppd
         # vainfo, to check hardware video decoding (ujust setup-gpu). The
@@ -90,7 +92,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
 
   # Hardware video decoding: fails the build if the base stops shipping a
   # VA-API driver (see the dnf module above).

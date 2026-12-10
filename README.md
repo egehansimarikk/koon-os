@@ -376,7 +376,7 @@ Settings are in `/etc/sysctl.d/99-koon-tuning.conf` and, for swap, `/etc/sysctl.
 **Other defaults:**
 
 - **I/O schedulers** (`/etc/udev/rules.d/60-koon-ioschedulers.rules`): `none` for NVMe drives, `mq-deadline` for SSDs and SD cards, `bfq` for hard disks, which keeps the desktop responsive during large copies. Check one with `cat /sys/block/<drive>/queue/scheduler`.
-- **Power profiles:** tuned with tuned-ppd. **Performance**, **Balanced** and **Power Saver** in the desktop's power settings or Quick Settings (`tuned-adm active` shows the tuned profile behind it), also where the firmware has no ACPI platform profile, as in virtual machines and many Clevo laptops.
+- **Power profiles:** tuned with tuned-ppd. **Performance**, **Balanced** and **Power Saver** in the desktop's power settings or Quick Settings (`powerprofilesctl` shows and sets the profile from a terminal; `tuned-adm active` shows the tuned profile behind it), also where the firmware has no ACPI platform profile, as in virtual machines and many Clevo laptops.
 - **Bluetooth audio** (`/etc/wireplumber/wireplumber.conf.d/99-koon-bluetooth.conf`): SBC-XQ for better sound on headphones that only support SBC, mSBC for wideband calls, and hardware volume.
 
 These settings have not been benchmarked on Kōon OS.

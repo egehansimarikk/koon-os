@@ -177,7 +177,9 @@ if [[ "$edition" == shell ]]; then
             fail "$shell_autostart does not run '$command'. Check koon-shell and koon-labwc-migration.sh"
     done
 
-    # External tools of the other five apps.
+    # External tools of the other five apps. powerprofilesctl is Kōon OS's own
+    # (files/system/usr/bin/powerprofilesctl, for tuned-ppd): Fedora ships it
+    # only with power-profiles-daemon, which conflicts with tuned-ppd.
     for cmd in grim slurp wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl; do
         command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
     done

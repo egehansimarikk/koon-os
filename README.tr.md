@@ -376,7 +376,7 @@ Ayarlar `/etc/sysctl.d/99-koon-tuning.conf` dosyasında, takas ayarları ise `/e
 **Diğer varsayılanlar:**
 
 - **G/Ç zamanlayıcıları** (`/etc/udev/rules.d/60-koon-ioschedulers.rules`): NVMe sürücüler için `none`, SSD ve SD kartlar için `mq-deadline`, sabit diskler için büyük kopyalamalarda masaüstünü tepkili tutan `bfq`. Bir sürücüyü `cat /sys/block/<sürücü>/queue/scheduler` ile denetleyin.
-- **Güç profilleri:** tuned-ppd ile tuned. **Performans**, **Dengeli** ve **Güç Tasarrufu** masaüstünün güç ayarlarında veya Hızlı Ayarlar'dadır (arkadaki tuned profilini `tuned-adm active` gösterir); sanal makineler ve birçok Clevo dizüstü gibi ACPI platform profili olmayan sistemlerde de.
+- **Güç profilleri:** tuned-ppd ile tuned. **Performans**, **Dengeli** ve **Güç Tasarrufu** masaüstünün güç ayarlarında veya Hızlı Ayarlar'dadır (terminalden `powerprofilesctl` profili gösterir ve değiştirir; arkadaki tuned profilini `tuned-adm active` gösterir); sanal makineler ve birçok Clevo dizüstü gibi ACPI platform profili olmayan sistemlerde de.
 - **Bluetooth ses** (`/etc/wireplumber/wireplumber.conf.d/99-koon-bluetooth.conf`): yalnızca SBC destekleyen kulaklıklarda daha iyi ses için SBC-XQ, geniş bantlı aramalar için mSBC ve donanım ses düzeyi.
 
 Bu ayarlar Kōon OS üzerinde kıyaslama testinden geçirilmedi.

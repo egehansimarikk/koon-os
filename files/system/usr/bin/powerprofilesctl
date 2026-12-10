@@ -1,0 +1,75 @@
+#!/usr/bin/bash
+# Kōon OS: powerprofilesctl for tuned-ppd.
+#
+# Every edition's power profile service is tuned-ppd (common.yml), which serves
+# power-profiles-daemon's D-Bus API but ships no command-line tool;
+# powerprofilesctl comes only with power-profiles-daemon, which conflicts with
+# tuned-ppd. Kōon Hub (the alert's "Use Power Saver" button) and Kōon
+# Performance run this command, so this script speaks the same D-Bus API:
+#   powerprofilesctl get                the active profile
+#   powerprofilesctl set PROFILE        power-saver, balanced or performance
+#   powerprofilesctl list               the profiles, the active one marked *
+#   powerprofilesctl version
+# Never install power-profiles-daemon next to it: the package would conflict
+# with tuned-ppd and with this file.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+bus=net.hadess.PowerProfiles
+path=/net/hadess/PowerProfiles
+
+usage() {
+    echo "Usage: powerprofilesctl [get | set PROFILE | list | version]" >&2
+    exit 2
+}
+
+active() {
+    local out
+    out="$(busctl --system get-property "$bus" "$path" "$bus" ActiveProfile 2>&1)" || {
+        echo "powerprofilesctl: the power profile service is not available (tuned-ppd): $out" >&2
+        exit 1
+    }
+    out="${out#s \"}"
+    printf '%s\n' "${out%\"}"
+}
+
+case "${1:-list}" in
+    get)
+        (( $# == 1 )) || usage
+        active
+        ;;
+    set)
+        (( $# == 2 )) || usage
+        case "$2" in
+            power-saver | balanced | performance) ;;
+            *) echo "powerprofilesctl: unknown profile '$2' (power-saver, balanced, performance)" >&2; exit 2 ;;
+        esac
+        busctl --system set-property "$bus" "$path" "$bus" ActiveProfile s "$2" || exit 1
+        ;;
+    list)
+        (( $# <= 1 )) || usage
+        current="$(active)" || exit 1
+        json="$(busctl --system --json=short get-property "$bus" "$path" "$bus" Profiles 2>/dev/null)" || exit 1
+        # Newest first, as power-profiles-daemon prints them.
+        /usr/bin/python3 -I -c '
+import json, sys
+profiles = json.loads(sys.argv[1])["data"]
+for i, p in enumerate(reversed(profiles)):
+    name = p["Profile"]["data"]
+    mark = "*" if name == sys.argv[2] else " "
+    if i:
+        print()
+    print(f"{mark} {name}:")
+    for key in ("Driver", "CpuDriver", "PlatformDriver"):
+        if key in p:
+            value = p[key]["data"]
+            print(f"    {key}:\t{value}")
+' "$json" "$current"
+        ;;
+    version)
+        (( $# == 1 )) || usage
+        echo "Kōon OS powerprofilesctl for tuned-ppd"
+        ;;
+    -h | --help) usage ;;
+    *) usage ;;
+esac
