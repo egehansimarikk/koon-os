@@ -155,7 +155,7 @@ for kvconfig in "$share/Kvantum/MacTahoe/MacTahoe.kvconfig" "$share/Kvantum/MacT
             fail "${kvconfig##*/} does not have $setting. Check the new commit"
         fi
     done
-    sed -i -e 's/^reduce_window_opacity=0$/reduce_window_opacity=12/' \
+    sed -i -e 's/^reduce_window_opacity=0$/reduce_window_opacity=25/' \
         -e 's/^transparent_dolphin_view=false$/transparent_dolphin_view=true/' "$kvconfig"
 done
 

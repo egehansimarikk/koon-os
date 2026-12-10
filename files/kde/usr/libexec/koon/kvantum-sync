@@ -45,6 +45,13 @@ default_kvantum=KvGnomeDark
 # Kvantum themes that Kōon OS picks, or picked in older releases.
 koon_kvantum=(KvGnome KvGnomeDark MacTahoe MacTahoeDark)
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+# Plasma 6 writes a global theme's settings (widget style, title bar buttons)
+# to ~/.config/kdedefaults, which only startplasma puts in the KConfig cascade.
+# Add it here too, so kreadconfig6 sees them however this script is started.
+case ":${XDG_CONFIG_DIRS:-}:" in
+    *":$config_dir/kdedefaults:"*) ;;
+    *) export XDG_CONFIG_DIRS="$config_dir/kdedefaults:${XDG_CONFIG_DIRS:-/etc/xdg}" ;;
+esac
 kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
 # The global theme seen on the last run.
