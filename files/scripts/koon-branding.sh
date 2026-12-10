@@ -24,7 +24,7 @@
 # Usage: koon-branding.sh [os-release file] [edition file]
 set -euo pipefail
 
-KOON_VERSION="1.2.2.8"
+KOON_VERSION="1.2.2.9"
 
 os_release="${1:-/usr/lib/os-release}"
 edition_file="${2:-/usr/share/koon-os/edition}"

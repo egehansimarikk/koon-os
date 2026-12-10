@@ -30,5 +30,5 @@ wallpaper = "/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png"
 # The login screen (koon-greeter) has no user config and reads only this
 # section. The session preselected in its session picker: the file name,
 # without .desktop, in /usr/share/wayland-sessions.
-default_session = "koon-desktop"
+default_session = "koon-shell"
 wallpaper = "/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png"

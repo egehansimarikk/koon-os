@@ -11,7 +11,7 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
 | **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on labwc, with the [koon-apps](https://github.com/egehansimarikk/koon-apps) utilities. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on Wayfire, with the [koon-apps](https://github.com/egehansimarikk/koon-apps) utilities. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
@@ -29,7 +29,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **System info:** `fastfetch` shows the Kōon OS logo with the system, desktop and hardware details in every edition. An account that already has `~/.config/fastfetch/config.jsonc` keeps that layout until the file is removed (KDE Edition: `ujust koon-defaults` backs it up and removes it).
 - **KDE Edition desktop:** Breeze with the Kōon Dark colours (the koon-shell palette: night `#0b0e17` surfaces and a sky blue `#38bdf8` accent) and Papirus-Dark icons, a floating panel, flat title bars, blur behind translucent panels and menus, a translucent Kōon Konsole profile, double-click to open, short window animations, and NumLock on. Full-screen games may tear for lower input lag. Shortcuts: **Meta+Space** KRunner (search and calculator), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect works without firewall changes: Fedora's default zone already opens its ports.
-- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the labwc compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
+- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the Wayfire compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
 - **GNOME and COSMIC Edition desktops:** GNOME as Fedora Silverblue ships it, and COSMIC from Fedora's packages with its own login screen. Both keep their own look. See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
 - **Branding:** Kōon boot menu and boot splash in every edition, Kōon wallpapers in the KDE and Shell Editions; in the KDE Edition also the login screen, lock screen and About page.
 - **Welcome window:** in the KDE Edition, a system overview with one-click setup cards; in the Shell Edition, koon-shell's language, keyboard and shortcut guide. Both in English and Turkish. The GNOME and COSMIC Editions have none.
@@ -37,20 +37,25 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
+## What's new in v1.2.2.9
+
+- **Shell Edition on Wayfire (koon-shell `v0.1.7`):** the Kōon Desktop and its login screen now run on the [Wayfire](https://wayfire.org) compositor, which replaces the previous one. Windows open and close with short zoom animations, **Alt+Tab** is a 3D switcher, **Super+Tab** shows every workspace, **Super+W** every window of the current one, and there are four workspaces (**Super+1…4**). The screens switch off after 15 idle minutes through Wayfire itself, so `wlopm` is no longer installed. At your first login after the update, `~/.config/koon/wayfire/` is created with the new defaults; your language, keyboard layout, wallpaper and other variables are taken over from the old `environment` file. Shortcuts or startup programs you added to the previous compositor's files are not carried over: add them to `~/.config/koon/wayfire/wayfire.ini` or `autostart`. If you edited `/etc/greetd/config.toml`, see [Shell Edition](#shell-edition).
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.9"`.
+
 ## What's new in v1.2.2.8
 
 - **Power profiles (every edition):** `tuned` with `tuned-ppd` is set up in every edition and replaces power-profiles-daemon in the Shell Edition. **Performance**, **Balanced** and **Power Saver** are all offered, also in virtual machines and on laptops without ACPI platform profiles (many Clevo models).
 - **Responsiveness (every edition):** zram swap is compressed with zstd, `vm.swappiness` is `180` and `vm.page-cluster` is `0`. Each drive gets the I/O scheduler that suits it: `none` for NVMe, `mq-deadline` for SSDs and SD cards, `bfq` for hard disks. Bluetooth audio turns on SBC-XQ, mSBC (wideband calls) and hardware volume. See [Performance tuning](#performance-tuning).
 - **Hardware video decoding (every edition):** Firefox and Kōon Browser decode video on the GPU (VA-API); Kōon Browser also runs natively on Wayland. On NVIDIA, `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` are set while the driver is loaded. The drivers (Mesa with every codec, Intel iHD and i965, nvidia-vaapi-driver) were already in the image; the build now checks them.
 - **`ujust setup-gpu`:** also shows which GPU drives the desktop and the screens, what each GPU decodes in hardware, and recognises NVIDIA cards older than Turing (GTX 16 / RTX 20), which the image's driver does not support, with the command that lets `nouveau` drive them.
-- **Shell Edition (koon-shell `v0.1.6`):** one terminal and one file manager: kitty replaces foot, and Nautilus (with File Roller, Sushi previews, phones over MTP and Windows shares) replaces PCManFM-Qt and opens folders; File Roller replaces LXQt Archiver. The launcher stays loaded, so **Super** opens it at once; a night light (wlsunset) follows sunset and sunrise; title bars are darker with an accent-coloured border. GTK apps default to the dark theme (adw-gtk3-dark, Papirus-Dark icons). fish, fuzzel, cliphist and JetBrains Mono are installed too. Existing accounts get the new `rc.xml`, `autostart`, root menu and window theme through the labwc config migration (schema 4), which now also covers `menu.xml` and `themerc-override`.
+- **Shell Edition (koon-shell `v0.1.6`):** one terminal and one file manager: kitty replaces foot, and Nautilus (with File Roller, Sushi previews, phones over MTP and Windows shares) replaces PCManFM-Qt and opens folders; File Roller replaces LXQt Archiver. The launcher stays loaded, so **Super** opens it at once; a night light (wlsunset) follows sunset and sunrise; title bars are darker with an accent-coloured border. GTK apps default to the dark theme (adw-gtk3-dark, Papirus-Dark icons). fish, fuzzel, cliphist and JetBrains Mono are installed too. Existing accounts got the new shortcuts, startup programs, root menu and window theme through the compositor config migration of that release (schema 4).
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.8"`.
 
 ## What's new in v1.2.2.7
 
 - **Update notice (every edition):** once a day `koon-auto-update.timer` stages the newest image, as the background update already did, and sends a desktop notification when one is waiting (once per image). It never restarts the system.
 - **Kōon Hub (koon-apps `v0.1.7`):** it tracks the apps you installed from files or GitHub, checks their releases for updates and swaps in the new build with a rollback if it fails. A new **Kōon Picks** tab installs Nocturne and Neiro in one click. Uninstalling removes the menu entry, icons and leftovers.
-- **Shell Edition (koon-shell `v0.1.5`):** the screen switches off after 15 idle minutes (`wlopm` is installed for it), a low battery (under 15 %) sends a warning, Kōon Settings has a Shortcuts page, and Quick Settings shows the output sample rate. Existing accounts get the new idle block through the labwc config migration (schema 3).
+- **Shell Edition (koon-shell `v0.1.5`):** the screen switches off after 15 idle minutes (`wlopm` is installed for it), a low battery (under 15 %) sends a warning, Kōon Settings has a Shortcuts page, and Quick Settings shows the output sample rate. Existing accounts got the new idle block through the compositor config migration of that release (schema 3).
 - **`ujust setup-gpu`:** a read-only check of the GPU, the NVIDIA driver and, on hybrid laptops, switching tools. `ujust setup-gaming` now also checks `vm.max_map_count`.
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.7"`.
 
@@ -90,7 +95,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **[Kōon Browser](#kōon-browser) 0.1.0 in all four editions**, next to Firefox. Read its limits before you use it.
 - **Languages and icons:** Kōon Hub and Kōon Browser speak English, Turkish, German, Russian, French, Spanish and Japanese (the last five have not been reviewed by native speakers). Each Kōon app has its own icon.
 - **Update and roll back with `ujust`:** the new `ujust koon-rollback` returns to the previous image, and `ujust koon-update` now uses `bootc upgrade`. Background updates only download and stage; the system never reboots by itself.
-- **Shell Edition: existing accounts get new labwc defaults** (schema 2), including the error watcher. A file you edited is first saved as `<name>.bak.<date>-<time>`, then replaced, and a notification says where; copy your changes back from the backup. Coming from `v1.2.2.3`, this applies to an edited `autostart` and an edited `rc.xml`. If your account already got version 1 from an update since then, only `autostart` changes. Pointer and touchpad settings from Kōon Settings are kept, and symbolic links are left alone. See [labwc settings after an image update](#labwc-settings-after-an-image-update).
+- **Shell Edition: existing accounts get new compositor defaults** (schema 2), including the error watcher. A file you edited is first saved as `<name>.bak.<date>-<time>`, then replaced, and a notification says where; copy your changes back from the backup. Pointer and touchpad settings from Kōon Settings are kept, and symbolic links are left alone.
 - **Fixed: Secure Boot key enrolment.** In `v1.2.2.3`, `ujust koon-secureboot` could not read the key and reported it as missing.
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.4"`.
 
@@ -107,7 +112,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Shell Edition: a user account is always there.** The installer shows the account screen, and a system installed without an account asks for one at the first boot.
 - **Shell Edition: koon-shell `v0.1.4`.** **Kōon Settings** (`koon-settings`): appearance, panel and dock, displays, keyboard, network and Bluetooth, and an About page with Secure Boot key enrolment. A display layout applied there is kept at the next login, and the accent colour follows the wallpaper picked in Kōon Wallpapers. `wl-clipboard`, `wlr-randr` and `kanshi` are installed for copying from the launcher, display settings and saved monitor layouts.
 - **Shell Edition: the [Kōon apps](#kōon-apps)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard and Wallpapers.
-- **Shell Edition shortcuts changed:** **Print** now selects a region and **Shift+Print** takes the whole screen (they were the other way round), **Super+V** opens the clipboard history, and reloading labwc moved to **Super+Ctrl+R**. Accounts that already logged in keep their old files; see [Shell Edition](#shell-edition) to update them.
+- **Shell Edition shortcuts changed:** **Print** now selects a region and **Shift+Print** takes the whole screen (they were the other way round), **Super+V** opens the clipboard history, and reloading the compositor moved to **Super+Ctrl+R**. Accounts that already logged in keep their old files; see [Shell Edition](#shell-edition) to update them.
 - **One Secure Boot password: `koonos`.** `ujust enroll-secure-boot-key` now runs `ujust koon-secureboot`, so every button and command uses the same password as the installer.
 - **build-iso:** run by hand, the `edition` input builds one ISO (`kde` or `shell`) or both (`all`).
 - **KDE Edition: Kōon Dark in koon-shell's colours.** The night `#0b0e17` surfaces and sky blue `#38bdf8` accent of the Shell Edition, flat title bars, blur behind panels and menus, a translucent Konsole and double-click to open. **Meta+Space** opens KRunner. Run `ujust koon-defaults` to apply this to an existing account (add Meta+Space in **System Settings > Keyboard > Shortcuts > KRunner**).
@@ -115,7 +120,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 
 ## What's new in v0.1.2.1
 
-- **Shell Edition: koon-shell `v0.1.2`.** A system tray in the panel (StatusNotifierItem: Steam, Discord, VPN clients…), the `koon-welcome` window at first login, and a locked-down login screen: labwc runs the greeter with no shortcuts, so **Super+Enter** cannot open a terminal there. The boot splash, login screen, lock screen and desktop now share the Kōon OS wallpaper and its night colour. Text editor, image viewer, media player, archive manager and process monitor are installed.
+- **Shell Edition: koon-shell `v0.1.2`.** A system tray in the panel (StatusNotifierItem: Steam, Discord, VPN clients…), the `koon-welcome` window at first login, and a locked-down login screen: the compositor runs the greeter with no shortcuts, so **Super+Enter** cannot open a terminal there. The boot splash, login screen, lock screen and desktop now share the Kōon OS wallpaper and its night colour. Text editor, image viewer, media player, archive manager and process monitor are installed.
 - **KDE Edition: Kōon OS Deepin, redesigned.** Kōon Dark colours under glass: a 46 px floating, translucent dock with blur behind it, a compact Kickoff menu, the dark KvGnomeDark Kvantum theme and Papirus-Dark icons. Picking it in **System Settings > Global Theme** now applies the Kvantum theme and KWin effects at once, without logging out.
 - **New commands in both editions:** `ujust setup-gaming`, `ujust setup-audio` and `ujust setup-dev`. See [Commands](#commands).
 
@@ -203,11 +208,11 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.6` (checked against a pinned SHA-256 when the image is built) on the [labwc](https://labwc.github.io) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (checked against a pinned SHA-256 when the image is built) on the [Wayfire](https://wayfire.org) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
-**Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in labwc. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: labwc runs it with koon-shell's kiosk configuration (`/usr/share/koon/labwc-greeter.xml`), which has no key or mouse bindings, so nobody can open a terminal (**Super+Enter**), the root menu or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
+**Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in Wayfire. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: Wayfire runs it with koon-shell's kiosk configuration (`/usr/share/koon/wayfire-greeter.ini`), which loads no shortcuts, so nobody can open a terminal (**Super+Enter**) or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
-If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your copy, and its `command` lacks the kiosk configuration. Change it to `labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter`.
+If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still starts the previous compositor; that is no longer installed, and the login screen stays black. Switch to a text console with **Ctrl+Alt+F2**, log in and set its `command` to `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'`.
 
 | What | Where |
 |---|---|
@@ -227,28 +232,15 @@ If you edited `/etc/greetd/config.toml` before v0.1.2.1, the update keeps your c
 | Music and video | mpv (Fedora's build plays what the free codecs in ffmpeg-free decode; for others use a Flatpak player such as VLC) |
 | Archives | File Roller (with Nautilus), with zip, unzip and 7-Zip |
 | System monitor | qps (graphical) and btop (in the terminal) |
-| Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/labwc/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
+| Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/wayfire/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
 | Screenshots | **Print** selects a region, **Shift+Print** takes the whole screen (Kōon Capture, with grim and slurp); saved to `~/Pictures/Screenshots` |
 | Clipboard history | **Super+V** (Kōon Clipboard) |
-| Night light | wlsunset warms the screen from sunset to sunrise. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/labwc/environment` |
+| Night light | wlsunset warms the screen from sunset to sunrise. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/wayfire/environment` |
+| Windows and workspaces | **Alt+Tab** 3D window switcher, **Super+Tab** all workspaces, **Super+W** all windows of this workspace, **Super+1…4** switch workspace (**Super+Shift+1…4** takes the window along), **Super+arrows** snap to halves or maximize, **Super+Q** close |
 
 Bluetooth uses BlueZ and the power profile uses tuned (through tuned-ppd); both run by default. GTK apps start with the dark theme (`adw-gtk3-dark`, dark colour scheme, `Papirus-Dark` icons; system defaults in `/etc/dconf/db/local.d/00-koon-shell`); change them for your account with `gsettings set org.gnome.desktop.interface …`.
 
-Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/labwc/` for the compositor, which is created at your first login. Delete that folder to get the defaults back (this also resets the language, keyboard and wallpaper kept in its `environment` file). More is in `/usr/share/doc/koon-shell/README.md`.
-
-#### labwc settings after an image update
-
-koon-shell creates `~/.config/koon/labwc/` only once. So that existing accounts also get new shortcuts and startup programs, the Kōon Desktop session checks it at login, before labwc starts. This happens when an update brings new defaults for `rc.xml`, `autostart`, `menu.xml` (the root menu) or `themerc-override` (the window theme), not at every update, and only the file whose defaults changed since your account's version is updated; the version applied to your account is in `~/.config/koon/labwc/.version`, and the image's in `/etc/xdg/koon/labwc/.version`.
-
-- A file you never changed is replaced.
-- A file with your own changes is saved next to it as `<name>.bak.<date>-<time>` (for example `rc.xml.bak.<date>-<time>`), then replaced. A notification after login says where. Copy your changes from the backup into the new file; it is not overwritten again until the next new defaults.
-- Pointer and touchpad settings made in Kōon Settings (the `<libinput>` part of `rc.xml`) are kept. If they are your only change, no backup or notification is made.
-- A file that is a symbolic link is left as it is, and the notification says so.
-- `environment` (language, keyboard, wallpaper and your variables) is never touched.
-
-The update that adds the [error watcher](#kōon-hub-maintenance-and-error-alerts) changes only `autostart` (version 2): the `rc.xml` of an account that already had version 1 is left alone. If your `autostart` is a symbolic link, or you set `KOON_LABWC_DIR`, add `koon-hub --watch-errors &` to it yourself.
-
-Version 4 (Kōon OS v1.2.2.8, koon-shell `v0.1.6`) changes all four files and is the first to update `menu.xml` and `themerc-override`. foot is no longer installed, so a `menu.xml` or `environment` of your own that names `foot` should name `kitty` instead.
+Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/wayfire/` for the compositor (`wayfire.ini` for shortcuts, input and effects, which Wayfire applies as soon as you save it; `autostart` for startup programs; `environment` for variables, read at login). It is created from `/usr/share/koon-shell/wayfire/` at your first login. Image updates do not change it afterwards: compare it with that folder after an update that announces new defaults. Delete the folder to get the defaults back (this also resets the language, keyboard and wallpaper kept in its `environment` file). More is in `/usr/share/doc/koon-shell/README.md`.
 
 The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
@@ -267,7 +259,7 @@ The Shell Edition includes the whole [koon-apps](https://github.com/egehansimari
 
 The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon Audio.
 
-Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on labwc.
+Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
 
 ## GNOME and COSMIC Editions
 
@@ -398,7 +390,7 @@ The command shows the installed images and asks before doing anything. A rollbac
 
 - discards an update that is downloaded but not applied yet;
 - returns `/etc` to how it was in the previous image, so later changes there are not carried over;
-- leaves your home folder as it is (in the Shell Edition, migrated labwc files stay, with their backups next to them);
+- leaves your home folder as it is (in the Shell Edition, your compositor settings in `~/.config/koon/` stay);
 - is cancelled by running the command again before you reboot.
 
 About an hour after you boot the previous image, background updates fetch the newest image again, and the reboot after that applies it. To stay on the previous image, run `sudo systemctl disable --now bootc-fetch-apply-updates.timer` after rebooting, and later turn updates back on with `sudo systemctl enable --now bootc-fetch-apply-updates.timer`.
@@ -426,7 +418,7 @@ Other cards run `ujust` recipes such as `setup-gaming`, `setup-codecs`, `koon-ka
 - installs Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub, or uninstalls them after you confirm, and shows how much disk space each uses. Uninstalling keeps games, saves and settings;
 - installs and removes Widevine for [Kōon Browser](#kōon-browser).
 
-**Error alerts:** from login, `koon-hub --watch-errors` runs in the background. When background updates, NetworkManager, Bluetooth, PipeWire or the NVIDIA power service fail, when disk space runs low or when the NVIDIA driver is not working, you get a notification and a window with the log and, where there is one, a button that tries to fix it. KDE, GNOME and COSMIC start it from `/etc/xdg/autostart/org.koon.Hub.Watch.desktop`, the Kōon Desktop from its labwc `autostart`.
+**Error alerts:** from login, `koon-hub --watch-errors` runs in the background. When background updates, NetworkManager, Bluetooth, PipeWire or the NVIDIA power service fail, when disk space runs low or when the NVIDIA driver is not working, you get a notification and a window with the log and, where there is one, a button that tries to fix it. KDE, GNOME and COSMIC start it from `/etc/xdg/autostart/org.koon.Hub.Watch.desktop`, the Kōon Desktop from its Wayfire session `autostart`.
 
 It also warns about hardware trouble, with advice on what to do:
 
@@ -485,7 +477,7 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 ```
 recipes/common.yml            shared core for all editions, including Kōon Hub and Browser
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
-recipes/koon-shell.yml        Shell Edition: labwc, koon-shell, greetd, Flatpaks, kernel arguments
+recipes/koon-shell.yml        Shell Edition: Wayfire, koon-shell, greetd, Flatpaks, kernel arguments
 recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
 recipes/koon-cosmic.yml       COSMIC Edition: COSMIC, cosmic-greeter, Flatpaks, kernel arguments
 files/system/                 overlay for every edition, copied to / (etc, usr)

@@ -2,13 +2,13 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 #
 # Kōon OS Shell Edition: the Kōon Desktop (koon-shell, written in Rust) on the
-# labwc Wayland compositor. No KDE Plasma, GNOME or COSMIC. The other editions
+# Wayfire Wayland compositor. No KDE Plasma, GNOME or COSMIC. The other editions
 # are koon-kde.yml, koon-gnome.yml and koon-cosmic.yml.
 #
 # Published as ghcr.io/<repository owner>/koon-os-shell. Do not rename it:
 # installed systems update from this name.
 name: koon-os-shell
-description: Kōon OS (Shell Edition) - the Kōon Desktop on labwc; an immutable desktop for developers, gamers and Hi-Res audio.
+description: Kōon OS (Shell Edition) - the Kōon Desktop on Wayfire; an immutable desktop for developers, gamers and Hi-Res audio.
 
 # Fedora Atomic without a desktop, with NVIDIA's open kernel modules built for
 # its kernel and signed with the BlueBuild key: the same family, kernel
@@ -20,20 +20,20 @@ base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
 image-version: latest
 
 modules:
-  # The Kōon Desktop and what its session starts: labwc (compositor, also
-  # for the login screen), swaybg (wallpaper), swayidle (runs koon-lock after
-  # 10 minutes idle and before suspend), kitty (terminal), grim and slurp
+  # The Kōon Desktop and what its session starts: Wayfire (compositor, also
+  # for the login screen; its idle plugin switches the screens off after 15
+  # minutes), swaybg (wallpaper), swayidle (runs koon-lock after 10 minutes
+  # idle and before suspend), kitty (terminal), grim and slurp
   # (screenshots), brightnessctl, and a polkit agent for apps that ask for an
   # administrator password. Notifications, the lock screen and the login
   # screen are koon-shell's own (koon-notify, koon-lock, koon-greeter), so
   # mako, swaylock and tuigreet are not installed.
-  # One file manager and one terminal: koon-shell v0.1.6 defaults to Nautilus
-  # and kitty, so pcmanfm-qt and foot are no longer installed (existing
-  # accounts' labwc menu moves to kitty through the labwc config migration).
+  # One file manager and one terminal: koon-shell defaults to Nautilus and
+  # kitty, so pcmanfm-qt and foot are not installed.
   - type: dnf
     install:
       packages:
-        - labwc
+        - wayfire
         - swaybg
         - swayidle
         - grim
@@ -58,11 +58,11 @@ modules:
         - sushi
         - gvfs-mtp
         - gvfs-smb
-        # Fallbacks koon-shell v0.1.6 uses without koon-apps (which is
+        # Fallbacks koon-shell uses without koon-apps (which is
         # installed, so its koon-capture and koon-clip come first): fuzzel for
         # the clipboard history picker, cliphist for the history (Super+V),
         # and wlsunset, the night light its autostart starts (location from
-        # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/labwc/environment).
+        # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/wayfire/environment).
         # satty, its screenshot editor, is not in Fedora; Print falls back to
         # koon-capture.
         - fuzzel
@@ -81,7 +81,7 @@ modules:
         - unzip
         - 7zip
         - qps
-        # Login screen: greetd runs koon-greeter in labwc
+        # Login screen: greetd runs koon-greeter in Wayfire
         # (files/shell/etc/greetd/config.toml).
         - greetd
         # Panel indicators and Quick Settings read these over D-Bus: network,
@@ -114,13 +114,11 @@ modules:
         - xdg-utils
         # Used by koon-shell: wl-copy copies results from the launcher,
         # wlr-randr sets resolution, refresh rate and scale in Kōon Settings,
-        # and kanshi keeps monitor layouts (labwc forgets them at logout).
+        # and kanshi keeps monitor layouts (the compositor forgets them at
+        # logout).
         - wl-clipboard
         - wlr-randr
         - kanshi
-        # DPMS: koon-shell (v0.1.5 and newer) turns idle screens off with
-        # wlopm.
-        - wlopm
         # Used by the koon-apps suite (installed by common.yml), with grim,
         # slurp, wl-clipboard and swaybg above: notify-send
         # (koon-capture's notifications). Not installed, and the apps do
@@ -130,16 +128,17 @@ modules:
 
   # The koon-shell release (panel with system tray, dock, launcher,
   # notifications, lock and login screens, welcome window, Kōon Settings
-  # (koon-settings and its desktop entry), the login screen's
-  # kiosk labwc config, session files, /etc/pam.d/koon-lock), pinned by
-  # version and checksum in the script.
+  # (koon-settings and its desktop entry), the default Wayfire config, the
+  # login screen's kiosk Wayfire config, the session file,
+  # /etc/pam.d/koon-lock), pinned by version and checksum in the script. It
+  # also adds Kōon Hub's error watcher to the Wayfire autostart (Wayfire runs
+  # no XDG autostart).
   # The koon-apps suite it works with is installed later, by common.yml.
   - type: script
     scripts:
       - koon-shell.sh
 
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
-  # labwc config migration (usr/libexec/koon, usr/share/koon-os), the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the
   # Shell commands and stand-ins for the KDE Edition's commands
   # (61-koon-edition.just) and the edition marker read by koon-branding.sh.
@@ -162,16 +161,8 @@ modules:
   # base's /etc/dconf/profile/user already reads system-db:local.
   - type: script
     snippets:
-      - chmod 0755 /usr/libexec/koon/firstboot-user /usr/libexec/koon/koon-session /usr/libexec/koon/labwc-migrate
+      - chmod 0755 /usr/libexec/koon/firstboot-user
       - grep -qx 'system-db:local' /etc/dconf/profile/user && dconf update && test -s /etc/dconf/db/local
-
-  # Adds Kōon Hub's error watcher to the labwc autostart (labwc runs no XDG
-  # autostart). Existing accounts get new labwc defaults after an image update:
-  # publishes them in /etc/xdg/koon/labwc and points the session at
-  # koon-session. Keep after the files and chmod modules above.
-  - type: script
-    scripts:
-      - koon-labwc-migration.sh
 
   # Start the greeter at boot. The base has no display manager of its own;
   # its default target is already graphical.target.
