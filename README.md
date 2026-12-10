@@ -37,18 +37,13 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
-## What's new in v1.2.2.10
-
-- **KDE Edition: macOS 26 Dark and Light.** Two optional global themes, built on the MacTahoe themes: a translucent menu bar with the global menu, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default. See [Look and feel](#look-and-feel).
-  - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows: Dolphin's sidebar and file view look like frosted glass, and its menus sit in the top bar.
-  - **Animated dock:** the dock is now Crystal Dock instead of a Plasma panel. Icons zoom under the pointer, a launcher bounces while its app starts, the shelf is translucent rounded glass, and it moves away when a window covers it. It runs only under the macOS 26 themes: picking Kōon OS Dark or Deepin stops it and removes it from autostart. If you already use a macOS 26 theme, apply it again with **Desktop and window layout** ticked to replace the old Plasma dock.
-  - **Traffic-light buttons in GTK apps too:** GTK 3 and 4 apps get close, minimise and maximise on the left under these themes, and back on the right with Kōon OS Dark.
-  - Picking Kōon OS Dark with its layout puts the title bar buttons back on the right.
-- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.10"`.
-
 ## What's new in v1.2.2.9
 
 - **Shell Edition on Wayfire (koon-shell `v0.1.7`):** the Kōon Desktop and its login screen now run on the [Wayfire](https://wayfire.org) compositor, which replaces the previous one. Windows open and close with short zoom animations, **Alt+Tab** is a 3D switcher, **Super+Tab** shows every workspace, **Super+W** every window of the current one, and there are four workspaces (**Super+1…4**). The screens switch off after 15 idle minutes through Wayfire itself, so `wlopm` is no longer installed. At your first login after the update, `~/.config/koon/wayfire/` is created with the new defaults; your language, keyboard layout, wallpaper and other variables are taken over from the old `environment` file. Shortcuts or startup programs you added to the previous compositor's files are not carried over: add them to `~/.config/koon/wayfire/wayfire.ini` or `autostart`. If you edited `/etc/greetd/config.toml`, see [Shell Edition](#shell-edition).
+- **KDE Edition: macOS 26 Dark and Light.** Two optional global themes, built on the MacTahoe themes: a translucent menu bar with the global menu, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default. Picking Kōon OS Dark with its layout now also puts the title bar buttons back on the right, which it did not do before. See [Look and feel](#look-and-feel). The improvements below came later, as an image update from `main` (no new ISO): installed systems get them through the usual background update.
+  - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows: Dolphin's sidebar and file view look like frosted glass, and its menus sit in the top bar.
+  - **Animated dock:** the dock is now Crystal Dock instead of a Plasma panel. Icons zoom under the pointer, a launcher bounces while its app starts, the shelf is translucent rounded glass, and it moves away when a window covers it. It runs only under the macOS 26 themes: picking Kōon OS Dark or Deepin stops it and removes it from autostart. If you already use a macOS 26 theme, apply it again with **Desktop and window layout** ticked to replace the old Plasma dock.
+  - **Traffic-light buttons in GTK apps too:** GTK 3 and 4 apps get close, minimise and maximise on the left under these themes, and back on the right with Kōon OS Dark.
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.9"`.
 
 ## What's new in v1.2.2.8

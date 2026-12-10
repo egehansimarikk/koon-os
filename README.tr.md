@@ -37,18 +37,13 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
-## v1.2.2.10 Yenilikleri
-
-- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Bkz. [Görünüm](#görünüm).
-  - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır. Dolphin'in kenar çubuğu ve dosya görünümü buzlu cam gibi görünür, menüleri üst çubukta yer alır.
-  - **Animasyonlu dock:** dock artık bir Plasma paneli değil, Crystal Dock'tur. Simgeler imlecin altında büyür, açılan uygulamanın simgesi zıplar, zemini yarı saydam yuvarlatılmış camdır ve bir pencere üstüne gelince çekilir. Yalnızca macOS 26 temalarında çalışır: Kōon OS Dark veya Deepin'i seçmek onu durdurur ve otomatik başlatmadan kaldırır. Zaten bir macOS 26 teması kullanıyorsanız, eski Plasma dock'un yerine geçmesi için temayı **Masaüstü ve pencere düzeni** işaretliyken yeniden uygulayın.
-  - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
-  - Kōon OS Dark'ı düzeniyle seçmek pencere düğmelerini sağa geri getirir.
-- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.10"` yazar.
-
 ## v1.2.2.9 Yenilikleri
 
 - **Shell Sürümü Wayfire'da (koon-shell `v0.1.7`):** Kōon Masaüstü ve giriş ekranı artık önceki bileşik yöneticinin yerini alan [Wayfire](https://wayfire.org) üzerinde çalışır. Pencereler kısa yakınlaştırma animasyonlarıyla açılıp kapanır, **Alt+Tab** 3B pencere değiştiricidir, **Super+Tab** tüm çalışma alanlarını, **Super+W** bulunduğunuz çalışma alanındaki tüm pencereleri gösterir ve dört çalışma alanı vardır (**Super+1…4**). Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır, bu yüzden `wlopm` artık kurulu gelmez. Güncellemeden sonraki ilk girişinizde `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur; diliniz, klavye düzeniniz, duvar kâğıdınız ve diğer değişkenleriniz eski `environment` dosyasından alınır. Önceki bileşik yöneticinin dosyalarına eklediğiniz kısayollar veya açılış programları taşınmaz: bunları `~/.config/koon/wayfire/wayfire.ini` veya `autostart` dosyasına ekleyin. `/etc/greetd/config.toml` dosyasını düzenlediyseniz bkz. [Shell Sürümü](#shell-sürümü).
+- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Kōon OS Dark'ı düzeniyle seçmek artık pencere düğmelerini de sağa geri getirir; önceden bunu yapmıyordu. Bkz. [Görünüm](#görünüm). Aşağıdaki iyileştirmeler sonradan, `main` üzerinden imaj güncellemesiyle geldi (yeni ISO yok): kurulu sistemler bunları olağan arka plan güncellemesiyle alır.
+  - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır. Dolphin'in kenar çubuğu ve dosya görünümü buzlu cam gibi görünür, menüleri üst çubukta yer alır.
+  - **Animasyonlu dock:** dock artık bir Plasma paneli değil, Crystal Dock'tur. Simgeler imlecin altında büyür, açılan uygulamanın simgesi zıplar, zemini yarı saydam yuvarlatılmış camdır ve bir pencere üstüne gelince çekilir. Yalnızca macOS 26 temalarında çalışır: Kōon OS Dark veya Deepin'i seçmek onu durdurur ve otomatik başlatmadan kaldırır. Zaten bir macOS 26 teması kullanıyorsanız, eski Plasma dock'un yerine geçmesi için temayı **Masaüstü ve pencere düzeni** işaretliyken yeniden uygulayın.
+  - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.9"` yazar.
 
 ## v1.2.2.8 Yenilikleri
