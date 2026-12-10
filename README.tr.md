@@ -11,7 +11,7 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 | Sürüm | Masaüstü | İmaj | Taban |
 |---|---|---|---|
 | **KDE Sürümü** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Sürümü** | Kōon Masaüstü: labwc üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) ve [koon-apps](https://github.com/egehansimarikk/koon-apps) araçları. KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Sürümü** | Kōon Masaüstü: Wayfire üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) ve [koon-apps](https://github.com/egehansimarikk/koon-apps) araçları. KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Sürümü** | Fedora Silverblue'daki gibi GNOME (Wayland) | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Sürümü** | COSMIC (Wayland): System76'nın Rust ile yazdığı masaüstü, Fedora paketlerinden | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
@@ -29,7 +29,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
 - **Sistem bilgisi:** `fastfetch`, her sürümde Kōon OS logosunu sistem, masaüstü ve donanım bilgileriyle birlikte gösterir. `~/.config/fastfetch/config.jsonc` dosyası zaten olan bir hesap, dosya silinene kadar eski düzeni korur (KDE Sürümü: `ujust koon-defaults` dosyayı yedekleyip siler).
 - **KDE Sürümü masaüstü:** Kōon Dark renkleri (koon-shell paleti: gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu) ve Papirus-Dark simgeleriyle Breeze, yüzen panel, düz başlık çubukları, yarı saydam panel ve menülerin arkasında bulanıklık, yarı saydam Kōon Konsole profili, çift tıkla açma, kısa pencere animasyonları ve açık NumLock. Tam ekran oyunlar daha düşük giriş gecikmesi için yırtılmaya izin verebilir. Kısayollar: **Meta+Space** KRunner (arama ve hesap makinesi), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect güvenlik duvarı ayarı gerektirmeden çalışır: Fedora'nın varsayılan bölgesi bağlantı noktalarını zaten açar.
-- **Shell Sürümü masaüstü:** labwc bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
+- **Shell Sürümü masaüstü:** Wayfire bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
 - **GNOME ve COSMIC Sürümü masaüstleri:** Fedora Silverblue'nun sunduğu gibi GNOME ve Fedora paketlerinden, kendi giriş ekranıyla COSMIC. İkisi de kendi görünümünü korur. Bkz. [GNOME ve COSMIC Sürümleri](#gnome-ve-cosmic-sürümleri).
 - **Görsel kimlik:** tüm sürümlerde Kōon önyükleme menüsü ve açılış ekranı, KDE ve Shell Sürümleri'nde Kōon duvar kâğıtları; KDE Sürümü'nde ayrıca giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
 - **Karşılama penceresi:** KDE Sürümü'nde sistem özeti ve tek tıkla kurulum kartları; Shell Sürümü'nde koon-shell'in dil, klavye ve kısayol rehberi. İkisi de Türkçe ve İngilizce. GNOME ve COSMIC Sürümleri'nde karşılama penceresi yoktur.
@@ -37,20 +37,25 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.9 Yenilikleri
+
+- **Shell Sürümü Wayfire'da (koon-shell `v0.1.7`):** Kōon Masaüstü ve giriş ekranı artık önceki bileşik yöneticinin yerini alan [Wayfire](https://wayfire.org) üzerinde çalışır. Pencereler kısa yakınlaştırma animasyonlarıyla açılıp kapanır, **Alt+Tab** 3B pencere değiştiricidir, **Super+Tab** tüm çalışma alanlarını, **Super+W** bulunduğunuz çalışma alanındaki tüm pencereleri gösterir ve dört çalışma alanı vardır (**Super+1…4**). Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır, bu yüzden `wlopm` artık kurulu gelmez. Güncellemeden sonraki ilk girişinizde `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur; diliniz, klavye düzeniniz, duvar kâğıdınız ve diğer değişkenleriniz eski `environment` dosyasından alınır. Önceki bileşik yöneticinin dosyalarına eklediğiniz kısayollar veya açılış programları taşınmaz: bunları `~/.config/koon/wayfire/wayfire.ini` veya `autostart` dosyasına ekleyin. `/etc/greetd/config.toml` dosyasını düzenlediyseniz bkz. [Shell Sürümü](#shell-sürümü).
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.9"` yazar.
+
 ## v1.2.2.8 Yenilikleri
 
 - **Güç profilleri (tüm sürümler):** `tuned` ve `tuned-ppd` her sürümde kurulu ve etkindir; Shell Sürümü'nde power-profiles-daemon'ın yerini alır. **Performans**, **Dengeli** ve **Güç Tasarrufu** profillerinin hepsi sunulur; sanal makinelerde ve ACPI platform profili olmayan dizüstülerde (birçok Clevo modeli) de.
 - **Tepkisellik (tüm sürümler):** zram takas alanı zstd ile sıkıştırılır, `vm.swappiness` `180`, `vm.page-cluster` `0` olur. Her sürücü kendisine uyan G/Ç zamanlayıcısını alır: NVMe için `none`, SSD ve SD kartlar için `mq-deadline`, sabit diskler için `bfq`. Bluetooth seste SBC-XQ, mSBC (geniş bantlı aramalar) ve donanım ses düzeyi açılır. Bkz. [Performans ayarları](#performans-ayarları).
 - **Donanımla video çözme (tüm sürümler):** Firefox ve Kōon Browser videoyu GPU'da çözer (VA-API); Kōon Browser ayrıca Wayland üzerinde yerel olarak çalışır. NVIDIA'da sürücü yüklüyken `NVD_BACKEND=direct` ve `MOZ_DISABLE_RDD_SANDBOX=1` ayarlanır. Sürücüler (her kodekli Mesa, Intel iHD ve i965, nvidia-vaapi-driver) imajda zaten vardı; derleme artık onları denetler.
 - **`ujust setup-gpu`:** masaüstünü ve ekranları hangi GPU'nun sürdüğünü, her GPU'nun donanımda neleri çözdüğünü de gösterir; imajdaki sürücünün desteklemediği Turing (GTX 16 / RTX 20) öncesi NVIDIA kartlarını tanır ve `nouveau`'nun onları sürmesini sağlayan komutu yazar.
-- **Shell Sürümü (koon-shell `v0.1.6`):** tek terminal ve tek dosya yöneticisi: foot yerine kitty, PCManFM-Qt yerine Nautilus gelir (File Roller, Sushi önizlemeleri, MTP ile telefonlar ve Windows paylaşımlarıyla); klasörleri Nautilus açar. LXQt Archiver yerine File Roller gelir. Başlatıcı bellekte hazır bekler, **Super** onu anında açar; gece ışığı (wlsunset) gün batımından gün doğumuna kadar çalışır; başlık çubukları daha koyu, kenarlık vurgu rengindedir. GTK uygulamaları varsayılan olarak koyu temayla açılır (adw-gtk3-dark, Papirus-Dark simgeler). fish, fuzzel, cliphist ve JetBrains Mono da kurulu gelir. Mevcut hesaplar yeni `rc.xml`, `autostart`, kök menü ve pencere temasını labwc yapılandırma geçişiyle alır (şema 4); geçiş artık `menu.xml` ve `themerc-override` dosyalarını da kapsar.
+- **Shell Sürümü (koon-shell `v0.1.6`):** tek terminal ve tek dosya yöneticisi: foot yerine kitty, PCManFM-Qt yerine Nautilus gelir (File Roller, Sushi önizlemeleri, MTP ile telefonlar ve Windows paylaşımlarıyla); klasörleri Nautilus açar. LXQt Archiver yerine File Roller gelir. Başlatıcı bellekte hazır bekler, **Super** onu anında açar; gece ışığı (wlsunset) gün batımından gün doğumuna kadar çalışır; başlık çubukları daha koyu, kenarlık vurgu rengindedir. GTK uygulamaları varsayılan olarak koyu temayla açılır (adw-gtk3-dark, Papirus-Dark simgeler). fish, fuzzel, cliphist ve JetBrains Mono da kurulu gelir. Mevcut hesaplar yeni kısayolları, açılış programlarını, kök menüyü ve pencere temasını o sürümün bileşik yönetici yapılandırma geçişiyle aldı (şema 4).
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.8"` yazar.
 
 ## v1.2.2.7 Yenilikleri
 
 - **Güncelleme bildirimi (tüm sürümler):** `koon-auto-update.timer` günde bir kez en yeni imajı, arka plan güncellemesinin zaten yaptığı gibi, hazırlar ve bekleyen bir imaj varsa masaüstü bildirimi gönderir (imaj başına bir kez). Sistemi asla yeniden başlatmaz.
 - **Kōon Hub (koon-apps `v0.1.7`):** dosyadan veya GitHub'dan kurduğunuz uygulamaları izler, sürümlerinde güncelleme arar ve yeni sürümü, hata olursa geri alarak yerine koyar. Yeni **Kōon Seçkisi** sekmesi Nocturne ve Neiro'yu tek tıkla kurar. Kaldırma menü girdisini, simgeleri ve kalıntıları siler.
-- **Shell Sürümü (koon-shell `v0.1.5`):** ekran 15 dakika boşta kalınca kapanır (bunun için `wlopm` kurulu gelir), pil %15'in altına düşünce uyarı gelir, Kōon Ayarları'nda Kısayollar sayfası vardır ve Hızlı Ayarlar çıkış örnekleme hızını gösterir. Mevcut hesaplar yeni boşta bloğunu labwc yapılandırma geçişiyle alır (şema 3).
+- **Shell Sürümü (koon-shell `v0.1.5`):** ekran 15 dakika boşta kalınca kapanır (bunun için `wlopm` kurulu gelir), pil %15'in altına düşünce uyarı gelir, Kōon Ayarları'nda Kısayollar sayfası vardır ve Hızlı Ayarlar çıkış örnekleme hızını gösterir. Mevcut hesaplar yeni boşta bloğunu o sürümün bileşik yönetici yapılandırma geçişiyle aldı (şema 3).
 - **`ujust setup-gpu`:** GPU'nun, NVIDIA sürücüsünün ve hibrit dizüstülerde geçiş araçlarının salt okunur denetimi. `ujust setup-gaming` artık `vm.max_map_count` değerini de denetler.
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.7"` yazar.
 
@@ -90,7 +95,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Dört sürümün hepsinde [Kōon Browser](#kōon-browser) 0.1.0**, Firefox'un yanında. Kullanmadan önce sınırlamalarını okuyun.
 - **Diller ve simgeler:** Kōon Hub ve Kōon Browser İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca ve Japonca konuşur (son beşini ana dili konuşanlar gözden geçirmedi). Her Kōon uygulamasının kendi simgesi var.
 - **`ujust` ile güncelleme ve geri alma:** yeni `ujust koon-rollback` önceki imaja döner; `ujust koon-update` artık `bootc upgrade` kullanır. Arka plan güncellemeleri yalnızca indirir ve hazırlar; sistem kendiliğinden asla yeniden başlamaz.
-- **Shell Sürümü: var olan hesaplar yeni labwc varsayılanlarını alır** (şema 2); hata izleyicisi de buna dahildir. Değiştirdiğiniz dosya önce `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın. `v1.2.2.3`'ten geliyorsanız bu, değiştirilmiş `autostart` ve değiştirilmiş `rc.xml` için geçerlidir. Hesabınız o sürümden sonraki bir güncellemeyle sürüm 1'i aldıysa yalnızca `autostart` değişir. Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur, sembolik bağlantılara dokunulmaz. Bkz. [İmaj güncellemesinden sonra labwc ayarları](#i̇maj-güncellemesinden-sonra-labwc-ayarları).
+- **Shell Sürümü: var olan hesaplar yeni bileşik yönetici varsayılanlarını alır** (şema 2); hata izleyicisi de buna dahildir. Değiştirdiğiniz dosya önce `<ad>.bak.<tarih>-<saat>` olarak kaydedilir, sonra değiştirilir; bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten geri kopyalayın. Kōon Ayarları'ndaki fare ve dokunmatik yüzey ayarları korunur, sembolik bağlantılara dokunulmaz.
 - **Düzeltildi: Secure Boot anahtar kaydı.** `v1.2.2.3`'te `ujust koon-secureboot` anahtarı okuyamıyor ve bulunamadığını bildiriyordu.
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.4"` yazar.
 
@@ -107,7 +112,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Shell Sürümü: her zaman bir kullanıcı hesabı vardır.** Kurulum aracı hesap ekranını gösterir; hesapsız kurulan sistem ilk açılışta bir hesap ister.
 - **Shell Sürümü: koon-shell `v0.1.4`.** **Kōon Ayarları** (`koon-settings`): görünüm, panel ve dock, ekranlar, klavye, ağ ve Bluetooth ile Secure Boot anahtar kaydı içeren bir Hakkında sayfası. Orada uygulanan ekran düzeni sonraki girişte de korunur; vurgu rengi Kōon Wallpapers'ta seçilen duvar kâğıdını izler. Başlatıcıdan kopyalama, ekran ayarları ve kalıcı monitör düzenleri için `wl-clipboard`, `wlr-randr` ve `kanshi` kurulu gelir.
 - **Shell Sürümü: [Kōon uygulamaları](#kōon-uygulamaları)** (koon-apps `v0.1.0`): Kōon Hub, Performance, Audio, Capture, Clipboard ve Wallpapers.
-- **Shell Sürümü kısayolları değişti:** **Print** artık bir alan seçer, **Shift+Print** tüm ekranı alır (önceden tersiydi), **Super+V** pano geçmişini açar ve labwc'yi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncellemek için bkz. [Shell Sürümü](#shell-sürümü).
+- **Shell Sürümü kısayolları değişti:** **Print** artık bir alan seçer, **Shift+Print** tüm ekranı alır (önceden tersiydi), **Super+V** pano geçmişini açar ve bileşik yöneticiyi yeniden yükleme **Super+Ctrl+R** oldu. Daha önce giriş yapmış hesaplar eski dosyalarını korur; güncellemek için bkz. [Shell Sürümü](#shell-sürümü).
 - **Tek Secure Boot parolası: `koonos`.** `ujust enroll-secure-boot-key` artık `ujust koon-secureboot` komutunu çalıştırır; böylece her düğme ve komut, kurulum aracıyla aynı parolayı kullanır.
 - **build-iso:** elle çalıştırıldığında `edition` girdisi tek bir ISO (`kde` veya `shell`) ya da ikisini (`all`) oluşturur.
 - **KDE Sürümü: koon-shell renklerinde Kōon Dark.** Shell Sürümü'nün gece rengi `#0b0e17` yüzeyleri ve gök mavisi `#38bdf8` vurgusu, düz başlık çubukları, panel ve menülerin arkasında bulanıklık, yarı saydam Konsole ve çift tıkla açma. **Meta+Space** KRunner'ı açar. Var olan bir hesaba uygulamak için `ujust koon-defaults` çalıştırın (Meta+Space'i **Sistem Ayarları > Klavye > Kısayollar > KRunner** bölümünden ekleyin).
@@ -115,7 +120,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 
 ## v0.1.2.1'deki yenilikler
 
-- **Shell Sürümü: koon-shell `v0.1.2`.** Panelde sistem tepsisi (StatusNotifierItem: Steam, Discord, VPN istemcileri…), ilk girişte `koon-welcome` penceresi ve kilitli giriş ekranı: labwc karşılama ekranını hiçbir kısayol olmadan çalıştırır, bu yüzden orada **Super+Enter** terminal açamaz. Açılış ekranı, giriş ekranı, kilit ekranı ve masaüstü artık Kōon OS duvar kâğıdını ve onun gece rengini paylaşır. Metin düzenleyici, resim görüntüleyici, medya oynatıcı, arşiv yöneticisi ve süreç izleyici kurulu gelir.
+- **Shell Sürümü: koon-shell `v0.1.2`.** Panelde sistem tepsisi (StatusNotifierItem: Steam, Discord, VPN istemcileri…), ilk girişte `koon-welcome` penceresi ve kilitli giriş ekranı: bileşik yönetici karşılama ekranını hiçbir kısayol olmadan çalıştırır, bu yüzden orada **Super+Enter** terminal açamaz. Açılış ekranı, giriş ekranı, kilit ekranı ve masaüstü artık Kōon OS duvar kâğıdını ve onun gece rengini paylaşır. Metin düzenleyici, resim görüntüleyici, medya oynatıcı, arşiv yöneticisi ve süreç izleyici kurulu gelir.
 - **KDE Sürümü: Kōon OS Deepin yenilendi.** Cam altında Kōon Dark renkleri: arkası bulanıklaştırılan 46 px yüzen, yarı saydam dock, kompakt Kickoff menüsü, koyu KvGnomeDark Kvantum teması ve Papirus-Dark simgeleri. **Sistem Ayarları > Global Tema** ekranında seçildiğinde Kvantum teması ve KWin efektleri artık oturumu kapatmadan, anında uygulanır.
 - **İki sürümde de yeni komutlar:** `ujust setup-gaming`, `ujust setup-audio` ve `ujust setup-dev`. Bkz. [Komutlar](#komutlar).
 
@@ -203,11 +208,11 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.github.io) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.6` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayfire.org) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
-**Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı labwc içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: labwc onu koon-shell'in hiçbir tuş veya fare kısayolu içermeyen kiosk yapılandırmasıyla (`/usr/share/koon/labwc-greeter.xml`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**), kök menü veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
+**Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı Wayfire içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: Wayfire onu koon-shell'in hiçbir kısayol yüklemeyen kiosk yapılandırmasıyla (`/usr/share/koon/wayfire-greeter.ini`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**) veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
-`/etc/greetd/config.toml` dosyasını v0.1.2.1'den önce düzenlediyseniz güncelleme sizin kopyanızı korur ve onun `command` satırında kiosk yapılandırması yoktur. Satırı `labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter` olarak değiştirin.
+`/etc/greetd/config.toml` dosyasını düzenlediyseniz güncelleme sizin kopyanızı korur; o kopya artık kurulu olmayan önceki bileşik yöneticiyi başlatmaya çalışır ve giriş ekranı siyah kalır. **Ctrl+Alt+F2** ile metin konsoluna geçin, giriş yapın ve `command` satırını `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'` olarak değiştirin.
 
 | Ne | Nerede |
 |---|---|
@@ -227,28 +232,15 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [labwc](https://labwc.
 | Müzik ve video | mpv (Fedora'nın derlemesi ffmpeg-free'deki özgür kodeklerin çözdüklerini oynatır; diğerleri için VLC gibi bir Flatpak oynatıcı kullanın) |
 | Arşivler | File Roller (Nautilus ile); zip, unzip ve 7-Zip ile |
 | Sistem izleyici | qps (grafik) ve btop (terminalde) |
-| Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/labwc/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın. **Kōon Wallpapers**'ta seçilen duvar kâğıdı her girişte bunun yerini alır ve vurgu rengini belirler |
+| Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/wayfire/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın. **Kōon Wallpapers**'ta seçilen duvar kâğıdı her girişte bunun yerini alır ve vurgu rengini belirler |
 | Ekran görüntüsü | **Print** bir alan seçer, **Shift+Print** tüm ekranı alır (grim ve slurp ile Kōon Capture); `~/Pictures/Screenshots` klasörüne kaydedilir |
 | Pano geçmişi | **Super+V** (Kōon Clipboard) |
-| Gece ışığı | wlsunset gün batımından gün doğumuna kadar ekranı ısıtır. Batı Türkiye'de bir konum kullanır; kendi konumunuzu `~/.config/koon/labwc/environment` dosyasına `KOON_LATITUDE=` ve `KOON_LONGITUDE=` olarak yazın |
+| Gece ışığı | wlsunset gün batımından gün doğumuna kadar ekranı ısıtır. Batı Türkiye'de bir konum kullanır; kendi konumunuzu `~/.config/koon/wayfire/environment` dosyasına `KOON_LATITUDE=` ve `KOON_LONGITUDE=` olarak yazın |
+| Pencereler ve çalışma alanları | **Alt+Tab** 3B pencere değiştirici, **Super+Tab** tüm çalışma alanları, **Super+W** bu çalışma alanındaki tüm pencereler, **Super+1…4** çalışma alanı değiştirir (**Super+Shift+1…4** pencereyi de götürür), **Super+oklar** yarım ekrana yerleştirir veya büyütür, **Super+Q** kapatır |
 
 Bluetooth BlueZ'yi, güç profili tuned'ı (tuned-ppd aracılığıyla) kullanır; ikisi de varsayılan olarak çalışır. GTK uygulamaları koyu temayla açılır (`adw-gtk3-dark`, koyu renk şeması, `Papirus-Dark` simgeler; sistem varsayılanları `/etc/dconf/db/local.d/00-koon-shell` dosyasındadır); hesabınız için `gsettings set org.gnome.desktop.interface …` ile değiştirin.
 
-Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için ilk girişte oluşturulan `~/.config/koon/labwc/`. Varsayılanlara dönmek için bu klasörü silin (bu, `environment` dosyasında tutulan dil, klavye ve duvar kâğıdı seçimlerini de sıfırlar). Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
-
-#### İmaj güncellemesinden sonra labwc ayarları
-
-koon-shell `~/.config/koon/labwc/` klasörünü yalnızca bir kez oluşturur. Var olan hesaplar da yeni kısayolları ve açılış programlarını alsın diye Kōon Masaüstü oturumu girişte, labwc başlamadan önce bu klasörü denetler. Bu her güncellemede değil, bir güncelleme `rc.xml`, `autostart`, `menu.xml` (kök menü) veya `themerc-override` (pencere teması) için yeni varsayılanlar getirdiğinde olur ve yalnızca varsayılanları hesabınızın sürümünden sonra değişen dosya güncellenir; hesabınıza uygulanan sürüm `~/.config/koon/labwc/.version`, imajdaki sürüm ise `/etc/xdg/koon/labwc/.version` dosyasındadır.
-
-- Hiç değiştirmediğiniz dosya yenisiyle değiştirilir.
-- Kendi değişikliklerinizi içeren dosya önce yanına `<ad>.bak.<tarih>-<saat>` (örneğin `rc.xml.bak.<tarih>-<saat>`) olarak kaydedilir, sonra değiştirilir. Girişten sonra bir bildirim yedeğin yerini söyler. Değişikliklerinizi yedekten yeni dosyaya kopyalayın; dosya, bir sonraki yeni varsayılanlara kadar tekrar üzerine yazılmaz.
-- Kōon Ayarları'nda yaptığınız fare ve dokunmatik yüzey ayarları (`rc.xml` dosyasının `<libinput>` bölümü) korunur. Tek değişikliğiniz buysa yedek alınmaz ve bildirim gösterilmez.
-- Sembolik bağlantı olan dosya olduğu gibi bırakılır ve bildirim bunu belirtir.
-- `environment` dosyasına (dil, klavye, duvar kâğıdı ve kendi değişkenleriniz) hiç dokunulmaz.
-
-[Hata izleyicisini](#kōon-hub-bakım-ve-hata-uyarıları) ekleyen güncelleme yalnızca `autostart` dosyasını değiştirir (sürüm 2): sürüm 1'i zaten almış bir hesabın `rc.xml` dosyasına dokunulmaz. `autostart` dosyanız sembolik bağlantıysa veya `KOON_LABWC_DIR` ayarladıysanız `koon-hub --watch-errors &` satırını kendiniz ekleyin.
-
-Sürüm 4 (Kōon OS v1.2.2.8, koon-shell `v0.1.6`) dört dosyanın hepsini değiştirir ve `menu.xml` ile `themerc-override` dosyalarını güncelleyen ilk sürümdür. foot artık kurulu gelmez; kendi `menu.xml` veya `environment` dosyanızda `foot` geçiyorsa yerine `kitty` yazın.
+Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için `~/.config/koon/wayfire/` (kısayollar, giriş aygıtları ve efektler için `wayfire.ini`, Wayfire bunu kaydettiğiniz anda uygular; açılış programları için `autostart`; girişte okunan değişkenler için `environment`). Bu klasör ilk girişinizde `/usr/share/koon-shell/wayfire/` klasöründen oluşturulur. Sonraki imaj güncellemeleri onu değiştirmez: yeni varsayılanlar duyuran bir güncellemeden sonra o klasörle karşılaştırın. Varsayılanlara dönmek için klasörü silin (bu, `environment` dosyasında tutulan dil, klavye ve duvar kâğıdı seçimlerini de sıfırlar). Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
 
 Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
@@ -267,7 +259,7 @@ Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7
 
 Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon Audio açılır.
 
-Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık tekrar (**Super+Shift+R**) ve `supergfxctl` gerektiren GPU modu değiştirme. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, labwc'de çalışmaz.
+Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık tekrar (**Super+Shift+R**) ve `supergfxctl` gerektiren GPU modu değiştirme. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, Wayfire'da çalışmaz.
 
 ## GNOME ve COSMIC Sürümleri
 
@@ -398,7 +390,7 @@ Komut kurulu imajları gösterir ve bir şey yapmadan önce onay ister. Geri alm
 
 - indirilmiş ama henüz uygulanmamış bir güncellemeyi iptal eder;
 - `/etc` dizinini önceki imajdaki hâline döndürür; orada sonradan yaptığınız değişiklikler taşınmaz;
-- ev dizininizi olduğu gibi bırakır (Shell Sürümü'nde taşınan labwc dosyaları, yanlarındaki yedeklerle birlikte kalır);
+- ev dizininizi olduğu gibi bırakır (Shell Sürümü'nde `~/.config/koon/` altındaki bileşik yönetici ayarlarınız kalır);
 - yeniden başlatmadan önce komutu tekrar çalıştırırsanız iptal olur.
 
 Önceki imajı açtıktan yaklaşık bir saat sonra arka plan güncellemeleri en yeni imajı yeniden indirir ve ondan sonraki yeniden başlatma onu uygular. Önceki imajda kalmak için yeniden başlattıktan sonra `sudo systemctl disable --now bootc-fetch-apply-updates.timer` komutunu çalıştırın; güncellemeleri daha sonra `sudo systemctl enable --now bootc-fetch-apply-updates.timer` ile yeniden açın.
@@ -426,7 +418,7 @@ Diğer kartlar `setup-gaming`, `setup-codecs`, `koon-kargs` ve `koon-audio-eq` g
 - Steam, Heroic Games Launcher, Lutris ve ProtonUp-Qt'yi Flathub'dan kurar veya onayınızdan sonra kaldırır ve her birinin kapladığı disk alanını gösterir. Kaldırmak oyunları, kayıtları ve ayarları silmez;
 - [Kōon Browser](#kōon-browser) için Widevine'i kurar ve kaldırır.
 
-**Hata uyarıları:** `koon-hub --watch-errors` girişten itibaren arka planda çalışır. Arka plan güncellemeleri, NetworkManager, Bluetooth, PipeWire veya NVIDIA güç servisi hata verdiğinde, disk alanı azaldığında ya da NVIDIA sürücüsü çalışmadığında bir bildirim ve günlüğü gösteren bir pencere açılır; mümkünse pencerede sorunu gidermeyi deneyen bir düğme de olur. KDE, GNOME ve COSMIC onu `/etc/xdg/autostart/org.koon.Hub.Watch.desktop` dosyasından, Kōon Masaüstü ise labwc `autostart` dosyasından başlatır.
+**Hata uyarıları:** `koon-hub --watch-errors` girişten itibaren arka planda çalışır. Arka plan güncellemeleri, NetworkManager, Bluetooth, PipeWire veya NVIDIA güç servisi hata verdiğinde, disk alanı azaldığında ya da NVIDIA sürücüsü çalışmadığında bir bildirim ve günlüğü gösteren bir pencere açılır; mümkünse pencerede sorunu gidermeyi deneyen bir düğme de olur. KDE, GNOME ve COSMIC onu `/etc/xdg/autostart/org.koon.Hub.Watch.desktop` dosyasından, Kōon Masaüstü ise Wayfire oturumunun `autostart` dosyasından başlatır.
 
 Donanım sorunlarında da, ne yapılacağına dair öneriyle uyarır:
 
@@ -485,7 +477,7 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde)
 ```
 recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub ve Browser dahil)
 recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
-recipes/koon-shell.yml        Shell Sürümü: labwc, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
+recipes/koon-shell.yml        Shell Sürümü: Wayfire, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
 recipes/koon-gnome.yml        GNOME Sürümü: Silverblue tabanı, Flatpak'ler, çekirdek parametreleri
 recipes/koon-cosmic.yml       COSMIC Sürümü: COSMIC, cosmic-greeter, Flatpak'ler, çekirdek parametreleri
 files/system/                 her sürüm için / dizinine kopyalanan dosyalar (etc, usr)

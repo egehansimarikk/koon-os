@@ -22,9 +22,9 @@
 # /etc/xdg/autostart. koon-browser.sh, which runs next, refreshes the icon
 # cache for these icons and its own.
 #
-# labwc does not run XDG autostart: in the Kōon Desktop, the labwc autostart
-# starts the three programs the autostart entries name (koon-shell's own file
-# starts two; koon-labwc-migration.sh adds the error watcher).
+# Wayfire does not run XDG autostart: in the Kōon Desktop, the Wayfire session
+# autostart starts the three programs the autostart entries name (koon-shell's
+# own file starts two; koon-shell.sh appends the error watcher).
 #
 # To update: change the default VERSION and SHA256 together. Both can be set
 # for a one-off build with KOON_APPS_VERSION and KOON_APPS_SHA256; another
@@ -168,13 +168,14 @@ if [[ "$edition" == shell ]]; then
         "/usr/bin/$name" --version || fail "/usr/bin/$name does not run on this image"
     done
 
-    # The labwc autostart starts these; the XDG entries do not run there.
-    shell_autostart=/usr/share/koon-shell/labwc/autostart
+    # The Wayfire session autostart starts these; the XDG entries do not run
+    # there.
+    shell_autostart=/usr/share/koon-shell/wayfire/autostart
     code="$(grep -v '^[[:space:]]*#' "$shell_autostart")" ||
         fail "$shell_autostart is missing. koon-shell.sh must run first"
     for command in 'koon-clip --daemon' 'koon-wall --restore' 'koon-hub --watch-errors'; do
         [[ "$code" == *"$command"* ]] ||
-            fail "$shell_autostart does not run '$command'. Check koon-shell and koon-labwc-migration.sh"
+            fail "$shell_autostart does not run '$command'. Check koon-shell and koon-shell.sh"
     done
 
     # External tools of the other five apps. powerprofilesctl is Kōon OS's own

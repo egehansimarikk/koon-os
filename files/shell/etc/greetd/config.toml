@@ -1,27 +1,30 @@
 # Kōon OS Shell Edition login screen: greetd runs koon-greeter, full screen,
-# in the labwc compositor.
+# in the Wayfire compositor.
 #
 # Pick an account and type its password: the Kōon Desktop starts. The session
 # picker lists /usr/share/wayland-sessions; the preselected one is
 # default_session in /etc/xdg/koon/shell.toml ([greeter]). After a successful
-# login koon-greeter ends labwc and greetd starts the chosen session.
+# login koon-greeter ends Wayfire (the PID in KOON_WAYFIRE_PID: `$$` is the
+# shell that execs into Wayfire) and greetd starts the chosen session.
 #
 # This file replaces the greetd package's default (the agreety prompt). On an
 # installed system, /etc/greetd/config.toml is yours to edit; image updates
-# keep your changes. A copy edited before Kōon OS v0.1.2.1 lacks the "-c"
-# below and still lets labwc's shortcuts work on the login screen.
+# keep your changes. A copy edited before the switch to Wayfire still starts
+# the previous compositor, which is no longer installed, and the login screen
+# stays black: set `command` to the line below.
 
 [terminal]
 # The VT to run the greeter on. greetd.service takes tty1 over from getty.
 vt = 1
 
 [default_session]
-# -c loads koon-shell's locked-down labwc config (one rc.xml file; -C would
-# expect a directory). It has no key or mouse bindings, so nobody at the login
-# screen can open a terminal (Super+Enter), the root menu or the window
-# switcher. Without it labwc applies its default bindings. Ctrl+Alt+F1...F12
-# still switches to a text console for recovery.
-command = "labwc -c /usr/share/koon/labwc-greeter.xml -s koon-greeter"
+# -c loads koon-shell's locked-down Wayfire config, read from /usr so image
+# updates keep it current. It loads only the autostart plugin (which starts
+# koon-greeter): no bindings, so nobody at the login screen can open a
+# terminal (Super+Enter) or the window switcher, and the exit key is off.
+# Without -c Wayfire would read the greeter account's own config or its
+# defaults. Ctrl+Alt+F1...F12 still switches to a text console for recovery.
+command = "sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'"
 # The account the greeter runs as. Fedora's greetd package creates it as
 # "greetd" (/usr/lib/sysusers.d/greetd.conf); koon-shell's example file says
 # "greeter", which is Arch's name and does not exist here.
