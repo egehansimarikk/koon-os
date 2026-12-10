@@ -4,7 +4,7 @@
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
-| **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look, the welcome window and the optional Deepin layout (`ujust layout-deepin`, or **Kōon OS Deepin** in System Settings > Global Theme). |
+| **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look, the welcome window and optional global themes in System Settings > Global Theme: **Kōon OS Deepin** (also `ujust layout-deepin`) and **macOS 26 Dark / Light**. |
 | **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.7 (written in Rust) on the Wayfire compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
@@ -16,6 +16,10 @@
 - The screens switch off after 15 idle minutes through Wayfire itself; `wlopm` is no longer installed.
 - At the first login after the update, `~/.config/koon/wayfire/` is created with the new defaults. Language, keyboard layout, wallpaper and other variables are taken over from the old `environment` file; shortcuts or startup programs added to the previous compositor's files are not carried over.
 - If you edited `/etc/greetd/config.toml`, your copy still starts the previous compositor and the login screen stays black: switch to a text console (**Ctrl+Alt+F2**) and set its `command` to `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'`.
+
+#### KDE Edition: macOS 26 Dark and Light
+- **New global themes:** **macOS 26 Dark** and **macOS 26 Light**, built on the MacTahoe themes (Plasma style, colours, window decoration, Kvantum widgets, icons and cursors). Pick one in System Settings > Global Theme with **Desktop and window layout** ticked to get a 28 px translucent menu bar with the global menu, a floating dock that moves away from windows, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default.
+- **Fix:** picking **Kōon OS Dark** with its layout now puts the title bar buttons back on the right after Deepin or macOS 26; before, the theme's button order was never applied.
 
 Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
@@ -57,7 +61,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
-| **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü, karşılama penceresi ve isteğe bağlı Deepin düzeni (`ujust layout-deepin` ya da Sistem Ayarları > Global Tema'dan **Kōon OS Deepin**). |
+| **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü, karşılama penceresi ve Sistem Ayarları > Global Tema'da isteğe bağlı genel temalar: **Kōon OS Deepin** (ayrıca `ujust layout-deepin`) ve **macOS 26 Koyu / Açık**. |
 | **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: Wayfire bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.7; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
@@ -69,6 +73,10 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 - Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır; `wlopm` artık kurulu gelmez.
 - Güncellemeden sonraki ilk girişte `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur. Dil, klavye düzeni, duvar kâğıdı ve diğer değişkenler eski `environment` dosyasından alınır; önceki bileşik yöneticinin dosyalarına eklenen kısayollar veya açılış programları taşınmaz.
 - `/etc/greetd/config.toml` dosyasını düzenlediyseniz kopyanız hâlâ önceki bileşik yöneticiyi başlatır ve giriş ekranı siyah kalır: metin konsoluna geçin (**Ctrl+Alt+F2**) ve `command` satırını `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'` olarak değiştirin.
+
+#### KDE Sürümü: macOS 26 Koyu ve Açık
+- **Yeni genel temalar:** MacTahoe temalarına (Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler) dayanan **macOS 26 Koyu** ve **macOS 26 Açık**. Sistem Ayarları > Global Tema'dan birini **Masaüstü ve pencere düzeni** işaretliyken seçince global menülü 28 px yarı saydam menü çubuğu, pencerelerden çekilen yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp gelir. Varsayılan yine Kōon OS Dark'tır.
+- **Düzeltme:** **Kōon OS Dark**'ı düzeniyle seçmek artık Deepin veya macOS 26'dan sonra pencere düğmelerini sağa geri getirir; önceden temanın düğme sırası hiç uygulanmıyordu.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
 
