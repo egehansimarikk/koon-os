@@ -1,6 +1,6 @@
 // macOS 26 layout (Light): a thin translucent menu bar at the top with the
-// launcher and the global menu on the left, the tray and clock on the right,
-// and a floating dock at the bottom that moves out of the way of windows.
+// launcher and the global menu on the left, the tray and clock on the right.
+// The dock at the bottom is Crystal Dock, not a Plasma panel (see below).
 // Plasma runs this when the theme is applied with "Desktop and window
 // layout" ticked in the Global Theme dialog; it replaces the panels you had.
 // The title bar buttons (layouts/defaults) come with the same box. KWin's
@@ -43,33 +43,13 @@ bar.addWidget("org.kde.plasma.digitalclock");
 
 // --- Dock --------------------------------------------------------------------
 
-const dock = new Panel;
-dock.location = "bottom";
-// Floating: a gap between the dock and the screen edge, rounded corners.
-dock.floating = true;
-dock.alignment = "center";
-// As wide as its icons.
-dock.lengthMode = "fit";
-// Hides when a window would cover it, comes back when the window moves away.
-dock.hiding = "dodgewindows";
-dock.opacity = "translucent";
-dock.height = 56;
-
-const tasks = dock.addWidget("org.kde.plasma.icontasks");
-tasks.currentConfigGroup = ["General"];
-tasks.writeConfig("maxStripes", 1);
-tasks.writeConfig("showToolTips", true);
-// EasyEffects is a Flatpak that installs after first boot.
-tasks.writeConfig("launchers", [
-    "applications:org.kde.dolphin.desktop",
-    "preferred://browser",
-    "applications:org.kde.konsole.desktop",
-    "applications:systemsettings.desktop",
-    "applications:com.github.wwmm.easyeffects.desktop",
-]);
-
-dock.addWidget("org.kde.plasma.marginsseparator");
-dock.addWidget("org.kde.plasma.trash");
+// No Plasma dock panel: the dock is Crystal Dock, with icons that zoom under
+// the pointer, launchers that bounce while their app starts, a translucent
+// rounded glass shelf, and hiding when a window would cover it. Its settings
+// come from /etc/xdg/crystal-dock/KDE, and /usr/libexec/koon/kvantum-sync
+// starts it (and adds its autostart entry) only while a macOS 26 theme is in
+// use, and stops it when you pick another global theme. Applying this layout
+// replaces the panels you had, so a Plasma dock from an older Kōon OS goes.
 
 // --- Wallpaper ---------------------------------------------------------------
 

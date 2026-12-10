@@ -1,8 +1,9 @@
 #!/usr/bin/bash
 # Apply what Kōon OS's extra global themes cannot carry, without logging out:
-# the Kvantum theme (Kvantum keeps it in its own file) and the KWin effects
-# (blur strength, Magic Lamp). A global theme sets only the widget style and
-# its own config groups. Each theme has a preset in /usr/share/koon-os/presets:
+# the Kvantum theme (Kvantum keeps it in its own file), the KWin effects
+# (blur strength, Magic Lamp), GTK's title bar buttons and, for macOS 26, the
+# Crystal Dock. A global theme sets only the widget style and its own config
+# groups. Each theme has a preset in /usr/share/koon-os/presets:
 #
 #   Kōon OS Deepin    org.koonos.deepin           deepin-style
 #   macOS 26 Dark     org.koonos.macos26-dark     macos26
@@ -14,13 +15,25 @@
 # It acts only when the global theme changes, and is cheap otherwise.
 #
 #   Into one of them   merge its preset's kwinrc, pick its Kvantum theme,
-#                      reconfigure KWin and restyle running KDE apps
-#   Out of them        turn Magic Lamp off again (back to Plasma's Squash)
-#                      and go back to Plasma's blur strength
+#                      reconfigure KWin and restyle running KDE apps, and put
+#                      GTK's title bar buttons on the left (close, minimise,
+#                      maximise), as KWin's are with these themes' layout
+#   Out of them        turn Magic Lamp off again (back to Plasma's Squash),
+#                      go back to Plasma's blur strength and put GTK's buttons
+#                      back on the right
 #
-# A Kvantum theme you chose yourself is never changed: only an empty one, or
-# one that a Kōon preset picks (KvGnomeDark, MacTahoe, or KvGnome from older
-# releases), becomes the preset's theme.
+# The Kvantum theme is the preset's Kvantum/<global theme>.kvconfig, else its
+# Kvantum/kvantum.kvconfig. A Kvantum theme you chose yourself is never
+# changed: only an empty one, or one that a Kōon preset picks (KvGnomeDark,
+# MacTahoe, MacTahoeDark, or KvGnome from older releases), becomes the
+# preset's theme.
+#
+# Crystal Dock (the macOS 26 dock, preset in /etc/xdg/crystal-dock) runs only
+# under the macOS 26 themes. While one is in use, this script keeps the
+# autostart entry ~/.config/autostart/koon-crystal-dock.desktop and starts the
+# dock when it writes that entry. Under any other global theme it removes the
+# entry and stops the dock, if the entry is there. To keep the dock away under
+# macOS 26 too, add Hidden=true to the entry: it is then left alone.
 #
 # Environment (for tests): KOON_PRESETS_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
 set -euo pipefail
@@ -30,12 +43,13 @@ presets_dir="${KOON_PRESETS_DIR:-/usr/share/koon-os/presets}"
 # Without a preset of its own (Kvantum picked by hand), Kvantum gets this.
 default_kvantum=KvGnomeDark
 # Kvantum themes that Kōon OS picks, or picked in older releases.
-koon_kvantum=(KvGnome KvGnomeDark MacTahoe)
+koon_kvantum=(KvGnome KvGnomeDark MacTahoe MacTahoeDark)
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
 kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
 # The global theme seen on the last run.
 state="$state_dir/global-theme"
+dock_entry="$config_dir/autostart/koon-crystal-dock.desktop"
 
 # The preset folder of a global theme; nothing for the others.
 preset_of() {
@@ -112,12 +126,39 @@ if (( kwin_changed )); then
     reconfigure_kwin
 fi
 
+# GTK 3 and 4 title bar buttons, on the same side as KWin's under these
+# themes. Plasma's GTK settings module (kde-gtk-config) also follows KWin's
+# buttons; this keeps GTK right when its kwinrc watch has not run yet.
+set_gtk_buttons() {
+    local layout="$1" version
+    for version in 3.0 4.0; do
+        mkdir -p "$config_dir/gtk-$version"
+        kwriteconfig6 --file "$config_dir/gtk-$version/settings.ini" \
+            --group Settings --key gtk-decoration-layout "$layout"
+    done
+    if command -v gsettings >/dev/null; then
+        gsettings set org.gnome.desktop.wm.preferences button-layout "$layout" \
+            >/dev/null 2>&1 || true
+    fi
+}
+if (( entering )); then
+    set_gtk_buttons close,minimize,maximize:
+elif (( leaving )); then
+    set_gtk_buttons :minimize,maximize,close
+fi
+
 # Kvantum's theme, only while the Kvantum widget style is in use.
 if [[ "${style,,}" == kvantum* ]]; then
-    wanted=""
-    if [[ -n "$preset" && -r "$presets_dir/$preset/Kvantum/kvantum.kvconfig" ]]; then
-        wanted="$(kreadconfig6 --file "$presets_dir/$preset/Kvantum/kvantum.kvconfig" \
-            --group General --key theme || true)"
+    wanted="" kvfile=""
+    if [[ -n "$preset" ]]; then
+        for kvfile in "$presets_dir/$preset/Kvantum/$laf.kvconfig" \
+            "$presets_dir/$preset/Kvantum/kvantum.kvconfig"; do
+            [[ -r "$kvfile" ]] && break
+            kvfile=""
+        done
+    fi
+    if [[ -n "$kvfile" ]]; then
+        wanted="$(kreadconfig6 --file "$kvfile" --group General --key theme || true)"
     fi
     wanted="${wanted:-$default_kvantum}"
 
@@ -134,4 +175,54 @@ if [[ "${style,,}" == kvantum* ]]; then
         kwriteconfig6 --file "$kvconfig" --group General --key theme "$wanted"
         restyle_apps
     fi
+fi
+
+# --- Crystal Dock, macOS 26 only ------------------------------------------------
+
+# The entry is ours if it carries this key; a file of yours is never touched.
+is_our_dock_entry() {
+    [[ -f "$dock_entry" ]] && grep -qx 'X-Koon-Managed=true' "$dock_entry"
+}
+
+stop_dock() {
+    systemctl --user stop koon-crystal-dock.service >/dev/null 2>&1 || true
+    pkill -u "$(id -u)" -x crystal-dock >/dev/null 2>&1 || true
+}
+
+# Started as its own transient user unit: this script also runs as the
+# oneshot koon-theme-sync.service, whose leftover processes systemd ends.
+start_dock() {
+    pgrep -u "$(id -u)" -x crystal-dock >/dev/null 2>&1 && return 0
+    if command -v systemd-run >/dev/null; then
+        systemctl --user reset-failed koon-crystal-dock.service >/dev/null 2>&1 || true
+        systemd-run --user --quiet --collect --unit=koon-crystal-dock \
+            --description="Crystal Dock (Kōon OS macOS 26)" crystal-dock \
+            >/dev/null 2>&1 && return 0
+    fi
+    setsid -f crystal-dock >/dev/null 2>&1 </dev/null || true
+}
+
+if [[ "$preset" == macos26 ]] && command -v crystal-dock >/dev/null; then
+    if [[ ! -e "$dock_entry" ]]; then
+        mkdir -p "${dock_entry%/*}"
+        cat >"$dock_entry" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Crystal Dock (macOS 26)
+Name[tr]=Crystal Dock (macOS 26)
+Comment=The dock of the macOS 26 global themes; Kōon OS removes this entry when you pick another theme
+Comment[tr]=macOS 26 genel temalarının rıhtımı; başka bir tema seçtiğinizde Kōon OS bu girdiyi kaldırır
+Exec=crystal-dock
+Icon=user-desktop
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-Koon-Managed=true
+EOF
+        start_dock
+    elif (( entering )) && is_our_dock_entry && ! grep -qix 'Hidden=true' "$dock_entry"; then
+        start_dock
+    fi
+elif is_our_dock_entry; then
+    rm -f "$dock_entry"
+    stop_dock
 fi

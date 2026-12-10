@@ -66,10 +66,14 @@ modules:
   # kvantum-data package it pulls in, and the macOS 26 global themes' widgets
   # with MacTahoe (koon-kde-themes.sh). Nothing uses it until then. Fedora has
   # no deepin-icon-theme; the preset uses Papirus-Dark, installed above. Both packages together are about 9 MB.
+  # crystal-dock (Fedora's own package) is the macOS 26 themes' dock, with
+  # zooming icons: kvantum-sync starts it only while one of them is in use, with
+  # the settings in files/kde/etc/xdg/crystal-dock (koon-kde-themes.sh checks).
   - type: dnf
     install:
       packages:
         - kvantum
+        - crystal-dock
 
   # PySide6 for the welcome window (/usr/bin/koon-welcome).
   - type: dnf

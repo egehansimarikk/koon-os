@@ -140,9 +140,24 @@ for variant in Dark Light; do
     sed "s/theme_name/MacTahoe-$variant/g" "$kde/aurorae/metadata.json" >"$aurorae/metadata.json"
 done
 
-# Kvantum: one folder with both MacTahoe and MacTahoeDark. The dark global theme
-# picks the dark one through the kvantum-dark widget style.
+# Kvantum: one folder with both MacTahoe (light) and MacTahoeDark; Kvantum
+# finds a <name>Dark theme inside the <name> folder. kvantum-sync writes
+# theme=MacTahoe or theme=MacTahoeDark (presets/macos26/Kvantum).
 cp -R "$kde/Kvantum/MacTahoe" "$share/Kvantum/"
+# Glass windows: upstream already has translucent windows with KWin's blur
+# behind them; these let it show. Windows (Dolphin's sidebar among them) get a
+# little see-through, and Dolphin's file view too. Each key must be there once,
+# with upstream's value, so a new commit that changes them fails here.
+for kvconfig in "$share/Kvantum/MacTahoe/MacTahoe.kvconfig" "$share/Kvantum/MacTahoe/MacTahoeDark.kvconfig"; do
+    for setting in translucent_windows=true blurring=true blur_translucent=true \
+        reduce_window_opacity=0 transparent_dolphin_view=false; do
+        if [[ "$(grep -c "^${setting%%=*}=" "$kvconfig")" != 1 ]] || ! grep -qx "$setting" "$kvconfig"; then
+            fail "${kvconfig##*/} does not have $setting. Check the new commit"
+        fi
+    done
+    sed -i -e 's/^reduce_window_opacity=0$/reduce_window_opacity=12/' \
+        -e 's/^transparent_dolphin_view=false$/transparent_dolphin_view=true/' "$kvconfig"
+done
 
 # Icons and cursors: upstream's install.sh builds the base MacTahoe theme and
 # the -light and -dark variants, which link into it (so all three are needed),
@@ -255,11 +270,26 @@ for package in "${LNF_PACKAGES[@]}"; do
     [[ "$value" == XIA ]] || fail "$package: the title bar buttons are not XIA on the left"
 done
 
-value="$(ini_get "$PRESET/Kvantum/kvantum.kvconfig" '[General]' theme)"
-[[ -n "$value" && -r "/usr/share/Kvantum/$value/$value.kvconfig" ]] ||
-    fail "$PRESET: Kvantum theme '$value' is not installed"
-[[ -r "/usr/share/Kvantum/$value/${value}Dark.kvconfig" ]] ||
-    fail "$PRESET: Kvantum theme '$value' has no dark variant for kvantum-dark"
+# kvantum-sync picks the Kvantum theme from Kvantum/<global theme>.kvconfig.
+# Kvantum finds <name> in /usr/share/Kvantum/<name>, and <name>Dark also in
+# the <name> folder.
+for package in "${LNF_PACKAGES[@]}"; do
+    [[ "$(ini_get "$LNF_DIR/$package/contents/defaults" '[kdeglobals][KDE]' widgetStyle)" == kvantum ]] ||
+        fail "$package: the widget style is not kvantum"
+    value="$(ini_get "$PRESET/Kvantum/$package.kvconfig" '[General]' theme)"
+    [[ -n "$value" ]] || fail "$PRESET/Kvantum/$package.kvconfig names no Kvantum theme"
+    [[ -r "/usr/share/Kvantum/$value/$value.kvconfig" || ( "$value" == *Dark &&
+        -r "/usr/share/Kvantum/${value%Dark}/$value.kvconfig" ) ]] ||
+        fail "$package: Kvantum theme '$value' is not installed"
+done
+
+# The macOS 26 dock: kvantum-sync starts crystal-dock (koon-kde.yml installs
+# it), which copies /etc/xdg/crystal-dock to the account on its first run.
+command -v crystal-dock >/dev/null || fail "crystal-dock is not installed (koon-kde.yml)"
+for required in appearance.conf panel_1.conf; do
+    [[ -r "/etc/xdg/crystal-dock/KDE/$required" ]] ||
+        fail "/etc/xdg/crystal-dock/KDE/$required is missing (files/kde)"
+done
 [[ "$(ini_get "$PRESET/kwinrc" '[Plugins]' magiclampEnabled)" == true ]] ||
     fail "$PRESET/kwinrc does not turn Magic Lamp on"
 

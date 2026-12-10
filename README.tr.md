@@ -37,10 +37,18 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
+## v1.2.2.10 Yenilikleri
+
+- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Bkz. [Görünüm](#görünüm).
+  - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır. Dolphin'in kenar çubuğu ve dosya görünümü buzlu cam gibi görünür, menüleri üst çubukta yer alır.
+  - **Animasyonlu dock:** dock artık bir Plasma paneli değil, Crystal Dock'tur. Simgeler imlecin altında büyür, açılan uygulamanın simgesi zıplar, zemini yarı saydam yuvarlatılmış camdır ve bir pencere üstüne gelince çekilir. Yalnızca macOS 26 temalarında çalışır: Kōon OS Dark veya Deepin'i seçmek onu durdurur ve otomatik başlatmadan kaldırır. Zaten bir macOS 26 teması kullanıyorsanız, eski Plasma dock'un yerine geçmesi için temayı **Masaüstü ve pencere düzeni** işaretliyken yeniden uygulayın.
+  - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
+  - Kōon OS Dark'ı düzeniyle seçmek pencere düğmelerini sağa geri getirir.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.10"` yazar.
+
 ## v1.2.2.9 Yenilikleri
 
 - **Shell Sürümü Wayfire'da (koon-shell `v0.1.7`):** Kōon Masaüstü ve giriş ekranı artık önceki bileşik yöneticinin yerini alan [Wayfire](https://wayfire.org) üzerinde çalışır. Pencereler kısa yakınlaştırma animasyonlarıyla açılıp kapanır, **Alt+Tab** 3B pencere değiştiricidir, **Super+Tab** tüm çalışma alanlarını, **Super+W** bulunduğunuz çalışma alanındaki tüm pencereleri gösterir ve dört çalışma alanı vardır (**Super+1…4**). Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır, bu yüzden `wlopm` artık kurulu gelmez. Güncellemeden sonraki ilk girişinizde `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur; diliniz, klavye düzeniniz, duvar kâğıdınız ve diğer değişkenleriniz eski `environment` dosyasından alınır. Önceki bileşik yöneticinin dosyalarına eklediğiniz kısayollar veya açılış programları taşınmaz: bunları `~/.config/koon/wayfire/wayfire.ini` veya `autostart` dosyasına ekleyin. `/etc/greetd/config.toml` dosyasını düzenlediyseniz bkz. [Shell Sürümü](#shell-sürümü).
-- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, pencerelerden çekilen yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Kōon OS Dark'ı düzeniyle seçmek artık pencere düğmelerini de sağa geri getirir; önceden bunu yapmıyordu. Bkz. [Görünüm](#görünüm).
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.9"` yazar.
 
 ## v1.2.2.8 Yenilikleri
@@ -196,8 +204,9 @@ EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak g
 **macOS 26 Koyu ve Açık**, Vince Liuice'in [MacTahoe](https://github.com/vinceliuice/MacTahoe-kde) temalarına dayanan isteğe bağlı genel temalardır: Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler imajda hazır gelir. **Sistem Ayarları → Genel Tema** içinden birini seçip **Masaüstü ve pencere düzeni** kutusunu işaretlediğinizde:
 
 - üstte 28 px yarı saydam bir menü çubuğu: solda başlatıcı ve global menü (odaktaki uygulamanın Dosya, Düzen… menüleri), sağda sistem tepsisi ve saat;
-- altta ortalanmış, uygulamalarınızı ve Çöp Kutusu'nu taşıyan, bir pencere üstüne gelince çekilen yüzen bir dock;
-- başlık çubuğunun solunda kapat, küçült ve büyüt düğmeleri, bulanıklık ve Magic Lamp küçültme efekti, oturumu kapatmadan gelir.
+- altta ortalanmış, uygulamalarınızı ve Çöp Kutusu'nu yarı saydam cam bir zeminde taşıyan bir dock (Crystal Dock): simgeler imlecin altında büyür, açılan uygulamanın simgesi zıplar ve bir pencere üstüne gelince dock çekilir. Yalnızca macOS 26 temalarında çalışır: başka bir genel tema seçince durur ve otomatik başlatma girdisi kaldırılır;
+- arkası bulanık, hafif saydam pencerelerle MacTahoe Kvantum bileşenleri (Dolphin'in kenar çubuğu ve dosya görünümü de dahil);
+- başlık çubuğunun solunda, KDE ve GTK uygulamalarında aynı biçimde kapat, küçült ve büyüt düğmeleri, bulanıklık ve Magic Lamp küçültme efekti, oturumu kapatmadan gelir.
 
 Düzen, panellerinizin ve masaüstü bileşenlerinizin yerini alır. KDE ve Qt uygulamaları menülerini menü çubuğunda gösterir; global menüsü olmayan uygulamalar, örneğin çoğu GTK ve Electron uygulaması, kendi menülerini korur. Geri dönmek için aynı kutu işaretliyken **Kōon OS Dark**'ı seçin: alttaki panel, sağdaki düğmeler ve normal küçültme animasyonu geri gelir. Yeni hesaplar yine Kōon OS Dark ile başlar. macOS, Apple Inc.'in ticari markasıdır; Kōon OS'un Apple ile bir bağı yoktur.
 

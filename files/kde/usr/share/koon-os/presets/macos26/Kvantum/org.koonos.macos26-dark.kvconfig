@@ -1,0 +1,4 @@
+# Kvantum theme of the macOS 26 Dark global theme, written by kvantum-sync.
+# Kvantum finds MacTahoeDark inside the MacTahoe folder.
+[General]
+theme=MacTahoeDark
