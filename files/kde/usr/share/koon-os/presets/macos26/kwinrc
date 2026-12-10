@@ -1,0 +1,19 @@
+# Kōon OS macOS 26 preset: blur behind the translucent menu bar, dock, popups
+# and menus, and Magic Lamp minimise. Merged by /usr/libexec/koon/kvantum-sync
+# when the macOS 26 Dark or Light global theme is picked (a global theme
+# cannot carry KWin's effect settings). The title bar buttons come with the
+# themes' layout (contents/layouts/defaults), not from here. Leaving the
+# themes turns Magic Lamp off again and resets the blur strength.
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+magiclampEnabled=true
+# Magic Lamp replaces the Squash minimise animation.
+squashEnabled=false
+fadingpopupsEnabled=true
+scaleEnabled=true
+wobblywindowsEnabled=false
+
+[Effect-blur]
+BlurStrength=12
+NoiseStrength=0

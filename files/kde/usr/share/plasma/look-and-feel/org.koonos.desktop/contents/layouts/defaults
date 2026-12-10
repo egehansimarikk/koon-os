@@ -1,0 +1,8 @@
+# Applied with the layout ("Desktop and window layout" in the Global
+# Theme dialog, and "ujust koon-defaults"): Plasma's own button order, so
+# coming back from Kōon OS Deepin or macOS 26 puts the buttons back on the
+# right. Plasma reads the title bar buttons only from this file, not from
+# ../defaults.
+[kwinrc][org.kde.kdecoration2]
+ButtonsOnLeft=MS
+ButtonsOnRight=HIAX

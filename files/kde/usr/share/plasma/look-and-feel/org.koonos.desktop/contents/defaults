@@ -17,13 +17,12 @@ Image=KoonOS
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
 
+# The title bar buttons are in layouts/defaults: Plasma reads them only
+# from there.
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
-# Plasma's own button order, so leaving Kōon OS Deepin puts the buttons back.
 BorderSize=Normal
-ButtonsOnLeft=MS
-ButtonsOnRight=HIAX
 
 [ksplashrc][KSplash]
 Theme=org.kde.breeze.desktop

@@ -1,33 +1,49 @@
 #!/usr/bin/bash
-# Apply what the "Kōon OS Deepin" global theme cannot carry, without logging
-# out: the Kvantum theme (Kvantum keeps it in its own file) and the KWin glass
-# effects (blur strength, Magic Lamp). A global theme sets only the widget
-# style and its own config groups.
+# Apply what Kōon OS's extra global themes cannot carry, without logging out:
+# the Kvantum theme (Kvantum keeps it in its own file) and the KWin effects
+# (blur strength, Magic Lamp). A global theme sets only the widget style and
+# its own config groups. Each theme has a preset in /usr/share/koon-os/presets:
+#
+#   Kōon OS Deepin    org.koonos.deepin           deepin-style
+#   macOS 26 Dark     org.koonos.macos26-dark     macos26
+#   macOS 26 Light    org.koonos.macos26-light    macos26
 #
 # Runs at login (/etc/xdg/autostart/koon-kvantum-sync.desktop) and each time
 # ~/.config/kdeglobals changes (koon-theme-sync.path, a systemd user unit), so
-# picking the theme in System Settings > Global Theme takes effect at once.
+# picking a theme in System Settings > Global Theme takes effect at once.
 # It acts only when the global theme changes, and is cheap otherwise.
 #
-#   Into Kōon OS Deepin   merge the preset's kwinrc, pick the dark Kvantum
-#                         theme, reconfigure KWin and restyle running KDE apps
-#   Out of it             turn Magic Lamp off again (back to Plasma's Squash)
+#   Into one of them   merge its preset's kwinrc, pick its Kvantum theme,
+#                      reconfigure KWin and restyle running KDE apps
+#   Out of them        turn Magic Lamp off again (back to Plasma's Squash)
+#                      and go back to Plasma's blur strength
 #
-# A Kvantum theme you chose yourself is never changed; only an empty one, or
-# KvGnome (the light theme older Kōon OS releases picked), becomes KvGnomeDark.
+# A Kvantum theme you chose yourself is never changed: only an empty one, or
+# one that a Kōon preset picks (KvGnomeDark, MacTahoe, or KvGnome from older
+# releases), becomes the preset's theme.
 #
-# Environment (for tests): KOON_PRESET_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
+# Environment (for tests): KOON_PRESETS_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
-deepin=org.koonos.deepin
-dark_theme=KvGnomeDark
-preset_dir="${KOON_PRESET_DIR:-/usr/share/koon-os/presets/deepin-style}"
+presets_dir="${KOON_PRESETS_DIR:-/usr/share/koon-os/presets}"
+# Without a preset of its own (Kvantum picked by hand), Kvantum gets this.
+default_kvantum=KvGnomeDark
+# Kvantum themes that Kōon OS picks, or picked in older releases.
+koon_kvantum=(KvGnome KvGnomeDark MacTahoe)
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
 kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
 # The global theme seen on the last run.
 state="$state_dir/global-theme"
+
+# The preset folder of a global theme; nothing for the others.
+preset_of() {
+    case "$1" in
+        org.koonos.deepin) echo deepin-style ;;
+        org.koonos.macos26-dark | org.koonos.macos26-light) echo macos26 ;;
+    esac
+}
 
 command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null || exit 0
 
@@ -37,11 +53,14 @@ last="$(cat "$state" 2>/dev/null || true)"
 mkdir -p "$state_dir"
 [[ "$laf" == "$last" ]] || printf '%s\n' "$laf" > "$state"
 
+preset="$(preset_of "$laf")"
+last_preset="$(preset_of "$last")"
+
 entering=0
 leaving=0
-if [[ "$laf" == "$deepin" && "$last" != "$deepin" ]]; then
+if [[ -n "$preset" && "$laf" != "$last" ]]; then
     entering=1
-elif [[ "$laf" != "$deepin" && "$last" == "$deepin" ]]; then
+elif [[ -z "$preset" && -n "$last_preset" ]]; then
     leaving=1
 fi
 
@@ -76,14 +95,17 @@ merge_ini() {
 }
 
 kwin_changed=0
-if (( entering )) && [[ -r "$preset_dir/kwinrc" ]]; then
-    merge_ini "$preset_dir/kwinrc" kwinrc
+if (( entering )) && [[ -r "$presets_dir/$preset/kwinrc" ]]; then
+    merge_ini "$presets_dir/$preset/kwinrc" kwinrc
     kwin_changed=1
 fi
 if (( leaving )); then
-    # Back to Plasma's defaults for the minimise animation.
+    # Back to Plasma's defaults for the minimise animation and the blur, as
+    # the Kōon defaults (/etc/skel/.config/kwinrc) have them.
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled --delete
     kwriteconfig6 --file kwinrc --group Plugins --key squashEnabled --delete
+    kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength --delete
+    kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength --delete
     kwin_changed=1
 fi
 if (( kwin_changed )); then
@@ -92,13 +114,24 @@ fi
 
 # Kvantum's theme, only while the Kvantum widget style is in use.
 if [[ "${style,,}" == kvantum* ]]; then
+    wanted=""
+    if [[ -n "$preset" && -r "$presets_dir/$preset/Kvantum/kvantum.kvconfig" ]]; then
+        wanted="$(kreadconfig6 --file "$presets_dir/$preset/Kvantum/kvantum.kvconfig" \
+            --group General --key theme || true)"
+    fi
+    wanted="${wanted:-$default_kvantum}"
+
     theme=""
     if [[ -e "$kvconfig" ]]; then
         theme="$(kreadconfig6 --file "$kvconfig" --group General --key theme || true)"
     fi
-    if [[ -z "$theme" ]] || { (( entering )) && [[ "$theme" == KvGnome ]]; }; then
+    ours=0
+    for name in "${koon_kvantum[@]}"; do
+        [[ "$theme" == "$name" ]] && ours=1
+    done
+    if [[ "$theme" != "$wanted" ]] && { [[ -z "$theme" ]] || (( entering && ours )); }; then
         mkdir -p "$config_dir/Kvantum"
-        kwriteconfig6 --file "$kvconfig" --group General --key theme "$dark_theme"
+        kwriteconfig6 --file "$kvconfig" --group General --key theme "$wanted"
         restyle_apps
     fi
 fi

@@ -188,8 +188,17 @@ Bu bölüm KDE Sürümü'nü anlatır. Önyükleme menüsü ve açılış ekran�
 | Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, EasyEffects, ses denetimi hep görünen sistem tepsisi ve saat. |
 | Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
+| Diğer genel temalar | **Sistem Ayarları → Genel Tema** içinde: **Kōon OS Deepin** (bkz. `ujust layout-deepin`), **macOS 26 Koyu** ve **macOS 26 Açık**. |
 
 EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak görünebilir.
+
+**macOS 26 Koyu ve Açık**, Vince Liuice'in [MacTahoe](https://github.com/vinceliuice/MacTahoe-kde) temalarına dayanan isteğe bağlı genel temalardır: Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler imajda hazır gelir. **Sistem Ayarları → Genel Tema** içinden birini seçip **Masaüstü ve pencere düzeni** kutusunu işaretlediğinizde:
+
+- üstte 28 px yarı saydam bir menü çubuğu: solda başlatıcı ve global menü (odaktaki uygulamanın Dosya, Düzen… menüleri), sağda sistem tepsisi ve saat;
+- altta ortalanmış, uygulamalarınızı ve Çöp Kutusu'nu taşıyan, bir pencere üstüne gelince çekilen yüzen bir dock;
+- başlık çubuğunun solunda kapat, küçült ve büyüt düğmeleri, bulanıklık ve Magic Lamp küçültme efekti, oturumu kapatmadan gelir.
+
+Düzen, panellerinizin ve masaüstü bileşenlerinizin yerini alır. KDE ve Qt uygulamaları menülerini menü çubuğunda gösterir; global menüsü olmayan uygulamalar, örneğin çoğu GTK ve Electron uygulaması, kendi menülerini korur. Geri dönmek için aynı kutu işaretliyken **Kōon OS Dark**'ı seçin: alttaki panel, sağdaki düğmeler ve normal küçültme animasyonu geri gelir. Yeni hesaplar yine Kōon OS Dark ile başlar. macOS, Apple Inc.'in ticari markasıdır; Kōon OS'un Apple ile bir bağı yoktur.
 
 KDE Sürümü, Fedora Kinoite 45 gibi **Plasma Login Manager** kullanır. Hiçbir sürümde SDDM kurulu değildir. Giriş ekranında sistem genelinde varsayılan bir profil resmi ayarlanamaz; resminizi **Sistem Ayarları → Kullanıcılar** bölümünden seçebilirsiniz. Kōon profil resmi de seçenekler arasındadır. Giriş arka planını **Sistem Ayarları → Giriş Ekranı** bölümünden değiştirebilirsiniz.
 

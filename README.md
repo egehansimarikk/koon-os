@@ -188,8 +188,17 @@ This section describes the KDE Edition. The boot menu and boot splash are the sa
 | Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, EasyEffects, system tray with the volume control always shown, and clock. |
 | Konsole | The **Kōon** profile and colour scheme. |
 | About This System | Kōon logo, name and project link. |
+| Other global themes | In **System Settings → Global Theme**: **Kōon OS Deepin** (see `ujust layout-deepin`), **macOS 26 Dark** and **macOS 26 Light**. |
 
 The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
+
+**macOS 26 Dark and Light** are optional global themes built on Vince Liuice's [MacTahoe](https://github.com/vinceliuice/MacTahoe-kde) themes: Plasma style, colours, window decoration, Kvantum widgets, icons and cursors, all in the image. Pick one in **System Settings → Global Theme** and tick **Desktop and window layout** to get:
+
+- a 28 px translucent menu bar at the top: launcher and the global menu (the focused app's File, Edit… menus) on the left, system tray and clock on the right;
+- a floating dock centred at the bottom, with your apps and the Trash, that moves away when a window covers it;
+- close, minimise and maximise on the left of the title bar, blur, and the Magic Lamp minimise effect, without logging out.
+
+The layout replaces your panels and desktop widgets. KDE and Qt apps show their menus in the menu bar; apps without a global menu, such as most GTK and Electron apps, keep their own. To go back, pick **Kōon OS Dark** with the same box ticked: the bottom panel, the buttons on the right and the normal minimise animation return. New accounts still start with Kōon OS Dark. macOS is a trademark of Apple Inc.; Kōon OS is not affiliated with Apple.
 
 The KDE Edition uses **Plasma Login Manager**, as Fedora Kinoite 45 does. SDDM is not installed in any edition. The login screen has no system-wide default avatar; set your picture in **System Settings → Users**, where the Kōon avatar is one of the choices. You can change the login background in **System Settings → Login Screen**.
 

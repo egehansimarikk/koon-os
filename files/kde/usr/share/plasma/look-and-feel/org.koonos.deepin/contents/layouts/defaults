@@ -1,0 +1,7 @@
+# Applied with the layout ("Desktop and window layout" in the Global
+# Theme dialog): close, minimise and maximise on the left. Plasma reads the
+# title bar buttons only from this file. The deepin-style preset sets the
+# same.
+[kwinrc][org.kde.kdecoration2]
+ButtonsOnLeft=XIA
+ButtonsOnRight=
