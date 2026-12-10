@@ -1,0 +1,33 @@
+# macOS 26 Dark global theme, with the MacTahoe themes that
+# files/scripts/koon-kde-themes.sh installs (the build checks every name
+# below). A global theme cannot carry Kvantum's file or KWin's effects, so
+# /usr/libexec/koon/kvantum-sync merges /usr/share/koon-os/presets/macos26
+# (MacTahoe Kvantum theme, blur, Magic Lamp) when this theme is picked. The
+# title bar buttons are in layouts/defaults: Plasma reads them only from there,
+# with "Desktop and window layout" in the Global Theme dialog.
+[kdeglobals][KDE]
+widgetStyle=kvantum-dark
+SingleClick=false
+
+[kdeglobals][General]
+ColorScheme=MacTahoeDark
+
+[kdeglobals][Icons]
+Theme=MacTahoe-dark
+
+[plasmarc][Theme]
+name=MacTahoe-Dark
+
+[Wallpaper]
+Image=KoonHorizon
+
+[kcminputrc][Mouse]
+cursorTheme=MacTahoe-dark
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__MacTahoe-Dark
+BorderSize=Normal
+
+[ksplashrc][KSplash]
+Theme=org.kde.breeze.desktop

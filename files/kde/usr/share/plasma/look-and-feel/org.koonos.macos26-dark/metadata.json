@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Id": "org.koonos.macos26-dark",
+        "Name": "macOS 26 Dark",
+        "Name[tr]": "macOS 26 Koyu",
+        "Description": "A macOS-style desktop in dark colours: a translucent menu bar with the global menu, a floating dock that hides from windows, title bar buttons on the left, blur and Magic Lamp. MacTahoe themes by Vince Liuice",
+        "Description[tr]": "Koyu renklerde macOS tarzı masaüstü: global menülü yarı saydam menü çubuğu, pencerelerden kaçan yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp. MacTahoe temaları: Vince Liuice",
+        "Authors": [
+            { "Name": "Kōon OS" }
+        ],
+        "License": "GPL-3.0",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

@@ -1,7 +1,7 @@
 # Started by koon-theme-sync.path. The script does nothing unless the global
-# theme changed to or from Kōon OS Deepin.
+# theme changed to or from Kōon OS Deepin or macOS 26.
 [Unit]
-Description=Apply the Kōon OS Deepin effects and Kvantum theme
+Description=Apply the effects and Kvantum theme of Kōon OS Deepin or macOS 26
 
 [Service]
 Type=oneshot

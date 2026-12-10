@@ -26,12 +26,12 @@ Image=KoonAurora
 cursorTheme=breeze_cursors
 
 # Breeze draws the rounded window corners; the glass comes from the blur below.
+# The title bar buttons are in layouts/defaults (Plasma reads them only from
+# there) and in the preset.
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
 BorderSize=Normal
-ButtonsOnLeft=XIA
-ButtonsOnRight=
 
 [kwinrc][Plugins]
 blurEnabled=true

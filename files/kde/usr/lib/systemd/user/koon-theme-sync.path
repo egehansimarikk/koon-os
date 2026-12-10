@@ -1,9 +1,9 @@
 # Kōon OS KDE Edition: when ~/.config/kdeglobals changes (System Settings >
-# Global Theme writes it), apply the Kōon OS Deepin effects and Kvantum theme
-# at once (koon-theme-sync.service). Enabled for every account by
-# recipes/koon-kde.yml.
+# Global Theme writes it), apply the effects and Kvantum theme of Kōon OS
+# Deepin or macOS 26 at once (koon-theme-sync.service). Enabled for every
+# account by recipes/koon-kde.yml.
 [Unit]
-Description=Watch the KDE global theme for Kōon OS Deepin
+Description=Watch the KDE global theme for Kōon OS Deepin and macOS 26
 
 [Path]
 PathChanged=%h/.config/kdeglobals
