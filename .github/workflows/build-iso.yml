@@ -14,6 +14,12 @@ name: build-iso
 # edition (kde, shell, gnome or cosmic) or all of them (all). A release
 # carries every edition's ISO, each split into .part-NN files with a .sha256
 # file; its notes come from .github/release-notes.md.
+#
+# A run that publishes a release, or that builds the "latest" images, also
+# copies each unsplit ISO to the website's server (VDS) and updates its
+# manifest.json. This needs the VDS_SSH_KEY secret. The names there are the
+# website's, without the Fedora release: koon-os-<id>-x86_64.iso, where <id>
+# is kde, koon-shell, gnome or cosmic.
 on:
   push:
     tags: ["v*"]
@@ -68,6 +74,10 @@ env:
   SECURE_BOOT_KEY_URL: https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
   # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
   ENROLLMENT_PASSWORD: koonos
+  # The website's download server.
+  VDS_HOST: 87.121.104.87
+  VDS_USER: runner
+  VDS_DIR: /var/www/koon-os/downloads
 
 jobs:
   prepare:
@@ -244,6 +254,7 @@ jobs:
           cd iso
           sha256sum "$ISO" > "$ISO.sha256"
           ls -lh
+          echo "ISO_SHA256=$(cut -d' ' -f1 "$ISO.sha256")" >> "$GITHUB_ENV"
           echo "ARTIFACT=${ISO%.iso}-iso" >> "$GITHUB_ENV"
           {
             echo "### Kōon OS installer ISO ($EDITION)"
@@ -281,6 +292,114 @@ jobs:
           cat "$ISO.sha256"
           gh release upload "$TAG" "$ISO".part-* "$ISO.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
+
+      # Only releases and "latest" builds reach the website, never a test
+      # image tag. A failure here must not keep the release a draft, so it
+      # only warns (next step). The ISO is uploaded under a temporary name,
+      # verified on the server, then renamed over the old one, so a download
+      # in progress is never cut or mixed. The lock serialises the rename and
+      # the manifest.json update between the editions' parallel jobs.
+      - name: Upload the ISO to the website
+        id: vds
+        if: env.TAG != '' || env.IMAGE_TAG == 'latest'
+        continue-on-error: true
+        env:
+          VDS_SSH_KEY: ${{ secrets.VDS_SSH_KEY }}
+        run: |
+          if [[ -z "$VDS_SSH_KEY" ]]; then
+            echo "::error::The VDS_SSH_KEY secret is empty."
+            exit 1
+          fi
+          id="$EDITION"
+          [[ "$id" == shell ]] && id=koon-shell
+          name="koon-os-$id-x86_64.iso"
+          tmp="$name.$GITHUB_RUN_ID.tmp"
+          version="$TAG"
+          if [[ -z "$version" ]]; then
+            version="v$(sed -n 's/^KOON_VERSION="\([0-9.]*\)"$/\1/p' files/scripts/koon-branding.sh)"
+          fi
+          [[ "$version" =~ ^v[0-9A-Za-z][0-9A-Za-z._-]*$ ]] || { echo "::error::Bad version '$version'."; exit 1; }
+          size="$(stat -c %s "iso/$ISO")"
+
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT
+          (umask 077 && printf '%s\n' "$VDS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519)
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VDS_HOST" >> ~/.ssh/known_hosts
+          opts=(-i ~/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=30
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
+          remote="$VDS_USER@$VDS_HOST"
+
+          cleanup() {
+            ssh "${opts[@]}" "$remote" "rm -f '$VDS_DIR/$tmp'" || true
+            rm -f ~/.ssh/id_ed25519
+          }
+          trap cleanup EXIT
+          ssh "${opts[@]}" "$remote" "mkdir -p '$VDS_DIR'"
+          scp "${opts[@]}" "iso/$ISO" "$remote:$VDS_DIR/$tmp"
+
+          ssh "${opts[@]}" "$remote" \
+            "python3 - '$VDS_DIR' '$tmp' '$name' '$id' '$version' '$size' '$ISO_SHA256'" <<'PY'
+          import datetime
+          import fcntl
+          import hashlib
+          import json
+          import os
+          import sys
+
+          folder, tmp, name, edition, version, size, sha256 = sys.argv[1:]
+          size = int(size)
+          source = os.path.join(folder, tmp)
+
+          digest = hashlib.sha256()
+          with open(source, "rb") as iso:
+              for block in iter(lambda: iso.read(1 << 20), b""):
+                  digest.update(block)
+          if os.path.getsize(source) != size or digest.hexdigest() != sha256:
+              sys.exit("The uploaded file does not match the built ISO.")
+
+          path = os.path.join(folder, "manifest.json")
+          with open("/tmp/koon-manifest.lock", "a") as lock:
+              fcntl.flock(lock, fcntl.LOCK_EX)
+              try:
+                  with open(path, encoding="utf-8") as old:
+                      manifest = json.load(old)
+              except FileNotFoundError:
+                  manifest = {}
+              except ValueError:
+                  print("manifest.json is not valid JSON; writing a new one.")
+                  manifest = {}
+              now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+              manifest["version"] = version
+              manifest["updatedAt"] = now
+              # The website shows "size" as it is: same format as its formatBytes().
+              if size >= 1024**3:
+                  label = f"{size / 1024**3:.2f} GB"
+              elif size >= 1024**2:
+                  label = f"{size / 1024**2:.1f} MB"
+              else:
+                  label = f"{max(1, round(size / 1024))} KB"
+              manifest.setdefault("editions", {})[edition] = {
+                  "filename": name,
+                  "size": label,
+                  "sizeBytes": size,
+                  "sha256": sha256,
+                  "updatedAt": now,
+              }
+              with open(path + ".tmp", "w", encoding="utf-8") as new:
+                  json.dump(manifest, new, indent=2)
+                  new.write("\n")
+              os.chmod(source, 0o644)
+              os.chmod(path + ".tmp", 0o644)
+              os.replace(source, os.path.join(folder, name))
+              os.replace(path + ".tmp", path)
+          print(f"Published {name} ({size} bytes).")
+          PY
+          echo "Website: \`$name\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn about a failed website upload
+        if: steps.vds.outcome == 'failure'
+        run: echo "::warning::The $EDITION ISO did not reach the website. Run this workflow again for this edition."
 
   publish:
     name: Publish the release
