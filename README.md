@@ -459,6 +459,8 @@ cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
 Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
+A run that publishes a release, or builds the `latest` images, also uploads each edition's whole ISO to the website's download server, as `koon-os-kde-x86_64.iso`, `koon-os-koon-shell-x86_64.iso`, `koon-os-gnome-x86_64.iso` or `koon-os-cosmic-x86_64.iso` (needs the `VDS_SSH_KEY` secret).
+
 A release is published when a `v*` tag (for example `v0.1.2`) is pushed, or when **build-iso** is run by hand with a `release_tag`. It stays a draft until every edition's ISO is uploaded. Releases before `v0.1.2` have a single KDE ISO named `koon-os-kde-<tag>.iso` with `.part00` files and `SHA256SUMS.txt`.
 
 ### Or build the ISO yourself

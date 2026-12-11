@@ -459,6 +459,8 @@ cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
 Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
+Sürüm yayımlayan veya `latest` imajlarını kullanan çalıştırmalar, her sürümün bölünmemiş ISO'sunu web sitesinin indirme sunucusuna da yükler: `koon-os-kde-x86_64.iso`, `koon-os-koon-shell-x86_64.iso`, `koon-os-gnome-x86_64.iso` veya `koon-os-cosmic-x86_64.iso` (`VDS_SSH_KEY` secret'ı gerekir).
+
 Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-iso** elle `release_tag` ile çalıştırıldığında yayımlanır. Tüm sürümlerin ISO'ları yüklenene kadar taslak olarak kalır. `v0.1.2` öncesindeki sürümlerde `.part00` dosyaları ve `SHA256SUMS.txt` ile gelen, `koon-os-kde-<tag>.iso` adlı tek bir KDE ISO'su vardır.
 
 ### Ya da ISO'yu kendiniz oluşturun
