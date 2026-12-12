@@ -1,0 +1,16 @@
+[Unit]
+Description=Kōon OS: remove the EasyEffects and JamesDSP Flatpaks that Kōon DSP replaces
+Documentation=https://github.com/egehansimarikk/koon-os
+ConditionPathExists=/run/ostree-booted
+# Runs until it has worked once.
+ConditionPathExists=!/var/lib/koon-os/koondsp-migrated
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/koon/migrate-koondsp
+StateDirectory=koon-os
+
+[Install]
+WantedBy=multi-user.target

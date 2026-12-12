@@ -19,7 +19,8 @@ modules:
   #               the NVIDIA VA-API variables (etc/profile.d,
   #               usr/lib/systemd/user-environment-generators)
   #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon,
-  #               koon-legacy-gpu.service (nouveau for pre-Turing NVIDIA)
+  #               koon-legacy-gpu.service (nouveau for pre-Turing NVIDIA),
+  #               koon-dsp-migration.service (removes the old equalizers)
   #               (61-koon-edition.just comes from the edition's overlay)
   #   terminal    etc/xdg/fastfetch, usr/share/koon
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
@@ -93,7 +94,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/libexec/koon/legacy-gpu-check /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/libexec/koon/legacy-gpu-check /usr/libexec/koon/migrate-koondsp /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
 
   # Hardware video decoding: fails the build if the base stops shipping a
   # VA-API driver (see the dnf module above).
@@ -163,6 +164,9 @@ modules:
         # every NVIDIA card needs it (ujust enable-nouveau / disable-nouveau
         # by hand). Changes the next boot's arguments; never reboots.
         - koon-legacy-gpu.service
+        # Once per system: removes the EasyEffects and JamesDSP Flatpaks that
+        # older images installed (Kōon DSP replaces them).
+        - koon-dsp-migration.service
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.

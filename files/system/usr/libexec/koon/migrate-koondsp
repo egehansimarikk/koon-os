@@ -1,0 +1,36 @@
+#!/usr/bin/bash
+# Remove the EasyEffects and JamesDSP Flatpaks that older images installed
+# (every edition). Kōon DSP, in the image, replaces them, and two equalizers at
+# once would process the sound twice.
+#
+# koon-dsp-migration.service runs this at boot until it has worked once; the
+# state file then records it, so an app the user installs again later stays.
+# Only the system installation is touched, not a user's own
+# (flatpak install --user). Settings and presets in ~/.var/app are kept.
+# If flatpak fails, the state file is not written and the next boot tries again.
+#
+# For tests: KOON_STATE_DIR replaces /var/lib/koon-os.
+set -euo pipefail
+export LC_ALL=C
+
+state_dir="${KOON_STATE_DIR:-/var/lib/koon-os}"
+state="$state_dir/koondsp-migrated"
+apps=(com.github.wwmm.easyeffects me.timschneeberger.jdsp4linux)
+
+[[ ! -e "$state" ]] || exit 0
+
+# Assigned first, so that a failing "flatpak list" ends the script here instead
+# of looking like "not installed".
+installed="$(flatpak list --system --app --columns=application)"
+remove=()
+for app in "${apps[@]}"; do
+    if grep -qxF -- "$app" <<< "$installed"; then remove+=("$app"); fi
+done
+
+if (( ${#remove[@]} )); then
+    echo "migrate-koondsp: removing ${remove[*]} (replaced by Kōon DSP)"
+    flatpak uninstall --system -y --noninteractive "${remove[@]}"
+fi
+
+mkdir -p "$state_dir"
+touch "$state"
