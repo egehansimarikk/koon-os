@@ -1,0 +1,198 @@
+#!/usr/bin/bash
+# Let nouveau drive NVIDIA cards older than Turing (every edition).
+#
+# The image's NVIDIA driver is the open kernel module, which supports Turing
+# (GTX 16, RTX 20) and newer: device IDs from 10de:1e00 up. Older cards (Fermi,
+# Kepler, Maxwell, Pascal, Volta, e.g. the GT 610M, 10de:1058) get no driver
+# from it, and the image's kernel arguments block nouveau, the open driver that
+# does support them. This swaps the two blocks with rpm-ostree kargs, which is
+# not package layering: bootc updates keep working.
+#
+# The arguments alone are not enough: the driver package's
+# /usr/lib/modprobe.d/nvidia.conf also has "blacklist nouveau". A file of the
+# same name in /etc/modprobe.d replaces it, so this writes one (marked as its
+# own) and removes it again for nvidia.
+#
+#   auto     koon-legacy-gpu.service, at boot: enables nouveau when every NVIDIA
+#            display device is older than Turing. A bootc update staged before
+#            the reboot starts from the running system's arguments and drops the
+#            new ones, so the choice is recorded in the state file only once a
+#            boot has them; until then each boot sets them again.
+#   enable   ujust enable-nouveau: the same, by hand. Refused when a Turing or
+#            newer NVIDIA card is present, since that one needs nvidia.
+#   disable  ujust disable-nouveau: back to the image's arguments (nvidia).
+#   status   what is installed and what was chosen; needs no root.
+#
+# The choice ("nouveau" or "nvidia") is kept in /var/lib/koon-os/legacy-gpu-configured,
+# which missing-kargs (ujust koon-kargs) reads so it does not block nouveau again.
+# Changes need a reboot; this never reboots.
+#
+# For tests: KOON_SYSFS replaces /sys, KOON_STATE_DIR /var/lib/koon-os,
+# KOON_MODPROBE_DIR /etc/modprobe.d, KOON_CMDLINE /proc/cmdline, and
+# KOON_DRY_RUN=1 prints the rpm-ostree command instead of running it.
+set -euo pipefail
+export LC_ALL=C
+
+sysfs="${KOON_SYSFS:-/sys}"
+state_dir="${KOON_STATE_DIR:-/var/lib/koon-os}"
+state="$state_dir/legacy-gpu-configured"
+modprobe_dir="${KOON_MODPROBE_DIR:-/etc/modprobe.d}"
+override="$modprobe_dir/nvidia.conf"
+marker="# Written by Kōon OS (legacy-gpu-check)."
+cmdline="${KOON_CMDLINE:-/proc/cmdline}"
+
+nouveau_blocks=(rd.driver.blacklist=nouveau modprobe.blacklist=nouveau)
+nvidia_modules=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm
+nvidia_blocks=("rd.driver.blacklist=$nvidia_modules" "modprobe.blacklist=$nvidia_modules")
+
+legacy=()
+modern=()
+
+log() { echo "legacy-gpu-check: $*"; }
+fail() {
+    echo "legacy-gpu-check: $*" >&2
+    exit 1
+}
+
+# NVIDIA display controllers (PCI class 0x03xxxx), sorted by generation. The
+# cards' HDMI audio functions (class 0x0403) share the vendor and are skipped.
+scan() {
+    local dev vendor device class
+    for dev in "$sysfs"/bus/pci/devices/*; do
+        [[ -r "$dev/vendor" && -r "$dev/device" && -r "$dev/class" ]] || continue
+        vendor="$(<"$dev/vendor")"
+        class="$(<"$dev/class")"
+        [[ "${vendor,,}" == 0x10de && "$class" == 0x03* ]] || continue
+        device="$(<"$dev/device")"
+        device="${device#0x}"
+        [[ "$device" =~ ^[0-9a-fA-F]{4}$ ]] || continue
+        if (( 16#$device < 16#1e00 )); then
+            legacy+=("${dev##*/} 10de:${device,,}")
+        else
+            modern+=("${dev##*/} 10de:${device,,}")
+        fi
+    done
+}
+
+kargs() {
+    if [[ "${KOON_DRY_RUN:-0}" == 1 ]]; then
+        log "would run: rpm-ostree kargs $*"
+    else
+        rpm-ostree kargs "$@"
+    fi
+}
+
+remember() {
+    mkdir -p "$state_dir"
+    printf '%s\n' "$1" > "$state.tmp"
+    mv -f "$state.tmp" "$state"
+}
+
+ours() { [[ -f "$override" ]] && grep -qxF "$marker" "$override"; }
+
+# A user's own /etc/modprobe.d/nvidia.conf already replaces the package's file
+# and is never touched.
+allow_nouveau() {
+    if [[ -e "$override" ]] && ! ours; then
+        log "keeping your own $override; nouveau loads only if it does not blacklist it."
+        return
+    fi
+    mkdir -p "$modprobe_dir"
+    # Not *.conf until it is complete, so modprobe never reads half a file.
+    cat > "$override.tmp" <<EOF
+$marker
+# Replaces /usr/lib/modprobe.d/nvidia.conf, which blacklists nouveau: this
+# computer's NVIDIA card is older than Turing and needs it.
+# Undo with: ujust disable-nouveau
+blacklist nova-core
+EOF
+    chmod 0644 "$override.tmp"
+    mv -f "$override.tmp" "$override"
+}
+
+# The running system was booted with the arguments enable_nouveau sets.
+booted_for_nouveau() {
+    local karg line
+    line=" $(<"$cmdline") "
+    for karg in "${nouveau_blocks[@]}"; do [[ "$line" != *" $karg "* ]] || return 1; done
+    for karg in "${nvidia_blocks[@]}"; do [[ "$line" == *" $karg "* ]] || return 1; done
+}
+
+enable_nouveau() {
+    local args=() karg
+    allow_nouveau
+    for karg in "${nouveau_blocks[@]}"; do args+=("--delete-if-present=$karg"); done
+    for karg in "${nvidia_blocks[@]}"; do args+=("--append-if-missing=$karg"); done
+    kargs "${args[@]}"
+    log "nouveau will drive ${legacy[*]:-the card} after a reboot."
+}
+
+disable_nouveau() {
+    local args=() karg
+    for karg in "${nvidia_blocks[@]}"; do args+=("--delete-if-present=$karg"); done
+    for karg in "${nouveau_blocks[@]}"; do args+=("--append-if-missing=$karg"); done
+    kargs "${args[@]}"
+    if ours; then rm -f "$override"; fi
+    remember nvidia
+    log "The NVIDIA driver is back after a reboot; nouveau is blocked again."
+}
+
+need_root() {
+    if (( EUID != 0 )) && [[ "${KOON_DRY_RUN:-0}" != 1 ]]; then
+        fail "this needs root."
+    fi
+}
+
+mode="${1:-status}"
+scan
+case "$mode" in
+    auto)
+        need_root
+        if [[ -e "$state" ]]; then
+            log "already configured ($(<"$state")); nothing to do."
+        elif (( ${#legacy[@]} == 0 )); then
+            log "no NVIDIA card older than Turing; nothing to do."
+        elif (( ${#modern[@]} )); then
+            # A Turing or newer card needs nvidia, which the swap would block.
+            log "older card ${legacy[*]} next to ${modern[*]}: keeping nvidia. See ujust setup-gpu."
+        elif booted_for_nouveau; then
+            allow_nouveau
+            remember nouveau
+            log "nouveau is set up for ${legacy[*]}."
+        else
+            log "NVIDIA card older than Turing: ${legacy[*]}."
+            enable_nouveau
+        fi
+        ;;
+    enable)
+        need_root
+        (( ${#modern[@]} == 0 )) ||
+            fail "${modern[*]} is Turing or newer and needs the NVIDIA driver, which this would block. Nothing was changed."
+        enable_nouveau
+        if (( ${#legacy[@]} )); then
+            # The service confirms it at the next boot, as after "auto".
+            rm -f "$state"
+        else
+            log "no NVIDIA card older than Turing was found; nouveau is allowed anyway."
+            remember nouveau
+        fi
+        ;;
+    disable)
+        need_root
+        disable_nouveau
+        ;;
+    status)
+        echo "Older than Turing: ${legacy[*]:-none}"
+        echo "Turing or newer:   ${modern[*]:-none}"
+        if [[ -e "$state" ]]; then
+            echo "Chosen driver:     $(<"$state")"
+        elif ours; then
+            echo "Chosen driver:     nouveau (set up; confirmed at the next boot)"
+        else
+            echo "Chosen driver:     image default (nvidia)"
+        fi
+        ;;
+    *)
+        fail "usage: legacy-gpu-check auto|enable|disable|status"
+        ;;
+esac

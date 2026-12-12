@@ -18,7 +18,8 @@ modules:
   #   video       etc/firefox/pref, etc/koon-browser/flags.conf (VA-API),
   #               the NVIDIA VA-API variables (etc/profile.d,
   #               usr/lib/systemd/user-environment-generators)
-  #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon
+  #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon,
+  #               koon-legacy-gpu.service (nouveau for pre-Turing NVIDIA)
   #               (61-koon-edition.just comes from the edition's overlay)
   #   terminal    etc/xdg/fastfetch, usr/share/koon
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
@@ -92,7 +93,7 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/libexec/koon/legacy-gpu-check /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
 
   # Hardware video decoding: fails the build if the base stops shipping a
   # VA-API driver (see the dnf module above).
@@ -100,9 +101,19 @@ modules:
     scripts:
       - koon-vaapi.sh
 
-  # Kōon Hub from the koon-apps release, pinned by version and checksum in the
-  # script: visual bootc maintenance, and the error watcher that XDG autostart
-  # starts at login. The Shell Edition also gets the rest of the suite (the
+  # Kōon DSP (koondsp), the system-wide equalizer, from its release RPM,
+  # pinned by version and checksum in the script. Replaces EasyEffects and
+  # JamesDSP; "ujust koon-audio-eq" turns its engine on per account. Before
+  # koon-apps.sh, so koon-browser.sh's icon and desktop-database refresh
+  # covers it.
+  - type: script
+    scripts:
+      - koon-dsp.sh
+
+  # Kōon Hub and Kōon Welcome from the koon-apps release, pinned by version and
+  # checksum in the script: the first-login overview, visual
+  # bootc maintenance, and the error watcher that XDG autostart starts at
+  # login. The Shell Edition also gets the rest of the suite (the
   # script reads /usr/share/koon-os/edition). Keep after the dnf module above
   # (just, for ujust) and after the edition's overlay and modules.
   # Kōon Browser, in every edition, from its own koon-apps release, pinned the
@@ -148,6 +159,10 @@ modules:
         # D-Bus when something asks for a profile.
         - tuned.service
         - tuned-ppd.service
+        # NVIDIA cards older than Turing: lifts the nouveau block once, when
+        # every NVIDIA card needs it (ujust enable-nouveau / disable-nouveau
+        # by hand). Changes the next boot's arguments; never reboots.
+        - koon-legacy-gpu.service
 
   # Installs the policy and public key (from ./cosign.pub) needed to verify
   # updates after rebasing to ostree-image-signed.

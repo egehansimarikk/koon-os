@@ -4,6 +4,9 @@
 bootc applies /usr/lib/bootc/kargs.d. rpm-ostree does not, and bootc only
 applies later *changes* to those files. A system that arrived through
 `rpm-ostree rebase` or an installer ISO can therefore be missing them.
+
+On a system where legacy-gpu-check let nouveau drive an NVIDIA card older than
+Turing, the nouveau blocks are left out, so `ujust koon-kargs` keeps them off.
 """
 
 import glob
@@ -11,6 +14,21 @@ import platform
 import subprocess
 import sys
 import tomllib
+
+LEGACY_GPU_STATE = "/var/lib/koon-os/legacy-gpu-configured"
+NOUVEAU_BLOCKS = {"rd.driver.blacklist=nouveau", "modprobe.blacklist=nouveau"}
+
+
+def nouveau_chosen(current):
+    # legacy-gpu-check records its choice only after the reboot. Until then, its
+    # block on the NVIDIA modules shows it.
+    if any(karg.startswith("modprobe.blacklist=nvidia,") for karg in current):
+        return True
+    try:
+        with open(LEGACY_GPU_STATE, encoding="utf-8") as handle:
+            return handle.read().strip() == "nouveau"
+    except OSError:
+        return False
 
 
 def wanted_kargs():
@@ -31,8 +49,9 @@ def main():
     if result.returncode != 0:
         sys.exit(f"Could not read kernel arguments: {result.stderr.strip()}")
     current = set(result.stdout.split())
+    skip = NOUVEAU_BLOCKS if nouveau_chosen(current) else set()
     for karg in wanted_kargs():
-        if karg not in current:
+        if karg not in current and karg not in skip:
             print(karg)
 
 

@@ -4,14 +4,9 @@
 # for every edition are in 60-koon.just. The COSMIC Edition has no commands of
 # its own.
 
-# The names below open a welcome window (KDE and Shell Editions) or run KDE
-# Plasma tools (KDE Edition). Here they are private (not in the `ujust` list)
+# The names below run KDE Plasma tools in the KDE Edition. Here they are private (not in the `ujust` list)
 # and only say so, so scripts and old habits that call them get a message and
 # exit status 0, not an error.
-
-[private]
-koon-welcome *args:
-    @echo "koon-welcome opens the welcome window of the Kōon OS KDE and Shell Editions. The COSMIC Edition has none: run ujust to list its commands."
 
 [private]
 koon-defaults *args:

@@ -127,7 +127,7 @@ modules:
         - libnotify
 
   # The koon-shell release (panel with system tray, dock, launcher,
-  # notifications, lock and login screens, welcome window, Kōon Settings
+  # notifications, lock and login screens, Kōon Settings
   # (koon-settings and its desktop entry), the default Wayfire config, the
   # login screen's kiosk Wayfire config, the session file,
   # /etc/pam.d/koon-lock), pinned by version and checksum in the script. It
@@ -193,8 +193,6 @@ modules:
         install:
           - org.mozilla.firefox
           - com.github.tchx84.Flatseal
-          - com.github.wwmm.easyeffects
-          - me.timschneeberger.jdsp4linux
           - dev.vencord.Vesktop
 
   # The same four as koon-kde.yml; see the comment there.

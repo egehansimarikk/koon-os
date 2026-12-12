@@ -1,0 +1,17 @@
+[Unit]
+Description=Kōon OS: let nouveau drive NVIDIA cards older than Turing
+Documentation=https://github.com/egehansimarikk/koon-os
+ConditionPathExists=/run/ostree-booted
+# Runs until a boot has the arguments it set, or the user went back to nvidia
+# with ujust disable-nouveau.
+ConditionPathExists=!/var/lib/koon-os/legacy-gpu-configured
+After=dbus.service
+
+[Service]
+Type=oneshot
+# Changes only the boot arguments of the next boot; never reboots.
+ExecStart=/usr/libexec/koon/legacy-gpu-check auto
+StateDirectory=koon-os
+
+[Install]
+WantedBy=multi-user.target

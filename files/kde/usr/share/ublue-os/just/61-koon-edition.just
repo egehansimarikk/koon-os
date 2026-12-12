@@ -1,13 +1,8 @@
 # Kōon OS KDE Edition commands. Run `ujust` to list them.
 #
 # Every edition ships a file at this path; the justfile imports it. The other
-# editions' copies have the same recipe names as private stubs (the Shell
-# Edition's koon-welcome opens its own window), so these names never fail
-# there. Commands for every edition are in 60-koon.just.
-
-# Open the Kōon OS welcome window
-koon-welcome:
-    @/usr/bin/koon-welcome
+# editions' copies have the same recipe names as private stubs, so these names
+# never fail there. Commands for every edition are in 60-koon.just.
 
 # Apply the Kōon desktop, panel and wallpaper to your account: koon-defaults [yes]
 koon-defaults confirm="":
@@ -44,7 +39,7 @@ koon-defaults confirm="":
     target_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
     stamp="$(date +%Y%m%d-%H%M%S)"
     backup_dir="$target_dir/koon-backup-$stamp"
-    mkdir -p "$backup_dir" "$target_dir/autostart"
+    mkdir -p "$backup_dir"
 
     for file in kdeglobals kcminputrc kwinrc konsolerc breezerc fastfetch/config.jsonc \
         plasma-org.kde.plasma.desktop-appletsrc plasmashellrc; do
@@ -77,21 +72,6 @@ koon-defaults confirm="":
     # fastfetch reads /etc/xdg/fastfetch/config.jsonc, which image updates keep
     # current. A copy of your own (backed up above) would hide it.
     rm -f "$target_dir/fastfetch/config.jsonc"
-
-    # Show the welcome window at the next login, unless "Show on startup" was
-    # turned off. Without that setting, the old "Finish" marker decides.
-    welcome_conf="$target_dir/koon-os/welcome.conf"
-    show_welcome=1
-    if [[ -e "$welcome_conf" ]]; then
-        if grep -qixE 'ShowOnStartup *= *(false|no|off|0)' "$welcome_conf"; then
-            show_welcome=0
-        fi
-    elif [[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/koon/welcome-done" ]]; then
-        show_welcome=0
-    fi
-    if (( show_welcome )); then
-        cp "$source_dir/autostart/koon-welcome.desktop" "$target_dir/autostart/"
-    fi
 
     echo "Applied. Your previous files are in $backup_dir"
     echo "Log out and back in to finish."

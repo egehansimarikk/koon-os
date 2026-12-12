@@ -28,13 +28,12 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("iconSpacing", 1);
 tasks.writeConfig("maxStripes", 1);
 tasks.writeConfig("showToolTips", true);
-// EasyEffects is a Flatpak that installs after first boot.
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
     "preferred://browser",
     "applications:systemsettings.desktop",
-    "applications:com.github.wwmm.easyeffects.desktop",
+    "applications:io.github.egehansimarikk.koondsp.desktop",
 ]);
 
 dock.addWidget("org.kde.plasma.marginsseparator");

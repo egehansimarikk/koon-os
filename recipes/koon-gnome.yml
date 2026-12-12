@@ -68,8 +68,6 @@ modules:
         notify: true
         install:
           - com.github.tchx84.Flatseal
-          - com.github.wwmm.easyeffects
-          - me.timschneeberger.jdsp4linux
           - dev.vencord.Vesktop
 
   # The same four as koon-kde.yml; see the comment there.

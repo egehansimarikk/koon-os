@@ -21,14 +21,13 @@ launcher.writeConfig("icon", "koon-os-logo");
 
 const tasks = panel.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
-// EasyEffects is a Flatpak that installs after first boot.
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
     // Follows the default browser (Firefox unless you change it).
     "preferred://browser",
     "applications:systemsettings.desktop",
-    "applications:com.github.wwmm.easyeffects.desktop",
+    "applications:io.github.egehansimarikk.koondsp.desktop",
 ]);
 
 panel.addWidget("org.kde.plasma.marginsseparator");
