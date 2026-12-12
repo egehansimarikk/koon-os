@@ -1,0 +1,8 @@
+[Unit]
+Description=Kōon OS: ask to enrol the new Secure Boot key
+Documentation=https://github.com/egehansimarikk/koon-os
+ConditionPathExists=/sys/firmware/efi
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/koon/secureboot-notice

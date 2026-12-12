@@ -147,6 +147,12 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 
 This applies to every edition: their BlueBuild bases ship the same kernel signing, NVIDIA modules, key and `30-secureboot.just`. The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
 
+**Moving to Kōon OS's own key:** the Kōon kernel (branch `feat/koon-kernel`) is signed with a new key, whose certificate is `files/system/etc/pki/akmods/certs/koon-os.der`. Users must enrol it **before** that kernel ships, so this release only prepares it; the kernel and modules are still BlueBuild-signed.
+
+- `koon-secureboot-perms.sh` renames the base's certificate to `blue-build.der` and makes `akmods-blue-build.der` a link to `koon-os.der`, so Kōon Welcome (which has that path built in) reports the new key as missing and offers **Enroll Key**. `ujust koon-secureboot` queues whichever of the two is not enrolled; keep both until the kernel changes.
+- `koon-secureboot-notice.timer` (user unit, enabled globally in `common.yml`) runs `/usr/libexec/koon/secureboot-notice` 2 minutes after login and daily. It notifies only when Secure Boot is on and `mokutil` says the new key is not enrolled.
+- The ISO still enrols BlueBuild's key (`SECURE_BOOT_KEY_URL`), because the image it installs needs that one to boot.
+
 On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter the password, then reboot. The password depends on how the key was queued:
 
 | How the key was queued | Password |
@@ -162,7 +168,7 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 - The base image defines `ujust enroll-secure-boot-key` (`/usr/share/bluebuild/justfiles/30-secureboot.just`) with the password `bluebuild`. Kōon OS's root justfile (`files/system/usr/share/ublue-os/justfile`, which sets `allow-duplicate-recipes`) redefines it as `enroll-secure-boot-key: koon-secureboot`, so it uses `koonos`, as koon-shell's windows state. Keep that override in the root justfile: a root recipe shadows imported ones. Neither command exists before the system runs Kōon OS, so the rebase instructions must keep the manual method.
 - Always keep Secure Boot enrolment in `README.md`, `README.tr.md` and any onboarding text, including the welcome app if it gains setup guidance. Never remove it while shortening or restructuring docs.
 - The READMEs cover the manual, ISO, `ujust koon-secureboot` and `ujust enroll-secure-boot-key` methods. Keep all four.
-- `koon-secureboot` is run by Kōon Welcome's Secure Boot card and Kōon Hub, without a terminal. It reads the key from `/etc/pki/akmods/certs/akmods-blue-build.der`.
+- `koon-secureboot` is run by Kōon Welcome's Secure Boot card and Kōon Hub, without a terminal. It reads the keys `koon-os.der` and `blue-build.der` in `/etc/pki/akmods/certs`.
 - If the base image changes, check the password and key in its files before editing these docs.
 - The bases ship `/etc/pki/akmods/certs` as `0750 root:akmods` (nobody is in that group), so `koon-secureboot` and the welcome window could not read the public certificate. `files/scripts/koon-secureboot-perms.sh` (in `common.yml`) sets the folder to `0755` and the certificate to `0644`; keep it. It keeps `/etc/pki/akmods/private` at `0700` if one exists, and fails the build if `certs` holds anything but certificates. Test Secure Boot commands as a normal user: running them as root hides this.
 
@@ -203,7 +209,7 @@ bluebuild validate recipes/koon-gnome.yml
 bluebuild validate recipes/koon-cosmic.yml
 python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
     files/system/usr/libexec/koon/missing-kargs
-for f in files/scripts/*.sh .github/scripts/*.sh files/kde/usr/libexec/koon/layout files/kde/usr/libexec/koon/kvantum-sync files/shell/etc/profile.d/koon-wallpaper.sh files/firstboot/usr/libexec/koon/firstboot-user files/system/usr/bin/ujust files/system/etc/profile.d/koon-nvidia-vaapi.sh files/system/usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi files/system/usr/bin/powerprofilesctl files/system/usr/libexec/koon/legacy-gpu-check files/system/usr/libexec/koon/migrate-koondsp; do bash -n "$f"; done
+for f in files/scripts/*.sh .github/scripts/*.sh files/kde/usr/libexec/koon/layout files/kde/usr/libexec/koon/kvantum-sync files/shell/etc/profile.d/koon-wallpaper.sh files/firstboot/usr/libexec/koon/firstboot-user files/system/usr/bin/ujust files/system/etc/profile.d/koon-nvidia-vaapi.sh files/system/usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi files/system/usr/bin/powerprofilesctl files/system/usr/libexec/koon/legacy-gpu-check files/system/usr/libexec/koon/migrate-koondsp files/system/usr/libexec/koon/secureboot-notice; do bash -n "$f"; done
 ```
 
 Run `shellcheck` on those shell files when available. The repository has no automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.
