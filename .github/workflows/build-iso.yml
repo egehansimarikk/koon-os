@@ -68,10 +68,11 @@ env:
   IMAGE_PREFIX: ghcr.io/egehansimarikk/koon-os
   # Keep in step with the CLI releases: https://github.com/blue-build/cli/releases
   BLUEBUILD_CLI: ghcr.io/blue-build/cli:v0.9.42-installer
-  # The key that signs the base images' kernel and NVIDIA modules (every
-  # edition's base comes from blue-build/base-images). The CLI's default is a
-  # Universal Blue key, which does not match.
-  SECURE_BOOT_KEY_URL: https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
+  # The certificate of the key that signs the images' kernel and NVIDIA modules
+  # (files/scripts/koon-sign-kernel.sh). The CLI's default is a Universal Blue
+  # key, which does not match. Images from before the Kōon kernel are signed
+  # with BlueBuild's key: build their ISOs from their own release tag.
+  SECURE_BOOT_KEY_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/files/system/etc/pki/akmods/certs/koon-os.der
   # Typed once in the firmware's "Enroll MOK" screen. It is not a secret.
   ENROLLMENT_PASSWORD: koonos
   # The website's download server.

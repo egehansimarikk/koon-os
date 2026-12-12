@@ -112,7 +112,7 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
   - `kernel`, `-core`, `-modules`, `-modules-core`, `-modules-extra`, `-devel` and `-devel-matched` come only from Copr (`--from-repo`), at one version. `kernel-modules-extra` is in the base: left out, it would keep a second `/usr/lib/modules` folder. The build fails if Copr has no `.koon` kernel for the base's Fedora release; do not fall back to Fedora's kernel.
   - It rebuilds NVIDIA's open modules with `akmods` from negativo17's `akmod-nvidia`, at the version of the base's userspace driver, then removes `kernel-devel`, `akmods` and everything they brought. It checks every module's `vermagic`, including `nouveau` (`ujust enable-nouveau` needs it; nothing is built for it).
   - Keep the `--exclude` options on the `akmods` installs: without them dnf replaces the Kōon kernel with Fedora's to satisfy `akmods`' dependencies. `akmod-nvidia` is installed with `noscripts`, because its scriptlets start their own builds.
-  - **Secure Boot: the Copr kernel and these modules are not signed with an enrolled key**, so the image does not boot with Secure Boot on. Section 3 describes the base's signed kernel.
+  - Copr's kernel and these modules are signed for Secure Boot later, by `koon-sign-kernel.sh` (section 3). `koon-kernel.sh` leaves `sign-file` in `/usr/libexec/koon-build` for it, and it deletes that folder.
 - **Never add `ublue-os/akmods` or any second NVIDIA kernel module** besides the ones `koon-kernel.sh` builds.
 - **32-bit libraries go only through `files/scripts/koon-nvidia.sh`.** It pins the driver packages to the base's version and adds `vulkan-loader.i686` at the version of the base's 64-bit loader (the two share files, and Fedora can be ahead of the base). It uses the negativo17 `fedora-nvidia` **and** `fedora-multimedia` repos for that step only. Without `fedora-multimedia`, the 64-bit `mesa` packages get downgraded. Keep its checks. If the matching driver is unavailable, the build must fail; do not unpin it.
 - **Do not enable `nvidia-persistenced` or `nvidia-powerd`** with systemd presets, `systemctl enable` or the `systemd` module. Their `disabled` state is intentional: udev rules start them on NVIDIA hardware, so VMs (Virt-Manager, QEMU/KVM) boot without failed units.
@@ -150,9 +150,24 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 
 ## 3. Secure Boot (document and preserve)
 
-**The Kōon kernel (section 2) is not covered by this yet:** it and its NVIDIA modules are not signed with the key below, so Secure Boot must be off. The rest describes the bases' own kernel and stays for when the Kōon kernel is signed.
+Every edition's kernel and NVIDIA modules are signed with **Kōon OS's own key**, whose Machine Owner Key (MOK) certificate must be enrolled once when Secure Boot is on. `files/scripts/koon-sign-kernel.sh` (in `common.yml`, right before the initramfs) signs `vmlinuz` with `sbsign` and every module in `extra/` with the kernel's `sign-file`, and fails the build unless `sbverify`, `openssl cms -verify` and `modinfo` accept the result.
 
-This applies to every edition: their BlueBuild bases ship the same kernel signing, NVIDIA modules, key and `30-secureboot.just`. The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
+- **Private key:** the GitHub secret `KOON_MOK_KEY` (unencrypted PEM). `build.yml` passes it to the build, and `common.yml` mounts it for that one module. Never mount it in a module that installs packages, commit it or print it.
+- **Certificate:** `files/system/etc/pki/akmods/certs/koon-os.der`, public and committed; `build-iso.yml` gives the same file to the installer. `koon-secureboot-perms.sh` makes the base's `akmods-blue-build.der` a link to it, because Kōon Welcome has that path built in. Keep the link.
+- **Never replace the pair** without first shipping an update that lets users enrol the new certificate: their systems stop booting with Secure Boot on. Keep an offline backup of the key.
+- The base's own kernel and modules were signed by BlueBuild, whose private key only BlueBuild has. Systems installed before the Kōon kernel have **that** key enrolled and need the new one too.
+
+**Creating the key** (once, from the repository's root; the private key stays outside it):
+
+```bash
+(umask 077; openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 36500 -config /dev/null \
+  -subj "/O=Koon OS/CN=Koon OS Secure Boot" \
+  -addext basicConstraints=critical,CA:FALSE -addext keyUsage=critical,digitalSignature \
+  -addext extendedKeyUsage=codeSigning -addext subjectKeyIdentifier=hash \
+  -keyout ~/koon-mok.key -outform DER -out files/system/etc/pki/akmods/certs/koon-os.der)
+chmod 644 files/system/etc/pki/akmods/certs/koon-os.der
+gh secret set KOON_MOK_KEY --repo egehansimarikk/koon-os < ~/koon-mok.key
+```
 
 On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter the password, then reboot. The password depends on how the key was queued:
 
@@ -169,7 +184,7 @@ On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter t
 - The base image defines `ujust enroll-secure-boot-key` (`/usr/share/bluebuild/justfiles/30-secureboot.just`) with the password `bluebuild`. Kōon OS's root justfile (`files/system/usr/share/ublue-os/justfile`, which sets `allow-duplicate-recipes`) redefines it as `enroll-secure-boot-key: koon-secureboot`, so it uses `koonos`, as koon-shell's windows state. Keep that override in the root justfile: a root recipe shadows imported ones. Neither command exists before the system runs Kōon OS, so the rebase instructions must keep the manual method.
 - Always keep Secure Boot enrolment in `README.md`, `README.tr.md` and any onboarding text, including the welcome app if it gains setup guidance. Never remove it while shortening or restructuring docs.
 - The READMEs cover the manual, ISO, `ujust koon-secureboot` and `ujust enroll-secure-boot-key` methods. Keep all four.
-- `koon-secureboot` is run by Kōon Welcome's Secure Boot card and Kōon Hub, without a terminal. It reads the key from `/etc/pki/akmods/certs/akmods-blue-build.der`.
+- `koon-secureboot` is run by Kōon Welcome's Secure Boot card and Kōon Hub, without a terminal. It reads the key from `/etc/pki/akmods/certs/koon-os.der`.
 - If the base image changes, check the password and key in its files before editing these docs.
 - The bases ship `/etc/pki/akmods/certs` as `0750 root:akmods` (nobody is in that group), so `koon-secureboot` and the welcome window could not read the public certificate. `files/scripts/koon-secureboot-perms.sh` (in `common.yml`) sets the folder to `0755` and the certificate to `0644`; keep it. It keeps `/etc/pki/akmods/private` at `0700` if one exists, and fails the build if `certs` holds anything but certificates. Test Secure Boot commands as a normal user: running them as root hides this.
 

@@ -11,8 +11,8 @@
 # Run before koon-nvidia.sh, which checks the result against the userspace
 # driver, and before koon-initramfs.sh (common.yml).
 #
-# SECURE BOOT: neither this kernel nor the modules built here are signed with
-# a key that users have enrolled. With Secure Boot on, the image does not boot.
+# Nothing here is signed for Secure Boot: koon-sign-kernel.sh (common.yml) does
+# that, in a step of its own so that only it can read the key.
 set -euo pipefail
 
 copr=egehansimarikk/koon-kernel
@@ -142,6 +142,8 @@ modinfo -k "$kernel" nvidia >/dev/null || {
 # kernel-devel and akmods bring a compiler and about 80 packages, of no use in
 # an image. Everything that was not there before goes, except the kernel and
 # the NVIDIA modules. rpm refuses if something that stays needs one of them.
+# koon-sign-kernel.sh needs this one, and deletes it.
+install -D -m 0755 "/usr/src/kernels/$kernel/scripts/sign-file" /usr/libexec/koon-build/sign-file
 mapfile -t tools < <(
     comm -13 <(echo "$base") <(names) |
         grep -vxF "$(printf '%s.x86_64\n' "${packages[@]}")" | grep -v '^kmod-nvidia-'

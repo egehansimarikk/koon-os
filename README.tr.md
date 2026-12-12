@@ -142,14 +142,14 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 ### 1. Secure Boot
 
-> **Şimdilik Secure Boot'u bilgisayarınızın UEFI ayarlarından kapatın.** Kōon çekirdeği ve NVIDIA modülleri henüz imzalı değil; aşağıdaki anahtar kayıtlı olsa bile sistem Secure Boot açıkken başlamaz.
+Secure Boot kapalıysa bu adımı atlayın. Kōon çekirdeği ve NVIDIA modülleri Kōon OS anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
 
-Secure Boot kapalıysa bu adımı atlayın. Taban imajın çekirdeği ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
+> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** Kōon çekirdeğinden önceki imajlar BlueBuild anahtarıyla imzalıydı. Kōon çekirdekli ilk imajla yeniden başlatmadan **önce** aynı komutlarla Kōon OS anahtarını kaydedin; yoksa sistem başlamaz. Bu durum yaşandıysa açılış menüsünden önceki sistemi seçip anahtarı orada kaydedin.
 
 ```bash
-curl -fsSLo /tmp/akmods-blue-build.der \
-  https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
-sudo mokutil --import /tmp/akmods-blue-build.der
+curl -fsSLo /tmp/koon-os.der \
+  https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
+sudo mokutil --import /tmp/koon-os.der
 ```
 
 Tek kullanımlık bir parola belirleyin. Sonraki açılışta **Enroll MOK** seçeneğini seçip bu parolayı girin.

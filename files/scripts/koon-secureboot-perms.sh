@@ -7,6 +7,11 @@
 # as the user, so they reported it as missing. It is a public certificate; only
 # enrolling it needs root.
 #
+# The certificate is Kōon OS's own (koon-os.der, from files/system), whose key
+# signs the kernel and NVIDIA modules. The base's BlueBuild certificate signs
+# nothing in this image. Its name becomes a link to Kōon OS's, because Kōon
+# Welcome has that path built in.
+#
 # Private keys stay closed: /etc/pki/akmods/private, if a base ever ships one,
 # is 0700, and the build fails if the folder being opened holds anything but
 # certificates.
@@ -14,7 +19,8 @@ set -euo pipefail
 
 akmods=/etc/pki/akmods
 certs="$akmods/certs"
-cert="$certs/akmods-blue-build.der"
+cert="$certs/koon-os.der"
+old_name="$certs/akmods-blue-build.der"
 private="$akmods/private"
 
 fail() {
@@ -22,7 +28,8 @@ fail() {
     exit 1
 }
 
-[[ -f "$cert" ]] || fail "$cert is missing. Check the base image"
+[[ -f "$cert" ]] || fail "$cert is missing. Commit the certificate (CLAUDE.md, section 3)"
+ln -sfn "$(basename "$cert")" "$old_name"
 
 # Everything in the folder becomes visible, so each entry must be a certificate.
 while IFS= read -r -d '' entry; do

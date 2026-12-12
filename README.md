@@ -142,14 +142,14 @@ The commands below use the KDE Edition. For another edition, write `koon-os-shel
 
 ### 1. Secure Boot
 
-> **Turn Secure Boot off in your firmware for now.** The Kōon kernel and its NVIDIA modules are not signed yet, so the system does not start with Secure Boot on, even with the key below enrolled.
+Skip this step if Secure Boot is disabled. The Kōon kernel and its NVIDIA modules are signed with the Kōon OS key, which you must enrol **before** rebooting into Kōon OS.
 
-Skip this step if Secure Boot is disabled. The base image's kernel and NVIDIA modules are signed with the BlueBuild key, which you must enrol **before** rebooting into Kōon OS.
+> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key with the same commands **before** you restart into the first image with the Kōon kernel; otherwise it does not start. If that has happened, pick the previous system in the boot menu and enrol the key there.
 
 ```bash
-curl -fsSLo /tmp/akmods-blue-build.der \
-  https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
-sudo mokutil --import /tmp/akmods-blue-build.der
+curl -fsSLo /tmp/koon-os.der \
+  https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
+sudo mokutil --import /tmp/koon-os.der
 ```
 
 Choose a one-time password. At the next boot, select **Enroll MOK** and enter it.

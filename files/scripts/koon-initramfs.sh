@@ -17,6 +17,9 @@ KVER="$(basename "${kernels[0]}")"
 # A later module may have pulled Fedora's kernel back in.
 [[ "$KVER" == *.koon.* ]] || fail "$KVER is not the Kōon kernel"
 
+# The modules copied below must already be signed (koon-sign-kernel.sh).
+[[ -n "$(modinfo -k "$KVER" -F signer nvidia)" ]] || fail "the NVIDIA modules are not signed"
+
 image="/lib/modules/$KVER/initramfs.img"
 
 # The build container cannot copy extended attributes (as in the base image's

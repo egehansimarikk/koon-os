@@ -881,7 +881,7 @@ koon-secureboot:
     #!/usr/bin/bash
     set -euo pipefail
     export LC_ALL=C.UTF-8
-    cert=/etc/pki/akmods/certs/akmods-blue-build.der
+    cert=/etc/pki/akmods/certs/koon-os.der
     # Typed once in the firmware's "Enroll MOK" screen. It is not a secret, and
     # it is the same password the ISO installer uses.
     password=koonos

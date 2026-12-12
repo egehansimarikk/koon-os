@@ -1,6 +1,8 @@
 # Never commit private signing keys. Only cosign.pub belongs in the repository.
 cosign.key
 cosign.private
+*.key
+*.priv
 
 # Local BlueBuild output
 /Containerfile
