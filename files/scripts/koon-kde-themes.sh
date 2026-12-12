@@ -290,6 +290,10 @@ for required in appearance.conf panel_1.conf; do
     [[ -r "/etc/xdg/crystal-dock/KDE/$required" ]] ||
         fail "/etc/xdg/crystal-dock/KDE/$required is missing (files/kde)"
 done
+# 0 is always visible; with 3 (intelligent auto-hide) the dock flickers at its
+# top edge while a window moves near it.
+[[ "$(ini_get /etc/xdg/crystal-dock/KDE/panel_1.conf '[General]' visibility)" == 0 ]] ||
+    fail "the macOS 26 dock's panel_1.conf does not have visibility=0"
 [[ "$(ini_get "$PRESET/kwinrc" '[Plugins]' magiclampEnabled)" == true ]] ||
     fail "$PRESET/kwinrc does not turn Magic Lamp on"
 

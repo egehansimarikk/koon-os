@@ -45,11 +45,12 @@ bar.addWidget("org.kde.plasma.digitalclock");
 
 // No Plasma dock panel: the dock is Crystal Dock, with icons that zoom under
 // the pointer, launchers that bounce while their app starts, a translucent
-// rounded glass shelf, and hiding when a window would cover it. Its settings
-// come from /etc/xdg/crystal-dock/KDE, and /usr/libexec/koon/kvantum-sync
-// starts it (and adds its autostart entry) only while a macOS 26 theme is in
-// use, and stops it when you pick another global theme. Applying this layout
-// replaces the panels you had, so a Plasma dock from an older Kōon OS goes.
+// rounded glass shelf, always visible with its own space below maximised
+// windows. Its settings come from /etc/xdg/crystal-dock/KDE, and
+// /usr/libexec/koon/kvantum-sync starts it (and adds its autostart entry) only
+// while a macOS 26 theme is in use, and stops it when you pick another global
+// theme. Applying this layout replaces the panels you had, so a Plasma dock
+// from an older Kōon OS goes.
 
 // --- Wallpaper ---------------------------------------------------------------
 
