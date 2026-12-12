@@ -144,7 +144,7 @@ The commands below use the KDE Edition. For another edition, write `koon-os-shel
 
 Skip this step if Secure Boot is disabled. The Kōon kernel and its NVIDIA modules are signed with the Kōon OS key, which you must enrol **before** rebooting into Kōon OS.
 
-> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key with the same commands **before** you restart into the first image with the Kōon kernel; otherwise it does not start. If that has happened, pick the previous system in the boot menu and enrol the key there.
+> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key **before** you restart into the first image with the Kōon kernel; otherwise it does not start. Run `ujust koon-secureboot` (or press **Enroll Key** in Kōon Welcome), restart, choose **Enroll MOK** and enter `koonos`; on older images, use the commands below. Until the key is enrolled, background updates are paused; `sudo bootc upgrade` and `ujust koon-update` still work, with a warning. If that has happened, pick the previous system in the boot menu and enrol the key there.
 
 ```bash
 curl -fsSLo /tmp/koon-os.der \

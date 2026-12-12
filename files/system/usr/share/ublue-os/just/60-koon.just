@@ -755,6 +755,8 @@ koon-update:
 
     # Stages the new image only: nothing changes until you reboot.
     echo "== System image =="
+    # With sudo, "bootc" gives this warning itself.
+    [[ "$elevate" == sudo ]] || /usr/libexec/koon/secureboot-key warn
     if ! "$elevate" bootc upgrade; then
         failed+=("system image")
         echo "If you added packages with rpm-ostree, bootc does not update this system." >&2
@@ -900,7 +902,11 @@ koon-secureboot:
         echo "Secure Boot is off, so no key is needed."
         exit 0
     fi
-    if mokutil --test-key "$cert" 2>&1 | grep -qi 'already enrolled'; then
+    # mokutil exits with an error when the key is enrolled: do not pipe it into
+    # grep, or pipefail hides the answer.
+    result="$(mokutil --test-key "$cert" 2>&1 || true)"
+    if grep -qi 'already enrolled' <<< "$result"; then
+        # Kōon Hub recognises this sentence and "The key is queued" below.
         echo "The Kōon OS key is already enrolled."
         exit 0
     fi

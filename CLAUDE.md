@@ -169,6 +169,12 @@ chmod 644 files/system/etc/pki/akmods/certs/koon-os.der
 gh secret set KOON_MOK_KEY --repo egehansimarikk/koon-os < ~/koon-mok.key
 ```
 
+**Moving to Kōon OS's own key:** the release before the Kōon kernel shipped the new certificate, so that users could enrol it in time. What it added stays for a while, for systems that update late; on an image with the Kōon kernel and Secure Boot on, the key is already enrolled and all of it stays silent.
+
+- `koon-secureboot-notice.timer` (user unit, enabled globally in `common.yml`) runs `/usr/libexec/koon/secureboot-notice` 2 minutes after login and daily. It notifies only when Secure Boot is on and `mokutil` says the new key is not enrolled.
+- **Background updates pause** while Secure Boot is on and the key is missing or only queued: `bootc-fetch-apply-updates.service.d/20-koon-secureboot-key.conf` runs `/usr/libexec/koon/secureboot-key updates-allowed` as `ExecCondition=` (not `ConditionPathExists=` or similar, which would stop the timer). Any answer it cannot read counts as enrolled, so an error never stops updates.
+- Manual updates are never blocked, only warned about: `/etc/sudoers.d/10-koon-bootc` puts `/usr/libexec/koon/sudo-path` first in sudo's `secure_path`, and its `bootc` warns before `upgrade`, then runs `/usr/bin/bootc`. Never replace `/usr/bin/bootc` itself (its SELinux type is `install_exec_t`). `ujust koon-update` warns too; Kōon Hub's own update button does not.
+
 On the next boot after queuing the key: **Enroll MOK > Continue > Yes**, enter the password, then reboot. The password depends on how the key was queued:
 
 | How the key was queued | Password |
@@ -225,7 +231,7 @@ bluebuild validate recipes/koon-gnome.yml
 bluebuild validate recipes/koon-cosmic.yml
 python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
     files/system/usr/libexec/koon/missing-kargs
-for f in files/scripts/*.sh .github/scripts/*.sh files/kde/usr/libexec/koon/layout files/kde/usr/libexec/koon/kvantum-sync files/shell/etc/profile.d/koon-wallpaper.sh files/firstboot/usr/libexec/koon/firstboot-user files/system/usr/bin/ujust files/system/etc/profile.d/koon-nvidia-vaapi.sh files/system/usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi files/system/usr/bin/powerprofilesctl files/system/usr/libexec/koon/legacy-gpu-check files/system/usr/libexec/koon/migrate-koondsp; do bash -n "$f"; done
+for f in files/scripts/*.sh .github/scripts/*.sh files/kde/usr/libexec/koon/layout files/kde/usr/libexec/koon/kvantum-sync files/shell/etc/profile.d/koon-wallpaper.sh files/firstboot/usr/libexec/koon/firstboot-user files/system/usr/bin/ujust files/system/etc/profile.d/koon-nvidia-vaapi.sh files/system/usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi files/system/usr/bin/powerprofilesctl files/system/usr/libexec/koon/legacy-gpu-check files/system/usr/libexec/koon/migrate-koondsp files/system/usr/libexec/koon/secureboot-notice files/system/usr/libexec/koon/secureboot-key files/system/usr/libexec/koon/sudo-path/bootc; do bash -n "$f"; done
 ```
 
 Run `shellcheck` on those shell files when available. The repository has no automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.

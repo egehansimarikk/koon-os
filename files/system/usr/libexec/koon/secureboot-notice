@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# Kōon OS: ask the user to enrol the Kōon OS Secure Boot key, which signs the
+# kernel from the next release on. Run in each session by
+# koon-secureboot-notice.timer; needs no root and changes nothing.
+#
+# Silent when Secure Boot is off, the key is enrolled, or it waits for the next
+# boot. Test with a fake mokutil and notify-send first in PATH.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+# Login screens and other system accounts have user timers too.
+(( UID >= 1000 && UID <= 60513 )) || exit 0
+[[ "$(/usr/libexec/koon/secureboot-key state)" == missing ]] || exit 0
+
+lang="$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"')"
+case "${LANG:-$lang}" in
+    tr_*)
+        title="Yeni Secure Boot anahtarını kaydedin"
+        body="Yakında gelecek bir güncelleme yeni Kōon OS anahtarıyla imzalanacak. Anahtar kayıtlı değilse o güncelleme Secure Boot açıkken başlamaz; bu yüzden arka plan güncellemeleri duraklatıldı. Kōon Karşılama'da Anahtarı Kaydet düğmesine basın veya terminalde şunu çalıştırın: ujust koon-secureboot" ;;
+    *)
+        title="Enrol the new Secure Boot key"
+        body="A coming update will be signed with a new Kōon OS key. Without it, that update does not start with Secure Boot on, so background updates are paused. Enrol the Secure Boot key in Kōon Welcome, or run this in a terminal: ujust koon-secureboot" ;;
+esac
+# critical: stays on screen until dismissed.
+notify-send --app-name="Kōon OS" --icon=dialog-warning --urgency=critical "$title" "$body"

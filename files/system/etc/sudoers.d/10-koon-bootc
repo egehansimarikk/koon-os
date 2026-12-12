@@ -1,0 +1,4 @@
+# Kōon OS: "sudo bootc upgrade" warns when the Secure Boot key for a coming
+# update is not enrolled (/usr/libexec/koon/sudo-path/bootc, the only command
+# there). The rest is the secure_path of Fedora's /etc/sudoers.
+Defaults    secure_path = /usr/libexec/koon/sudo-path:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/var/lib/snapd/snap/bin

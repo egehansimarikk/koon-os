@@ -144,7 +144,7 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 Secure Boot kapalıysa bu adımı atlayın. Kōon çekirdeği ve NVIDIA modülleri Kōon OS anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
 
-> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** Kōon çekirdeğinden önceki imajlar BlueBuild anahtarıyla imzalıydı. Kōon çekirdekli ilk imajla yeniden başlatmadan **önce** aynı komutlarla Kōon OS anahtarını kaydedin; yoksa sistem başlamaz. Bu durum yaşandıysa açılış menüsünden önceki sistemi seçip anahtarı orada kaydedin.
+> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** Kōon çekirdeğinden önceki imajlar BlueBuild anahtarıyla imzalıydı. Kōon OS anahtarını Kōon çekirdekli ilk imajla yeniden başlatmadan **önce** kaydedin; yoksa sistem başlamaz. `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın; daha eski imajlarda aşağıdaki komutları kullanın. Anahtar kaydedilene kadar arka plan güncellemeleri duraklatılır; `sudo bootc upgrade` ve `ujust koon-update` bir uyarıyla çalışmaya devam eder. Bu durum yaşandıysa açılış menüsünden önceki sistemi seçip anahtarı orada kaydedin.
 
 ```bash
 curl -fsSLo /tmp/koon-os.der \
