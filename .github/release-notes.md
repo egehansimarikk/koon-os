@@ -18,7 +18,7 @@
 - If you edited `/etc/greetd/config.toml`, your copy still starts the previous compositor and the login screen stays black: switch to a text console (**Ctrl+Alt+F2**) and set its `command` to `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'`.
 
 #### KDE Edition: macOS 26 Dark and Light
-- **New global themes:** **macOS 26 Dark** and **macOS 26 Light**, built on the MacTahoe themes (Plasma style, colours, window decoration, Kvantum widgets, icons and cursors). Pick one in System Settings > Global Theme with **Desktop and window layout** ticked to get a 28 px translucent menu bar with the global menu, a floating dock that moves away from windows, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default.
+- **New global themes:** **macOS 26 Dark** and **macOS 26 Light**, built on the MacTahoe themes (Plasma style, colours, window decoration, Kvantum widgets, icons and cursors). Pick one in System Settings > Global Theme with **Desktop and window layout** ticked to get a 28 px translucent menu bar with the global menu, a floating dock, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default.
 - **Fix:** picking **Kōon OS Dark** with its layout now puts the title bar buttons back on the right after Deepin or macOS 26; before, the theme's button order was never applied.
 
 Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
@@ -76,7 +76,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 - `/etc/greetd/config.toml` dosyasını düzenlediyseniz kopyanız hâlâ önceki bileşik yöneticiyi başlatır ve giriş ekranı siyah kalır: metin konsoluna geçin (**Ctrl+Alt+F2**) ve `command` satırını `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'` olarak değiştirin.
 
 #### KDE Sürümü: macOS 26 Koyu ve Açık
-- **Yeni genel temalar:** MacTahoe temalarına (Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler) dayanan **macOS 26 Koyu** ve **macOS 26 Açık**. Sistem Ayarları > Global Tema'dan birini **Masaüstü ve pencere düzeni** işaretliyken seçince global menülü 28 px yarı saydam menü çubuğu, pencerelerden çekilen yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp gelir. Varsayılan yine Kōon OS Dark'tır.
+- **Yeni genel temalar:** MacTahoe temalarına (Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler) dayanan **macOS 26 Koyu** ve **macOS 26 Açık**. Sistem Ayarları > Global Tema'dan birini **Masaüstü ve pencere düzeni** işaretliyken seçince global menülü 28 px yarı saydam menü çubuğu, yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp gelir. Varsayılan yine Kōon OS Dark'tır.
 - **Düzeltme:** **Kōon OS Dark**'ı düzeniyle seçmek artık Deepin veya macOS 26'dan sonra pencere düğmelerini sağa geri getirir; önceden temanın düğme sırası hiç uygulanmıyordu.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
