@@ -755,6 +755,8 @@ koon-update:
 
     # Stages the new image only: nothing changes until you reboot.
     echo "== System image =="
+    # With sudo, "bootc" gives this warning itself.
+    [[ "$elevate" == sudo ]] || /usr/libexec/koon/secureboot-key warn
     if ! "$elevate" bootc upgrade; then
         failed+=("system image")
         echo "If you added packages with rpm-ostree, bootc does not update this system." >&2
@@ -876,12 +878,14 @@ disable-nouveau:
     "$elevate" /usr/libexec/koon/legacy-gpu-check disable
     echo "Reboot to use the NVIDIA driver."
 
-# Queue the Secure Boot key for enrolment, with the password "koonos"
+# Queue the Secure Boot keys for enrolment, with the password "koonos"
 koon-secureboot:
     #!/usr/bin/bash
     set -euo pipefail
     export LC_ALL=C.UTF-8
-    cert=/etc/pki/akmods/certs/akmods-blue-build.der
+    # blue-build.der signs this image's kernel and NVIDIA modules; koon-os.der
+    # will sign the Kōon kernel in a coming update. Both are needed for now.
+    certs=(/etc/pki/akmods/certs/koon-os.der /etc/pki/akmods/certs/blue-build.der)
     # Typed once in the firmware's "Enroll MOK" screen. It is not a secret, and
     # it is the same password the ISO installer uses.
     password=koonos
@@ -890,17 +894,26 @@ koon-secureboot:
         echo "Run this as your normal user. It asks for a password when needed." >&2
         exit 1
     fi
-    if [[ ! -r "$cert" ]]; then
-        echo "The key $cert is missing from this system." >&2
-        exit 1
-    fi
+    for cert in "${certs[@]}"; do
+        if [[ ! -r "$cert" ]]; then
+            echo "The key $cert is missing from this system." >&2
+            exit 1
+        fi
+    done
     state="$(mokutil --sb-state 2>&1 || true)"
     echo "$state"
     if grep -qi 'disabled' <<< "$state"; then
         echo "Secure Boot is off, so no key is needed."
         exit 0
     fi
-    if mokutil --test-key "$cert" 2>&1 | grep -qi 'already enrolled'; then
+    missing=()
+    for cert in "${certs[@]}"; do
+        # mokutil exits with an error when the key is enrolled.
+        result="$(mokutil --test-key "$cert" 2>&1 || true)"
+        grep -qi 'already enrolled' <<< "$result" || missing+=("$cert")
+    done
+    if (( ${#missing[@]} == 0 )); then
+        # Kōon Hub recognises this sentence and "The key is queued" below.
         echo "The Kōon OS key is already enrolled."
         exit 0
     fi
@@ -910,7 +923,7 @@ koon-secureboot:
     mokutil --generate-hash="$password" > "$hash_file"
     # sudo needs a terminal to ask for the password; pkexec asks in a window.
     if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
-    "$elevate" mokutil --import "$cert" --hash-file "$hash_file"
+    "$elevate" mokutil --import "${missing[@]}" --hash-file "$hash_file"
 
     echo
     echo "The key is queued. Reboot, then at the blue screen choose:"

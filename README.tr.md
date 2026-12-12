@@ -142,12 +142,16 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 ### 1. Secure Boot
 
-Secure Boot kapalıysa bu adımı atlayın. Çekirdek ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
+Secure Boot kapalıysa bu adımı atlayın. Çekirdek ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir. Yakında gelecek bir güncelleme ise Kōon OS'un kendi anahtarıyla imzalanacak; bu yüzden ikisini de şimdi kaydedin.
+
+> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın. Bunu Kōon çekirdeğini getiren güncellemeden önce yapın: yeni anahtar olmadan o güncelleme başlamaz. Tamamlanana kadar bir bildirim bunu hatırlatır ve arka plan güncellemeleri duraklatılır; sonrasında kendiliğinden devam eder. `sudo bootc upgrade` ve `ujust koon-update` bir uyarıyla çalışmaya devam eder.
 
 ```bash
 curl -fsSLo /tmp/akmods-blue-build.der \
   https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
-sudo mokutil --import /tmp/akmods-blue-build.der
+curl -fsSLo /tmp/koon-os.der \
+  https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
+sudo mokutil --import /tmp/akmods-blue-build.der /tmp/koon-os.der
 ```
 
 Tek kullanımlık bir parola belirleyin. Sonraki açılışta **Enroll MOK** seçeneğini seçip bu parolayı girin.

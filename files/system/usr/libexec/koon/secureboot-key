@@ -1,0 +1,81 @@
+#!/usr/bin/bash
+# Kōon OS: is the Kōon OS Secure Boot key enrolled? It signs the kernel of a
+# coming update; without it, that update does not start with Secure Boot on.
+#
+#   state            prints ok, queued (waits for the next boot) or missing
+#   updates-allowed  fails unless the state is ok. ExecCondition= of
+#                    bootc-fetch-apply-updates.service: pauses background
+#                    updates until the key is enrolled
+#   warn             explains on stderr if the state is not ok; never fails
+#
+# "ok" also covers Secure Boot off, no UEFI, and answers of mokutil that cannot
+# be read: updates must never stop because of an error here. Works without
+# root. Test with a fake mokutil first in PATH.
+set -uo pipefail
+
+cert="${KOON_SB_CERT:-/etc/pki/akmods/certs/koon-os.der}"
+
+state() {
+    local secure_boot result
+    secure_boot="$(LC_ALL=C.UTF-8 mokutil --sb-state 2>&1)"
+    # With validation turned off in shim, mokutil prints both words.
+    if ! grep -qi 'enabled' <<< "$secure_boot" || grep -qi 'disabled' <<< "$secure_boot"; then
+        echo ok
+        return
+    fi
+    result="$(LC_ALL=C.UTF-8 mokutil --test-key "$cert" 2>&1)"
+    case "$result" in
+        *"is already in the enrollment request"*) echo queued ;;
+        *"is not enrolled"*) echo missing ;;
+        *) echo ok ;;
+    esac
+}
+
+# The system's language: sudo and systemd may not pass the user's.
+turkish() {
+    local lang="${LANG:-}"
+    case "$lang" in
+        ""|C|C.*|POSIX) lang="$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"')" ;;
+    esac
+    [[ "$lang" == tr_* ]]
+}
+
+warn() {
+    local current
+    current="$(state)"
+    [[ "$current" != ok ]] || return 0
+    {
+        echo
+        if turkish; then
+            echo "UYARI: Secure Boot açık ve yeni Kōon OS anahtarı henüz kayıtlı değil."
+            echo "Yeni anahtarla imzalanmış bir güncelleme bu anahtar olmadan başlamaz."
+            if [[ "$current" == queued ]]; then
+                echo "Anahtar sırada: yeniden başlatınca mavi ekranda Enroll MOK seçin, parola: koonos"
+            else
+                echo "Yeniden başlatmadan önce çalıştırın: ujust koon-secureboot"
+                echo "Sonra mavi ekranda Enroll MOK seçin, parola: koonos"
+            fi
+        else
+            echo "WARNING: Secure Boot is on and the new Kōon OS key is not enrolled yet."
+            echo "An update signed with the new key does not start without it."
+            if [[ "$current" == queued ]]; then
+                echo "The key is queued: when you restart, choose Enroll MOK at the blue screen, password: koonos"
+            else
+                echo "Before you restart, run: ujust koon-secureboot"
+                echo "Then choose Enroll MOK at the blue screen, password: koonos"
+            fi
+        fi
+        echo
+    } >&2
+}
+
+case "${1:-}" in
+    state) state ;;
+    updates-allowed)
+        current="$(state)"
+        [[ "$current" != ok ]] || exit 0
+        echo "Background updates are paused: Secure Boot is on and the Kōon OS key is $current. Run: ujust koon-secureboot"
+        exit 1 ;;
+    warn) warn; exit 0 ;;
+    *) echo "Usage: secureboot-key state|updates-allowed|warn" >&2; exit 2 ;;
+esac

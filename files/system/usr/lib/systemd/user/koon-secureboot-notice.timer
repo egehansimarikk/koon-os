@@ -1,0 +1,11 @@
+[Unit]
+Description=Kōon OS: ask to enrol the new Secure Boot key, at login and daily
+Documentation=https://github.com/egehansimarikk/koon-os
+
+[Timer]
+# Late enough for the desktop's notification service to be up.
+OnStartupSec=2min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target
