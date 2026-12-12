@@ -283,17 +283,17 @@ for package in "${LNF_PACKAGES[@]}"; do
         fail "$package: Kvantum theme '$value' is not installed"
 done
 
-# The macOS 26 dock: kvantum-sync starts crystal-dock (koon-kde.yml installs
-# it), which copies /etc/xdg/crystal-dock to the account on its first run.
-command -v crystal-dock >/dev/null || fail "crystal-dock is not installed (koon-kde.yml)"
-for required in appearance.conf panel_1.conf; do
-    [[ -r "/etc/xdg/crystal-dock/KDE/$required" ]] ||
-        fail "/etc/xdg/crystal-dock/KDE/$required is missing (files/kde)"
+# The macOS 26 dock: kvantum-sync runs this section of the layout script by
+# itself in accounts without a bottom panel.
+[[ -r /usr/share/applications/org.koonos.Trash.desktop ]] ||
+    fail "org.koonos.Trash.desktop (the dock's Trash) is missing (files/kde)"
+for package in "${LNF_PACKAGES[@]}"; do
+    layout="$LNF_DIR/$package/contents/layouts/org.kde.plasma.desktop-layout.js"
+    for heading in Dock Wallpaper; do
+        grep -q "^// --- $heading " "$layout" ||
+            fail "$package: the layout script has no '// --- $heading' line"
+    done
 done
-# 0 is always visible; with 3 (intelligent auto-hide) the dock flickers at its
-# top edge while a window moves near it.
-[[ "$(ini_get /etc/xdg/crystal-dock/KDE/panel_1.conf '[General]' visibility)" == 0 ]] ||
-    fail "the macOS 26 dock's panel_1.conf does not have visibility=0"
 [[ "$(ini_get "$PRESET/kwinrc" '[Plugins]' magiclampEnabled)" == true ]] ||
     fail "$PRESET/kwinrc does not turn Magic Lamp on"
 

@@ -1,0 +1,12 @@
+# The Trash at the end of the macOS 26 dock. The task manager keeps only
+# applications as launchers (it drops a plain trash:/), so this opens it.
+[Desktop Entry]
+Type=Application
+Name=Trash
+Name[tr]=Çöp Kutusu
+Comment=Open the Trash
+Comment[tr]=Çöp Kutusunu aç
+Exec=dolphin --new-window trash:/
+Icon=user-trash
+NoDisplay=true
+OnlyShowIn=KDE;

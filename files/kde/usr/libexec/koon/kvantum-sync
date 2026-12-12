@@ -2,7 +2,7 @@
 # Apply what Kōon OS's extra global themes cannot carry, without logging out:
 # the Kvantum theme (Kvantum keeps it in its own file), the KWin effects
 # (blur strength, Magic Lamp), GTK's title bar buttons and, for macOS 26, the
-# Crystal Dock. A global theme sets only the widget style and its own config
+# dock panel. A global theme sets only the widget style and its own config
 # groups. Each theme has a preset in /usr/share/koon-os/presets:
 #
 #   Kōon OS Deepin    org.koonos.deepin           deepin-style
@@ -28,20 +28,18 @@
 # MacTahoe, MacTahoeDark, or KvGnome from older releases), becomes the
 # preset's theme.
 #
-# Crystal Dock (the macOS 26 dock, preset in /etc/xdg/crystal-dock) runs only
-# under the macOS 26 themes. While one is in use, this script keeps the
-# autostart entry ~/.config/autostart/koon-crystal-dock.desktop and starts the
-# dock when it writes that entry. Under any other global theme it removes the
-# entry and stops the dock, if the entry is there. To keep the dock away under
-# macOS 26 too, add Hidden=true to the entry: it is then left alone.
-# Crystal Dock reads /etc/xdg only on its first run in an account, so accounts
-# set up by an older image get the dock's new visibility here, once.
+# The macOS 26 dock is a floating Plasma panel from the themes' layout scripts.
+# Under these themes this script adds it (only it; other panels stay) when there
+# is no bottom panel: once per account, and each time such a theme is picked.
+# It also removes what is left of crystal-dock, the dock of older images.
 #
-# Environment (for tests): KOON_PRESETS_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
+# Environment (for tests): KOON_PRESETS_DIR, KOON_LNF_DIR,
+# XDG_CONFIG_HOME, XDG_STATE_HOME.
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
 presets_dir="${KOON_PRESETS_DIR:-/usr/share/koon-os/presets}"
+lnf_dir="${KOON_LNF_DIR:-/usr/share/plasma/look-and-feel}"
 # Without a preset of its own (Kvantum picked by hand), Kvantum gets this.
 default_kvantum=KvGnomeDark
 # Kvantum themes that Kōon OS picks, or picked in older releases.
@@ -58,7 +56,8 @@ kvconfig="$config_dir/Kvantum/kvantum.kvconfig"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/koon"
 # The global theme seen on the last run.
 state="$state_dir/global-theme"
-dock_entry="$config_dir/autostart/koon-crystal-dock.desktop"
+# There once the macOS 26 dock has been added (or a bottom panel was there).
+dock_added="$state_dir/macos26-dock-added"
 
 # The preset folder of a global theme; nothing for the others.
 preset_of() {
@@ -186,79 +185,50 @@ if [[ "${style,,}" == kvantum* ]]; then
     fi
 fi
 
-# --- Crystal Dock, macOS 26 only ------------------------------------------------
+# --- The macOS 26 dock ----------------------------------------------------------
 
-# The entry is ours if it carries this key; a file of yours is never touched.
-is_our_dock_entry() {
-    [[ -f "$dock_entry" ]] && grep -qx 'X-Koon-Managed=true' "$dock_entry"
-}
-
-stop_dock() {
+# Older images used crystal-dock. It is gone from the image; end it and remove
+# its autostart entries, once per account. ~/.config/crystal-dock stays.
+if [[ ! -e "$state_dir/crystal-dock-removed" ]]; then
     systemctl --user stop koon-crystal-dock.service >/dev/null 2>&1 || true
     pkill -u "$(id -u)" -x crystal-dock >/dev/null 2>&1 || true
+    rm -f "$config_dir/autostart/koon-crystal-dock.desktop" \
+        "$config_dir/autostart/crystal-dock.desktop"
+    : > "$state_dir/crystal-dock-removed"
+fi
+
+# Add the theme layout's dock to plasmashell, unless there is a bottom panel
+# already. Other panels (the menu bar) are left as they are. Fails while
+# plasmashell is not there or has not loaded its layout yet.
+add_dock() {
+    local script reply
+    script="$(sed -n '\|^// --- Dock |,\|^// --- Wallpaper |p' \
+        "$lnf_dir/$laf/contents/layouts/org.kde.plasma.desktop-layout.js")"
+    [[ -n "$script" ]] || return 1
+    script="if (desktops().length > 0) {
+if (!panels().some(function (panel) { return panel.location === 'bottom'; })) {
+$script
+}
+print('koon-dock-done');
+}"
+    reply="$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell \
+        evaluateScript s "$script" 2>/dev/null)" || return 1
+    [[ "$reply" == *koon-dock-done* ]]
 }
 
-# Started as its own transient user unit: this script also runs as the
-# oneshot koon-theme-sync.service, whose leftover processes systemd ends.
-start_dock() {
-    pgrep -u "$(id -u)" -x crystal-dock >/dev/null 2>&1 && return 0
-    if command -v systemd-run >/dev/null; then
-        systemctl --user reset-failed koon-crystal-dock.service >/dev/null 2>&1 || true
-        systemd-run --user --quiet --collect --unit=koon-crystal-dock \
-            --description="Crystal Dock (Kōon OS macOS 26)" crystal-dock \
-            >/dev/null 2>&1 && return 0
-    fi
-    setsid -f crystal-dock >/dev/null 2>&1 </dev/null || true
-}
-
-# Older images shipped the dock with visibility=3 (intelligent auto-hide),
-# which flickers at its top edge while a window moves near it. Change it to
-# what /etc/xdg/crystal-dock has now (0, always visible) in every panel, for
-# Dark and Light alike. Only once per account: a mode you pick afterwards in
-# the dock's own menu stays, whichever theme you switch to.
-migrate_dock_visibility() {
-    local done_file="$state_dir/dock-visibility-migrated" panel changed=0 _
-    [[ ! -e "$done_file" ]] || return 0
-    for panel in "$config_dir"/crystal-dock/KDE/panel_*.conf; do
-        if [[ -f "$panel" ]] && grep -qx 'visibility=3' "$panel"; then
-            sed -i --follow-symlinks 's/^visibility=3$/visibility=0/' "$panel" || return 0
-            changed=1
+# Once per account, and again each time a macOS 26 theme is picked (it may have
+# been picked without "Desktop and window layout"). A dock you remove while the
+# theme stays in use is not added back.
+if (( entering )); then
+    rm -f "$dock_added"
+fi
+if [[ "$preset" == macos26 && ! -e "$dock_added" ]]; then
+    # At login plasmashell may still be starting.
+    for _ in {1..60}; do
+        if add_dock; then
+            : > "$dock_added"
+            break
         fi
+        sleep 0.5
     done
-    : > "$done_file"
-    # A running dock read the old value when it started.
-    if (( changed )) && pgrep -u "$(id -u)" -x crystal-dock >/dev/null 2>&1; then
-        stop_dock
-        for _ in {1..30}; do
-            pgrep -u "$(id -u)" -x crystal-dock >/dev/null 2>&1 || break
-            sleep 0.1
-        done
-        start_dock
-    fi
-}
-
-if [[ "$preset" == macos26 ]] && command -v crystal-dock >/dev/null; then
-    migrate_dock_visibility
-    if [[ ! -e "$dock_entry" ]]; then
-        mkdir -p "${dock_entry%/*}"
-        cat >"$dock_entry" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Crystal Dock (macOS 26)
-Name[tr]=Crystal Dock (macOS 26)
-Comment=The dock of the macOS 26 global themes; Kōon OS removes this entry when you pick another theme
-Comment[tr]=macOS 26 genel temalarının rıhtımı; başka bir tema seçtiğinizde Kōon OS bu girdiyi kaldırır
-Exec=crystal-dock
-Icon=user-desktop
-OnlyShowIn=KDE;
-X-KDE-autostart-phase=2
-X-Koon-Managed=true
-EOF
-        start_dock
-    elif (( entering )) && is_our_dock_entry && ! grep -qix 'Hidden=true' "$dock_entry"; then
-        start_dock
-    fi
-elif is_our_dock_entry; then
-    rm -f "$dock_entry"
-    stop_dock
 fi
