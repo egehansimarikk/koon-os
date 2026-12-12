@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Kōon OS: what "sudo bootc" runs (/etc/sudoers.d/10-koon-bootc puts this folder
+# first in sudo's PATH). Warns before an upgrade that this system may not be
+# able to start, then runs the real bootc unchanged. Nothing is ever blocked.
+case "${1:-}" in
+    upgrade|update) /usr/libexec/koon/secureboot-key warn || : ;;
+esac
+exec /usr/bin/bootc "$@"

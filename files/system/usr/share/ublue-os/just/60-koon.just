@@ -755,6 +755,8 @@ koon-update:
 
     # Stages the new image only: nothing changes until you reboot.
     echo "== System image =="
+    # With sudo, "bootc" gives this warning itself.
+    [[ "$elevate" == sudo ]] || /usr/libexec/koon/secureboot-key warn
     if ! "$elevate" bootc upgrade; then
         failed+=("system image")
         echo "If you added packages with rpm-ostree, bootc does not update this system." >&2

@@ -144,7 +144,7 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 Secure Boot kapalıysa bu adımı atlayın. Çekirdek ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir. Yakında gelecek bir güncelleme ise Kōon OS'un kendi anahtarıyla imzalanacak; bu yüzden ikisini de şimdi kaydedin.
 
-> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın. Bunu Kōon çekirdeğini getiren güncellemeden önce yapın: yeni anahtar olmadan o güncelleme başlamaz. Tamamlanana kadar bir bildirim bunu hatırlatır.
+> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın. Bunu Kōon çekirdeğini getiren güncellemeden önce yapın: yeni anahtar olmadan o güncelleme başlamaz. Tamamlanana kadar bir bildirim bunu hatırlatır ve arka plan güncellemeleri duraklatılır; sonrasında kendiliğinden devam eder. `sudo bootc upgrade` ve `ujust koon-update` bir uyarıyla çalışmaya devam eder.
 
 ```bash
 curl -fsSLo /tmp/akmods-blue-build.der \

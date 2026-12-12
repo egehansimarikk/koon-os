@@ -94,7 +94,15 @@ modules:
   # working if the files pass through something that drops it.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/libexec/koon/legacy-gpu-check /usr/libexec/koon/migrate-koondsp /usr/libexec/koon/secureboot-notice /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
+      - chmod 0755 /usr/bin/ujust /usr/libexec/koon/missing-kargs /usr/libexec/koon/grub-theme /usr/libexec/koon/auto-update /usr/libexec/koon/legacy-gpu-check /usr/libexec/koon/migrate-koondsp /usr/libexec/koon/secureboot-notice /usr/libexec/koon/secureboot-key /usr/libexec/koon/sudo-path/bootc /usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi /usr/bin/powerprofilesctl
+
+  # sudo's PATH for the "sudo bootc upgrade" warning. A broken sudoers file would
+  # lock administrators out, so check the whole configuration. The second line
+  # fails if Fedora changes its secure_path: then update ours.
+  - type: script
+    snippets:
+      - chmod 0750 /etc/sudoers.d && chmod 0440 /etc/sudoers.d/10-koon-bootc && visudo -c
+      - grep -qE "^Defaults +secure_path = $(sed -n 's|^Defaults.*secure_path = /usr/libexec/koon/sudo-path:||p' /etc/sudoers.d/10-koon-bootc)$" /etc/sudoers
 
   # Hardware video decoding: fails the build if the base stops shipping a
   # VA-API driver (see the dnf module above).
@@ -131,7 +139,8 @@ modules:
     scripts:
       - koon-secureboot-perms.sh
   # Asks every user with Secure Boot on to enrol the new key, at login and
-  # daily, until it is done. To be removed some time after the Kōon kernel.
+  # daily, until it is done. Background updates pause until then
+  # (bootc-fetch-apply-updates.service.d/20-koon-secureboot-key.conf). To be removed some time after the Kōon kernel.
   - type: systemd
     user:
       enabled:
