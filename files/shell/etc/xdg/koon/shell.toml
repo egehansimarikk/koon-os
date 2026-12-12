@@ -14,7 +14,7 @@ pinned = [
     "org.gnome.Nautilus.desktop",
     "org.mozilla.firefox.desktop",
     "kitty.desktop",
-    "com.github.wwmm.easyeffects.desktop",
+    "io.github.egehansimarikk.koondsp.desktop",
 ]
 
 # The login screen, lock screen and desktop show one picture: the Kōon OS

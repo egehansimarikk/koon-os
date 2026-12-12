@@ -75,15 +75,8 @@ modules:
         - kvantum
         - crystal-dock
 
-  # PySide6 for the welcome window (/usr/bin/koon-welcome).
-  - type: dnf
-    install:
-      packages:
-        - python3-pyside6
-
   # KDE Edition overlay, copied to /: Plasma and Konsole settings, the global
-  # theme, login screen, welcome window and its run-recipe, the Deepin and
-  # macOS 26 global themes, their presets and koon-theme-sync
+  # theme, login screen, the Deepin and macOS 26 global themes, their presets and koon-theme-sync
   # (usr/lib/systemd/user), the KDE commands (61-koon-edition.just) and the
   # edition marker read by koon-branding.sh. Files for every edition are in
   # files/system (common.yml).
@@ -95,7 +88,7 @@ modules:
   # Same reason as the chmod in common.yml.
   - type: script
     snippets:
-      - chmod 0755 /usr/bin/koon-welcome /usr/libexec/koon/run-recipe /usr/libexec/koon/layout /usr/libexec/koon/kvantum-sync
+      - chmod 0755 /usr/libexec/koon/layout /usr/libexec/koon/kvantum-sync
 
   # The optional macOS 26 Dark and Light global themes (org.koonos.macos26-*,
   # from the overlay above): installs the MacTahoe Plasma style, colour
@@ -136,8 +129,6 @@ modules:
         notify: true
         install:
           - com.github.tchx84.Flatseal
-          - com.github.wwmm.easyeffects
-          - me.timschneeberger.jdsp4linux
           - dev.vencord.Vesktop
 
   # Keep nouveau out and enable NVIDIA modesetting and framebuffer for Wayland

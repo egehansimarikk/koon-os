@@ -21,19 +21,19 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 
 - **Immutable and atomic:** image-based updates with rollback.
 - **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
-- **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards are not supported. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. `ujust setup-gpu` recognises older cards and shows how to let `nouveau` drive them.
-- **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. EasyEffects and JamesDSP are installed.
+- **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards run on the open `nouveau` driver instead, switched to automatically at the first boot. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. See [NVIDIA](#nvidia).
+- **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. [Kōon DSP](https://github.com/egehansimarikk/koondsp), a system-wide parametric equalizer with headphone correction, is part of the image.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Web:** [Kōon Browser](#kōon-browser), a Chromium-based browser with WebHID for keyboard and mouse configurators, in every edition. It has no Google Safe Browsing and plays no H.264 or AAC.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
 - **System info:** `fastfetch` shows the Kōon OS logo with the system, desktop and hardware details in every edition. An account that already has `~/.config/fastfetch/config.jsonc` keeps that layout until the file is removed (KDE Edition: `ujust koon-defaults` backs it up and removes it).
 - **KDE Edition desktop:** Breeze with the Kōon Dark colours (the koon-shell palette: night `#0b0e17` surfaces and a sky blue `#38bdf8` accent) and Papirus-Dark icons, a floating panel, flat title bars, blur behind translucent panels and menus, a translucent Kōon Konsole profile, double-click to open, short window animations, and NumLock on. Full-screen games may tear for lower input lag. Shortcuts: **Meta+Space** KRunner (search and calculator), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect works without firewall changes: Fedora's default zone already opens its ports.
-- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the Wayfire compositor, with a locked-down graphical login screen, a welcome window, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
+- **Shell Edition desktop:** the Kōon Desktop, a panel (with a system tray), dock and launcher written in Rust, on the Wayfire compositor, with a locked-down graphical login screen, the [Kōon apps](#kōon-apps) and light everyday apps. See [Shell Edition](#shell-edition).
 - **GNOME and COSMIC Edition desktops:** GNOME as Fedora Silverblue ships it, and COSMIC from Fedora's packages with its own login screen. Both keep their own look. See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
 - **Branding:** Kōon boot menu and boot splash in every edition, Kōon wallpapers in the KDE and Shell Editions; in the KDE Edition also the login screen, lock screen and About page.
-- **Welcome window:** in the KDE Edition, a system overview with one-click setup cards; in the Shell Edition, koon-shell's language, keyboard and shortcut guide. Both in English and Turkish. The GNOME and COSMIC Editions have none.
-- **Apps:** Flatseal, EasyEffects, JamesDSP and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
+- **Kōon Welcome:** a system overview with one-click setup and check cards, opened at the first login in all four editions. See [Welcome window](#welcome-window).
+- **Apps:** Flatseal and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign.
 
@@ -44,6 +44,10 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
   - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows: Dolphin's sidebar and file view look like frosted glass, and its menus sit in the top bar.
   - **Animated dock:** the dock is now Crystal Dock instead of a Plasma panel. Icons zoom under the pointer, a launcher bounces while its app starts, the shelf is translucent rounded glass, and it moves away when a window covers it. It runs only under the macOS 26 themes: picking Kōon OS Dark or Deepin stops it and removes it from autostart. If you already use a macOS 26 theme, apply it again with **Desktop and window layout** ticked to replace the old Plasma dock.
   - **Traffic-light buttons in GTK apps too:** GTK 3 and 4 apps get close, minimise and maximise on the left under these themes, and back on the right with Kōon OS Dark.
+- **Later image update from `main`** (no new ISO; installed systems get it through the usual background update):
+  - **Kōon Welcome and Kōon Hub (koon-apps `v0.2.0`):** both use a new Material You interface. Kōon Welcome is now the same window in all four editions; it replaces the KDE Edition's earlier one and koon-shell's. In the Shell Edition, the keyboard layout is in Kōon Settings and the session language is `LANG=` in `~/.config/koon/wayfire/environment`.
+  - **Kōon DSP replaces EasyEffects and JamesDSP.** It is part of the image, in the docks and panels, and `ujust koon-audio-eq` turns it on. The two Flatpaks that earlier images installed are removed once, at the first boot after the update (`koon-dsp-migration.service`). Their presets stay in `~/.var/app/`, copies you installed for your account only (`--user`) are left alone, and if you install one again it stays; do not run it together with Kōon DSP.
+  - **NVIDIA cards older than Turing** (GTX 10 series and earlier) now switch to `nouveau` by themselves: the first boot sets it up and it works from the next reboot. `ujust enable-nouveau` and `ujust disable-nouveau` do it by hand. See [NVIDIA](#nvidia).
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.9"`.
 
 ## What's new in v1.2.2.8
@@ -174,7 +178,7 @@ ujust koon-defaults   # optional, KDE Edition: Kōon desktop, panel and fastfetc
 systemctl reboot
 ```
 
-In the KDE Edition, new user accounts get the full desktop and the welcome window automatically. Accounts that already existed keep their own panel and wallpaper until you run `ujust koon-defaults`. Run it from a terminal inside Plasma. It asks for confirmation because it **replaces your theme, panels, desktop widgets and wallpaper**. It first backs up the files it changes to `~/.config/koon-backup-*`.
+In the KDE Edition, new user accounts get the full desktop automatically. Accounts that already existed keep their own panel and wallpaper until you run `ujust koon-defaults`. Run it from a terminal inside Plasma. It asks for confirmation because it **replaces your theme, panels, desktop widgets and wallpaper**. It first backs up the files it changes to `~/.config/koon-backup-*`.
 
 The boot splash, login screen, lock screen default and About page are system-wide. An account that never chose its own theme or icons may also pick up the Kōon colours and icons on its own.
 
@@ -189,12 +193,10 @@ This section describes the KDE Edition. The boot menu and boot splash are the sa
 | Login | The desktop wallpaper with the Kōon logo, in Kōon Dark colours. |
 | Desktop | The **Kōon OS Dark** global theme: Kōon Dark colours (Breeze Dark with violet and cyan accents), Papirus-Dark icons and the 4K wave wallpaper. |
 | Wallpapers | Six more in **System Settings → Wallpaper**: Aurora, Horizon, Rings, Spectrum, Minimal and Dusk (a light one). |
-| Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, EasyEffects, system tray with the volume control always shown, and clock. |
+| Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, Kōon DSP, system tray with the volume control always shown, and clock. |
 | Konsole | The **Kōon** profile and colour scheme. |
 | About This System | Kōon logo, name and project link. |
 | Other global themes | In **System Settings → Global Theme**: **Kōon OS Deepin** (see `ujust layout-deepin`), **macOS 26 Dark** and **macOS 26 Light**. |
-
-The EasyEffects panel icon may show as a placeholder until its Flatpak has finished installing.
 
 **macOS 26 Dark and Light** are optional global themes built on Vince Liuice's [MacTahoe](https://github.com/vinceliuice/MacTahoe-kde) themes: Plasma style, colours, window decoration, Kvantum widgets, icons and cursors, all in the image. Pick one in **System Settings → Global Theme** and tick **Desktop and window layout** to get:
 
@@ -222,7 +224,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (checked against a pinned SHA-256 when the image is built) on the [Wayfire](https://wayfire.org) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen, welcome window and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (checked against a pinned SHA-256 when the image is built) on the [Wayfire](https://wayfire.org) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in Wayfire. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: Wayfire runs it with koon-shell's kiosk configuration (`/usr/share/koon/wayfire-greeter.ini`), which loads no shortcuts, so nobody can open a terminal (**Super+Enter**) or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -232,7 +234,7 @@ If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still
 |---|---|
 | Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | System tray | in the panel, left of the notification bell: icons of background apps (StatusNotifierItem/AppIndicator, such as Steam, Discord or a VPN client). Left click opens the app, right click its menu |
-| Welcome window | `koon-welcome`, at every login until you untick **Show at startup**: language and keyboard layout, a shortcut guide, Secure Boot key enrolment and Flathub. Reopen it from the launcher (**Welcome to Kōon**) or with `ujust koon-welcome` |
+| Welcome window | [Kōon Welcome](#welcome-window), the same as in the other editions. It opens at every login until you untick **Show on startup**. The session language is `LANG=` in `~/.config/koon/wayfire/environment` |
 | Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), keyboard, pointer, network and Bluetooth, and an About page. **Apply** on the display page also saves the layout to `~/.config/kanshi/config` (your own `kanshi` profiles are kept), so it comes back at the next login |
 | Quick Settings | in the panel (**Super+A**, or click the system area): Wi-Fi, Bluetooth, Do Not Disturb, power profile, volume and output device, brightness, media controls, battery, power menu |
 | Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
@@ -256,11 +258,11 @@ Bluetooth uses BlueZ and the power profile uses tuned (through tuned-ppd); both 
 
 Settings: `~/.config/koon/shell.toml` for the shell (the system defaults, including the login screen's `[greeter]` section, are in `/etc/xdg/koon/shell.toml`), and `~/.config/koon/wayfire/` for the compositor (`wayfire.ini` for shortcuts, input and effects, which Wayfire applies as soon as you save it; `autostart` for startup programs; `environment` for variables, read at login). It is created from `/usr/share/koon-shell/wayfire/` at your first login. Image updates do not change it afterwards: compare it with that folder after an update that announces new defaults. Delete the folder to get the defaults back (this also resets the language, keyboard and wallpaper kept in its `environment` file). More is in `/usr/share/doc/koon-shell/README.md`.
 
-The Secure Boot button of the welcome window and of Kōon Settings runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
+Kōon Settings' Secure Boot button runs `ujust enroll-secure-boot-key`, which in Kōon OS runs `ujust koon-secureboot`, as Kōon Welcome's **Enroll Key** button does: the password is `koonos` (see [Install from an ISO](#install-from-an-iso) for the other ways). `ujust koon-defaults`, `layout-deepin` and `layout-default` belong to the KDE Edition; here they only print a note and change nothing. All other [commands](#commands) work the same.
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
+The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.0` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) and [Kōon Welcome](#welcome-window) from it. [Kōon Browser](#kōon-browser) is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -277,13 +279,13 @@ Not available in this image: instant replay (**Super+Shift+R**), which needs `gp
 
 ## GNOME and COSMIC Editions
 
-These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme or welcome window, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) and [Kōon Browser](#kōon-browser); they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), [Kōon Welcome](#welcome-window), Kōon DSP and [Kōon Browser](#kōon-browser); they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Edition:** GNOME on Wayland from the Fedora Silverblue base, with GDM as the login screen. At the first boot, GNOME Initial Setup asks for your language and keyboard and creates your user account, as plasma-setup does in the KDE Edition.
 
 **COSMIC Edition:** the COSMIC desktop by System76, written in Rust, installed from Fedora's own packages (the "COSMIC Desktop" package group): panel, dock, launcher, workspaces, COSMIC Files, Terminal, Text Editor, Store, Media Player and Settings. The login screen is COSMIC's greeter (`cosmic-greeter.service`, which runs greetd with `/etc/greetd/cosmic-greeter.toml`). COSMIC Initial Setup opens at an account's first login for appearance and layout choices; it does not create accounts. You create your account in the installer instead (see [Install from an ISO](#install-from-an-iso)). Bluetooth uses BlueZ, and power profiles use tuned-ppd, as in Fedora's COSMIC packages.
 
-In both, `ujust koon-welcome`, `koon-defaults`, `layout-deepin` and `layout-default` only print a note and change nothing. All other [commands](#commands) work the same, including Secure Boot key enrolment with the password `koonos`.
+In both, `ujust koon-defaults`, `layout-deepin` and `layout-default` only print a note and change nothing. All other [commands](#commands) work the same, including Secure Boot key enrolment with the password `koonos`.
 
 ## Kōon Browser
 
@@ -307,21 +309,17 @@ Every edition includes **Kōon Browser** 0.1.2 (`koon-browser`, in the applicati
 
 ## Welcome window
 
-This section describes the KDE Edition's window. The Shell Edition has koon-shell's own, smaller welcome window; see [Shell Edition](#shell-edition). The GNOME and COSMIC Editions have none.
+**Kōon Welcome** (`koon-welcome`, from koon-apps) is the same window in all four editions. It opens at login, in your system language if that is English, Turkish, German, Russian, French, Spanish or Japanese. It shows the system version, kernel, processor, graphics card and memory, and these cards:
 
-It opens at login for new accounts, in Turkish for `tr_*` locales and in English for all others. It shows the image version, kernel, processor, memory, and:
+- **Sound with Kōon DSP:** opens the equalizer that is part of the image.
+- **Gaming Tools:** runs `ujust setup-gaming`.
+- **Graphics Check:** whether the NVIDIA driver or `nouveau` is loaded (on Intel or AMD graphics it says no NVIDIA driver is needed).
+- **Secure Boot Key (MOK):** whether Secure Boot is on and the Kōon OS key is enrolled, with an **Enroll Key** button when it is not (runs `ujust koon-secureboot`, password `koonos`).
+- **WebHID and Controller Rules:** whether the rules are in place, and which connected devices a browser can open.
+- **Developer Tools:** creates the `koon-dev` container (`ujust koon-dev`).
+- **Updates and Apps:** opens Kōon Hub.
 
-- which GPU is active, and whether the NVIDIA driver is loaded (on Intel or AMD graphics it says `nvidia-open` is not needed)
-- whether Secure Boot is on and the Kōon OS key is enrolled, with an **Enroll key** button when it is not
-- whether kernel arguments are missing
-- whether PipeWire Hi-Res rate switching is available
-- whether the WebHID rules are in place, and which connected devices a browser can open
-
-The **TR / EN** button in the bottom bar switches the window's language at once. The window still starts in your system language.
-
-Cards run `koon-gaming`, `koon-audio`, `koon-dev` and `koon-kargs` in a Konsole window, one at a time. The **Enroll key** button runs `ujust koon-secureboot` the same way. Each card then shows whether its command completed, failed or was closed early. The window also links to this repository, the documentation, [Ko-fi](https://ko-fi.com/egehansimarikk) and [Kreosus](https://kreosus.com/egehansimarikk).
-
-Untick **Show on startup** to stop it opening at login. The choice is saved in `~/.config/koon-os/welcome.conf`. Reopen the window any time with `ujust koon-welcome` or from the application menu. In a terminal, `koon-welcome --status` prints the system checks.
+Untick **Show on startup** to stop it opening at login. The choice is saved in `~/.config/koon-os/welcome.conf`; one made in the KDE Edition's earlier window is kept. Reopen the window any time with `ujust koon-welcome` or from the application menu. In a terminal, `koon-welcome --status` prints the system overview.
 
 ## Commands
 
@@ -329,7 +327,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 
 | Command | What it does |
 |---|---|
-| `ujust koon-welcome` | Opens the welcome window: the KDE Edition's, or koon-shell's in the Shell Edition. The GNOME and COSMIC Editions have none; there it only prints a note. |
+| `ujust koon-welcome` | Opens [Kōon Welcome](#welcome-window). |
 | `ujust koon-audio` | Switches between the low-latency buffer (256) and the safe buffer (512), then shows PipeWire settings, outputs, the rate of each playing sound card and a `pw-top` snapshot. The choice survives reboots. |
 | `ujust koon-audio status` | Shows the same information without changing anything. `low` and `safe` select a mode directly. |
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
@@ -337,15 +335,17 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. It also checks that `vm.max_map_count` is high enough for Proton. |
 | `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (48 kHz clock, switching from 44.1 to 192 kHz to match the music, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. An account that ran it on an older image keeps its 192 kHz clock until you run it again. |
 | `ujust setup-codecs` | Installs the VLC Flatpak, a media player that brings its own codecs and plays almost any audio or video file. |
-| `ujust setup-gpu` | Read-only GPU check: lists the graphics devices, which GPU each screen is on and which one the firmware started (the desktop renders there), what each GPU decodes in hardware (VA-API: H.264, H.265, VP9, AV1), NVIDIA cards older than Turing with the command that lets `nouveau` drive them, the NVIDIA driver and module signer, `nvidia-drm` options, the NVDEC variables, and on hybrid laptops whether `supergfxctl` or `envycontrol` is installed (neither is in the image; the command prints a PRIME offload line instead of layering packages). Needs no password. |
+| `ujust setup-gpu` | Read-only GPU check: lists the graphics devices, which GPU each screen is on and which one the firmware started (the desktop renders there), what each GPU decodes in hardware (VA-API: H.264, H.265, VP9, AV1), NVIDIA cards older than Turing and whether `nouveau` drives them, the NVIDIA driver and module signer, `nvidia-drm` options, the NVDEC variables, and on hybrid laptops whether `supergfxctl` or `envycontrol` is installed (neither is in the image; the command prints a PRIME offload line instead of layering packages). Needs no password. |
 | `koon-auto-update.timer` | Once a day (`koon-auto-update.service`) stages the newest image through the existing stage-only `bootc` update and, when one is waiting, sends a desktop notification to logged-in graphical sessions (once per image). It never reboots. |
 | `ujust install-nocturne` | Installs the latest [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer desktop client) release into `~/.local`, without a password: it downloads `nocturne-linux-x86_64.tar.gz` to `/tmp/nocturne-install`, checks it against the SHA-256 GitHub records for it, runs its `install.sh` and removes the folder. Run it again to reinstall or update. To remove it, delete `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` and `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` (its settings stay in `~/.local/share/Nocturne`). It needs no terminal, so Kōon Hub can run it. |
 | `ujust setup-dev` | The same as `ujust koon-dev`: creates or repairs the `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. `ujust setup-dev arch` uses Arch. |
-| `ujust koon-audio-eq` | Installs EasyEffects from Flathub if needed and writes a flat 10-band preset, `Koon IEM Flat`, as a starting point for in-ear monitors. It never replaces an existing preset. Import your AutoEQ correction on top, and check the sample rate with `ujust koon-audio status`. |
+| `ujust koon-audio-eq` | Turns on Kōon DSP's engine (`koondsp-daemon.service`) for your account, now and at every login, and opens Kōon DSP. Pick a preset, or correct your headphones under **Parametric > AutoEQ**. Until you turn the engine on, sound is not changed. Turn it off with `systemctl --user disable --now koondsp-daemon.service`. |
 | `ujust koon-secureboot` | Also `ujust enroll-secure-boot-key`. Queues the Kōon OS Secure Boot key with the password `koonos`. At the next boot, choose **Enroll MOK**. It does nothing if Secure Boot is off or the key is already enrolled. |
 | `ujust koon-update` | Runs `bootc upgrade` and `flatpak update -y`. The new system image starts at your next reboot. |
 | `ujust koon-rollback` | Shows `bootc status`, then, after you type `yes`, queues `bootc rollback`: the previous system image starts at your next reboot. `ujust koon-rollback yes` skips the question. See [Updates and rollback](#updates-and-rollback). |
 | `ujust koon-kargs` | Adds kernel arguments from the image that are not set yet. |
+| `ujust enable-nouveau` | Lets the open `nouveau` driver run an NVIDIA card older than Turing, and blocks the NVIDIA modules. The system does this by itself when every NVIDIA card is that old. It refuses if a newer NVIDIA card is present. Works after a reboot. |
+| `ujust disable-nouveau` | Goes back to the image's NVIDIA driver and blocks `nouveau` again. Works after a reboot. |
 | `ujust koon-defaults` | **KDE.** Applies the Kōon theme, panel, wallpaper and settings to your account, after asking. `ujust koon-defaults yes` skips the question. |
 | `ujust layout-deepin` | **KDE.** Optional "Deepin Style" desktop in Kōon Dark glass: a 46 px floating, translucent dock centred at the bottom with blur behind it, a compact Kickoff menu, Magic Lamp minimise, Papirus-Dark icons and the dark KvGnomeDark Kvantum theme. Window corners are rounded by Breeze. The same look is also a global theme: pick **Kōon OS Deepin** next to `Kōon OS Dark` in **System Settings > Global Theme** (tick "Use desktop layout from theme" for the dock); its Kvantum theme and KWin effects then apply at once, without logging out. The command first backs up your KDE settings to `~/.config/koon-backup-default/` (once, so the original is never overwritten), then applies that theme and its dock layout without logging you out. The Kōon desktop stays the default for every account. Run it from a terminal inside Plasma. |
 | `ujust layout-default` | **KDE.** Goes back to the Kōon desktop from that backup. Without a backup it applies the Kōon defaults, as `ujust koon-defaults yes` does. |
@@ -361,7 +361,7 @@ The [BlueBuild base image](https://github.com/blue-build/base-images) provides t
 - **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
 - **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
 - **Video decoding (NVDEC):** nvidia-vaapi-driver gives Firefox and other VA-API programs the GPU's decoder. While the driver is loaded, every session gets `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` (Firefox's media process needs its sandbox off for it). Other systems keep the sandbox.
-- **Older cards** (Maxwell, Pascal, Volta and earlier) are not supported by the open modules, and the image blocks `nouveau`. `ujust setup-gpu` recognises them and prints the `rpm-ostree kargs` command that lifts the block, so `nouveau` can drive the card; do not run `ujust koon-kargs` afterwards.
+- **Older cards** (Maxwell, Pascal, Volta and earlier) are not supported by the open modules, and the image blocks `nouveau`. When every NVIDIA card in the computer is older than Turing, `koon-legacy-gpu.service` switches it to `nouveau` at the first boot: it changes the kernel arguments and writes `/etc/modprobe.d/nvidia.conf`, and the card has a driver **from the next reboot**. It never reboots by itself. With an older and a newer NVIDIA card together, nothing is changed. By hand: `ujust enable-nouveau` and `ujust disable-nouveau`; after `disable-nouveau` the service leaves the system alone. `nouveau` has no CUDA or NVENC and is slower in games.
 - **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel or the enrolled Secure Boot key.
 
 ## Performance tuning
@@ -415,7 +415,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.0`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 
@@ -425,7 +425,7 @@ All four editions include **Kōon Hub** (`koon-hub`, in the application menu or 
 - if packages are layered, says so, updates with `rpm-ostree` instead and offers to remove them;
 - queues the Secure Boot key and shows what to do at the next boot (password `koonos`).
 
-Other cards run `ujust` recipes such as `setup-gaming`, `setup-codecs`, `koon-kargs` and `koon-audio-eq`.
+Other cards run `ujust` recipes such as `setup-gaming`, `koon-audio`, `setup-codecs` and `koon-kargs`. **Kōon Picks** also lists Kōon DSP: it is already in the image, so there is no need to install it there.
 
 **Apps & Gaming** tab:
 
@@ -476,11 +476,11 @@ Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (W
 
 With Secure Boot on, the installer of every edition queues the key for enrolment. At the next boot, select **Enroll MOK** and enter `koonos`.
 
-On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (every edition) or the KDE Edition welcome window's **Enroll key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
+On an installed Kōon OS you can queue the key again with `ujust koon-secureboot` (every edition) or Kōon Welcome's **Enroll Key** button (password `koonos`). `ujust enroll-secure-boot-key`, which the base image defines with the password `bluebuild`, runs `ujust koon-secureboot` in Kōon OS, so its password is `koonos` too.
 
 **User account:** the installer of the Shell and COSMIC Editions has a **Create Account** screen; create your account there. In the KDE and GNOME Editions you create it at the first boot instead (plasma-setup, GNOME Initial Setup). If an installed Shell or COSMIC Edition has no user account (for example, you set only a root password), it asks for a user name and password on the text console before the login screen, in Turkish or English, and creates an administrator account. A Shell system installed from an older ISO without an account gets this question once it boots an updated image. If you only use network accounts, turn it off with `sudo systemctl mask koon-firstboot-user.service`.
 
-After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot. In the KDE Edition, the welcome window shows this and has a **Kernel arguments** card for it.
+After the first boot, run `ujust koon-kargs` if kernel arguments are missing, then reboot.
 
 ## Notes
 
@@ -491,7 +491,7 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 ## Development
 
 ```
-recipes/common.yml            shared core for all editions, including Kōon Hub and Browser
+recipes/common.yml            shared core for all editions, including Kōon Hub, Welcome, DSP and Browser
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
 recipes/koon-shell.yml        Shell Edition: Wayfire, koon-shell, greetd, Flatpaks, kernel arguments
 recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
@@ -500,7 +500,7 @@ files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/,     each edition's own overlay
 files/gnome/, files/cosmic/
 files/firstboot/              first-account guard for the Shell and COSMIC Editions
-files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, Kōon Browser, boot splash, OS name)
+files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish every edition's image
 .github/workflows/build-iso.yml  every edition's installer ISO and the release

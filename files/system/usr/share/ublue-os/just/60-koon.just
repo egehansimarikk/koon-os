@@ -456,12 +456,16 @@ setup-gpu:
         done
         if [[ -d /sys/module/nouveau ]]; then
             echo "nouveau is loaded: the card has a driver."
-        elif (( blocked )); then
+        else
+            (( blocked )) || echo "The driver package's modprobe.d file blocks it too."
             echo "To let nouveau drive the card (a responsive desktop and, on laptops, a"
-            echo "GPU that can power down), remove them and reboot:"
-            echo "  sudo rpm-ostree kargs --delete-if-present=rd.driver.blacklist=nouveau --delete-if-present=modprobe.blacklist=nouveau"
-            echo "This changes only the boot arguments; image updates keep working. Do not"
-            echo "run 'ujust koon-kargs' afterwards: it adds them back."
+            echo "GPU that can power down), run this and reboot:"
+            echo "  ujust enable-nouveau"
+            echo "It lifts the nouveau block (boot arguments and /etc/modprobe.d/nvidia.conf)"
+            echo "and blocks the NVIDIA modules instead. Image updates keep working, and"
+            echo "'ujust koon-kargs' leaves the choice alone. 'ujust disable-nouveau' undoes it."
+            echo "koon-legacy-gpu.service does this by itself at boot when every NVIDIA card"
+            echo "is older than Turing."
         fi
         echo
     fi
@@ -850,6 +854,28 @@ koon-kargs:
     rpm-ostree kargs "${args[@]}"
     echo "Reboot to use them."
 
+# Open Kōon Welcome: system overview, quick setup and checks
+koon-welcome:
+    @/usr/bin/koon-welcome
+
+# Let nouveau drive an NVIDIA card older than Turing (blocks the NVIDIA modules)
+enable-nouveau:
+    #!/usr/bin/bash
+    set -euo pipefail
+    # sudo needs a terminal to ask for the password; pkexec asks in a window.
+    if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+    /usr/libexec/koon/legacy-gpu-check status
+    "$elevate" /usr/libexec/koon/legacy-gpu-check enable
+    echo "Reboot to use nouveau. 'ujust disable-nouveau' undoes this."
+
+# Go back to the image's NVIDIA driver and block nouveau again
+disable-nouveau:
+    #!/usr/bin/bash
+    set -euo pipefail
+    if [[ -t 0 ]]; then elevate=sudo; else elevate=pkexec; fi
+    "$elevate" /usr/libexec/koon/legacy-gpu-check disable
+    echo "Reboot to use the NVIDIA driver."
+
 # Queue the Secure Boot key for enrolment, with the password "koonos"
 koon-secureboot:
     #!/usr/bin/bash
@@ -890,83 +916,41 @@ koon-secureboot:
     echo "The key is queued. Reboot, then at the blue screen choose:"
     echo "  Enroll MOK > Continue > Yes, and enter the password: $password"
 
-# Hi-Res EQ: EasyEffects with a flat 10-band starting preset for in-ear monitors
+# Hi-Res EQ: turn on Kōon DSP's engine at login and open it
 koon-audio-eq:
     #!/usr/bin/bash
     set -euo pipefail
     export LC_ALL=C.UTF-8
-    app=com.github.wwmm.easyeffects
-    name="Koon IEM Flat"
+    unit=koondsp-daemon.service
 
     if (( EUID == 0 )); then
         echo "Run this as your normal user, without sudo." >&2
         exit 1
     fi
-
-    if ! flatpak info "$app" >/dev/null 2>&1; then
-        echo "Installing EasyEffects from Flathub."
-        flatpak install -y flathub "$app"
+    if ! command -v koondsp-ui >/dev/null; then
+        echo "Kōon DSP is not in this image. Update with: ujust koon-update" >&2
+        exit 1
     fi
 
-    # The Flatpak keeps its presets here. An existing preset is never replaced.
-    dir="$HOME/.var/app/$app/data/easyeffects/output"
-    preset="$dir/$name.json"
-    mkdir -p "$dir"
-    if [[ -e "$preset" ]]; then
-        echo "Keeping your existing preset: $preset"
-    else
-        python3 - "$preset" <<'PY'
-    import json
-    import sys
+    # The engine processes all sound through a PipeWire filter, whether the
+    # window is open or not; if it stops, sound goes straight to the output.
+    # Enabling it is per account and survives image updates.
+    systemctl --user enable --now "$unit"
+    echo "Kōon DSP's engine is on, and starts at every login."
 
-    frequencies = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
-
-    def channel():
-        return {
-            f"band{number}": {
-                "frequency": float(frequency),
-                "gain": 0.0,
-                "mute": False,
-                "q": 1.0,
-                "slope": "x1",
-                "solo": False,
-                "type": "Bell",
-                "width": 4.0,
-            }
-            for number, frequency in enumerate(frequencies)
-        }
-
-    preset = {
-        "output": {
-            "blocklist": [],
-            "equalizer#0": {
-                "balance": 0.0,
-                "bypass": False,
-                "input-gain": 0.0,
-                "left": channel(),
-                "mode": "IIR",
-                "num-bands": len(frequencies),
-                "output-gain": 0.0,
-                "pitch-left": 0.0,
-                "pitch-right": 0.0,
-                "right": channel(),
-                "split-channels": False,
-            },
-            "plugins_order": ["equalizer#0"],
-        }
-    }
-    with open(sys.argv[1], "w", encoding="utf-8") as handle:
-        json.dump(preset, handle, indent=2)
-        handle.write("\n")
-    PY
-        echo "Wrote the preset: $preset"
+    # Kōon Hub runs this without a terminal, so the window is started apart
+    # from this shell and never waited for.
+    if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+        systemd-run --user --collect --quiet -- koondsp-ui >/dev/null 2>&1 ||
+            setsid -f koondsp-ui >/dev/null 2>&1 < /dev/null || true
     fi
 
     echo
     echo "Next steps:"
-    echo "  1. Open EasyEffects > Output > Presets and load \"$name\"."
-    echo "  2. For your in-ear monitors, import a correction from AutoEQ"
-    echo "     (autoeq.app): Equalizer > Import APO preset. Lower the preamp"
-    echo "     if the sound clips."
+    echo "  1. In Kōon DSP, pick a factory preset or start from a flat curve."
+    echo "  2. For your in-ear monitors: Parametric > AutoEQ, load a measurement"
+    echo "     (squig.link or the AutoEq project), choose a target and Generate"
+    echo "     equalizer. Save it as a profile and use it for this output."
     echo "  3. Check the rate and buffer with: ujust koon-audio status"
     echo "     (up to 192 kHz; use 'ujust koon-audio safe' if you hear crackles)."
+    echo "To turn the engine off: systemctl --user disable --now $unit"

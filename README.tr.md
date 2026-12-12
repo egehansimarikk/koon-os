@@ -21,19 +21,19 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
 - **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
-- **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar desteklenmez. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır. `ujust setup-gpu` eski kartları tanır ve onları `nouveau` ile nasıl çalıştıracağınızı gösterir.
-- **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. EasyEffects ve JamesDSP kurulu gelir.
+- **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar açık `nouveau` sürücüsüyle çalışır; sistem buna ilk açılışta kendiliğinden geçer. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır. Bkz. [NVIDIA](#nvidia).
+- **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer [Kōon DSP](https://github.com/egehansimarikk/koondsp) imajla gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Web:** her sürümde [Kōon Browser](#kōon-browser): klavye ve fare yapılandırıcıları için WebHID destekli, Chromium tabanlı tarayıcı. Google Güvenli Tarama yoktur; H.264 ve AAC oynatmaz.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; ayrıca tek komutla kurulan Rust, C# ve Node.js konteyneri.
 - **Sistem bilgisi:** `fastfetch`, her sürümde Kōon OS logosunu sistem, masaüstü ve donanım bilgileriyle birlikte gösterir. `~/.config/fastfetch/config.jsonc` dosyası zaten olan bir hesap, dosya silinene kadar eski düzeni korur (KDE Sürümü: `ujust koon-defaults` dosyayı yedekleyip siler).
 - **KDE Sürümü masaüstü:** Kōon Dark renkleri (koon-shell paleti: gece rengi `#0b0e17` yüzeyler ve gök mavisi `#38bdf8` vurgu) ve Papirus-Dark simgeleriyle Breeze, yüzen panel, düz başlık çubukları, yarı saydam panel ve menülerin arkasında bulanıklık, yarı saydam Kōon Konsole profili, çift tıkla açma, kısa pencere animasyonları ve açık NumLock. Tam ekran oyunlar daha düşük giriş gecikmesi için yırtılmaya izin verebilir. Kısayollar: **Meta+Space** KRunner (arama ve hesap makinesi), **Meta+E** Dolphin, **Ctrl+Alt+T** Konsole. KDE Connect güvenlik duvarı ayarı gerektirmeden çalışır: Fedora'nın varsayılan bölgesi bağlantı noktalarını zaten açar.
-- **Shell Sürümü masaüstü:** Wayfire bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, karşılama penceresi, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
+- **Shell Sürümü masaüstü:** Wayfire bileşik yöneticisi üzerinde Rust ile yazılmış panel (sistem tepsisiyle), dock ve başlatıcıdan oluşan Kōon Masaüstü; kilitli grafik giriş ekranı, [Kōon uygulamaları](#kōon-uygulamaları) ve hafif günlük uygulamalar. Bkz. [Shell Sürümü](#shell-sürümü).
 - **GNOME ve COSMIC Sürümü masaüstleri:** Fedora Silverblue'nun sunduğu gibi GNOME ve Fedora paketlerinden, kendi giriş ekranıyla COSMIC. İkisi de kendi görünümünü korur. Bkz. [GNOME ve COSMIC Sürümleri](#gnome-ve-cosmic-sürümleri).
 - **Görsel kimlik:** tüm sürümlerde Kōon önyükleme menüsü ve açılış ekranı, KDE ve Shell Sürümleri'nde Kōon duvar kâğıtları; KDE Sürümü'nde ayrıca giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
-- **Karşılama penceresi:** KDE Sürümü'nde sistem özeti ve tek tıkla kurulum kartları; Shell Sürümü'nde koon-shell'in dil, klavye ve kısayol rehberi. İkisi de Türkçe ve İngilizce. GNOME ve COSMIC Sürümleri'nde karşılama penceresi yoktur.
-- **Uygulamalar:** Flatseal, EasyEffects, JamesDSP ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
+- **Kōon Karşılama:** dört sürümün hepsinde ilk girişte açılan, tek tıkla kurulum ve denetim kartları olan sistem özeti. Bkz. [Karşılama penceresi](#karşılama-penceresi).
+- **Uygulamalar:** Flatseal ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
 
@@ -44,6 +44,10 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
   - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır. Dolphin'in kenar çubuğu ve dosya görünümü buzlu cam gibi görünür, menüleri üst çubukta yer alır.
   - **Animasyonlu dock:** dock artık bir Plasma paneli değil, Crystal Dock'tur. Simgeler imlecin altında büyür, açılan uygulamanın simgesi zıplar, zemini yarı saydam yuvarlatılmış camdır ve bir pencere üstüne gelince çekilir. Yalnızca macOS 26 temalarında çalışır: Kōon OS Dark veya Deepin'i seçmek onu durdurur ve otomatik başlatmadan kaldırır. Zaten bir macOS 26 teması kullanıyorsanız, eski Plasma dock'un yerine geçmesi için temayı **Masaüstü ve pencere düzeni** işaretliyken yeniden uygulayın.
   - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
+- **`main` üzerinden sonraki imaj güncellemesi** (yeni ISO yok; kurulu sistemler bunu olağan arka plan güncellemesiyle alır):
+  - **Kōon Karşılama ve Kōon Hub (koon-apps `v0.2.0`):** ikisi de yeni bir Material You arayüzü kullanır. Kōon Karşılama artık dört sürümde de aynı penceredir; KDE Sürümü'nün önceki penceresinin ve koon-shell'inkinin yerini alır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır, oturum dili `~/.config/koon/wayfire/environment` dosyasındaki `LANG=` satırıdır.
+  - **EasyEffects ve JamesDSP'nin yerini Kōon DSP aldı.** İmajın parçasıdır, dock ve panellerde yer alır; `ujust koon-audio-eq` onu açar. Önceki imajların kurduğu iki Flatpak, güncellemeden sonraki ilk açılışta bir kez kaldırılır (`koon-dsp-migration.service`). Ön ayarları `~/.var/app/` içinde kalır, yalnızca kendi hesabınıza kurduğunuz (`--user`) kopyalara dokunulmaz, birini yeniden kurarsanız da silinmez; onu Kōon DSP ile birlikte çalıştırmayın.
+  - **Turing öncesi NVIDIA kartları** (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer: ilk açılış bunu ayarlar, sonraki yeniden başlatmadan itibaren çalışır. `ujust enable-nouveau` ve `ujust disable-nouveau` aynısını elle yapar. Bkz. [NVIDIA](#nvidia).
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.9"` yazar.
 
 ## v1.2.2.8 Yenilikleri
@@ -174,7 +178,7 @@ ujust koon-defaults   # isteğe bağlı, KDE Sürümü: Kōon masaüstü, panel 
 systemctl reboot
 ```
 
-KDE Sürümü'nde yeni kullanıcı hesapları masaüstünün tamamını ve karşılama penceresini kendiliğinden alır. Önceden var olan hesaplar, siz `ujust koon-defaults` çalıştırana kadar kendi panel ve duvar kâğıdını korur. Komutu Plasma içindeki bir terminalden çalıştırın. **Temanızı, panellerinizi, masaüstü bileşenlerinizi ve duvar kâğıdınızı değiştirdiği** için önce onay ister. Değiştireceği dosyaları önce `~/.config/koon-backup-*` dizinine yedekler.
+KDE Sürümü'nde yeni kullanıcı hesapları masaüstünün tamamını kendiliğinden alır. Önceden var olan hesaplar, siz `ujust koon-defaults` çalıştırana kadar kendi panel ve duvar kâğıdını korur. Komutu Plasma içindeki bir terminalden çalıştırın. **Temanızı, panellerinizi, masaüstü bileşenlerinizi ve duvar kâğıdınızı değiştirdiği** için önce onay ister. Değiştireceği dosyaları önce `~/.config/koon-backup-*` dizinine yedekler.
 
 Açılış ekranı, giriş ekranı, kilit ekranı varsayılanı ve Sistem Hakkında sayfası tüm sistem için geçerlidir. Kendi temasını veya simgelerini hiç seçmemiş bir hesap, Kōon renklerini ve simgelerini kendiliğinden de alabilir.
 
@@ -189,12 +193,10 @@ Bu bölüm KDE Sürümü'nü anlatır. Önyükleme menüsü ve açılış ekran�
 | Giriş | Kōon Dark renkleriyle, Kōon logolu masaüstü duvar kâğıdı. |
 | Masaüstü | **Kōon OS Dark** genel teması: Kōon Dark renkleri (mor ve camgöbeği vurgulu Breeze Dark), Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
 | Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde altı tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli). |
-| Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, EasyEffects, ses denetimi hep görünen sistem tepsisi ve saat. |
+| Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, Kōon DSP, ses denetimi hep görünen sistem tepsisi ve saat. |
 | Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
 | Diğer genel temalar | **Sistem Ayarları → Genel Tema** içinde: **Kōon OS Deepin** (bkz. `ujust layout-deepin`), **macOS 26 Koyu** ve **macOS 26 Açık**. |
-
-EasyEffects paneldeki simgesi, Flatpak kurulumu bitene kadar yer tutucu olarak görünebilir.
 
 **macOS 26 Koyu ve Açık**, Vince Liuice'in [MacTahoe](https://github.com/vinceliuice/MacTahoe-kde) temalarına dayanan isteğe bağlı genel temalardır: Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler imajda hazır gelir. **Sistem Ayarları → Genel Tema** içinden birini seçip **Masaüstü ve pencere düzeni** kutusunu işaretlediğinizde:
 
@@ -222,7 +224,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayfire.org) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı, karşılama penceresi ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayfire.org) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı Wayfire içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: Wayfire onu koon-shell'in hiçbir kısayol yüklemeyen kiosk yapılandırmasıyla (`/usr/share/koon/wayfire-greeter.ini`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**) veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -232,7 +234,7 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayf
 |---|---|
 | Panel, dock ve başlatıcı | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | Sistem tepsisi | panelde, bildirim zilinin solunda: arka plan uygulamalarının simgeleri (Steam, Discord veya bir VPN istemcisi gibi StatusNotifierItem/AppIndicator kullananlar). Sol tık uygulamayı, sağ tık menüsünü açar |
-| Karşılama penceresi | `koon-welcome`, **Başlangıçta göster** işaretini kaldırana kadar her girişte: dil ve klavye düzeni, kısayol rehberi, Secure Boot anahtar kaydı ve Flathub. Başlatıcıdan (**Kōon'a Hoş Geldiniz**) veya `ujust koon-welcome` ile yeniden açın |
+| Karşılama penceresi | [Kōon Karşılama](#karşılama-penceresi), diğer sürümlerdekiyle aynı. **Başlangıçta Göster** işaretini kaldırana kadar her girişte açılır. Oturum dili `~/.config/koon/wayfire/environment` dosyasındaki `LANG=` satırıdır |
 | Ayarlar | **Kōon Ayarları** (`koon-settings`, başlatıcıda): duvar kâğıdı ve vurgu rengi, panel ve dock, ekranlar (`wlr-randr` ile çözünürlük, yenileme hızı ve ölçek), klavye, işaretçi, ağ ve Bluetooth ile bir Hakkında sayfası. Ekran sayfasındaki **Uygula** düzeni `~/.config/kanshi/config` dosyasına da kaydeder (kendi `kanshi` profilleriniz korunur), böylece sonraki girişte geri gelir |
 | Hızlı Ayarlar | panelde (**Super+A** ya da sistem alanına tıklayın): Wi-Fi, Bluetooth, Rahatsız Etmeyin, güç profili, ses düzeyi ve çıkış aygıtı, parlaklık, medya denetimleri, pil, güç menüsü |
 | Ses ve parlaklık göstergesi (OSD) | ses veya parlaklık tuşuna basınca dock'un üstünde görünür |
@@ -256,11 +258,11 @@ Bluetooth BlueZ'yi, güç profili tuned'ı (tuned-ppd aracılığıyla) kullanı
 
 Ayarlar: kabuk için `~/.config/koon/shell.toml` (giriş ekranının `[greeter]` bölümü dahil sistem varsayılanları `/etc/xdg/koon/shell.toml` dosyasındadır), bileşik yönetici için `~/.config/koon/wayfire/` (kısayollar, giriş aygıtları ve efektler için `wayfire.ini`, Wayfire bunu kaydettiğiniz anda uygular; açılış programları için `autostart`; girişte okunan değişkenler için `environment`). Bu klasör ilk girişinizde `/usr/share/koon-shell/wayfire/` klasöründen oluşturulur. Sonraki imaj güncellemeleri onu değiştirmez: yeni varsayılanlar duyuran bir güncellemeden sonra o klasörle karşılaştırın. Varsayılanlara dönmek için klasörü silin (bu, `environment` dosyasında tutulan dil, klavye ve duvar kâğıdı seçimlerini de sıfırlar). Ayrıntılar `/usr/share/doc/koon-shell/README.md` dosyasındadır.
 
-Karşılama penceresindeki ve Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
+Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komutunu çalıştırır; bu komut Kōon OS'ta, Kōon Karşılama'nın **Anahtarı Kaydet** düğmesi gibi, `ujust koon-secureboot` komutunu çalıştırır: parola `koonos`'tur (diğer yollar için bkz. [ISO ile kurulum](#iso-ile-kurulum)). `ujust koon-defaults`, `layout-deepin` ve `layout-default` KDE Sürümü'ne aittir; burada yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar) aynı şekilde çalışır.
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) uygulamasını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
+Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.0` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) ve [Kōon Karşılama](#karşılama-penceresi) uygulamalarını içerir. [Kōon Browser](#kōon-browser) ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -277,13 +279,13 @@ Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık
 
 ## GNOME ve COSMIC Sürümleri
 
-Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması ve karşılama penceresi içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) ve [Kōon Browser](#kōon-browser) vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları), [Kōon Karşılama](#karşılama-penceresi), Kōon DSP ve [Kōon Browser](#kōon-browser) vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Sürümü:** Fedora Silverblue tabanından Wayland üzerinde GNOME; giriş ekranı GDM'dir. İlk açılışta GNOME Initial Setup dilinizi ve klavyenizi sorar ve kullanıcı hesabınızı oluşturur; KDE Sürümü'ndeki plasma-setup gibi.
 
 **COSMIC Sürümü:** System76'nın Rust ile yazdığı COSMIC masaüstü, Fedora'nın kendi paketlerinden ("COSMIC Desktop" paket grubu) kurulur: panel, dock, başlatıcı, çalışma alanları, COSMIC Files, Terminal, Text Editor, Store, Media Player ve Settings. Giriş ekranı COSMIC'in karşılayıcısıdır (`cosmic-greeter.service`; greetd'yi `/etc/greetd/cosmic-greeter.toml` ile çalıştırır). COSMIC Initial Setup bir hesabın ilk girişinde görünüm ve düzen seçenekleri için açılır; hesap oluşturmaz. Hesabınızı bunun yerine kurulum aracında oluşturursunuz (bkz. [ISO ile kurulum](#iso-ile-kurulum)). Bluetooth BlueZ'yi, güç profilleri Fedora'nın COSMIC paketlerindeki gibi tuned-ppd'yi kullanır.
 
-İkisinde de `ujust koon-welcome`, `koon-defaults`, `layout-deepin` ve `layout-default` yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar), `koonos` parolasıyla Secure Boot anahtar kaydı dahil, aynı şekilde çalışır.
+İkisinde de `ujust koon-defaults`, `layout-deepin` ve `layout-default` yalnızca bir not yazar, hiçbir şeyi değiştirmez. Diğer tüm [komutlar](#komutlar), `koonos` parolasıyla Secure Boot anahtar kaydı dahil, aynı şekilde çalışır.
 
 ## Kōon Browser
 
@@ -307,21 +309,17 @@ Dil ve donanım hızlandırma ayarları da `koon://settings` sayfasındadır. Pr
 
 ## Karşılama penceresi
 
-Bu bölüm KDE Sürümü'nün penceresini anlatır. Shell Sürümü'nde koon-shell'in kendi, daha küçük karşılama penceresi vardır; bkz. [Shell Sürümü](#shell-sürümü). GNOME ve COSMIC Sürümleri'nde karşılama penceresi yoktur.
+**Kōon Karşılama** (`koon-welcome`, koon-apps paketinden) dört sürümde de aynı penceredir. Girişte, sistem diliniz Türkçe, İngilizce, Almanca, Rusça, Fransızca, İspanyolca veya Japonca ise o dilde açılır. Sistem sürümünü, çekirdeği, işlemciyi, ekran kartını, belleği ve şu kartları gösterir:
 
-Yeni hesaplarda girişte açılır; `tr_*` yerel ayarlarında Türkçe, diğerlerinde İngilizcedir. İmaj sürümünü, çekirdeği, işlemciyi, belleği ve şunları gösterir:
+- **Kōon DSP ile Ses Ayarı:** imajla gelen ekolayzeri açar.
+- **Oyun Araçları:** `ujust setup-gaming` komutunu çalıştırır.
+- **Ekran Kartı Kontrolü:** NVIDIA sürücüsünün veya `nouveau`'nun yüklü olup olmadığı (Intel veya AMD ekran kartında NVIDIA sürücüsü gerekmediğini söyler).
+- **Secure Boot Anahtarı (MOK):** Secure Boot'un açık ve Kōon OS anahtarının kayıtlı olup olmadığı; kayıtlı değilse **Anahtarı Kaydet** düğmesi (`ujust koon-secureboot` çalıştırır, parola `koonos`).
+- **WebHID ve Kontrolcü Kuralları:** kuralların yerinde olup olmadığı ve bağlı aygıtlardan hangilerini bir tarayıcının açabileceği.
+- **Geliştirici Araçları:** `koon-dev` konteynerini oluşturur (`ujust koon-dev`).
+- **Güncellemeler ve Uygulamalar:** Kōon Hub'ı açar.
 
-- hangi ekran kartının etkin olduğu ve NVIDIA sürücüsünün yüklü olup olmadığı (Intel veya AMD ekran kartında `nvidia-open` gerekmediğini söyler)
-- Secure Boot'un açık olup olmadığı ve Kōon OS anahtarının kayıtlı olup olmadığı; kayıtlı değilse **Anahtarı kaydet** düğmesi
-- eksik çekirdek parametresi olup olmadığı
-- PipeWire Hi-Res örnekleme hızı geçişinin kullanılabilir olup olmadığı
-- WebHID kurallarının yerinde olup olmadığı ve bağlı aygıtlardan hangilerini bir tarayıcının açabileceği
-
-Alt çubuktaki **TR / EN** düğmesi pencerenin dilini anında değiştirir. Pencere yine sistem dilinizle açılır.
-
-Kartlar `koon-gaming`, `koon-audio`, `koon-dev` ve `koon-kargs` komutlarını teker teker bir Konsole penceresinde çalıştırır. **Anahtarı kaydet** düğmesi `ujust koon-secureboot` komutunu aynı şekilde çalıştırır. Ardından her kart, komutunun tamamlandığını, başarısız olduğunu veya erken kapatıldığını gösterir. Pencerede bu deponun, belgelerin, [Ko-fi](https://ko-fi.com/egehansimarikk) ve [Kreosus](https://kreosus.com/egehansimarikk) sayfalarının bağlantıları da vardır.
-
-Girişte açılmasını durdurmak için **Başlangıçta göster** işaretini kaldırın. Seçim `~/.config/koon-os/welcome.conf` dosyasına kaydedilir. Pencereyi istediğiniz zaman `ujust koon-welcome` ile veya uygulama menüsünden yeniden açabilirsiniz. Terminalde `koon-welcome --status` sistem denetimlerini yazdırır.
+Girişte açılmasını durdurmak için **Başlangıçta Göster** işaretini kaldırın. Seçim `~/.config/koon-os/welcome.conf` dosyasına kaydedilir; KDE Sürümü'nün önceki penceresinde yaptığınız seçim korunur. Pencereyi istediğiniz zaman `ujust koon-welcome` ile veya uygulama menüsünden yeniden açabilirsiniz. Terminalde `koon-welcome --status` sistem özetini yazdırır.
 
 ## Komutlar
 
@@ -329,7 +327,7 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 
 | Komut | Ne yapar |
 |---|---|
-| `ujust koon-welcome` | Karşılama penceresini açar: KDE Sürümü'nünkini ya da Shell Sürümü'nde koon-shell'inkini. GNOME ve COSMIC Sürümleri'nde pencere yoktur; orada yalnızca bir not yazar. |
+| `ujust koon-welcome` | [Kōon Karşılama](#karşılama-penceresi) penceresini açar. |
 | `ujust koon-audio` | Düşük gecikmeli (256) ve güvenli (512) arabellek arasında geçiş yapar; ardından PipeWire ayarlarını, çıkışları, çalan her ses kartının örnekleme hızını ve bir `pw-top` anlık görüntüsünü gösterir. Seçim, yeniden başlatmalardan sonra da korunur. |
 | `ujust koon-audio status` | Hiçbir şeyi değiştirmeden aynı bilgileri gösterir. `low` ve `safe` ile mod doğrudan seçilir. |
 | `ujust koon-dev` | Rust, .NET (C#) ve Node.js içeren bir `koon-dev` Distrobox konteyneri oluşturur. Varsayılan Fedora'dır; `ujust koon-dev arch` Arch kullanır. Yeniden çalıştırmak eksik araçları kurar (Arch'ta konteyneri de günceller). |
@@ -337,15 +335,17 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 | `ujust setup-gaming` | Tek adımda oyun: gerekirse Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) ve Vesktop (Discord) Flatpak'lerini kurar, sürücünüze uyan Flatpak NVIDIA GL/Vulkan eklentisini ekler, Steam'in NVIDIA ve Mesa gölgelendirici (shader) önbelleklerinin 10 GB'a kadar büyümesine ve korunmasına izin verir (yeniden derlemeden kaynaklanan takılmalar azalır), ardından `ujust koon-gaming` komutunu çalıştırır. Önbellek ayarlarını `flatpak override --user --reset com.valvesoftware.Steam` ile geri alın. Ayrıca `vm.max_map_count` değerinin Proton için yeterli olduğunu denetler. |
 | `ujust setup-audio` | USB DAC'ler için Hi-Res profili: `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` dosyasını yazar (48 kHz saat, müziğe uymak için 44,1–192 kHz arası geçiş, en iyi yeniden örnekleyici) ve PipeWire'ı yeniden başlatır. PipeWire DAC'yi en iyi biçimiyle, 24 veya 32 bit açar. `ujust setup-audio off` dosyayı kaldırır, `status` durumu gösterir. Komutu eski bir imajda çalıştırmış hesaplar, yeniden çalıştırana kadar 192 kHz saati korur. |
 | `ujust setup-codecs` | Kendi kodekleriyle gelen ve neredeyse her ses ve video dosyasını oynatan VLC Flatpak'ini kurar. |
-| `ujust setup-gpu` | Salt okunur GPU denetimi: ekran aygıtlarını, her ekranın hangi GPU'ya bağlı olduğunu ve donanımın hangisiyle başladığını (masaüstü orada çizilir), her GPU'nun donanımda neleri çözdüğünü (VA-API: H.264, H.265, VP9, AV1), Turing öncesi NVIDIA kartlarını ve onları `nouveau` ile çalıştıran komutu, NVIDIA sürücüsünü ve modül imzalayanını, `nvidia-drm` seçeneklerini, NVDEC değişkenlerini, hibrit dizüstülerde `supergfxctl` veya `envycontrol` kurulu mu diye listeler (ikisi de imajda yoktur; paket katmanlamak yerine PRIME offload satırını yazar). Parola gerektirmez. |
+| `ujust setup-gpu` | Salt okunur GPU denetimi: ekran aygıtlarını, her ekranın hangi GPU'ya bağlı olduğunu ve donanımın hangisiyle başladığını (masaüstü orada çizilir), her GPU'nun donanımda neleri çözdüğünü (VA-API: H.264, H.265, VP9, AV1), Turing öncesi NVIDIA kartlarını ve onları `nouveau`'nun sürüp sürmediğini, NVIDIA sürücüsünü ve modül imzalayanını, `nvidia-drm` seçeneklerini, NVDEC değişkenlerini, hibrit dizüstülerde `supergfxctl` veya `envycontrol` kurulu mu diye listeler (ikisi de imajda yoktur; paket katmanlamak yerine PRIME offload satırını yazar). Parola gerektirmez. |
 | `koon-auto-update.timer` | Günde bir kez (`koon-auto-update.service`) mevcut yalnızca-hazırlayan `bootc` güncellemesiyle en yeni imajı hazırlar; hazır bir imaj varsa oturum açmış grafik oturumlara masaüstü bildirimi gönderir (imaj başına bir kez). Asla yeniden başlatmaz. |
 | `ujust install-nocturne` | En son [Nocturne](https://github.com/egehansimarikk/Nocturne) (Deezer masaüstü istemcisi) sürümünü parola sormadan `~/.local` altına kurar: `nocturne-linux-x86_64.tar.gz` dosyasını `/tmp/nocturne-install` klasörüne indirir, GitHub'ın kaydettiği SHA-256 ile denetler, içindeki `install.sh`'yi çalıştırır ve klasörü siler. Yeniden kurmak veya güncellemek için tekrar çalıştırın. Kaldırmak için `~/.local/bin/nocturne-deezer`, `~/.local/share/applications/nocturne-deezer.desktop` ve `~/.local/share/icons/hicolor/256x256/apps/nocturne-deezer.png` dosyalarını silin (ayarları `~/.local/share/Nocturne` içinde kalır). Terminal gerektirmediği için Kōon Hub da çalıştırabilir. |
 | `ujust setup-dev` | `ujust koon-dev` ile aynıdır: Rust, .NET (C#) ve Node.js içeren `koon-dev` Distrobox konteynerini oluşturur veya onarır. `ujust setup-dev arch` Arch kullanır. |
-| `ujust koon-audio-eq` | Gerekirse EasyEffects'i Flathub'dan kurar ve kulak içi monitörler için başlangıç noktası olarak düz, 10 bantlı `Koon IEM Flat` ön ayarını yazar. Var olan bir ön ayarın üzerine yazmaz. AutoEQ düzeltmenizi bunun üzerine aktarın; örnekleme hızını `ujust koon-audio status` ile denetleyin. |
+| `ujust koon-audio-eq` | Kōon DSP'nin motorunu (`koondsp-daemon.service`) hesabınız için hemen ve her girişte çalışacak şekilde açar, ardından Kōon DSP'yi başlatır. Bir ön ayar seçin veya kulaklığınızı **Parametric > AutoEQ** bölümünden düzeltin. Motoru açana kadar ses değişmez. Kapatmak için: `systemctl --user disable --now koondsp-daemon.service`. |
 | `ujust koon-secureboot` | `ujust enroll-secure-boot-key` de aynısıdır. Kōon OS Secure Boot anahtarını `koonos` parolasıyla kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçin. Secure Boot kapalıysa veya anahtar zaten kayıtlıysa bir şey yapmaz. |
 | `ujust koon-update` | `bootc upgrade` ve `flatpak update -y` komutlarını çalıştırır. Yeni sistem imajı bir sonraki yeniden başlatmada açılır. |
 | `ujust koon-rollback` | `bootc status` çıktısını gösterir, ardından siz `yes` yazınca `bootc rollback` işlemini sıraya alır: bir sonraki yeniden başlatmada önceki sistem imajı açılır. `ujust koon-rollback yes` onay sormaz. Bkz. [Güncelleme ve geri alma](#güncelleme-ve-geri-alma). |
 | `ujust koon-kargs` | İmajdaki henüz uygulanmamış çekirdek parametrelerini ekler. |
+| `ujust enable-nouveau` | Turing öncesi bir NVIDIA kartını açık `nouveau` sürücüsünün sürmesini sağlar ve NVIDIA modüllerini engeller. Tüm NVIDIA kartları bu kadar eskiyse sistem bunu kendiliğinden yapar. Daha yeni bir NVIDIA kartı varsa reddeder. Yeniden başlatınca geçerli olur. |
+| `ujust disable-nouveau` | İmajın NVIDIA sürücüsüne döner ve `nouveau`'yu yeniden engeller. Yeniden başlatınca geçerli olur. |
 | `ujust koon-defaults` | **KDE.** Onay aldıktan sonra Kōon temasını, panelini, duvar kâğıdını ve ayarlarını hesabınıza uygular. `ujust koon-defaults yes` onay sormaz. |
 | `ujust layout-deepin` | **KDE.** Kōon Dark cam görünümünde isteğe bağlı "Deepin Style" masaüstü: altta ortalanmış, arkası bulanıklaştırılan 46 px yüzen, yarı saydam dock, kompakt Kickoff menüsü, Magic Lamp küçültme efekti, Papirus-Dark simgeleri ve koyu KvGnomeDark Kvantum teması. Pencere köşelerini Breeze yuvarlatır. Aynı görünüm genel tema olarak da vardır: **Sistem Ayarları > Global Tema** ekranında `Kōon OS Dark` yanında **Kōon OS Deepin** seçilebilir (dock için "Temadaki masaüstü düzenini kullan" kutusunu işaretleyin); Kvantum teması ve KWin efektleri o zaman oturumu kapatmadan, anında uygulanır. Komut önce KDE ayarlarınızı `~/.config/koon-backup-default/` dizinine yedekler (yalnızca bir kez; özgün yedek asla ezilmez), ardından oturumu kapatmadan bu temayı ve dock düzenini uygular. Kōon masaüstü her hesap için varsayılan olarak kalır. Plasma içindeki bir terminalden çalıştırın. |
 | `ujust layout-default` | **KDE.** Bu yedekten Kōon masaüstüne geri döner. Yedek yoksa `ujust koon-defaults yes` gibi Kōon varsayılanlarını uygular. |
@@ -361,7 +361,7 @@ Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images
 - **Servisler:** `nvidia-persistenced` ve `nvidia-powerd` `disabled` görünür. Bu bilinçlidir: udev kuralları onları bir NVIDIA görüntü aygıtı varsa başlatır; böylece sanal makineler başarısız birim olmadan açılır.
 - **Steam:** Steam Flatpak, Flatpak'in kendi NVIDIA kitaplıklarını kullanır. İmajdaki 32 bit kitaplıklar, ana sistemin kitaplıklarıyla çalışan yazılımlar içindir.
 - **Video çözme (NVDEC):** nvidia-vaapi-driver, Firefox'a ve diğer VA-API programlarına GPU'nun çözücüsünü sunar. Sürücü yüklüyken her oturum `NVD_BACKEND=direct` ve `MOZ_DISABLE_RDD_SANDBOX=1` alır (Firefox'un medya süreci bunun için korumalı alanının kapalı olmasını ister). Diğer sistemler korumalı alanı korur.
-- **Eski kartlar** (Maxwell, Pascal, Volta ve öncesi) açık modüllerce desteklenmez ve imaj `nouveau`'yu engeller. `ujust setup-gpu` bu kartları tanır ve engeli kaldıran `rpm-ostree kargs` komutunu yazar, böylece kartı `nouveau` sürer; ardından `ujust koon-kargs` çalıştırmayın.
+- **Eski kartlar** (Maxwell, Pascal, Volta ve öncesi) açık modüllerce desteklenmez ve imaj `nouveau`'yu engeller. Bilgisayardaki tüm NVIDIA kartları Turing öncesiyse `koon-legacy-gpu.service` ilk açılışta `nouveau`'ya geçer: çekirdek parametrelerini değiştirir ve `/etc/modprobe.d/nvidia.conf` dosyasını yazar; kartın sürücüsü **sonraki yeniden başlatmadan itibaren** çalışır. Servis asla kendisi yeniden başlatmaz. Eski ve yeni NVIDIA kartı birlikteyse hiçbir şey değişmez. Elle: `ujust enable-nouveau` ve `ujust disable-nouveau`; `disable-nouveau` sonrasında servis sisteme dokunmaz. `nouveau`'da CUDA ve NVENC yoktur, oyunlarda daha yavaştır.
 - **Başka bir NVIDIA çekirdek modülü eklemeyin** (ör. `ublue-os/akmods`). Bu çekirdekle ve kaydedilen Secure Boot anahtarıyla uyuşmaz.
 
 ## Performans ayarları
@@ -415,7 +415,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.1.7` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.0` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 
@@ -425,7 +425,7 @@ Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-app
 - sisteme paket eklenmişse (layering) bunu bildirir, güncellemeyi `rpm-ostree` ile yapar ve eklenen paketleri kaldırmayı önerir;
 - Secure Boot anahtarını sıraya alır ve sonraki açılışta ne yapılacağını gösterir (parola `koonos`).
 
-Diğer kartlar `setup-gaming`, `setup-codecs`, `koon-kargs` ve `koon-audio-eq` gibi `ujust` komutlarını çalıştırır.
+Diğer kartlar `setup-gaming`, `koon-audio`, `setup-codecs` ve `koon-kargs` gibi `ujust` komutlarını çalıştırır. **Kōon Seçkisi**'nde Kōon DSP de listelenir: zaten imajda olduğu için oradan kurmanız gerekmez.
 
 **Uygulamalar ve Oyun** sekmesi:
 
@@ -476,11 +476,11 @@ Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-is
 
 Secure Boot açıksa tüm sürümlerin kurulum aracı anahtarı kayıt sırasına alır. Sonraki açılışta **Enroll MOK** seçeneğini seçip `koonos` parolasını girin.
 
-Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde) veya KDE Sürümü'nün karşılama penceresindeki **Anahtarı kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `bluebuild` parolasıyla tanımladığı `ujust enroll-secure-boot-key` komutu Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır; bu yüzden onun parolası da `koonos`'tur.
+Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde) veya Kōon Karşılama'nın **Anahtarı Kaydet** düğmesiyle (parola `koonos`) yeniden sıraya alabilirsiniz. Temel imajın `bluebuild` parolasıyla tanımladığı `ujust enroll-secure-boot-key` komutu Kōon OS'ta `ujust koon-secureboot` komutunu çalıştırır; bu yüzden onun parolası da `koonos`'tur.
 
 **Kullanıcı hesabı:** Shell ve COSMIC Sürümleri'nin kurulum aracında bir **Hesap Oluştur** ekranı vardır; hesabınızı orada oluşturun. KDE ve GNOME Sürümleri'nde ise hesabı ilk açılışta oluşturursunuz (plasma-setup, GNOME Initial Setup). Kurulu bir Shell veya COSMIC Sürümü'nde hiç kullanıcı hesabı yoksa (örneğin yalnızca root parolası belirlediyseniz), giriş ekranından önce metin konsolunda Türkçe veya İngilizce olarak bir kullanıcı adı ve parola sorulur ve bir yönetici hesabı oluşturulur. Eski bir ISO'dan hesapsız kurulmuş bir Shell sistemi, güncellenmiş bir imajı açtığında bu soruyu görür. Yalnızca ağ hesapları kullanıyorsanız `sudo systemctl mask koon-firstboot-user.service` ile kapatın.
 
-İlk açılıştan sonra eksik çekirdek parametresi varsa `ujust koon-kargs` çalıştırın, ardından yeniden başlatın. KDE Sürümü'nde karşılama penceresi bunu gösterir ve bunun için bir **Çekirdek parametreleri** kartı sunar.
+İlk açılıştan sonra eksik çekirdek parametresi varsa `ujust koon-kargs` çalıştırın, ardından yeniden başlatın.
 
 ## Notlar
 
@@ -491,7 +491,7 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde)
 ## Geliştirme
 
 ```
-recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub ve Browser dahil)
+recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub, Welcome, DSP ve Browser dahil)
 recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
 recipes/koon-shell.yml        Shell Sürümü: Wayfire, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
 recipes/koon-gnome.yml        GNOME Sürümü: Silverblue tabanı, Flatpak'ler, çekirdek parametreleri
@@ -500,7 +500,7 @@ files/system/                 her sürüm için / dizinine kopyalanan dosyalar (
 files/kde/, files/shell/,     her sürümün kendi dosyaları
 files/gnome/, files/cosmic/
 files/firstboot/              Shell ve COSMIC Sürümleri için ilk hesap koruması
-files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, Kōon Browser, açılış ekranı, sistem adı)
+files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      tüm sürümlerin imajlarının derlenmesi, imzalanması ve yayımlanması
 .github/workflows/build-iso.yml  tüm sürümlerin kurulum ISO'ları ve GitHub sürümü

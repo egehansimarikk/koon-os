@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build step (every edition, from common.yml): install Kōon Hub and, in the
-# Shell Edition, the rest of the koon-apps suite from its release.
+# Build step (every edition, from common.yml): install Kōon Hub, Kōon Welcome
+# and, in the Shell Edition, the rest of the koon-apps suite from its release.
 #
 # koon-hub is the zero-terminal maintenance app (bootc update and rollback,
 # Secure Boot key, the ujust setup recipes) and, with "--watch-errors", the
@@ -8,6 +8,12 @@
 # its menu entry, its icon and its XDG autostart entries
 # (org.koon.Hub.Watch.desktop, and org.koon.Hub.Background.desktop for the tray
 # icon and update notices).
+#
+# koon-welcome is the first window after installing: a system overview and setup
+# cards. Every edition gets it too. It opens at login while "Show on startup" is
+# on (org.koon.Welcome.desktop, "koon-welcome --autostart"). It replaced the KDE
+# Edition's Python window and koon-shell's own, whose files koon-shell.sh leaves
+# out.
 #
 # koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
 # Desktop's utilities and go to the Shell Edition only: koon-shell shows their
@@ -24,26 +30,29 @@
 #
 # Wayfire does not run XDG autostart: in the Kōon Desktop, the Wayfire session
 # autostart starts the three programs the autostart entries name (koon-shell's
-# own file starts two; koon-shell.sh appends the error watcher).
+# own file starts two; koon-shell.sh appends the error watcher), and koon-shell's
+# start-koon-desktop opens koon-welcome.
 #
 # To update: change the default VERSION and SHA256 together. Both can be set
 # for a one-off build with KOON_APPS_VERSION and KOON_APPS_SHA256; another
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.1.7}"
-SHA256="${KOON_APPS_SHA256:-d3a30717d5d7d2fb4a385059d44b4b450ec33a289c51ec7ee727c84a7e5a95b8}"
+VERSION="${KOON_APPS_VERSION:-v0.2.0}"
+SHA256="${KOON_APPS_SHA256:-42e047e9235f7801d177e49036d859f2aae6b5d9feb7fe46a07c23d45f7586da}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
 
-BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall)
+BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall
+    koon-welcome)
 ENTRIES=(org.koon.Audio.desktop org.koon.Capture.desktop org.koon.Clip.desktop
-    org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop)
+    org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop
+    org.koon.Welcome.desktop)
 AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Background.desktop
-    org.koon.Hub.Watch.desktop org.koon.Wall.Restore.desktop)
+    org.koon.Hub.Watch.desktop org.koon.Wall.Restore.desktop org.koon.Welcome.desktop)
 ICONS=(org.koon.Audio.svg org.koon.Capture.svg org.koon.Clip.svg
-    org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg)
+    org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg org.koon.Welcome.svg)
 ICON_DIR=share/icons/hicolor/scalable/apps
 
 fail() {
@@ -65,10 +74,11 @@ case "$edition" in
         install_icons=("${ICONS[@]}")
         ;;
     kde | gnome | cosmic)
-        install_bins=(koon-hub)
-        install_entries=(org.koon.Hub.desktop)
-        install_autostart=(org.koon.Hub.Background.desktop org.koon.Hub.Watch.desktop)
-        install_icons=(org.koon.Hub.svg)
+        install_bins=(koon-hub koon-welcome)
+        install_entries=(org.koon.Hub.desktop org.koon.Welcome.desktop)
+        install_autostart=(org.koon.Hub.Background.desktop org.koon.Hub.Watch.desktop
+            org.koon.Welcome.desktop)
+        install_icons=(org.koon.Hub.svg org.koon.Welcome.svg)
         ;;
     *) fail "unknown edition '$edition' in $edition_file" ;;
 esac
@@ -136,8 +146,19 @@ done
 for name in "${install_entries[@]}"; do
     install_file 0644 "$src/share/applications/$name" "/usr/share/applications/$name"
 done
+# Accounts made by older KDE images have the previous welcome window's login entry,
+# ~/.config/autostart/koon-welcome.desktop, which runs the same command. With the
+# same file name here it replaces this one, as XDG autostart defines, instead of
+# opening a second window.
+autostart_target() {
+    if [[ "$edition" == kde && "$1" == org.koon.Welcome.desktop ]]; then
+        echo /etc/xdg/autostart/koon-welcome.desktop
+    else
+        echo "/etc/xdg/autostart/$1"
+    fi
+}
 for name in "${install_autostart[@]}"; do
-    install_file 0644 "$src/etc/xdg/autostart/$name" "/etc/xdg/autostart/$name"
+    install_file 0644 "$src/etc/xdg/autostart/$name" "$(autostart_target "$name")"
 done
 for name in "${install_icons[@]}"; do
     install_file 0644 "$src/$ICON_DIR/$name" "/usr/$ICON_DIR/$name"
@@ -147,18 +168,21 @@ install_file 0644 "$src/LICENSE" /usr/share/licenses/koon-apps/LICENSE
 # --- check that they can run ----------------------------------------------------
 
 # The programs link only against glibc, which must be as new as the one they
-# were built with. koon-hub prints its version without a display.
-/usr/bin/koon-hub --version || fail "/usr/bin/koon-hub does not run on this image"
+# were built with. Both print their version without a display.
+for name in koon-hub koon-welcome; do
+    "/usr/bin/$name" --version || fail "/usr/bin/$name does not run on this image"
+done
 
-# What koon-hub calls. (ujust is common.yml's, installed before this script.)
-for cmd in pkexec flatpak rpm-ostree bootc systemctl journalctl ujust; do
+# What they call. (ujust is common.yml's and koon-dsp, which Kōon Welcome opens,
+# koon-dsp.sh's, both installed before this script.)
+for cmd in koon-dsp lspci mokutil pkexec flatpak rpm-ostree bootc systemctl journalctl ujust; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
 recipes=/usr/share/ublue-os/just/60-koon.just
 [[ -f "$recipes" ]] || fail "$recipes, whose recipes koon-hub runs, is missing"
 # Loaded at run time for the windows.
 libs="$(ldconfig -p)"
-for lib in libwayland-client.so.0 libwayland-egl.so.1 libxkbcommon.so.0 libEGL.so.1; do
+for lib in libwayland-client.so.0 libwayland-egl.so.1 libxkbcommon.so.0 libEGL.so.1 libfontconfig.so.1; do
     [[ "$libs" == *"$lib "* ]] || fail "$lib is missing"
 done
 
@@ -177,6 +201,8 @@ if [[ "$edition" == shell ]]; then
         [[ "$code" == *"$command"* ]] ||
             fail "$shell_autostart does not run '$command'. Check koon-shell and koon-shell.sh"
     done
+    grep -q 'koon-welcome --autostart' /usr/bin/start-koon-desktop ||
+        fail "start-koon-desktop does not open koon-welcome. Check koon-shell.sh"
 
     # External tools of the other five apps. powerprofilesctl is Kōon OS's own
     # (files/system/usr/bin/powerprofilesctl, for tuned-ppd): Fedora ships it
@@ -197,7 +223,7 @@ if command -v matchpathcon >/dev/null; then
     }
     for name in "${install_bins[@]}"; do check_type bin_t "/usr/bin/$name"; done
     for name in "${install_entries[@]}"; do check_type usr_t "/usr/share/applications/$name"; done
-    for name in "${install_autostart[@]}"; do check_type etc_t "/etc/xdg/autostart/$name"; done
+    for name in "${install_autostart[@]}"; do check_type etc_t "$(autostart_target "$name")"; done
     for name in "${install_icons[@]}"; do check_type usr_t "/usr/$ICON_DIR/$name"; done
 else
     echo "koon-apps: matchpathcon not found; SELinux types not checked" >&2

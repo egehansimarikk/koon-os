@@ -1,6 +1,6 @@
 # System justfile behind the "ujust" command.
-set allow-duplicate-recipes := true
-set ignore-comments := true
+set allow-duplicate-recipes
+set ignore-comments
 
 _default:
     #!/usr/bin/bash
@@ -18,7 +18,7 @@ import "/usr/share/ublue-os/just/61-koon-edition.just"
 
 # The base image's enroll-secure-boot-key (30-secureboot.just) queues the key
 # with the password "bluebuild". Kōon OS uses "koonos" everywhere (the ISO
-# installer, koon-secureboot, and koon-shell's welcome and settings windows,
+# installer, koon-secureboot, and koon-shell's settings window,
 # whose Secure Boot button runs this command and shows "koonos"), so this
 # runs koon-secureboot instead. It is defined here, in the root justfile,
 # because a root recipe overrides an imported one of the same name.

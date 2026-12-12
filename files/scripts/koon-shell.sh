@@ -5,7 +5,7 @@
 # koon-shell is the whole Kōon Desktop on the Wayfire compositor: panel (with
 # Quick Settings and the volume/brightness OSD), dock, launcher, notification
 # centre (koon-notify), lock screen (koon-lock) and greetd login screen
-# (koon-greeter), the first-login welcome window (koon-welcome), the settings
+# (koon-greeter), the settings
 # app (koon-settings, with its koon-settings.desktop entry) and a system tray
 # in the panel. The packages it runs with (wayfire, swaybg, swayidle, kitty,
 # greetd) come from koon-shell.yml, before this script. Never add this to
@@ -17,6 +17,9 @@
 # suite that koon-apps.sh installs later (common.yml), the clipboard recorder
 # and the saved wallpaper. This script appends Kōon Hub's error watcher to its
 # autostart: Wayfire runs no XDG autostart.
+#
+# The release's own welcome window is left out: koon-apps' koon-welcome, which has
+# the same name, is in every edition (koon-apps.sh).
 #
 # The release archive holds files under usr/ and one file in /etc:
 # etc/pam.d/koon-lock, the lock screen's PAM service. This script verifies it
@@ -111,12 +114,20 @@ SETTINGS_DESKTOP="usr/share/applications/koon-settings.desktop"
 grep -qx "$SETTINGS_DESKTOP" "$files" ||
     fail "$SETTINGS_DESKTOP is not in the archive. Check the new release"
 
+# Replaced by koon-apps' Kōon Welcome, which installs /usr/bin/koon-welcome and
+# its own menu entry.
+WELCOME=(usr/bin/koon-welcome usr/share/applications/koon-welcome.desktop)
+
 # --no-overwrite-dir keeps the owner and mode of existing directories such as
 # /usr/bin and /etc/pam.d.
-tar -xzf "$work/$ARCHIVE" -C / --no-same-owner --no-overwrite-dir
+tar -xzf "$work/$ARCHIVE" -C / --no-same-owner --no-overwrite-dir \
+    "${WELCOME[@]/#/--exclude=}"
+for path in "${WELCOME[@]}"; do
+    [[ ! -e "/$path" ]] || fail "/$path was extracted; koon-apps.sh installs its own"
+done
 
-# The eight programs and the session script.
-executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-welcome koon-settings start-koon-desktop)
+# The seven programs and the session script.
+executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-settings start-koon-desktop)
 for name in "${executables[@]}"; do
     chmod 0755 "/usr/bin/$name"
     [[ "$(stat -c %a "/usr/bin/$name")" == 755 ]] || fail "/usr/bin/$name is not mode 0755"
@@ -211,6 +222,15 @@ grep -qx 'Exec=start-koon-desktop' "$session" ||
 session_exec='/usr/bin/true & exec /usr/bin/start-koon-desktop'
 sed -i "s|^Exec=start-koon-desktop\$|Exec=${session_exec//&/\\&}|" "$session"
 grep -qxF "Exec=$session_exec" "$session" || fail "could not set Exec in $session"
+
+# start-koon-desktop opens koon-welcome at login unless
+# ~/.config/koon/welcome-shown exists. koon-apps' window never writes that file:
+# with --autostart it reads its own "Show on startup" setting instead.
+starter=/usr/bin/start-koon-desktop
+sed -i 's|^\( *\)koon-welcome &$|\1koon-welcome --autostart \&|' "$starter"
+grep -q '^ *koon-welcome --autostart &$' "$starter" ||
+    fail "could not set koon-welcome's start in $starter. Check the new release"
+bash -n "$starter" || fail "$starter is not valid bash"
 
 # Kōon Hub's error watcher. Wayfire runs no XDG autostart, so its
 # /etc/xdg/autostart entry does nothing in the Kōon Desktop; the session
