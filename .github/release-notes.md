@@ -52,7 +52,7 @@ Compare the hash with the `@KDE_ISO@` line in `@KDE_ISO@.sha256`.
 Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Choose "Select .iso file" at the bottom of its start screen. This is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode. With Rufus you must pick **DD Image mode**. Ventoy is not recommended for atomic OSTree installers.
 
 ### Secure Boot
-With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** > **Continue** > **Yes** and enter `@PASSWORD@`. Every edition uses the same key and password.
+With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** > **Continue** > **Yes** and enter `@PASSWORD@`. Every edition uses the same key and password. Upgrading from a release without the Kōon kernel: enrol the new Kōon OS key **before** restarting into the update ([how](https://github.com/egehansimarikk/koon-os#1-secure-boot)).
 
 ---
 
@@ -110,4 +110,4 @@ Get-FileHash @KDE_ISO@ -Algorithm SHA256
 **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki "Select .iso file" seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir. Rufus ile **DD Image modunu** seçmelisiniz. Atomic OSTree kurulum ortamları için Ventoy önerilmez.
 
 ### Secure Boot
-Secure Boot açıksa anahtarı bir kez kaydedin: sonraki açılışta **Enroll MOK** > **Continue** > **Yes** seçeneklerini seçip `@PASSWORD@` parolasını girin. Tüm sürümler aynı anahtarı ve parolayı kullanır.
+Secure Boot açıksa anahtarı bir kez kaydedin: sonraki açılışta **Enroll MOK** > **Continue** > **Yes** seçeneklerini seçip `@PASSWORD@` parolasını girin. Tüm sürümler aynı anahtarı ve parolayı kullanır. Kōon çekirdeği olmayan bir sürümden yükseltiyorsanız yeni Kōon OS anahtarını güncellemeyle yeniden başlatmadan **önce** kaydedin ([nasıl yapılır](https://github.com/egehansimarikk/koon-os/blob/main/README.tr.md#1-secure-boot)).

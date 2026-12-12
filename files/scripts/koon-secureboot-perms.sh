@@ -7,12 +7,10 @@
 # as the user, so they reported it as missing. It is a public certificate; only
 # enrolling it needs root.
 #
-# Two certificates ship while Kōon OS moves to its own key:
-#   blue-build.der  signs this image's kernel and NVIDIA modules (the base's)
-#   koon-os.der     will sign the Kōon kernel's (from files/system)
-# The base's name for the first, akmods-blue-build.der, becomes a link to the
-# second: Kōon Welcome has that path built in, so it then reports the new key
-# as missing and offers to enrol it. "ujust koon-secureboot" enrols both.
+# The certificate is Kōon OS's own (koon-os.der, from files/system), whose key
+# signs the kernel and NVIDIA modules. The base's BlueBuild certificate signs
+# nothing in this image. Its name becomes a link to Kōon OS's, because Kōon
+# Welcome has that path built in.
 #
 # Private keys stay closed: /etc/pki/akmods/private, if a base ever ships one,
 # is 0700, and the build fails if the folder being opened holds anything but
@@ -21,9 +19,8 @@ set -euo pipefail
 
 akmods=/etc/pki/akmods
 certs="$akmods/certs"
-base_name="$certs/akmods-blue-build.der"
-base_cert="$certs/blue-build.der"
 cert="$certs/koon-os.der"
+old_name="$certs/akmods-blue-build.der"
 private="$akmods/private"
 
 fail() {
@@ -31,10 +28,8 @@ fail() {
     exit 1
 }
 
-[[ -f "$cert" ]] || fail "$cert is missing from files/system"
-[[ -f "$base_name" && ! -L "$base_name" ]] || fail "$base_name is missing. Check the base image"
-mv "$base_name" "$base_cert"
-ln -s "$(basename "$cert")" "$base_name"
+[[ -f "$cert" ]] || fail "$cert is missing. Commit the certificate (CLAUDE.md, section 3)"
+ln -sfn "$(basename "$cert")" "$old_name"
 
 # Everything in the folder becomes visible, so each entry must be a certificate.
 while IFS= read -r -d '' entry; do
@@ -48,7 +43,7 @@ while IFS= read -r -d '' entry; do
 done < <(find "$certs" -mindepth 1 -print0)
 
 chmod 0755 "$certs"
-chmod 0644 "$cert" "$base_cert"
+chmod 0644 "$cert"
 if [[ -e "$private" ]]; then
     chmod 0700 "$private"
     [[ "$(stat -c %a "$private")" == 700 ]] || fail "$private is not mode 0700"
@@ -58,8 +53,6 @@ fi
 for dir in /etc/pki "$akmods" "$certs"; do
     [[ "$(stat -c %a "$dir")" == 755 ]] || fail "$dir is not mode 0755"
 done
-for file in "$cert" "$base_cert"; do
-    [[ "$(stat -c %a "$file")" == 644 ]] || fail "$file is not mode 0644"
-done
+[[ "$(stat -c %a "$cert")" == 644 ]] || fail "$cert is not mode 0644"
 
-echo "$cert and $base_cert are readable by every user"
+echo "$cert is readable by every user"

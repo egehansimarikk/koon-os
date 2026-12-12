@@ -15,7 +15,7 @@
 # VERSION_ID are Fedora's.
 #
 # Run this after every module that installs packages (an update of
-# fedora-release rewrites the file) and before the initramfs module.
+# fedora-release rewrites the file) and before koon-initramfs.sh.
 #
 # The edition comes from /usr/share/koon-os/edition, which each edition's
 # overlay (files/kde, files/shell, files/gnome, files/cosmic) ships with its

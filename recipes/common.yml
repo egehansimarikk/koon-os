@@ -132,9 +132,9 @@ modules:
       - koon-apps.sh
       - koon-browser.sh
 
-  # Secure Boot: the bases close the folder of the public key to normal users,
-  # which breaks "ujust koon-secureboot". Also sets up the new Kōon OS
-  # certificate (etc/pki/akmods/certs/koon-os.der) next to the base's.
+  # Secure Boot: puts Kōon OS's certificate (etc/pki/akmods/certs/koon-os.der,
+  # from the files module) in place of the base's, and opens the folder, which
+  # the bases close to normal users, for "ujust koon-secureboot".
   - type: script
     scripts:
       - koon-secureboot-perms.sh
@@ -196,10 +196,25 @@ modules:
     scripts:
       - koon-branding.sh
 
-  # Rebuild the initramfs so the Kōon boot splash is actually used. It runs
-  # after the branding script so the early boot environment carries the Kōon
-  # name.
-  # Keep this last. DRACUT_NO_XATTR matches the base image's own build.
-  - type: initramfs
-    env:
-      DRACUT_NO_XATTR: "1"
+  # Secure Boot: sign the kernel and the NVIDIA modules, and verify it. The key
+  # is the GitHub secret KOON_MOK_KEY (build.yml passes it on), mounted for
+  # this module only: never add it to another one. Keep right before the
+  # initramfs, which gets copies of the modules.
+  - type: script
+    secrets:
+      - type: env
+        name: KOON_MOK_KEY
+        mount:
+          type: file
+          destination: /run/secrets/koon-mok.key
+    scripts:
+      - koon-sign-kernel.sh
+
+  # Rebuild the initramfs for the Kōon kernel and so the Kōon boot splash is
+  # actually used. It runs after the branding script so the early boot
+  # environment carries the Kōon name. It replaces BlueBuild's initramfs
+  # module: do not add that too.
+  # Keep this last.
+  - type: script
+    scripts:
+      - koon-initramfs.sh

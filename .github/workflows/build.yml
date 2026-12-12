@@ -20,8 +20,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Stops at once, with instructions, instead of after a long build.
+  signing-key:
+    name: Check the Secure Boot key
+    runs-on: ubuntu-latest
+    # Same condition as below: without secrets there is nothing to check.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare KOON_MOK_KEY with the committed certificate
+        env:
+          KOON_MOK_KEY: ${{ secrets.KOON_MOK_KEY }}
+        run: |
+          cert=files/system/etc/pki/akmods/certs/koon-os.der
+          help="See 'Creating the key' in CLAUDE.md, section 3."
+          [[ -n "$KOON_MOK_KEY" ]] || { echo "::error::The secret KOON_MOK_KEY is not set. $help"; exit 1; }
+          [[ -s "$cert" ]] || { echo "::error::$cert is not committed. $help"; exit 1; }
+          key_public="$(openssl pkey -passin pass: -pubout <<< "$KOON_MOK_KEY")" ||
+            { echo "::error::KOON_MOK_KEY is not an unencrypted PEM private key. $help"; exit 1; }
+          [[ "$key_public" == "$(openssl x509 -inform DER -in "$cert" -noout -pubkey)" ]] ||
+            { echo "::error::KOON_MOK_KEY does not belong to $cert. $help"; exit 1; }
+          openssl x509 -inform DER -in "$cert" -noout -subject -enddate -fingerprint -sha256
+
   bluebuild:
     name: Build ${{ matrix.recipe }}
+    needs: signing-key
     runs-on: ubuntu-latest
     # Pull requests from forks and Dependabot cannot read SIGNING_SECRET.
     if: >-
@@ -48,6 +78,10 @@ jobs:
       # Pull requests push too, as :pr-<number> tags (push defaults to true).
       - name: Build, push and sign image
         uses: blue-build/github-action@fb86c457fd3d0e13d5e9c1875c6305cf28b09234 # v1.14.0
+        env:
+          # Signs the kernel and NVIDIA modules. recipes/common.yml mounts it
+          # as a build secret, for koon-sign-kernel.sh only.
+          KOON_MOK_KEY: ${{ secrets.KOON_MOK_KEY }}
         with:
           recipe: ${{ matrix.recipe }}
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}

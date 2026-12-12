@@ -142,16 +142,14 @@ The commands below use the KDE Edition. For another edition, write `koon-os-shel
 
 ### 1. Secure Boot
 
-Skip this step if Secure Boot is disabled. The kernel and NVIDIA modules are signed with the BlueBuild key, which you must enrol **before** rebooting into Kōon OS. A coming update is signed with Kōon OS's own key instead, so enrol both now.
+Skip this step if Secure Boot is disabled. The Kōon kernel and its NVIDIA modules are signed with the Kōon OS key, which you must enrol **before** rebooting into Kōon OS.
 
-> **Already on Kōon OS with Secure Boot on?** Run `ujust koon-secureboot` (or press **Enroll Key** in Kōon Welcome), restart, choose **Enroll MOK** and enter `koonos`. Do this before the update with the Kōon kernel arrives: without the new key, that update does not start. Until it is done, a notification reminds you and background updates are paused; they resume by themselves afterwards. `sudo bootc upgrade` and `ujust koon-update` still work, with a warning.
+> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key **before** you restart into the first image with the Kōon kernel; otherwise it does not start. Run `ujust koon-secureboot` (or press **Enroll Key** in Kōon Welcome), restart, choose **Enroll MOK** and enter `koonos`; on older images, use the commands below. Until the key is enrolled, background updates are paused; `sudo bootc upgrade` and `ujust koon-update` still work, with a warning. If that has happened, pick the previous system in the boot menu and enrol the key there.
 
 ```bash
-curl -fsSLo /tmp/akmods-blue-build.der \
-  https://github.com/blue-build/base-images/raw/refs/heads/main/files/base/etc/pki/akmods/certs/akmods-blue-build.der
 curl -fsSLo /tmp/koon-os.der \
   https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
-sudo mokutil --import /tmp/akmods-blue-build.der /tmp/koon-os.der
+sudo mokutil --import /tmp/koon-os.der
 ```
 
 Choose a one-time password. At the next boot, select **Enroll MOK** and enter it.
@@ -360,13 +358,13 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 
 ## NVIDIA
 
-The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver: open kernel modules compiled for its own kernel and signed with the BlueBuild Secure Boot key. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
+The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver. `files/scripts/koon-kernel.sh` replaces the base's kernel with the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) (BORE scheduler, 1000 Hz, NTSYNC, sched_ext) and compiles NVIDIA's open kernel modules for exactly that kernel. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
 
 - **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
 - **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
 - **Video decoding (NVDEC):** nvidia-vaapi-driver gives Firefox and other VA-API programs the GPU's decoder. While the driver is loaded, every session gets `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` (Firefox's media process needs its sandbox off for it). Other systems keep the sandbox.
 - **Older cards** (Maxwell, Pascal, Volta and earlier) are not supported by the open modules, and the image blocks `nouveau`. When every NVIDIA card in the computer is older than Turing, `koon-legacy-gpu.service` switches it to `nouveau` at the first boot: it changes the kernel arguments and writes `/etc/modprobe.d/nvidia.conf`, and the card has a driver **from the next reboot**. It never reboots by itself. With an older and a newer NVIDIA card together, nothing is changed. By hand: `ujust enable-nouveau` and `ujust disable-nouveau`; after `disable-nouveau` the service leaves the system alone. `nouveau` has no CUDA or NVENC and is slower in games.
-- **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel or the enrolled Secure Boot key.
+- **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel.
 
 ## Performance tuning
 
@@ -504,7 +502,7 @@ files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/,     each edition's own overlay
 files/gnome/, files/cosmic/
 files/firstboot/              first-account guard for the Shell and COSMIC Editions
-files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, boot splash, OS name)
+files/scripts/                build steps (kernel, initramfs, NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish every edition's image
 .github/workflows/build-iso.yml  every edition's installer ISO and the release
