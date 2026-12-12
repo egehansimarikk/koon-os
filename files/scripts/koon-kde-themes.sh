@@ -294,6 +294,13 @@ done
 # top edge while a window moves near it.
 [[ "$(ini_get /etc/xdg/crystal-dock/KDE/panel_1.conf '[General]' visibility)" == 0 ]] ||
     fail "the macOS 26 dock's panel_1.conf does not have visibility=0"
+# The zoomed icons must fit in the height the dock reserves, and app names are
+# drawn above it: otherwise both cover the bottom of maximised windows.
+for setting in panelStyle=6 minimumIconSize=48 maximumIconSize=64 spacingFactor=0.4 \
+    floatingMargin=8 showTooltip=false; do
+    [[ "$(ini_get /etc/xdg/crystal-dock/KDE/appearance.conf '[General]' "${setting%%=*}")" == "${setting#*=}" ]] ||
+        fail "the macOS 26 dock's appearance.conf does not have $setting"
+done
 [[ "$(ini_get "$PRESET/kwinrc" '[Plugins]' magiclampEnabled)" == true ]] ||
     fail "$PRESET/kwinrc does not turn Magic Lamp on"
 

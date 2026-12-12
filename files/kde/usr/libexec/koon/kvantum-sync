@@ -35,7 +35,7 @@
 # entry and stops the dock, if the entry is there. To keep the dock away under
 # macOS 26 too, add Hidden=true to the entry: it is then left alone.
 # Crystal Dock reads /etc/xdg only on its first run in an account, so accounts
-# set up by an older image get the dock's new visibility here, once.
+# set up by an older image get the dock's new settings here, once.
 #
 # Environment (for tests): KOON_PRESETS_DIR, XDG_CONFIG_HOME, XDG_STATE_HOME.
 set -euo pipefail
@@ -211,22 +211,39 @@ start_dock() {
     setsid -f crystal-dock >/dev/null 2>&1 </dev/null || true
 }
 
-# Older images shipped the dock with visibility=3 (intelligent auto-hide),
-# which flickers at its top edge while a window moves near it. Change it to
-# what /etc/xdg/crystal-dock has now (0, always visible) in every panel, for
-# Dark and Light alike. Only once per account: a mode you pick afterwards in
-# the dock's own menu stays, whichever theme you switch to.
-migrate_dock_visibility() {
-    local done_file="$state_dir/dock-visibility-migrated" panel changed=0 _
-    [[ ! -e "$done_file" ]] || return 0
-    for panel in "$config_dir"/crystal-dock/KDE/panel_*.conf; do
-        if [[ -f "$panel" ]] && grep -qx 'visibility=3' "$panel"; then
-            sed -i --follow-symlinks 's/^visibility=3$/visibility=0/' "$panel" || return 0
+# Bring the dock settings of older images to what /etc/xdg/crystal-dock has now,
+# for Dark and Light alike. Each step runs once per account and changes only a
+# value that image shipped, so what you pick afterwards in the dock's own menu
+# stays, whichever theme you switch to.
+#
+#   dock-visibility-migrated   visibility 3 (intelligent auto-hide, flickers
+#                              while a window moves near the dock) to 0
+#   dock-appearance-migrated   icons zoomed to 96 px and app names, both drawn
+#                              over the bottom of maximised windows, to 64 px
+#                              and no names; also in accounts that already had
+#                              the first step
+migrate_dock() {
+    local dir="$config_dir/crystal-dock/KDE" file changed=0 _
+    if [[ ! -e "$state_dir/dock-visibility-migrated" ]]; then
+        for file in "$dir"/panel_*.conf; do
+            if [[ -f "$file" ]] && grep -qx 'visibility=3' "$file"; then
+                sed -i --follow-symlinks 's/^visibility=3$/visibility=0/' "$file" || return 0
+                changed=1
+            fi
+        done
+        : > "$state_dir/dock-visibility-migrated"
+    fi
+    if [[ ! -e "$state_dir/dock-appearance-migrated" ]]; then
+        file="$dir/appearance.conf"
+        if [[ -f "$file" ]] && grep -qx 'minimumIconSize=48' "$file" &&
+            grep -qxE 'maximumIconSize=96|showTooltip=true' "$file"; then
+            sed -i --follow-symlinks -e 's/^maximumIconSize=96$/maximumIconSize=64/' \
+                -e 's/^showTooltip=true$/showTooltip=false/' "$file" || return 0
             changed=1
         fi
-    done
-    : > "$done_file"
-    # A running dock read the old value when it started.
+        : > "$state_dir/dock-appearance-migrated"
+    fi
+    # A running dock read the old values when it started.
     if (( changed )) && pgrep -u "$(id -u)" -x crystal-dock >/dev/null 2>&1; then
         stop_dock
         for _ in {1..30}; do
@@ -238,7 +255,7 @@ migrate_dock_visibility() {
 }
 
 if [[ "$preset" == macos26 ]] && command -v crystal-dock >/dev/null; then
-    migrate_dock_visibility
+    migrate_dock
     if [[ ! -e "$dock_entry" ]]; then
         mkdir -p "${dock_entry%/*}"
         cat >"$dock_entry" <<'EOF'
