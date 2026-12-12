@@ -1,6 +1,6 @@
 ## English
 
-**Kōon OS v1.2.2.9.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.3.0.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -9,26 +9,49 @@
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
-### What's new in v1.2.2.9
+### ⚠️ Upgrading with Secure Boot on? Enrol the new key first
+The kernel and NVIDIA modules are now signed with **Kōon OS's own key**. Run these on your installed system **before you restart into the update**, choose a one-time password, restart, then select **Enroll MOK** and enter it:
 
-#### Shell Edition on Wayfire (koon-shell v0.1.7)
-- **New compositor:** the Kōon Desktop and its login screen now run on Wayfire, which replaces the previous compositor. Windows open and close with short zoom animations, **Alt+Tab** is a 3D window switcher, **Super+Tab** shows every workspace, **Super+W** every window of the current one, and there are four workspaces (**Super+1…4**).
-- The screens switch off after 15 idle minutes through Wayfire itself; `wlopm` is no longer installed.
-- At the first login after the update, `~/.config/koon/wayfire/` is created with the new defaults. Language, keyboard layout, wallpaper and other variables are taken over from the old `environment` file; shortcuts or startup programs added to the previous compositor's files are not carried over.
-- If you edited `/etc/greetd/config.toml`, your copy still starts the previous compositor and the login screen stays black: switch to a text console (**Ctrl+Alt+F2**) and set its `command` to `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'`.
+```bash
+curl -fsSLo /tmp/koon-os.der \
+  https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
+sudo mokutil --import /tmp/koon-os.der
+```
+
+If the new system already does not start, pick the previous one in the boot menu, run the same commands there and restart. A system updating straight from v1.2.2.9 or earlier gets no reminder. `ujust koon-secureboot` on such a system still queues the old key, so use the commands above. Nothing to do with Secure Boot off, or for a fresh install from these ISOs (see the Secure Boot section below the downloads).
+
+### What's new in v1.2.3.0
+
+#### Kōon kernel (every edition)
+- Fedora's kernel is replaced by the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) **7.3.8-300.koon.fc45**: **BORE** scheduler, **1000 Hz** tick, **full preemption**, **NTSYNC** (for Wine and Proton versions that use it) and **sched_ext** (the image ships no `scx` scheduler).
+- NVIDIA's open kernel modules (620.85.02) are rebuilt for exactly this kernel. It has not been benchmarked on Kōon OS.
+
+#### Secure Boot
+- Kernel and modules are signed with the Kōon OS key; the ISO installer and `ujust koon-secureboot` enrol it.
+- On systems that received the interim image carrying only the certificate: a notification asks you to enrol, background updates pause until you do, and `sudo bootc upgrade` and `ujust koon-update` warn.
+- **Fix:** `ujust koon-secureboot` now notices an already enrolled key.
+
+#### Apps and sound
+- **Kōon Welcome** (koon-apps v0.2.0) is now one window in all four editions, with setup and check cards. It and **Kōon Hub** have a new Material You interface. In the Shell Edition, the keyboard layout is in Kōon Settings.
+- **Kōon DSP**, a system-wide parametric equalizer with headphone correction, replaces **EasyEffects** and **JamesDSP**. Turn it on with `ujust koon-audio-eq`. The system-wide Flatpaks of the old two are removed once after the update; their presets stay in `~/.var/app/`.
+
+#### Older NVIDIA cards
+- Cards older than Turing (GTX 10 series and earlier) now switch to `nouveau` by themselves, working from the second boot. By hand: `ujust enable-nouveau` / `ujust disable-nouveau`.
 
 #### KDE Edition: macOS 26 Dark and Light
-- **New global themes:** **macOS 26 Dark** and **macOS 26 Light**, built on the MacTahoe themes (Plasma style, colours, window decoration, Kvantum widgets, icons and cursors). Pick one in System Settings > Global Theme with **Desktop and window layout** ticked to get a 28 px translucent menu bar with the global menu, a floating dock, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default.
-- **Fix:** picking **Kōon OS Dark** with its layout now puts the title bar buttons back on the right after Deepin or macOS 26; before, the theme's button order was never applied.
+- Frosted-glass windows through the MacTahoe Kvantum widgets.
+- A new floating Plasma dock with your apps and the Trash, which hides while a window is maximised or moved onto it. It replaces the Crystal Dock that came with an interim image update.
+- GTK 3 and 4 apps also get the title bar buttons on the left.
 
-Installed systems receive these changes through background updates; reboot to apply them. Changes made in earlier versions are described on the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
+Installed systems receive these changes through background updates; reboot to apply them.
 
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
+- The Kōon kernel (BORE, 1000 Hz, full preemption, NTSYNC, sched_ext).
 - Kōon Welcome, a first-login overview with setup cards, and Kōon Hub for maintenance without a terminal, with error alerts.
 - Kōon DSP, a system-wide equalizer with headphone correction.
 - Kōon Browser.
-- Pre-signed `nvidia-open` drivers (GTX 16-series / RTX 20-series and newer), with the 32-bit libraries.
+- `nvidia-open` drivers, signed with the Kōon OS key (GTX 16-series / RTX 20-series and newer), with the 32-bit libraries.
 - Kōon GRUB2 theme, Plymouth boot splash and wallpapers.
 - PipeWire Hi-Res audio tuning, WebHID rules, and `ujust` commands for gaming, audio, development and kernel arguments.
 
@@ -52,13 +75,13 @@ Compare the hash with the `@KDE_ISO@` line in `@KDE_ISO@.sha256`.
 Use **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Choose "Select .iso file" at the bottom of its start screen. This is the most compatible tool for Kōon OS. The hybrid OSTree/bootc installer can fail when a tool writes it in file-copy mode. With Rufus you must pick **DD Image mode**. Ventoy is not recommended for atomic OSTree installers.
 
 ### Secure Boot
-With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** > **Continue** > **Yes** and enter `@PASSWORD@`. Every edition uses the same key and password. Upgrading from a release without the Kōon kernel: enrol the new Kōon OS key **before** restarting into the update ([how](https://github.com/egehansimarikk/koon-os#1-secure-boot)).
+With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** > **Continue** > **Yes** and enter `@PASSWORD@`. Every edition uses the same key and password.
 
 ---
 
 ## Türkçe
 
-**Kōon OS v1.2.2.9.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.3.0.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
@@ -67,26 +90,49 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
-### v1.2.2.9 Yenilikleri
+### ⚠️ Secure Boot açıkken yükseltiyorsanız önce yeni anahtarı kaydedin
+Çekirdek ve NVIDIA modülleri artık **Kōon OS'un kendi anahtarıyla** imzalı. **Güncellemeyle yeniden başlatmadan önce** kurulu sisteminizde bu komutları çalıştırın, tek kullanımlık bir parola belirleyin, yeniden başlatın, **Enroll MOK** seçeneğini seçip parolayı girin:
 
-#### Shell Sürümü Wayfire'da (koon-shell v0.1.7)
-- **Yeni bileşik yönetici:** Kōon Masaüstü ve giriş ekranı artık önceki bileşik yöneticinin yerini alan Wayfire üzerinde çalışır. Pencereler kısa yakınlaştırma animasyonlarıyla açılıp kapanır, **Alt+Tab** 3B pencere değiştiricidir, **Super+Tab** tüm çalışma alanlarını, **Super+W** bulunduğunuz çalışma alanındaki tüm pencereleri gösterir ve dört çalışma alanı vardır (**Super+1…4**).
-- Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır; `wlopm` artık kurulu gelmez.
-- Güncellemeden sonraki ilk girişte `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur. Dil, klavye düzeni, duvar kâğıdı ve diğer değişkenler eski `environment` dosyasından alınır; önceki bileşik yöneticinin dosyalarına eklenen kısayollar veya açılış programları taşınmaz.
-- `/etc/greetd/config.toml` dosyasını düzenlediyseniz kopyanız hâlâ önceki bileşik yöneticiyi başlatır ve giriş ekranı siyah kalır: metin konsoluna geçin (**Ctrl+Alt+F2**) ve `command` satırını `sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'` olarak değiştirin.
+```bash
+curl -fsSLo /tmp/koon-os.der \
+  https://github.com/egehansimarikk/koon-os/raw/refs/heads/main/files/system/etc/pki/akmods/certs/koon-os.der
+sudo mokutil --import /tmp/koon-os.der
+```
+
+Yeni sistem zaten başlamıyorsa açılış menüsünden öncekini seçin, aynı komutları orada çalıştırıp yeniden başlatın. Doğrudan v1.2.2.9 veya daha eskisinden güncellenen bir sistem hatırlatma almaz. Böyle bir sistemde `ujust koon-secureboot` hâlâ eski anahtarı sıraya alır; bu yüzden yukarıdaki komutları kullanın. Secure Boot kapalıysa veya bu ISO'larla sıfırdan kuruyorsanız yapmanız gereken bir şey yoktur (bkz. aşağıdaki Secure Boot bölümü).
+
+### v1.2.3.0 Yenilikleri
+
+#### Kōon çekirdeği (tüm sürümler)
+- Fedora çekirdeğinin yerini [Kōon çekirdeği](https://github.com/egehansimarikk/koon-kernel) **7.3.8-300.koon.fc45** aldı: **BORE** zamanlayıcısı, **1000 Hz** tik, **tam kesintililik** (full preemption), **NTSYNC** (bunu kullanan Wine ve Proton sürümleri için) ve **sched_ext** (imaj `scx` zamanlayıcısı içermez).
+- NVIDIA'nın açık çekirdek modülleri (620.85.02) tam bu çekirdek için yeniden derlenir. Kōon OS üzerinde henüz ölçülmedi.
+
+#### Secure Boot
+- Çekirdek ve modüller Kōon OS anahtarıyla imzalı; ISO kurulum aracı ve `ujust koon-secureboot` bu anahtarı kaydeder.
+- Yalnızca sertifikayı taşıyan ara imajı almış sistemlerde: bir bildirim anahtarı kaydetmenizi ister, kaydedene kadar arka plan güncellemeleri duraklar, `sudo bootc upgrade` ve `ujust koon-update` uyarır.
+- **Düzeltme:** `ujust koon-secureboot` artık zaten kayıtlı anahtarı fark ediyor.
+
+#### Uygulamalar ve ses
+- **Kōon Karşılama** (koon-apps v0.2.0) artık kurulum ve denetim kartlarıyla dört sürümde de aynı penceredir. O ve **Kōon Hub** yeni bir Material You arayüzü kullanır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır.
+- Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer **Kōon DSP**, **EasyEffects** ve **JamesDSP**'nin yerini aldı. `ujust koon-audio-eq` ile açılır. Eski ikisinin sistem geneli Flatpak'leri güncellemeden sonra bir kez kaldırılır; ön ayarları `~/.var/app/` içinde kalır.
+
+#### Eski NVIDIA kartları
+- Turing öncesi kartlar (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer; ikinci açılıştan itibaren çalışır. Elle: `ujust enable-nouveau` / `ujust disable-nouveau`.
 
 #### KDE Sürümü: macOS 26 Koyu ve Açık
-- **Yeni genel temalar:** MacTahoe temalarına (Plasma stili, renkler, pencere dekorasyonu, Kvantum bileşenleri, simgeler ve imleçler) dayanan **macOS 26 Koyu** ve **macOS 26 Açık**. Sistem Ayarları > Global Tema'dan birini **Masaüstü ve pencere düzeni** işaretliyken seçince global menülü 28 px yarı saydam menü çubuğu, yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp gelir. Varsayılan yine Kōon OS Dark'tır.
-- **Düzeltme:** **Kōon OS Dark**'ı düzeniyle seçmek artık Deepin veya macOS 26'dan sonra pencere düğmelerini sağa geri getirir; önceden temanın düğme sırası hiç uygulanmıyordu.
+- MacTahoe Kvantum bileşenleriyle buzlu cam pencereler.
+- Uygulamalarınızı ve Çöp Kutusu'nu taşıyan, bir pencere ekranı kapladığında veya üzerine taşındığında gizlenen yeni bir yüzen Plasma dock. Ara bir imaj güncellemesiyle gelen Crystal Dock'un yerini alır.
+- GTK 3 ve 4 uygulamalarında da pencere düğmeleri solda.
 
-Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın. Önceki sürümlerdeki değişiklikler [Sürümler sayfasında](https://github.com/egehansimarikk/koon-os/releases) anlatılır.
+Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın.
 
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).
+- Kōon çekirdeği (BORE, 1000 Hz, tam kesintililik, NTSYNC, sched_ext).
 - İlk girişte kurulum kartlarıyla sistem özetini gösteren Kōon Karşılama; terminalsiz bakım ve hata uyarıları için Kōon Hub.
 - Kulaklık düzeltmeli, sistem geneli ekolayzer Kōon DSP.
 - Kōon Browser.
-- 32 bit kitaplıklarıyla önceden imzalanmış `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
+- 32 bit kitaplıklarıyla, Kōon OS anahtarıyla imzalı `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
 - Kōon GRUB2 teması, Plymouth açılış ekranı ve duvar kâğıtları.
 - PipeWire Hi-Res ses ayarları, WebHID kuralları; oyun, ses, geliştirme ve çekirdek argümanları için `ujust` komutları.
 
@@ -110,4 +156,4 @@ Get-FileHash @KDE_ISO@ -Algorithm SHA256
 **[Fedora Media Writer](https://fedoraproject.org/workstation/download)** kullanın (Windows, macOS, Linux; Flathub: `org.fedoraproject.MediaWriter`). Başlangıç ekranının altındaki "Select .iso file" seçeneğini seçin. Kōon OS için en uyumlu araçtır. Hibrit OSTree/bootc kurulum ortamı, dosya kopyalama modunda yazan araçlarla çalışmayabilir. Rufus ile **DD Image modunu** seçmelisiniz. Atomic OSTree kurulum ortamları için Ventoy önerilmez.
 
 ### Secure Boot
-Secure Boot açıksa anahtarı bir kez kaydedin: sonraki açılışta **Enroll MOK** > **Continue** > **Yes** seçeneklerini seçip `@PASSWORD@` parolasını girin. Tüm sürümler aynı anahtarı ve parolayı kullanır. Kōon çekirdeği olmayan bir sürümden yükseltiyorsanız yeni Kōon OS anahtarını güncellemeyle yeniden başlatmadan **önce** kaydedin ([nasıl yapılır](https://github.com/egehansimarikk/koon-os/blob/main/README.tr.md#1-secure-boot)).
+Secure Boot açıksa anahtarı bir kez kaydedin: sonraki açılışta **Enroll MOK** > **Continue** > **Yes** seçeneklerini seçip `@PASSWORD@` parolasını girin. Tüm sürümler aynı anahtarı ve parolayı kullanır.

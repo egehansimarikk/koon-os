@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build step (every edition): replace the base image's Fedora kernel with the
-# Kōon kernel (github.com/egehansimarikk/koon-kernel: BORE, 1000 Hz, NTSYNC,
-# sched_ext) and rebuild NVIDIA's open kernel modules for it.
+# Kōon kernel (github.com/egehansimarikk/koon-kernel: BORE, 1000 Hz, full
+# preemption, NTSYNC, sched_ext) and rebuild NVIDIA's open kernel modules for it.
 #
 # The packages come only from the Copr project egehansimarikk/koon-kernel and
 # carry ".koon" in their release (7.3.8-300.koon.fc45). If Copr does not have

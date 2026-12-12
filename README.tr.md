@@ -6,7 +6,7 @@
 
 Geliştiriciler, oyuncular ve Hi-Res ses dinleyicileri için değiştirilemez (immutable), günlük kullanıma yönelik bir Linux masaüstü. [BlueBuild](https://blue-build.org) ile Fedora Atomic üzerine kurulur.
 
-Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir. Taban sistem, NVIDIA sürücüleri, ses ayarları, önyükleme teması ve `ujust` komutlarının çoğu ortaktır; yalnızca masaüstü farklıdır.
+Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir. Taban sistem, Kōon çekirdeği, NVIDIA sürücüleri, ses ayarları, önyükleme teması ve `ujust` komutlarının çoğu ortaktır; yalnızca masaüstü farklıdır.
 
 | Sürüm | Masaüstü | İmaj | Taban |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 
 - **Değiştirilemez ve atomik:** imaj tabanlı güncellemeler ve geri alma.
 - **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
+- **Kōon çekirdeği:** BORE zamanlayıcısı, 1000 Hz tik, tam kesintililik (full preemption), NTSYNC ve `sched_ext` içeren, Kōon OS'un kendi Secure Boot anahtarıyla imzalanmış Fedora çekirdeği. Bkz. [Çekirdek](#çekirdek).
 - **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar açık `nouveau` sürücüsüyle çalışır; sistem buna ilk açılışta kendiliğinden geçer. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır. Bkz. [NVIDIA](#nvidia).
 - **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer [Kōon DSP](https://github.com/egehansimarikk/koondsp) imajla gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
@@ -35,19 +36,26 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Kōon Karşılama:** dört sürümün hepsinde ilk girişte açılan, tek tıkla kurulum ve denetim kartları olan sistem özeti. Bkz. [Karşılama penceresi](#karşılama-penceresi).
 - **Uygulamalar:** Flatseal ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
-- **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile imzalar.
+- **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile, çekirdeği ve NVIDIA modüllerini de Secure Boot için imzalar.
+
+## v1.2.3.0 Yenilikleri
+
+- **Kōon çekirdeği (tüm sürümler):** Fedora çekirdeğinin yerini BORE zamanlayıcısı, 1000 Hz tik, tam kesintililik (full preemption), NTSYNC ve `sched_ext` içeren [`7.3.8-300.koon.fc45`](https://github.com/egehansimarikk/koon-kernel) aldı. NVIDIA'nın açık modülleri (`620.85.02`) bu çekirdek için yeniden derlenir. Bkz. [Çekirdek](#çekirdek).
+- **Yeni Secure Boot anahtarı:** çekirdek ve NVIDIA modülleri artık BlueBuild'in anahtarıyla değil, Kōon OS'un kendi anahtarıyla imzalıdır. **Secure Boot açıksa güncellemeyle yeniden başlatmadan önce anahtarı kaydedin**, yoksa yeni sistem başlamaz. Bkz. [Secure Boot](#1-secure-boot). Yalnızca sertifikayı taşıyan imajı almış sistemlerde bir bildirim bunu hatırlatır ve arka plan güncellemeleri duraklatılır.
+- **Kōon Karşılama ve Kōon Hub (koon-apps `v0.2.0`):** ikisi de yeni bir Material You arayüzü kullanır. Kōon Karşılama artık dört sürümde de aynı penceredir; KDE Sürümü'nün önceki penceresinin ve koon-shell'inkinin yerini alır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır, oturum dili `~/.config/koon/wayfire/environment` dosyasındaki `LANG=` satırıdır.
+- **EasyEffects ve JamesDSP'nin yerini Kōon DSP aldı.** İmajın parçasıdır, dock ve panellerde yer alır; `ujust koon-audio-eq` onu açar. Önceki imajların kurduğu iki Flatpak, güncellemeden sonraki ilk açılışta bir kez kaldırılır (`koon-dsp-migration.service`). Ön ayarları `~/.var/app/` içinde kalır, yalnızca kendi hesabınıza kurduğunuz (`--user`) kopyalara dokunulmaz, birini yeniden kurarsanız da silinmez; onu Kōon DSP ile birlikte çalıştırmayın.
+- **Turing öncesi NVIDIA kartları** (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer: ilk açılış bunu ayarlar, sonraki yeniden başlatmadan itibaren çalışır. `ujust enable-nouveau` ve `ujust disable-nouveau` aynısını elle yapar. Bkz. [NVIDIA](#nvidia).
+- **KDE Sürümü: macOS 26 Koyu ve Açık iyileştirildi.** Bkz. [Görünüm](#görünüm).
+  - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır.
+  - **Yüzen dock:** simgeleri kadar geniştir, uygulamalarınızı ve Çöp Kutusu'nu taşır; bir pencere ekranı kapladığında veya üzerine taşındığında gizlenir. Crystal Dock'u önceki bir imaj güncellemesiyle aldıysanız artık yoktur: bir sonraki girişinizde Kōon OS onun otomatik başlatma girdisini kaldırır, bir macOS 26 teması kullanıyorsanız ve alt paneliniz yoksa yeni dock'u ekler.
+  - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
+- **Düzeltildi:** `ujust koon-secureboot` anahtarın zaten kayıtlı olduğunu fark etmiyordu.
+- **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.3.0"` yazar.
 
 ## v1.2.2.9 Yenilikleri
 
 - **Shell Sürümü Wayfire'da (koon-shell `v0.1.7`):** Kōon Masaüstü ve giriş ekranı artık önceki bileşik yöneticinin yerini alan [Wayfire](https://wayfire.org) üzerinde çalışır. Pencereler kısa yakınlaştırma animasyonlarıyla açılıp kapanır, **Alt+Tab** 3B pencere değiştiricidir, **Super+Tab** tüm çalışma alanlarını, **Super+W** bulunduğunuz çalışma alanındaki tüm pencereleri gösterir ve dört çalışma alanı vardır (**Super+1…4**). Ekranlar 15 dakika boşta kalınca Wayfire'ın kendisiyle kapanır, bu yüzden `wlopm` artık kurulu gelmez. Güncellemeden sonraki ilk girişinizde `~/.config/koon/wayfire/` yeni varsayılanlarla oluşturulur; diliniz, klavye düzeniniz, duvar kâğıdınız ve diğer değişkenleriniz eski `environment` dosyasından alınır. Önceki bileşik yöneticinin dosyalarına eklediğiniz kısayollar veya açılış programları taşınmaz: bunları `~/.config/koon/wayfire/wayfire.ini` veya `autostart` dosyasına ekleyin. `/etc/greetd/config.toml` dosyasını düzenlediyseniz bkz. [Shell Sürümü](#shell-sürümü).
-- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Kōon OS Dark'ı düzeniyle seçmek artık pencere düğmelerini de sağa geri getirir; önceden bunu yapmıyordu. Bkz. [Görünüm](#görünüm). Aşağıdaki iyileştirmeler sonradan, `main` üzerinden imaj güncellemesiyle geldi (yeni ISO yok): kurulu sistemler bunları olağan arka plan güncellemesiyle alır.
-  - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır. Dolphin'in kenar çubuğu ve dosya görünümü buzlu cam gibi görünür, menüleri üst çubukta yer alır.
-  - **Yüzen dock:** dock, altta ortalanmış, MacTahoe cam görünümünde yüzen bir Plasma panelidir; uygulamalarınızı ve Çöp Kutusu'nu taşır. Simgeleri kadar geniştir; bir pencere ekranı kapladığında veya üzerine taşındığında gizlenir, imleci alt kenara götürünce görünür. Önceki imaj güncellemelerindeki Crystal Dock'un yerini alır; o artık imajda yoktur: bir sonraki girişinizde Kōon OS onun otomatik başlatma girdisini kaldırır, bir macOS 26 teması kullanıyorsanız ve alt paneliniz yoksa yeni dock'u ekler ve diğer panellerinize dokunmaz.
-  - **GTK uygulamalarında da trafik ışığı düğmeleri:** bu temalarda GTK 3 ve 4 uygulamalarında da kapat, küçült ve büyüt solda olur; Kōon OS Dark ile yeniden sağa geçer.
-- **`main` üzerinden sonraki imaj güncellemesi** (yeni ISO yok; kurulu sistemler bunu olağan arka plan güncellemesiyle alır):
-  - **Kōon Karşılama ve Kōon Hub (koon-apps `v0.2.0`):** ikisi de yeni bir Material You arayüzü kullanır. Kōon Karşılama artık dört sürümde de aynı penceredir; KDE Sürümü'nün önceki penceresinin ve koon-shell'inkinin yerini alır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır, oturum dili `~/.config/koon/wayfire/environment` dosyasındaki `LANG=` satırıdır.
-  - **EasyEffects ve JamesDSP'nin yerini Kōon DSP aldı.** İmajın parçasıdır, dock ve panellerde yer alır; `ujust koon-audio-eq` onu açar. Önceki imajların kurduğu iki Flatpak, güncellemeden sonraki ilk açılışta bir kez kaldırılır (`koon-dsp-migration.service`). Ön ayarları `~/.var/app/` içinde kalır, yalnızca kendi hesabınıza kurduğunuz (`--user`) kopyalara dokunulmaz, birini yeniden kurarsanız da silinmez; onu Kōon DSP ile birlikte çalıştırmayın.
-  - **Turing öncesi NVIDIA kartları** (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer: ilk açılış bunu ayarlar, sonraki yeniden başlatmadan itibaren çalışır. `ujust enable-nouveau` ve `ujust disable-nouveau` aynısını elle yapar. Bkz. [NVIDIA](#nvidia).
+- **KDE Sürümü: macOS 26 Koyu ve Açık.** MacTahoe temalarına dayanan iki isteğe bağlı genel tema: global menülü yarı saydam menü çubuğu, pencerelerden çekilen yüzen dock, solda pencere düğmeleri, bulanıklık ve Magic Lamp. Varsayılan yine Kōon OS Dark'tır. Kōon OS Dark'ı düzeniyle seçmek artık pencere düğmelerini de sağa geri getirir; önceden bunu yapmıyordu. Bkz. [Görünüm](#görünüm).
 - **Sürüm:** `/etc/os-release` artık `IMAGE_VERSION="1.2.2.9"` yazar.
 
 ## v1.2.2.8 Yenilikleri
@@ -142,9 +150,11 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 ### 1. Secure Boot
 
-Secure Boot kapalıysa bu adımı atlayın. Kōon çekirdeği ve NVIDIA modülleri Kōon OS anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
+Secure Boot kapalıysa bu adımı atlayın. [Kōon çekirdeği](#çekirdek) ve NVIDIA modülleri Kōon OS anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
 
-> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** Kōon çekirdeğinden önceki imajlar BlueBuild anahtarıyla imzalıydı. Kōon OS anahtarını Kōon çekirdekli ilk imajla yeniden başlatmadan **önce** kaydedin; yoksa sistem başlamaz. `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın; daha eski imajlarda aşağıdaki komutları kullanın. Anahtar kaydedilene kadar arka plan güncellemeleri duraklatılır; `sudo bootc upgrade` ve `ujust koon-update` bir uyarıyla çalışmaya devam eder. Bu durum yaşandıysa açılış menüsünden önceki sistemi seçip anahtarı orada kaydedin.
+> **Zaten Kōon OS kullanıyorsanız ve Secure Boot açıksa:** Kōon çekirdeğinden önceki imajlar BlueBuild anahtarıyla imzalıydı. Kōon OS anahtarını Kōon çekirdekli ilk imajla yeniden başlatmadan **önce** kaydedin; yoksa sistem başlamaz. `ujust koon-secureboot` komutunu çalıştırın (veya Kōon Karşılama'da **Anahtarı Kaydet** düğmesine basın), yeniden başlatın, **Enroll MOK** seçeneğini seçip `koonos` yazın; daha eski imajlarda aşağıdaki komutları kullanın. Yeni sistem zaten başlamıyorsa açılış menüsünden öncekini seçip anahtarı orada aşağıdaki komutlarla kaydedin.
+>
+> Yalnızca yeni sertifikayı taşıyan imajı almış bir sistem, anahtar kaydedilene kadar arka plan güncellemelerini duraklatır (`sudo bootc upgrade` ve `ujust koon-update` bir uyarıyla çalışmaya devam eder). Doğrudan `v1.2.2.9` veya daha eskisinden güncellenen bir sistem **ne hatırlatma alır ne de güncellemeleri duraklatır**.
 
 ```bash
 curl -fsSLo /tmp/koon-os.der \
@@ -356,9 +366,23 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 
 `koon-gaming` Steam'i kurmaz; `ujust setup-gaming` kurar. Oyunun başlatma seçeneklerine `gamemoderun mangohud %command%` yazın.
 
+## Çekirdek
+
+Her sürüm [Kōon çekirdeğini](https://github.com/egehansimarikk/koon-kernel) çalıştırır: bir zamanlayıcı yaması ve birkaç yapılandırma değişikliği içeren Fedora çekirdek kaynağı; `egehansimarikk/koon-kernel` Copr projesinde derlenir ve `files/scripts/koon-kernel.sh` tarafından taban imajınkinin yerine kurulur. `v1.2.3.0`, `7.3.8-300.koon.fc45` ile gelir; `uname -r` çalışan çekirdeği gösterir, adında `.koon` vardır.
+
+| Özellik | Ne işe yarar |
+|---|---|
+| **BORE** zamanlayıcısı | Makine meşgulken etkileşimli görevleri öne alır (`cat /proc/sys/kernel/sched_bore` çıktısı `1` olur) |
+| **1000 Hz** tik | Masaüstü ve ses için daha hassas zamanlama |
+| **Tam kesintililik** (full preemption) | Daha düşük zamanlama gecikmesi |
+| **NTSYNC** | Çekirdek içinde Windows eşzamanlaması; bunu kullanan Wine ve Proton sürümleri için |
+| **`sched_ext`** | `scx_lavd` gibi BPF zamanlayıcılarını çalıştırabilir; imaj hiçbirini içermez |
+
+Derlemeler AVX gerektirmeyen temel x86-64'ü hedefler. İmaj her gün yeniden derlenir ve en yeni `.koon` çekirdeğini alır; Copr'da o Fedora sürümü için çekirdek yoksa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır. Bunların hiçbiri Kōon OS üzerinde ölçülmedi.
+
 ## NVIDIA
 
-Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images) gelir. `files/scripts/koon-kernel.sh`, tabanın çekirdeğini [Kōon çekirdeğiyle](https://github.com/egehansimarikk/koon-kernel) (BORE zamanlayıcısı, 1000 Hz, NTSYNC, sched_ext) değiştirir ve NVIDIA'nın açık çekirdek modüllerini tam bu çekirdek için derler. `files/scripts/koon-nvidia.sh` aynı sürümdeki 32 bit kitaplıkları ekler; çekirdek modülü ile kullanıcı alanı sürümleri farklıysa derlemeyi durdurur. Tam o sürüm bulunamazsa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır; sonraki günlük derlemelerden biri daha yeni tabanı alır.
+Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images) gelir. `files/scripts/koon-kernel.sh`, tabanın çekirdeğini [Kōon çekirdeğiyle](https://github.com/egehansimarikk/koon-kernel) (bkz. [Çekirdek](#çekirdek)) değiştirir ve NVIDIA'nın açık çekirdek modüllerini tam bu çekirdek için derler. `files/scripts/koon-nvidia.sh` aynı sürümdeki 32 bit kitaplıkları ekler; çekirdek modülü ile kullanıcı alanı sürümleri farklıysa derlemeyi durdurur. Tam o sürüm bulunamazsa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır; sonraki günlük derlemelerden biri daha yeni tabanı alır.
 
 - **Servisler:** `nvidia-persistenced` ve `nvidia-powerd` `disabled` görünür. Bu bilinçlidir: udev kuralları onları bir NVIDIA görüntü aygıtı varsa başlatır; böylece sanal makineler başarısız birim olmadan açılır.
 - **Steam:** Steam Flatpak, Flatpak'in kendi NVIDIA kitaplıklarını kullanır. İmajdaki 32 bit kitaplıklar, ana sistemin kitaplıklarıyla çalışan yazılımlar içindir.
@@ -391,7 +415,7 @@ Bu ayarlar Kōon OS üzerinde kıyaslama testinden geçirilmedi.
 
 ## Güncelleme ve geri alma
 
-Güncellemeler arka planda indirilir (`bootc-fetch-apply-updates.timer`: açılıştan bir saat sonra, ardından yaklaşık sekiz saatte bir) ve bir sonraki yeniden başlatmada uygulanır. Sistem **kendiliğinden asla yeniden başlamaz**; oyununuz veya işiniz bölünmez. Hemen güncellemek için `ujust koon-update` komutunu çalıştırın. Komut eksik çekirdek parametresi bildirirse `ujust koon-kargs` çalıştırın. Bu yolla yapılan güncelleme *yeni* çekirdek parametrelerini kendiliğinden eklemez; bu yüzden yeniden başlattıktan sonra da `ujust koon-kargs` çalıştırın.
+Güncellemeler arka planda indirilir (`bootc-fetch-apply-updates.timer`: açılıştan bir saat sonra, ardından yaklaşık sekiz saatte bir) ve bir sonraki yeniden başlatmada uygulanır. Sistem **kendiliğinden asla yeniden başlamaz**; oyununuz veya işiniz bölünmez. Hemen güncellemek için `ujust koon-update` komutunu çalıştırın. Komut eksik çekirdek parametresi bildirirse `ujust koon-kargs` çalıştırın. Bu yolla yapılan güncelleme *yeni* çekirdek parametrelerini kendiliğinden eklemez; bu yüzden yeniden başlattıktan sonra da `ujust koon-kargs` çalıştırın. Secure Boot açıksa, sistem [Kōon OS anahtarının](#1-secure-boot) kayıtlı olmadığını anlayabildiği sürece arka plan güncellemeleri de duraklatılır.
 
 İmajlar yeniden parçalanır (rechunk): katmanlar son sistem dosyalarından yeniden oluşturulur ve zstd ile sıkıştırılır. Bu değişiklikten önce yayımlanan bir imajdan yapılan ilk güncelleme, imajın neredeyse tamamını bir kez indirir.
 

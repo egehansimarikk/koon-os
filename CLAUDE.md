@@ -4,7 +4,7 @@ Rules for coding sessions in `egehansimarikk/koon-os`. User documentation is in 
 
 ## 1. Project identity and stack
 
-Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.2.9; every edition pins koon-apps `v0.2.0` for Kōon Hub and Kōon Welcome, Kōon DSP `v0.1.0` and Kōon Browser `browser-v0.1.2`, and the Shell Edition pins koon-shell `v0.1.7`, on Wayfire). Each has its own image and ISO:
+Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https://blue-build.org), in four editions (KDE and Shell since v0.1.2, GNOME and COSMIC since v1.2.2.3; current version v1.2.3.0; every edition pins koon-apps `v0.2.0` for Kōon Hub and Kōon Welcome, Kōon DSP `v0.1.0` and Kōon Browser `browser-v0.1.2`, and the Shell Edition pins koon-shell `v0.1.7`, on Wayfire). Each has its own image and ISO:
 
 | Edition | Recipe | Image | Base (`image-version: latest`) |
 |---|---|---|---|
@@ -108,7 +108,7 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 
 ## 2. BlueBuild and NVIDIA rules (do not break)
 
-- **Kernel (every edition):** `files/scripts/koon-kernel.sh`, in each edition recipe right before `koon-nvidia.sh`, replaces the base's Fedora kernel with the Kōon kernel (release tag `.koon`) from the Copr project `egehansimarikk/koon-kernel` ([source](https://github.com/egehansimarikk/koon-kernel)).
+- **Kernel (every edition):** `files/scripts/koon-kernel.sh`, in each edition recipe right before `koon-nvidia.sh`, replaces the base's Fedora kernel with the Kōon kernel (release tag `.koon`) from the Copr project `egehansimarikk/koon-kernel` ([source](https://github.com/egehansimarikk/koon-kernel): BORE, 1000 Hz, full preemption, NTSYNC, `sched_ext`; `v1.2.3.0` shipped `7.3.8-300.koon.fc45`). The image ships no `scx` scheduler.
   - `kernel`, `-core`, `-modules`, `-modules-core`, `-modules-extra`, `-devel` and `-devel-matched` come only from Copr (`--from-repo`), at one version. `kernel-modules-extra` is in the base: left out, it would keep a second `/usr/lib/modules` folder. The build fails if Copr has no `.koon` kernel for the base's Fedora release; do not fall back to Fedora's kernel.
   - It rebuilds NVIDIA's open modules with `akmods` from negativo17's `akmod-nvidia`, at the version of the base's userspace driver, then removes `kernel-devel`, `akmods` and everything they brought. It checks every module's `vermagic`, including `nouveau` (`ujust enable-nouveau` needs it; nothing is built for it).
   - Keep the `--exclude` options on the `akmods` installs: without them dnf replaces the Kōon kernel with Fedora's to satisfy `akmods`' dependencies. `akmod-nvidia` is installed with `noscripts`, because its scriptlets start their own builds.
@@ -169,7 +169,7 @@ chmod 644 files/system/etc/pki/akmods/certs/koon-os.der
 gh secret set KOON_MOK_KEY --repo egehansimarikk/koon-os < ~/koon-mok.key
 ```
 
-**Moving to Kōon OS's own key:** the release before the Kōon kernel shipped the new certificate, so that users could enrol it in time. What it added stays for a while, for systems that update late; on an image with the Kōon kernel and Secure Boot on, the key is already enrolled and all of it stays silent.
+**Moving to Kōon OS's own key:** an image update from `main` shipped the new certificate shortly before the one with the Kōon kernel (no tagged release in between), so a system that did not update in that window gets the kernel with no notice and no pause; its owner has to pick the previous entry in the boot menu and enrol the key by hand. Keep that in the READMEs and release notes. What it added stays for a while, for systems that update late; on an image with the Kōon kernel and Secure Boot on, the key is already enrolled and all of it stays silent.
 
 - `koon-secureboot-notice.timer` (user unit, enabled globally in `common.yml`) runs `/usr/libexec/koon/secureboot-notice` 2 minutes after login and daily. It notifies only when Secure Boot is on and `mokutil` says the new key is not enrolled.
 - **Background updates pause** while Secure Boot is on and the key is missing or only queued: `bootc-fetch-apply-updates.service.d/20-koon-secureboot-key.conf` runs `/usr/libexec/koon/secureboot-key updates-allowed` as `ExecCondition=` (not `ConditionPathExists=` or similar, which would stop the timer). Any answer it cannot read counts as enrolled, so an error never stops updates.

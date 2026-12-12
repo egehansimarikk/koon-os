@@ -6,7 +6,7 @@
 
 An immutable, daily-driver Linux desktop for developers, gamers and Hi-Res audio listeners. Built with [BlueBuild](https://blue-build.org) on Fedora Atomic.
 
-Kōon OS comes in four editions, each with its own image and installer ISO. They share the base system, NVIDIA drivers, audio tuning, boot theme and most `ujust` commands; only the desktop differs.
+Kōon OS comes in four editions, each with its own image and installer ISO. They share the base system, the Kōon kernel, NVIDIA drivers, audio tuning, boot theme and most `ujust` commands; only the desktop differs.
 
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 
 - **Immutable and atomic:** image-based updates with rollback.
 - **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
+- **Kōon kernel:** Fedora's kernel with the BORE scheduler, a 1000 Hz tick, full preemption, NTSYNC and `sched_ext`, signed with Kōon OS's own Secure Boot key. See [Kernel](#kernel).
 - **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards run on the open `nouveau` driver instead, switched to automatically at the first boot. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. See [NVIDIA](#nvidia).
 - **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. [Kōon DSP](https://github.com/egehansimarikk/koondsp), a system-wide parametric equalizer with headphone correction, is part of the image.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
@@ -35,19 +36,26 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Kōon Welcome:** a system overview with one-click setup and check cards, opened at the first login in all four editions. See [Welcome window](#welcome-window).
 - **Apps:** Flatseal and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
-- **Signed:** the build workflow signs published images with cosign.
+- **Signed:** the build workflow signs published images with cosign, and the kernel and NVIDIA modules for Secure Boot.
+
+## What's new in v1.2.3.0
+
+- **Kōon kernel (every edition):** [`7.3.8-300.koon.fc45`](https://github.com/egehansimarikk/koon-kernel) replaces Fedora's kernel, with the BORE scheduler, a 1000 Hz tick, full preemption, NTSYNC and `sched_ext`. NVIDIA's open modules (`620.85.02`) are rebuilt for it. See [Kernel](#kernel).
+- **New Secure Boot key:** the kernel and NVIDIA modules are now signed with Kōon OS's own key instead of BlueBuild's. **With Secure Boot on, enrol it before you restart into the update**, or the new system does not start. See [Secure Boot](#1-secure-boot). A notification reminds you, and background updates pause, on systems that received the image carrying only the certificate.
+- **Kōon Welcome and Kōon Hub (koon-apps `v0.2.0`):** both use a new Material You interface. Kōon Welcome is now the same window in all four editions; it replaces the KDE Edition's earlier one and koon-shell's. In the Shell Edition, the keyboard layout is in Kōon Settings and the session language is `LANG=` in `~/.config/koon/wayfire/environment`.
+- **Kōon DSP replaces EasyEffects and JamesDSP.** It is part of the image, in the docks and panels, and `ujust koon-audio-eq` turns it on. The two Flatpaks that earlier images installed are removed once, at the first boot after the update (`koon-dsp-migration.service`). Their presets stay in `~/.var/app/`, copies you installed for your account only (`--user`) are left alone, and if you install one again it stays; do not run it together with Kōon DSP.
+- **NVIDIA cards older than Turing** (GTX 10 series and earlier) now switch to `nouveau` by themselves: the first boot sets it up and it works from the next reboot. `ujust enable-nouveau` and `ujust disable-nouveau` do it by hand. See [NVIDIA](#nvidia).
+- **KDE Edition: macOS 26 Dark and Light, polished.** See [Look and feel](#look-and-feel).
+  - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows.
+  - **Floating dock:** as wide as its icons, with your apps and the Trash; it hides while a window is maximised or moved onto it. If you got Crystal Dock through an earlier image update, it is gone: at your next login Kōon OS removes its autostart entry, and if you use a macOS 26 theme and have no bottom panel, adds the new dock.
+  - **Traffic-light buttons in GTK apps too:** GTK 3 and 4 apps get close, minimise and maximise on the left under these themes, and back on the right with Kōon OS Dark.
+- **Fixed:** `ujust koon-secureboot` did not notice that a key was already enrolled.
+- **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.3.0"`.
 
 ## What's new in v1.2.2.9
 
 - **Shell Edition on Wayfire (koon-shell `v0.1.7`):** the Kōon Desktop and its login screen now run on the [Wayfire](https://wayfire.org) compositor, which replaces the previous one. Windows open and close with short zoom animations, **Alt+Tab** is a 3D switcher, **Super+Tab** shows every workspace, **Super+W** every window of the current one, and there are four workspaces (**Super+1…4**). The screens switch off after 15 idle minutes through Wayfire itself, so `wlopm` is no longer installed. At your first login after the update, `~/.config/koon/wayfire/` is created with the new defaults; your language, keyboard layout, wallpaper and other variables are taken over from the old `environment` file. Shortcuts or startup programs you added to the previous compositor's files are not carried over: add them to `~/.config/koon/wayfire/wayfire.ini` or `autostart`. If you edited `/etc/greetd/config.toml`, see [Shell Edition](#shell-edition).
-- **KDE Edition: macOS 26 Dark and Light.** Two optional global themes, built on the MacTahoe themes: a translucent menu bar with the global menu, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default. Picking Kōon OS Dark with its layout now also puts the title bar buttons back on the right, which it did not do before. See [Look and feel](#look-and-feel). The improvements below came later, as an image update from `main` (no new ISO): installed systems get them through the usual background update.
-  - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows: Dolphin's sidebar and file view look like frosted glass, and its menus sit in the top bar.
-  - **Floating dock:** the dock is a floating Plasma panel in the MacTahoe glass style, centred at the bottom, with your apps and the Trash. It is as wide as its icons and hides while a window is maximised or moved onto it; move the pointer to the bottom edge to show it. It replaces the Crystal Dock of earlier image updates, which is no longer in the image: at your next login Kōon OS removes its autostart entry, and if you use a macOS 26 theme and have no bottom panel, adds the new dock and leaves your other panels alone.
-  - **Traffic-light buttons in GTK apps too:** GTK 3 and 4 apps get close, minimise and maximise on the left under these themes, and back on the right with Kōon OS Dark.
-- **Later image update from `main`** (no new ISO; installed systems get it through the usual background update):
-  - **Kōon Welcome and Kōon Hub (koon-apps `v0.2.0`):** both use a new Material You interface. Kōon Welcome is now the same window in all four editions; it replaces the KDE Edition's earlier one and koon-shell's. In the Shell Edition, the keyboard layout is in Kōon Settings and the session language is `LANG=` in `~/.config/koon/wayfire/environment`.
-  - **Kōon DSP replaces EasyEffects and JamesDSP.** It is part of the image, in the docks and panels, and `ujust koon-audio-eq` turns it on. The two Flatpaks that earlier images installed are removed once, at the first boot after the update (`koon-dsp-migration.service`). Their presets stay in `~/.var/app/`, copies you installed for your account only (`--user`) are left alone, and if you install one again it stays; do not run it together with Kōon DSP.
-  - **NVIDIA cards older than Turing** (GTX 10 series and earlier) now switch to `nouveau` by themselves: the first boot sets it up and it works from the next reboot. `ujust enable-nouveau` and `ujust disable-nouveau` do it by hand. See [NVIDIA](#nvidia).
+- **KDE Edition: macOS 26 Dark and Light.** Two optional global themes, built on the MacTahoe themes: a translucent menu bar with the global menu, a floating dock that moves away from windows, title bar buttons on the left, blur and Magic Lamp. Kōon OS Dark stays the default. Picking Kōon OS Dark with its layout now also puts the title bar buttons back on the right, which it did not do before. See [Look and feel](#look-and-feel).
 - **Version:** `/etc/os-release` now says `IMAGE_VERSION="1.2.2.9"`.
 
 ## What's new in v1.2.2.8
@@ -142,9 +150,11 @@ The commands below use the KDE Edition. For another edition, write `koon-os-shel
 
 ### 1. Secure Boot
 
-Skip this step if Secure Boot is disabled. The Kōon kernel and its NVIDIA modules are signed with the Kōon OS key, which you must enrol **before** rebooting into Kōon OS.
+Skip this step if Secure Boot is disabled. The [Kōon kernel](#kernel) and its NVIDIA modules are signed with the Kōon OS key, which you must enrol **before** rebooting into Kōon OS.
 
-> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key **before** you restart into the first image with the Kōon kernel; otherwise it does not start. Run `ujust koon-secureboot` (or press **Enroll Key** in Kōon Welcome), restart, choose **Enroll MOK** and enter `koonos`; on older images, use the commands below. Until the key is enrolled, background updates are paused; `sudo bootc upgrade` and `ujust koon-update` still work, with a warning. If that has happened, pick the previous system in the boot menu and enrol the key there.
+> **Already on Kōon OS with Secure Boot on?** Images from before the Kōon kernel were signed with BlueBuild's key. Enrol the Kōon OS key **before** you restart into the first image with the Kōon kernel; otherwise it does not start. Run `ujust koon-secureboot` (or press **Enroll Key** in Kōon Welcome), restart, choose **Enroll MOK** and enter `koonos`; on older images, use the commands below. If the new system already fails to start, pick the previous one in the boot menu and enrol the key there with the commands below.
+>
+> A system that received the image carrying only the new certificate pauses background updates until the key is enrolled (`sudo bootc upgrade` and `ujust koon-update` still work, with a warning). A system updating straight from `v1.2.2.9` or earlier gets **no reminder and no pause**.
 
 ```bash
 curl -fsSLo /tmp/koon-os.der \
@@ -356,9 +366,23 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 
 `koon-gaming` does not install Steam; `ujust setup-gaming` does. Set a game's launch options to `gamemoderun mangohud %command%`.
 
+## Kernel
+
+Every edition runs the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel): Fedora's kernel source with one scheduler patch and a few configuration changes, built in the Copr project `egehansimarikk/koon-kernel` and installed by `files/scripts/koon-kernel.sh` in place of the base image's. `v1.2.3.0` ships `7.3.8-300.koon.fc45`; `uname -r` shows the one you run, with `.koon` in it.
+
+| Feature | What it is for |
+|---|---|
+| **BORE** scheduler | Favours interactive tasks while the machine is busy (`cat /proc/sys/kernel/sched_bore` prints `1`) |
+| **1000 Hz** tick | Finer timing for the desktop and audio |
+| **Full preemption** | Lower scheduling latency |
+| **NTSYNC** | Windows synchronisation in the kernel, for Wine and Proton versions that use it |
+| **`sched_ext`** | Can run BPF schedulers such as `scx_lavd`; the image ships none |
+
+The builds target baseline x86-64, without requiring AVX. The image is rebuilt daily and takes the newest `.koon` kernel; if Copr has none for the Fedora release, the build fails and the published image stays as it was. None of this has been benchmarked on Kōon OS.
+
 ## NVIDIA
 
-The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver. `files/scripts/koon-kernel.sh` replaces the base's kernel with the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) (BORE scheduler, 1000 Hz, NTSYNC, sched_ext) and compiles NVIDIA's open kernel modules for exactly that kernel. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
+The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver. `files/scripts/koon-kernel.sh` replaces the base's kernel with the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) (see [Kernel](#kernel)) and compiles NVIDIA's open kernel modules for exactly that kernel. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
 
 - **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
 - **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
@@ -391,7 +415,7 @@ These settings have not been benchmarked on Kōon OS.
 
 ## Updates and rollback
 
-Updates are downloaded in the background (`bootc-fetch-apply-updates.timer`: an hour after boot, then about every eight hours) and apply at your next reboot. The system **never reboots by itself**, so a game or your work is not interrupted. To update now, run `ujust koon-update`. If the command reports missing kernel arguments, run `ujust koon-kargs`. An update made this way does not add *new* kernel arguments by itself, so run `ujust koon-kargs` after rebooting too.
+Updates are downloaded in the background (`bootc-fetch-apply-updates.timer`: an hour after boot, then about every eight hours) and apply at your next reboot. The system **never reboots by itself**, so a game or your work is not interrupted. To update now, run `ujust koon-update`. If the command reports missing kernel arguments, run `ujust koon-kargs`. An update made this way does not add *new* kernel arguments by itself, so run `ujust koon-kargs` after rebooting too. With Secure Boot on, background updates are also paused while the system can tell that the [Kōon OS key](#1-secure-boot) is not enrolled.
 
 Images are rechunked: their layers are rebuilt from the final system and compressed with zstd. The first update from an image published before this change downloads nearly the whole image once.
 
