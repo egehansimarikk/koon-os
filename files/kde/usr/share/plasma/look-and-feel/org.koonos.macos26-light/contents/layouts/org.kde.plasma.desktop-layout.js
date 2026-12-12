@@ -1,6 +1,6 @@
 // macOS 26 layout (Light): a thin translucent menu bar at the top with the
 // launcher and the global menu on the left, the tray and clock on the right.
-// The dock at the bottom is Crystal Dock, not a Plasma panel (see below).
+// A floating Plasma panel at the bottom is the dock.
 // Plasma runs this when the theme is applied with "Desktop and window
 // layout" ticked in the Global Theme dialog; it replaces the panels you had.
 // The title bar buttons (layouts/defaults) come with the same box. KWin's
@@ -42,15 +42,38 @@ if (trayContainment) {
 bar.addWidget("org.kde.plasma.digitalclock");
 
 // --- Dock --------------------------------------------------------------------
+// /usr/libexec/koon/kvantum-sync runs this section (from this line to the
+// wallpaper one) by itself in accounts that have no bottom panel yet: keep it
+// self-contained and keep both heading lines.
 
-// No Plasma dock panel: the dock is Crystal Dock, with icons that zoom under
-// the pointer, launchers that bounce while their app starts, a translucent
-// rounded glass shelf, always visible with its own space below maximised
-// windows. Its settings come from /etc/xdg/crystal-dock/KDE, and
-// /usr/libexec/koon/kvantum-sync starts it (and adds its autostart entry) only
-// while a macOS 26 theme is in use, and stops it when you pick another global
-// theme. Applying this layout replaces the panels you had, so a Plasma dock
-// from an older Kōon OS goes.
+const dock = new Panel;
+dock.location = "bottom";
+// Floating and only as wide as its icons, centred, like the macOS dock. The
+// MacTahoe Plasma style draws its rounded glass.
+dock.floating = true;
+dock.alignment = "center";
+dock.lengthMode = "fit";
+// Out of the way of maximised windows and windows moved onto it.
+dock.hiding = "dodgewindows";
+dock.opacity = "translucent";
+dock.height = 56;
+
+// Icons only, with the running apps of every virtual desktop.
+const tasks = dock.addWidget("org.kde.plasma.icontasks");
+tasks.currentConfigGroup = ["General"];
+tasks.writeConfig("showOnlyCurrentDesktop", false);
+tasks.writeConfig("showToolTips", true);
+tasks.writeConfig("maxStripes", 1);
+tasks.writeConfig("launchers", [
+    "applications:org.kde.dolphin.desktop",
+    "applications:org.koon.Browser.desktop",
+    "applications:org.kde.konsole.desktop",
+    "applications:org.koon.Hub.desktop",
+    "applications:io.github.egehansimarikk.koondsp.desktop",
+    "applications:systemsettings.desktop",
+    // Trash, last: a .desktop entry of ours, since a plain trash:/ is dropped.
+    "applications:org.koonos.Trash.desktop",
+]);
 
 // --- Wallpaper ---------------------------------------------------------------
 

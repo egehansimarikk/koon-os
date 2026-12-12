@@ -4,7 +4,7 @@
 # /usr/libexec/koon/kvantum-sync merges /usr/share/koon-os/presets/macos26
 # (blur, Magic Lamp), writes the Kvantum theme MacTahoe (Kvantum/
 # org.koonos.macos26-light.kvconfig there), puts GTK's buttons on the left and
-# starts the Crystal Dock when this theme is picked. The
+# adds the dock panel if there is none when this theme is picked. The
 # title bar buttons are in layouts/defaults: Plasma reads them only from there,
 # with "Desktop and window layout" in the Global Theme dialog.
 [kdeglobals][KDE]
