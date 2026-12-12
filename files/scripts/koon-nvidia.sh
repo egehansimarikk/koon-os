@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Build step: complete and verify the NVIDIA stack.
 #
-# The base image already ships NVIDIA's open kernel modules, built for its own
-# kernel and signed with the BlueBuild Secure Boot key. Do not add a second
-# kernel module (such as ublue-os/akmods): it would be built for another
-# kernel and signed with a key that users have not enrolled.
+# koon-kernel.sh, which runs before this, builds NVIDIA's open kernel modules
+# for the Kōon kernel. Do not add a second kernel module (such as
+# ublue-os/akmods): it would be built for another kernel.
 #
 # What the base lacks is the 32-bit libraries that native 32-bit games need.
 # They must be exactly the same driver version as the kernel module.
@@ -15,14 +14,14 @@ fail() {
     exit 1
 }
 
-# --- the kernel module from the base image ----------------------------------
+# --- the kernel module from koon-kernel.sh -----------------------------------
 
 kernels=(/usr/lib/modules/*/)
 (( ${#kernels[@]} == 1 )) || fail "expected one kernel, found ${#kernels[@]}"
 kernel="$(basename "${kernels[0]}")"
 
 driver="$(modinfo -k "$kernel" -F version nvidia)" ||
-    fail "no NVIDIA module for kernel $kernel. Check the base image"
+    fail "no NVIDIA module for kernel $kernel. Check koon-kernel.sh"
 # Only the open kernel modules carry this licence.
 [[ "$(modinfo -k "$kernel" -F license nvidia)" == "Dual MIT/GPL" ]] ||
     fail "the NVIDIA module is not the open kernel module"

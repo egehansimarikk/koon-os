@@ -180,10 +180,11 @@ modules:
     scripts:
       - koon-branding.sh
 
-  # Rebuild the initramfs so the Kōon boot splash is actually used. It runs
-  # after the branding script so the early boot environment carries the Kōon
-  # name.
-  # Keep this last. DRACUT_NO_XATTR matches the base image's own build.
-  - type: initramfs
-    env:
-      DRACUT_NO_XATTR: "1"
+  # Rebuild the initramfs for the Kōon kernel and so the Kōon boot splash is
+  # actually used. It runs after the branding script so the early boot
+  # environment carries the Kōon name. It replaces BlueBuild's initramfs
+  # module: do not add that too.
+  # Keep this last.
+  - type: script
+    scripts:
+      - koon-initramfs.sh

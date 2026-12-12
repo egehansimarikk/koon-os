@@ -109,6 +109,14 @@ modules:
   # KDE Connect's 1714-1764. Do not add firewall-offline-cmd: it copies the
   # whole zone to /etc, which then hides Fedora's later changes to it.
 
+  # Kernel: replace the base's Fedora kernel with the Kōon kernel (.koon) from
+  # the Copr project egehansimarikk/koon-kernel, and rebuild NVIDIA's open
+  # modules for it. Keep before koon-nvidia.sh, which checks those modules. The
+  # kernel and modules are not signed for Secure Boot (see the script).
+  - type: script
+    scripts:
+      - koon-kernel.sh
+
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack. The
   # persistence and power daemons are started by udev only on NVIDIA hardware,
   # so they are deliberately not enabled here (see the script).

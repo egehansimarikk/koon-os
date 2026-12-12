@@ -55,6 +55,12 @@ modules:
       enabled:
         - koon-flathub-remote.service
 
+  # Kernel: the Kōon kernel from Copr, as in koon-kde.yml. Keep before
+  # koon-nvidia.sh.
+  - type: script
+    scripts:
+      - koon-kernel.sh
+
   # NVIDIA: add the 32-bit driver libraries, then verify the whole stack, as
   # in koon-kde.yml. The persistence and power daemons stay disabled.
   - type: script

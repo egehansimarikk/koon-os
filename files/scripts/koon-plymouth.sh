@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build step: complete the Kōon Plymouth theme and make it the default.
-# The initramfs module must run after this, or the old splash stays at boot.
+# koon-initramfs.sh must run after this, or the old splash stays at boot.
 set -euo pipefail
 
 themes=/usr/share/plymouth/themes
@@ -18,8 +18,8 @@ done
 
 # Do not add -R (--rebuild-initrd). It runs a bare "dracut -f", which targets
 # the kernel that is running now: in a container build that is the build
-# host's kernel, not the image's. The initramfs module at the end of
-# common.yml rebuilds the image's initramfs correctly.
+# host's kernel, not the image's. koon-initramfs.sh, at the end of
+# common.yml, rebuilds the image's initramfs correctly.
 plymouth-set-default-theme koon
 
 # Fail the build if the theme did not take effect, or lacks an image.

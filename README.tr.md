@@ -142,7 +142,9 @@ Aşağıdaki komutlar KDE Sürümü içindir. Başka bir sürüm için `koon-os-
 
 ### 1. Secure Boot
 
-Secure Boot kapalıysa bu adımı atlayın. Çekirdek ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
+> **Şimdilik Secure Boot'u bilgisayarınızın UEFI ayarlarından kapatın.** Kōon çekirdeği ve NVIDIA modülleri henüz imzalı değil; aşağıdaki anahtar kayıtlı olsa bile sistem Secure Boot açıkken başlamaz.
+
+Secure Boot kapalıysa bu adımı atlayın. Taban imajın çekirdeği ve NVIDIA modülleri BlueBuild anahtarıyla imzalıdır. Bu anahtarı Kōon OS ile yeniden başlatmadan **önce** kaydetmeniz gerekir.
 
 ```bash
 curl -fsSLo /tmp/akmods-blue-build.der \
@@ -356,13 +358,13 @@ Tüm komutları görmek için `ujust` yazın. Komutların ekran çıktıları İ
 
 ## NVIDIA
 
-Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images) gelir: kendi çekirdeği için derlenmiş ve BlueBuild Secure Boot anahtarıyla imzalanmış açık çekirdek modülleri. `files/scripts/koon-nvidia.sh` aynı sürümdeki 32 bit kitaplıkları ekler; çekirdek modülü ile kullanıcı alanı sürümleri farklıysa derlemeyi durdurur. Tam o sürüm bulunamazsa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır; sonraki günlük derlemelerden biri daha yeni tabanı alır.
+Sürücü [BlueBuild taban imajından](https://github.com/blue-build/base-images) gelir. `files/scripts/koon-kernel.sh`, tabanın çekirdeğini [Kōon çekirdeğiyle](https://github.com/egehansimarikk/koon-kernel) (BORE zamanlayıcısı, 1000 Hz, NTSYNC, sched_ext) değiştirir ve NVIDIA'nın açık çekirdek modüllerini tam bu çekirdek için derler. `files/scripts/koon-nvidia.sh` aynı sürümdeki 32 bit kitaplıkları ekler; çekirdek modülü ile kullanıcı alanı sürümleri farklıysa derlemeyi durdurur. Tam o sürüm bulunamazsa derleme başarısız olur ve yayımlanmış imaj olduğu gibi kalır; sonraki günlük derlemelerden biri daha yeni tabanı alır.
 
 - **Servisler:** `nvidia-persistenced` ve `nvidia-powerd` `disabled` görünür. Bu bilinçlidir: udev kuralları onları bir NVIDIA görüntü aygıtı varsa başlatır; böylece sanal makineler başarısız birim olmadan açılır.
 - **Steam:** Steam Flatpak, Flatpak'in kendi NVIDIA kitaplıklarını kullanır. İmajdaki 32 bit kitaplıklar, ana sistemin kitaplıklarıyla çalışan yazılımlar içindir.
 - **Video çözme (NVDEC):** nvidia-vaapi-driver, Firefox'a ve diğer VA-API programlarına GPU'nun çözücüsünü sunar. Sürücü yüklüyken her oturum `NVD_BACKEND=direct` ve `MOZ_DISABLE_RDD_SANDBOX=1` alır (Firefox'un medya süreci bunun için korumalı alanının kapalı olmasını ister). Diğer sistemler korumalı alanı korur.
 - **Eski kartlar** (Maxwell, Pascal, Volta ve öncesi) açık modüllerce desteklenmez ve imaj `nouveau`'yu engeller. Bilgisayardaki tüm NVIDIA kartları Turing öncesiyse `koon-legacy-gpu.service` ilk açılışta `nouveau`'ya geçer: çekirdek parametrelerini değiştirir ve `/etc/modprobe.d/nvidia.conf` dosyasını yazar; kartın sürücüsü **sonraki yeniden başlatmadan itibaren** çalışır. Servis asla kendisi yeniden başlatmaz. Eski ve yeni NVIDIA kartı birlikteyse hiçbir şey değişmez. Elle: `ujust enable-nouveau` ve `ujust disable-nouveau`; `disable-nouveau` sonrasında servis sisteme dokunmaz. `nouveau`'da CUDA ve NVENC yoktur, oyunlarda daha yavaştır.
-- **Başka bir NVIDIA çekirdek modülü eklemeyin** (ör. `ublue-os/akmods`). Bu çekirdekle ve kaydedilen Secure Boot anahtarıyla uyuşmaz.
+- **Başka bir NVIDIA çekirdek modülü eklemeyin** (ör. `ublue-os/akmods`). Bu çekirdekle uyuşmaz.
 
 ## Performans ayarları
 
@@ -500,7 +502,7 @@ files/system/                 her sürüm için / dizinine kopyalanan dosyalar (
 files/kde/, files/shell/,     her sürümün kendi dosyaları
 files/gnome/, files/cosmic/
 files/firstboot/              Shell ve COSMIC Sürümleri için ilk hesap koruması
-files/scripts/                derleme adımları (NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, açılış ekranı, sistem adı)
+files/scripts/                derleme adımları (çekirdek, initramfs, NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, açılış ekranı, sistem adı)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
 .github/workflows/build.yml      tüm sürümlerin imajlarının derlenmesi, imzalanması ve yayımlanması
 .github/workflows/build-iso.yml  tüm sürümlerin kurulum ISO'ları ve GitHub sürümü

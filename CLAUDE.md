@@ -108,12 +108,17 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
 
 ## 2. BlueBuild and NVIDIA rules (do not break)
 
-- **Never add `ublue-os/akmods` or any second NVIDIA kernel module.** The base already has `nvidia-open` modules, built for its kernel and signed with the BlueBuild key. Another module risks a kernel or Secure Boot key mismatch.
+- **Kernel (every edition):** `files/scripts/koon-kernel.sh`, in each edition recipe right before `koon-nvidia.sh`, replaces the base's Fedora kernel with the Kōon kernel (release tag `.koon`) from the Copr project `egehansimarikk/koon-kernel` ([source](https://github.com/egehansimarikk/koon-kernel)).
+  - `kernel`, `-core`, `-modules`, `-modules-core`, `-modules-extra`, `-devel` and `-devel-matched` come only from Copr (`--from-repo`), at one version. `kernel-modules-extra` is in the base: left out, it would keep a second `/usr/lib/modules` folder. The build fails if Copr has no `.koon` kernel for the base's Fedora release; do not fall back to Fedora's kernel.
+  - It rebuilds NVIDIA's open modules with `akmods` from negativo17's `akmod-nvidia`, at the version of the base's userspace driver, then removes `kernel-devel`, `akmods` and everything they brought. It checks every module's `vermagic`, including `nouveau` (`ujust enable-nouveau` needs it; nothing is built for it).
+  - Keep the `--exclude` options on the `akmods` installs: without them dnf replaces the Kōon kernel with Fedora's to satisfy `akmods`' dependencies. `akmod-nvidia` is installed with `noscripts`, because its scriptlets start their own builds.
+  - **Secure Boot: the Copr kernel and these modules are not signed with an enrolled key**, so the image does not boot with Secure Boot on. Section 3 describes the base's signed kernel.
+- **Never add `ublue-os/akmods` or any second NVIDIA kernel module** besides the ones `koon-kernel.sh` builds.
 - **32-bit libraries go only through `files/scripts/koon-nvidia.sh`.** It pins the driver packages to the base's version and adds `vulkan-loader.i686` at the version of the base's 64-bit loader (the two share files, and Fedora can be ahead of the base). It uses the negativo17 `fedora-nvidia` **and** `fedora-multimedia` repos for that step only. Without `fedora-multimedia`, the 64-bit `mesa` packages get downgraded. Keep its checks. If the matching driver is unavailable, the build must fail; do not unpin it.
 - **Do not enable `nvidia-persistenced` or `nvidia-powerd`** with systemd presets, `systemctl enable` or the `systemd` module. Their `disabled` state is intentional: udev rules start them on NVIDIA hardware, so VMs (Virt-Manager, QEMU/KVM) boot without failed units.
 - **Kernel arguments:** keep the four in every edition recipe (`rd.driver.blacklist=nouveau`, `modprobe.blacklist=nouveau`, `nvidia-drm.modeset=1`, `nvidia-drm.fbdev=1`). `bootc` applies `kargs.d`, but `rpm-ostree rebase` does not; `ujust koon-kargs` adds what is missing.
 - **Plymouth:** `files/scripts/koon-plymouth.sh` runs `plymouth-set-default-theme koon` **without `-R`**. In a build container, `-R` targets the build host's kernel and fails.
-- **Module order:** `initramfs` **must always be the final step of the build**. It is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in every edition recipe. Add edition modules above that line. Do not add a second `initramfs` module.
+- **Module order:** the initramfs **must always be the final step of the build**. `files/scripts/koon-initramfs.sh` (plain `dracut` with `--kver` set to the image's kernel) is the last module in `recipes/common.yml`, and `- from-file: common.yml` must stay the last entry in every edition recipe. Add edition modules above that line. Do not add BlueBuild's `initramfs` module: it would build it twice.
 - **OS identity:** `files/scripts/koon-branding.sh` writes it to `/usr/lib/os-release`; see the rule below. Keep it after every module that installs packages.
 - **Image size:** `build.yml` sets `build_chunked_oci: true` and `--compression-format zstd`. Keep both.
   - Keep `rechunk_clear_plan: true`. With the previous image as the baseline, `rpm-ostree` panics in `ostree-ext/src/chunking.rs` (seen with 2026.2 and 2026.3). A first rechunked build does not show this, so before removing the line, confirm two builds in a row pass.
@@ -144,6 +149,8 @@ Kōon OS is an immutable Fedora Atomic distribution built with [BlueBuild](https
   - After a change here, or a new Fedora release, boot the ISO in a VM. Matching files do not show which text the installer displays.
 
 ## 3. Secure Boot (document and preserve)
+
+**The Kōon kernel (section 2) is not covered by this yet:** it and its NVIDIA modules are not signed with the key below, so Secure Boot must be off. The rest describes the bases' own kernel and stays for when the Kōon kernel is signed.
 
 This applies to every edition: their BlueBuild bases ship the same kernel signing, NVIDIA modules, key and `30-secureboot.just`. The image's kernel carries both a Fedora and a BlueBuild signature. The NVIDIA modules are signed by **BlueBuild only**, so with Secure Boot on, its Machine Owner Key (MOK) must be enrolled once. The certificate is `/etc/pki/akmods/certs/akmods-blue-build.der`. It is not the Universal Blue key.
 

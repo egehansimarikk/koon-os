@@ -142,7 +142,9 @@ The commands below use the KDE Edition. For another edition, write `koon-os-shel
 
 ### 1. Secure Boot
 
-Skip this step if Secure Boot is disabled. The kernel and NVIDIA modules are signed with the BlueBuild key, which you must enrol **before** rebooting into Kōon OS.
+> **Turn Secure Boot off in your firmware for now.** The Kōon kernel and its NVIDIA modules are not signed yet, so the system does not start with Secure Boot on, even with the key below enrolled.
+
+Skip this step if Secure Boot is disabled. The base image's kernel and NVIDIA modules are signed with the BlueBuild key, which you must enrol **before** rebooting into Kōon OS.
 
 ```bash
 curl -fsSLo /tmp/akmods-blue-build.der \
@@ -356,13 +358,13 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 
 ## NVIDIA
 
-The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver: open kernel modules compiled for its own kernel and signed with the BlueBuild Secure Boot key. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
+The [BlueBuild base image](https://github.com/blue-build/base-images) provides the driver. `files/scripts/koon-kernel.sh` replaces the base's kernel with the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) (BORE scheduler, 1000 Hz, NTSYNC, sched_ext) and compiles NVIDIA's open kernel modules for exactly that kernel. `files/scripts/koon-nvidia.sh` adds the matching 32-bit libraries and stops the build if the kernel module and userspace versions differ. If it cannot get that exact version, the build fails and the published image stays as it was; a later daily build picks up a newer base.
 
 - **Services:** `nvidia-persistenced` and `nvidia-powerd` show as `disabled`. This is intended: udev rules start them when an NVIDIA display device is present, so virtual machines boot without failed units.
 - **Steam:** the Steam Flatpak uses Flatpak's own NVIDIA libraries. The 32-bit libraries in the image are for software that runs on the host's libraries.
 - **Video decoding (NVDEC):** nvidia-vaapi-driver gives Firefox and other VA-API programs the GPU's decoder. While the driver is loaded, every session gets `NVD_BACKEND=direct` and `MOZ_DISABLE_RDD_SANDBOX=1` (Firefox's media process needs its sandbox off for it). Other systems keep the sandbox.
 - **Older cards** (Maxwell, Pascal, Volta and earlier) are not supported by the open modules, and the image blocks `nouveau`. When every NVIDIA card in the computer is older than Turing, `koon-legacy-gpu.service` switches it to `nouveau` at the first boot: it changes the kernel arguments and writes `/etc/modprobe.d/nvidia.conf`, and the card has a driver **from the next reboot**. It never reboots by itself. With an older and a newer NVIDIA card together, nothing is changed. By hand: `ujust enable-nouveau` and `ujust disable-nouveau`; after `disable-nouveau` the service leaves the system alone. `nouveau` has no CUDA or NVENC and is slower in games.
-- **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel or the enrolled Secure Boot key.
+- **Do not add another NVIDIA kernel module,** such as `ublue-os/akmods`. It would not match this kernel.
 
 ## Performance tuning
 
@@ -500,7 +502,7 @@ files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/,     each edition's own overlay
 files/gnome/, files/cosmic/
 files/firstboot/              first-account guard for the Shell and COSMIC Editions
-files/scripts/                build steps (NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, boot splash, OS name)
+files/scripts/                build steps (kernel, initramfs, NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Browser, boot splash, OS name)
 branding/                     artwork generator and wallpaper source
 .github/workflows/build.yml      build, sign and publish every edition's image
 .github/workflows/build-iso.yml  every edition's installer ISO and the release
