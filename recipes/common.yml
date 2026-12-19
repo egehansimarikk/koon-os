@@ -15,7 +15,7 @@ modules:
   #   devices     etc/udev (WebHID, I/O schedulers)
   #   tuning      etc/sysctl.d, etc/modules-load.d,
   #               etc/systemd/zram-generator.conf.d (zstd)
-  #   video       etc/firefox/pref, etc/koon-browser/flags.conf (VA-API),
+  #   video       etc/firefox/pref (VA-API),
   #               the NVIDIA VA-API variables (etc/profile.d,
   #               usr/lib/systemd/user-environment-generators)
   #   commands    usr/bin/ujust, usr/share/ublue-os, usr/libexec/koon,
@@ -23,6 +23,7 @@ modules:
   #               koon-dsp-migration.service (removes the old equalizers)
   #               (61-koon-edition.just comes from the edition's overlay)
   #   terminal    etc/xdg/fastfetch, usr/share/koon
+  #   browser     etc/xdg/mimeapps.list (Prism is the default)
   #   branding    usr/share/pixmaps, usr/share/icons, usr/share/wallpapers,
   #               usr/share/plymouth/themes/koon, usr/share/grub/themes/koon,
   #               koon-grub-theme.service
@@ -53,7 +54,7 @@ modules:
         - mangohud
         - steam-devices
         # certutil, which Kōon Hub uses to register certificates with Firefox
-        # and Chromium-based browsers (Kōon Browser).
+        # and Chromium-based browsers.
         - nss-tools
         # Audio and video decoding for GStreamer apps out of the box: FLAC
         # (good), AAC and ALAC (Fedora's libav plugin, built on ffmpeg-free),
@@ -69,7 +70,7 @@ modules:
         - webkit2gtk4.1
         # notify-send, for koon-auto-update (every edition).
         - libnotify
-        # update-desktop-database, for koon-browser.sh.
+        # update-desktop-database, for koon-prism.sh.
         - desktop-file-utils
         # Power profiles (performance, balanced, power-saver) through tuned.
         # tuned-ppd serves power-profiles-daemon's D-Bus API (Plasma, GNOME,
@@ -113,7 +114,7 @@ modules:
   # Kōon DSP (koondsp), the system-wide equalizer, from its release RPM,
   # pinned by version and checksum in the script. Replaces EasyEffects and
   # JamesDSP; "ujust koon-audio-eq" turns its engine on per account. Before
-  # koon-apps.sh, so koon-browser.sh's icon and desktop-database refresh
+  # koon-apps.sh, so koon-prism.sh's icon and desktop-database refresh
   # covers it.
   - type: script
     scripts:
@@ -125,12 +126,15 @@ modules:
   # login. The Shell Edition also gets the rest of the suite (the
   # script reads /usr/share/koon-os/edition). Keep after the dnf module above
   # (just, for ujust) and after the edition's overlay and modules.
-  # Kōon Browser, in every edition, from its own koon-apps release, pinned the
-  # same way. It needs the Kōon Hub installed just before it.
+  # Kōon Store, the software center, and Prism, the default web browser, in
+  # every edition, each from its release RPM, pinned the same way. Prism
+  # replaces Kōon Browser. It is last, so its icon-cache and desktop-database
+  # refresh covers the Kōon icons and entries.
   - type: script
     scripts:
       - koon-apps.sh
-      - koon-browser.sh
+      - koon-store.sh
+      - koon-prism.sh
 
   # Secure Boot: puts Kōon OS's certificate (etc/pki/akmods/certs/koon-os.der,
   # from the files module) in place of the base's, and opens the folder, which
