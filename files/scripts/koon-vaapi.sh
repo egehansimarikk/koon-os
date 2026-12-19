@@ -6,9 +6,8 @@
 # multimedia repository (radeonsi for AMD, built with H.264, H.265, VP9 and AV1),
 # Intel's iHD (Broadwell and newer) and i965 (older) drivers, and
 # libva-nvidia-driver (nvidia-vaapi-driver, NVDEC). RPM Fusion's
-# mesa-va-drivers-freeworld would conflict with that Mesa. Firefox and Kōon
-# Browser are set up to use them (files/system/etc/firefox/pref,
-# files/system/etc/koon-browser/flags.conf).
+# mesa-va-drivers-freeworld would conflict with that Mesa. Firefox is set up
+# to use them (files/system/etc/firefox/pref).
 set -euo pipefail
 
 fail() {

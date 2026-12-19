@@ -1,6 +1,6 @@
 ## English
 
-**Kōon OS v1.2.3.0.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.3.1.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
@@ -20,28 +20,14 @@ sudo mokutil --import /tmp/koon-os.der
 
 If the new system already does not start, pick the previous one in the boot menu, run the same commands there and restart. A system updating straight from v1.2.2.9 or earlier gets no reminder. `ujust koon-secureboot` on such a system still queues the old key, so use the commands above. Nothing to do with Secure Boot off, or for a fresh install from these ISOs (see the Secure Boot section below the downloads).
 
-### What's new in v1.2.3.0
+### What's new in v1.2.3.1
 
-#### Kōon kernel (every edition)
-- Fedora's kernel is replaced by the [Kōon kernel](https://github.com/egehansimarikk/koon-kernel) **7.3.8-300.koon.fc45**: **BORE** scheduler, **1000 Hz** tick, **full preemption**, **NTSYNC** (for Wine and Proton versions that use it) and **sched_ext** (the image ships no `scx` scheduler).
-- NVIDIA's open kernel modules (620.85.02) are rebuilt for exactly this kernel. It has not been benchmarked on Kōon OS.
-
-#### Secure Boot
-- Kernel and modules are signed with the Kōon OS key; the ISO installer and `ujust koon-secureboot` enrol it.
-- On systems that received the interim image carrying only the certificate: a notification asks you to enrol, background updates pause until you do, and `sudo bootc upgrade` and `ujust koon-update` warn.
-- **Fix:** `ujust koon-secureboot` now notices an already enrolled key.
-
-#### Apps and sound
-- **Kōon Welcome** (koon-apps v0.2.0) is now one window in all four editions, with setup and check cards. It and **Kōon Hub** have a new Material You interface. In the Shell Edition, the keyboard layout is in Kōon Settings.
-- **Kōon DSP**, a system-wide parametric equalizer with headphone correction, replaces **EasyEffects** and **JamesDSP**. Turn it on with `ujust koon-audio-eq`. The system-wide Flatpaks of the old two are removed once after the update; their presets stay in `~/.var/app/`.
-
-#### Older NVIDIA cards
-- Cards older than Turing (GTX 10 series and earlier) now switch to `nouveau` by themselves, working from the second boot. By hand: `ujust enable-nouveau` / `ujust disable-nouveau`.
-
-#### KDE Edition: macOS 26 Dark and Light
-- Frosted-glass windows through the MacTahoe Kvantum widgets.
-- A new floating Plasma dock with your apps and the Trash, which hides while a window is maximised or moved onto it. It replaces the Crystal Dock that came with an interim image update.
-- GTK 3 and 4 apps also get the title bar buttons on the left.
+- **[Prism](https://github.com/egehansimarikk/prism) 0.1.4 replaces Kōon Browser** as the default browser in all four editions. Kōon Browser's bookmarks, history and logins do not move over; its files stay in your home folder. A macOS 26 dock you already have keeps a dead Kōon Browser icon: remove it and pin Prism.
+- **Protected video:** Prism's Chromium downloads Widevine from Google by itself, without asking.
+- **H.264 and AAC:** off by default. Prism's settings can download a Chromium build that has them from `koon-os.duckdns.org`.
+- Prism has no Google Safe Browsing and no Google account sync.
+- **koon-apps v0.2.1:** Kōon Hub no longer installs Widevine and has read-only media/codec and graphics cards; Kōon Welcome has an **Import Browser Data** card.
+- **[Kōon Store](https://github.com/egehansimarikk/Koon-Store) v0.1.2** is now part of every edition.
 
 Installed systems receive these changes through background updates; reboot to apply them.
 
@@ -50,7 +36,8 @@ Installed systems receive these changes through background updates; reboot to ap
 - The Kōon kernel (BORE, 1000 Hz, full preemption, NTSYNC, sched_ext).
 - Kōon Welcome, a first-login overview with setup cards, and Kōon Hub for maintenance without a terminal, with error alerts.
 - Kōon DSP, a system-wide equalizer with headphone correction.
-- Kōon Browser.
+- Prism, the default web browser.
+- Kōon Store, a software center for Kōon apps and Flathub apps.
 - `nvidia-open` drivers, signed with the Kōon OS key (GTX 16-series / RTX 20-series and newer), with the 32-bit libraries.
 - Kōon GRUB2 theme, Plymouth boot splash and wallpapers.
 - PipeWire Hi-Res audio tuning, WebHID rules, and `ujust` commands for gaming, audio, development and kernel arguments.
@@ -81,7 +68,7 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.3.0.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.3.1.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
@@ -101,28 +88,14 @@ sudo mokutil --import /tmp/koon-os.der
 
 Yeni sistem zaten başlamıyorsa açılış menüsünden öncekini seçin, aynı komutları orada çalıştırıp yeniden başlatın. Doğrudan v1.2.2.9 veya daha eskisinden güncellenen bir sistem hatırlatma almaz. Böyle bir sistemde `ujust koon-secureboot` hâlâ eski anahtarı sıraya alır; bu yüzden yukarıdaki komutları kullanın. Secure Boot kapalıysa veya bu ISO'larla sıfırdan kuruyorsanız yapmanız gereken bir şey yoktur (bkz. aşağıdaki Secure Boot bölümü).
 
-### v1.2.3.0 Yenilikleri
+### v1.2.3.1 Yenilikleri
 
-#### Kōon çekirdeği (tüm sürümler)
-- Fedora çekirdeğinin yerini [Kōon çekirdeği](https://github.com/egehansimarikk/koon-kernel) **7.3.8-300.koon.fc45** aldı: **BORE** zamanlayıcısı, **1000 Hz** tik, **tam kesintililik** (full preemption), **NTSYNC** (bunu kullanan Wine ve Proton sürümleri için) ve **sched_ext** (imaj `scx` zamanlayıcısı içermez).
-- NVIDIA'nın açık çekirdek modülleri (620.85.02) tam bu çekirdek için yeniden derlenir. Kōon OS üzerinde henüz ölçülmedi.
-
-#### Secure Boot
-- Çekirdek ve modüller Kōon OS anahtarıyla imzalı; ISO kurulum aracı ve `ujust koon-secureboot` bu anahtarı kaydeder.
-- Yalnızca sertifikayı taşıyan ara imajı almış sistemlerde: bir bildirim anahtarı kaydetmenizi ister, kaydedene kadar arka plan güncellemeleri duraklar, `sudo bootc upgrade` ve `ujust koon-update` uyarır.
-- **Düzeltme:** `ujust koon-secureboot` artık zaten kayıtlı anahtarı fark ediyor.
-
-#### Uygulamalar ve ses
-- **Kōon Karşılama** (koon-apps v0.2.0) artık kurulum ve denetim kartlarıyla dört sürümde de aynı penceredir. O ve **Kōon Hub** yeni bir Material You arayüzü kullanır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır.
-- Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer **Kōon DSP**, **EasyEffects** ve **JamesDSP**'nin yerini aldı. `ujust koon-audio-eq` ile açılır. Eski ikisinin sistem geneli Flatpak'leri güncellemeden sonra bir kez kaldırılır; ön ayarları `~/.var/app/` içinde kalır.
-
-#### Eski NVIDIA kartları
-- Turing öncesi kartlar (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer; ikinci açılıştan itibaren çalışır. Elle: `ujust enable-nouveau` / `ujust disable-nouveau`.
-
-#### KDE Sürümü: macOS 26 Koyu ve Açık
-- MacTahoe Kvantum bileşenleriyle buzlu cam pencereler.
-- Uygulamalarınızı ve Çöp Kutusu'nu taşıyan, bir pencere ekranı kapladığında veya üzerine taşındığında gizlenen yeni bir yüzen Plasma dock. Ara bir imaj güncellemesiyle gelen Crystal Dock'un yerini alır.
-- GTK 3 ve 4 uygulamalarında da pencere düğmeleri solda.
+- **[Prism](https://github.com/egehansimarikk/prism) 0.1.4, Kōon Browser'ın yerini aldı:** dört sürümde de varsayılan tarayıcı. Kōon Browser'ın yer imleri, geçmişi ve parolaları taşınmaz; dosyaları ev dizininizde kalır. Daha önce oluşmuş bir macOS 26 dock'unda çalışmayan bir Kōon Browser simgesi kalır: onu kaldırıp Prism'i sabitleyin.
+- **Korumalı video:** Prism'in Chromium'u Widevine'i sormadan Google'dan indirir.
+- **H.264 ve AAC:** varsayılan olarak kapalı. Prism'in ayarlarından, bunları içeren bir Chromium derlemesi `koon-os.duckdns.org` adresinden indirilebilir.
+- Prism'de Google Güvenli Tarama ve Google hesabı eşitlemesi yoktur.
+- **koon-apps v0.2.1:** Kōon Hub artık Widevine kurmaz; yalnızca okuyan medya/kodek ve ekran kartı kartları geldi. Kōon Karşılama'da **Tarayıcı Verilerini İçe Aktar** kartı var.
+- **[Kōon Store](https://github.com/egehansimarikk/Koon-Store) v0.1.2** artık her sürümde.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın.
 
@@ -131,7 +104,8 @@ Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulan
 - Kōon çekirdeği (BORE, 1000 Hz, tam kesintililik, NTSYNC, sched_ext).
 - İlk girişte kurulum kartlarıyla sistem özetini gösteren Kōon Karşılama; terminalsiz bakım ve hata uyarıları için Kōon Hub.
 - Kulaklık düzeltmeli, sistem geneli ekolayzer Kōon DSP.
-- Kōon Browser.
+- Varsayılan web tarayıcısı Prism.
+- Kōon uygulamaları ve Flathub uygulamaları için yazılım merkezi Kōon Store.
 - 32 bit kitaplıklarıyla, Kōon OS anahtarıyla imzalı `nvidia-open` sürücüleri (GTX 16 serisi / RTX 20 serisi ve üstü).
 - Kōon GRUB2 teması, Plymouth açılış ekranı ve duvar kâğıtları.
 - PipeWire Hi-Res ses ayarları, WebHID kuralları; oyun, ses, geliştirme ve çekirdek argümanları için `ujust` komutları.

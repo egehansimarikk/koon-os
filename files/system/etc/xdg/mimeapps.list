@@ -1,0 +1,7 @@
+# Kōon OS: Prism is the default web browser in every edition. This replaces
+# the base's Firefox defaults; an account's ~/.config/mimeapps.list comes first.
+[Default Applications]
+text/html=prism.desktop
+application/xhtml+xml=prism.desktop
+x-scheme-handler/http=prism.desktop
+x-scheme-handler/https=prism.desktop
