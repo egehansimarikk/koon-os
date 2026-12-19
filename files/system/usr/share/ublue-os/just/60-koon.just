@@ -414,7 +414,7 @@ setup-gpu:
             echo "  decodes: ${codecs[*]:-none of H.264, H.265, VP9, AV1}"
         done
         (( found )) || echo "No render node in /dev/dri."
-        echo "Firefox and Kōon Browser use it (/etc/firefox/pref/koon-vaapi.js, /etc/koon-browser/flags.conf)."
+        echo "Firefox uses it (/etc/firefox/pref/koon-vaapi.js)."
     else
         echo "vainfo is missing (libva-utils)."
     fi

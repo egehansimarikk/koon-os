@@ -66,7 +66,7 @@ tasks.writeConfig("showToolTips", true);
 tasks.writeConfig("maxStripes", 1);
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
-    "applications:org.koon.Browser.desktop",
+    "applications:prism.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:org.koon.Hub.desktop",
     "applications:io.github.egehansimarikk.koondsp.desktop",

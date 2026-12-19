@@ -25,7 +25,7 @@
 # is under /var on this image and so is not updated with it, and it has no
 # prefix option. This script puts the files in /usr/bin,
 # /usr/share/applications, /usr/share/icons/hicolor/scalable/apps and
-# /etc/xdg/autostart. koon-browser.sh, which runs next, refreshes the icon
+# /etc/xdg/autostart. koon-prism.sh, which runs next, refreshes the icon
 # cache for these icons and its own.
 #
 # Wayfire does not run XDG autostart: in the Kōon Desktop, the Wayfire session
@@ -38,8 +38,8 @@
 # version needs its own checksum. The recipe passes neither.
 set -euo pipefail
 
-VERSION="${KOON_APPS_VERSION:-v0.2.0}"
-SHA256="${KOON_APPS_SHA256:-42e047e9235f7801d177e49036d859f2aae6b5d9feb7fe46a07c23d45f7586da}"
+VERSION="${KOON_APPS_VERSION:-v0.2.1}"
+SHA256="${KOON_APPS_SHA256:-67d17f5c35b40b3454f283e844ac2fbc18f19005d8e1adfaf8c2b92f022e89bf}"
 NAME="koon-apps-linux-x86_64"
 ARCHIVE="$NAME.tar.gz"
 URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
