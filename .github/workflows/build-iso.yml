@@ -10,12 +10,12 @@ name: build-iso
 #
 # Run by hand (Actions > build-iso > Run workflow), or push a tag such as
 # v0.1.2 to also publish a GitHub Release. A tag push builds every edition
-# from the "latest" images. Run by hand, the "edition" input picks one
+# from the "stable" images. Run by hand, the "edition" input picks one
 # edition (kde, shell, gnome or cosmic) or all of them (all). A release
 # carries every edition's ISO, each split into .part-NN files with a .sha256
 # file; its notes come from .github/release-notes.md.
 #
-# A run that publishes a release, or that builds the "latest" images, also
+# A run that publishes a release, or that builds the "stable" images, also
 # copies each unsplit ISO to the website's server (VDS) and updates its
 # manifest.json. This needs the VDS_SSH_KEY secret. The names there are the
 # website's, without the Fedora release: koon-os-<id>-x86_64.iso, where <id>
@@ -23,12 +23,16 @@ name: build-iso
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    secrets:
+      VDS_SSH_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       image_tag:
         description: Image tag to put on the ISOs
         required: true
-        default: latest
+        default: stable
         type: string
       edition:
         description: Edition to build (all builds every edition)
@@ -51,15 +55,15 @@ on:
 concurrency:
   # Runs for different editions of the same image tag must not cancel each
   # other.
-  group: ${{ github.workflow }}-${{ inputs.image_tag || 'latest' }}-${{ inputs.edition || 'all' }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.image_tag || 'stable' }}-${{ inputs.edition || 'all' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
   # A tag push has no inputs, so these fall back to their defaults.
-  IMAGE_TAG: ${{ inputs.image_tag || 'latest' }}
+  IMAGE_TAG: ${{ inputs.image_tag || 'stable' }}
   # Not EDITION: the iso job sets that to its matrix value.
   EDITION_INPUT: ${{ inputs.edition || 'all' }}
   RETENTION_DAYS: ${{ inputs.retention_days || '7' }}
@@ -116,6 +120,10 @@ jobs:
           fi
           if [[ -n "$tag" && ! "$tag" =~ ^v[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]]; then
             echo "::error::Invalid release tag. Use a name like v0.1.2."
+            exit 1
+          fi
+          if [[ -n "$tag" && "$IMAGE_TAG" != stable ]]; then
+            echo "::error::Releases require the stable image."
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -294,7 +302,7 @@ jobs:
           gh release upload "$TAG" "$ISO".part-* "$ISO.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
-      # Only releases and "latest" builds reach the website, never a test
+      # Only releases and "stable" builds reach the website, never a test
       # image tag. A failure here must not keep the release a draft, so it
       # only warns (next step). The ISO is uploaded under a temporary name,
       # verified on the server, then renamed over the old one, so a download
@@ -302,7 +310,7 @@ jobs:
       # the manifest.json update between the editions' parallel jobs.
       - name: Upload the ISO to the website
         id: vds
-        if: env.TAG != '' || env.IMAGE_TAG == 'latest'
+        if: env.TAG != '' || env.IMAGE_TAG == 'stable'
         continue-on-error: true
         env:
           VDS_SSH_KEY: ${{ secrets.VDS_SSH_KEY }}

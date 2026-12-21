@@ -180,6 +180,9 @@ modules:
 
   # Kernel: the Kōon kernel from Copr, as in koon-kde.yml. Keep before
   # koon-nvidia.sh.
+  - type: containerfile
+    snippets:
+      - 'ARG KERNEL_VERSION=""'
   - type: script
     scripts:
       - koon-kernel.sh

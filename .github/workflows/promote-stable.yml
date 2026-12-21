@@ -1,0 +1,89 @@
+name: promote-stable
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'testing or approved JSON digest map (kde, shell, gnome, cosmic)'
+        type: string
+        default: testing
+
+concurrency:
+  group: promote-stable
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - name: Authenticate to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v skopeo; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Promote immutable manifests and verify both aliases
+        env:
+          SOURCE: ${{ inputs.source || 'testing' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          editions=(kde shell gnome cosmic)
+          declare -A approved previous
+          digest() {
+            skopeo inspect --retry-times 3 --raw "docker://$1" | sha256sum | awk '{print "sha256:" $1}'
+          }
+          retag() {
+            skopeo copy --retry-times 3 --all --preserve-digests "docker://$image@$1" "docker://$image:$2" &&
+              [[ "$(digest "$image:$2")" == "$1" ]]
+          }
+
+          # Resolve all four before changing any tag. Never copy from a moving tag.
+          for edition in "${editions[@]}"; do
+            image="ghcr.io/egehansimarikk/koon-os-$edition"
+            current=$(digest "$image:testing")
+            [[ "$current" =~ ^sha256:[a-f0-9]{64}$ ]]
+            if [[ "$SOURCE" != testing && "$SOURCE" != :testing ]]; then
+              expected=$(jq -er --arg key "$edition" '.[$key]' <<< "$SOURCE")
+              [[ "$current" == "$expected" ]] || { echo "::error::$edition testing changed"; exit 1; }
+            fi
+            approved[$edition]=$current
+            previous[$edition]=$(digest "$image:latest")
+          done
+
+          changed=()
+          for edition in "${editions[@]}"; do
+            changed+=("$edition")
+            image="ghcr.io/egehansimarikk/koon-os-$edition"
+            target=${approved[$edition]}
+            if ! retag "$target" stable || ! retag "$target" latest; then
+              echo "::error::Promotion failed for $edition. Restoring previous aliases."
+              for restore in "${changed[@]}"; do
+                image="ghcr.io/egehansimarikk/koon-os-$restore"
+                retag "${previous[$restore]}" stable || echo "::error::Check $image:stable"
+                retag "${previous[$restore]}" latest || echo "::error::Check $image:latest"
+              done
+              exit 1
+            fi
+          done
+          for edition in "${editions[@]}"; do
+            echo "- $edition stable = latest = ${approved[$edition]}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  iso:
+    needs: promote
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-iso.yml
+    secrets:
+      VDS_SSH_KEY: ${{ secrets.VDS_SSH_KEY }}

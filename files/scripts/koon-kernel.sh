@@ -68,12 +68,20 @@ grep -q '^gpgcheck=1' "$nvidia_repo" || fail "fedora-nvidia.repo does not requir
 
 # --- choose the kernel --------------------------------------------------------
 
-# Newest .koon build, as version-release. Checked before anything is removed.
+# Resolve a pin only in this Copr, before removing anything from the base.
+candidate="kernel-core"
+if [[ -n "${KERNEL_VERSION:-}" ]]; then
+    [[ "$KERNEL_VERSION" =~ ^[0-9][0-9A-Za-z._+~-]*\.koon\.fc[0-9]+$ ]] ||
+        fail "invalid KERNEL_VERSION"
+    candidate="kernel-core-$KERNEL_VERSION.x86_64"
+fi
 release="$(dnf -q repoquery --refresh --repo="$repo_id" --arch=x86_64 --latest-limit=1 \
-    --qf '%{version}-%{release}\n' kernel-core)" ||
+    --qf '%{version}-%{release}\n' "$candidate")" ||
     fail "cannot read the Copr repository $copr for Fedora $fedora. Has its first build finished?"
 [[ "$release" == *"$tag".* && "$release" != *$'\n'* ]] ||
     fail "Copr has no $tag kernel for Fedora $fedora (got '${release:-nothing}')"
+[[ -z "${KERNEL_VERSION:-}" || "$release" == "$KERNEL_VERSION" ]] ||
+    fail "Copr did not return the requested kernel $KERNEL_VERSION"
 kernel="$release.x86_64"
 echo "Replacing kernel $old_kernel with $kernel"
 

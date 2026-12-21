@@ -113,6 +113,9 @@ modules:
   # the Copr project egehansimarikk/koon-kernel, and rebuild NVIDIA's open
   # modules for it. Keep before koon-nvidia.sh, which checks those modules.
   # koon-sign-kernel.sh (common.yml) signs both for Secure Boot.
+  - type: containerfile
+    snippets:
+      - 'ARG KERNEL_VERSION=""'
   - type: script
     scripts:
       - koon-kernel.sh

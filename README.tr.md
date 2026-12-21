@@ -496,7 +496,9 @@ cmd /c copy /b koon-kde-45-x86_64.iso.part-* koon-kde-45-x86_64.iso
 Get-FileHash koon-kde-45-x86_64.iso -Algorithm SHA256
 ```
 
-Sürüm yayımlayan veya `latest` imajlarını kullanan çalıştırmalar, her sürümün bölünmemiş ISO'sunu web sitesinin indirme sunucusuna da yükler: `koon-os-kde-x86_64.iso`, `koon-os-koon-shell-x86_64.iso`, `koon-os-gnome-x86_64.iso` veya `koon-os-cosmic-x86_64.iso` (`VDS_SSH_KEY` secret'ı gerekir).
+**Güncelleme kanalları.** main dalına gönderimler, günlük derleme ve başarılı çekirdek bildirimleri yalnızca `testing` kanalını günceller. Acil düzeltme için **build** iş akışını tam Copr sürümüyle (`kernel_version`) çalıştırın. Başarılı derleme özetindeki digest listesini kullanın. Dört sürümü test ettikten sonra main üzerinde **promote-stable** iş akışını başlatın. Güncel imajlar için `source` alanını `testing` olarak bırakın veya `kde`, `shell`, `gnome` ve `cosmic` anahtarlarını test edilen `sha256:…` değerleriyle eşleyen bir JSON nesnesi girin. Eşleşme yoksa işlem durur. İş akışı aynı manifestleri yeniden derlemeden `stable` ve `latest` etiketlerine kopyalar ve `stable` üzerinden **build-iso** iş akışını başlatır.
+
+Sürüm yayımlayan veya `stable` imajlarını kullanan çalıştırmalar, her sürümün bölünmemiş ISO'sunu web sitesinin indirme sunucusuna da yükler: `koon-os-kde-x86_64.iso`, `koon-os-koon-shell-x86_64.iso`, `koon-os-gnome-x86_64.iso` veya `koon-os-cosmic-x86_64.iso` (`VDS_SSH_KEY` secret'ı gerekir).
 
 Sürüm, bir `v*` etiketi (örneğin `v0.1.2`) gönderildiğinde veya **build-iso** elle `release_tag` ile çalıştırıldığında yayımlanır. Tüm sürümlerin ISO'ları yüklenene kadar taslak olarak kalır. `v0.1.2` öncesindeki sürümlerde `.part00` dosyaları ve `SHA256SUMS.txt` ile gelen, `koon-os-kde-<tag>.iso` adlı tek bir KDE ISO'su vardır.
 
