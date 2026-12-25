@@ -5,7 +5,7 @@
 # koon-shell is the whole Kōon Desktop on the Wayfire compositor: panel (with
 # Quick Settings and the volume/brightness OSD), dock, launcher, notification
 # centre (koon-notify), lock screen (koon-lock) and greetd login screen
-# (koon-greeter), the settings
+# (koon-greeter), administrator prompts (koon-polkit-agent), the settings
 # app (koon-settings, with its koon-settings.desktop entry) and a system tray
 # in the panel. The packages it runs with (wayfire, swaybg, swayidle, kitty,
 # greetd) come from koon-shell.yml, before this script. Never add this to
@@ -31,8 +31,8 @@
 # the pinned release until then.
 set -euo pipefail
 
-VERSION="v0.1.7"
-SHA256="f5d3bcb0f70e486b97e8b160fd43f5e282591fe23468c903a8005f1e700d60da"
+VERSION="v0.1.12"
+SHA256="d4e2fab5ec59648b2da503d7b707916b3436e79383c15cce96aabe1b21bf4f87"
 ARCHIVE="koon-shell-linux-x86_64.tar.gz"
 URL="https://github.com/egehansimarikk/koon-shell/releases/download/${VERSION}/${ARCHIVE}"
 # The only entry allowed outside usr/.
@@ -126,8 +126,8 @@ for path in "${WELCOME[@]}"; do
     [[ ! -e "/$path" ]] || fail "/$path was extracted; koon-apps.sh installs its own"
 done
 
-# The seven programs and the session script.
-executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-settings start-koon-desktop)
+# The eight programs and the session script.
+executables=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-polkit-agent koon-settings start-koon-desktop)
 for name in "${executables[@]}"; do
     chmod 0755 "/usr/bin/$name"
     [[ "$(stat -c %a "/usr/bin/$name")" == 755 ]] || fail "/usr/bin/$name is not mode 0755"
@@ -137,6 +137,11 @@ done
 greeter_ini="/$GREETER_INI"
 chmod 0644 "$greeter_ini"
 [[ "$(stat -c %a "$greeter_ini")" == 644 ]] || fail "$greeter_ini is not mode 0644"
+# The same file where koon-shell's own greetd.toml reads it. Kōon OS's
+# config.toml reads the one in /usr, which every image update replaces; an
+# edited copy in /etc is kept.
+greeter_etc=/etc/greetd/wayfire-greeter.ini
+install -D -m 0644 "$greeter_ini" "$greeter_etc"
 
 # Value of `key` in [section] of a Wayfire ini file, with continuation lines
 # ("\" at the end) joined and comments dropped.
@@ -170,9 +175,24 @@ ini_value() {
     fail "$greeter_ini loads plugins other than autostart. Check the new release"
 [[ "$(ini_value "$greeter_ini" core exit)" == disabled ]] ||
     fail "$greeter_ini does not disable Wayfire's exit key. Check the new release"
+# It is started again after a crash, until a login ends Wayfire.
 greeter_autostart="$(ini_value "$greeter_ini" autostart greeter)"
-[[ "$greeter_autostart" == koon-greeter ]] ||
-    fail "$greeter_ini does not start koon-greeter. Check the new release"
+# shellcheck disable=SC2016 # compared as text, not expanded
+[[ "$greeter_autostart" == 'while koon-greeter; sleep 1; kill -0 "$KOON_WAYFIRE_PID" 2>/dev/null; do :; done' ]] ||
+    fail "$greeter_ini does not start koon-greeter as expected. Check the new release"
+
+# Administrator prompts: new accounts' wayfire.ini starts koon-polkit-agent,
+# the only agent installed. Accounts created before koon-shell v0.1.11 keep a
+# `polkit =` line that tries only other agents, among them lxqt-policykit's,
+# which older images had. Without this link they would get no prompts.
+polkit_autostart="$(ini_value "/$WAYFIRE_DIR/wayfire.ini" autostart polkit)"
+[[ "$polkit_autostart" == *koon-polkit-agent* ]] ||
+    fail "$WAYFIRE_DIR/wayfire.ini does not start koon-polkit-agent. Check the new release"
+old_agent=/usr/libexec/lxqt-policykit-agent
+[[ ! -e "$old_agent" && ! -L "$old_agent" ]] ||
+    fail "$old_agent exists. Remove lxqt-policykit from the recipe"
+ln -s ../bin/koon-polkit-agent "$old_agent"
+[[ -x "$old_agent" ]] || fail "$old_agent does not lead to koon-polkit-agent"
 
 # Every plugin the two configs load ships with Fedora's wayfire package (the
 # session script adds the optional pixdecor and winshadows only when they are
@@ -237,6 +257,8 @@ bash -n "$starter" || fail "$starter is not valid bash"
 # autostart (copied to each new account's ~/.config/koon/wayfire) starts it.
 # koon-apps.sh, which installs koon-hub later, checks for this line.
 autostart="/$WAYFIRE_DIR/autostart"
+grep -qF -- '--supervise} swayidle -w' "$autostart" ||
+    fail "$autostart does not supervise swayidle. Check the new release"
 cat >>"$autostart" <<'WATCHER'
 
 # Kōon OS: Kōon Hub's error watcher (failed units, low disk space, a broken
@@ -250,7 +272,7 @@ sh -n "$autostart" || fail "$autostart is not valid sh"
 # The session script and its helpers. koon-notify, koon-lock and
 # koon-greeter replace mako, swaylock and tuigreet; swayidle starts koon-lock
 # when the session is idle, and Wayfire also hosts the greeter.
-for cmd in wayfire swaybg swayidle kitty greetd; do
+for cmd in wayfire swaybg swayidle kitty greetd pkexec; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
 # The binaries link only against libc and load these at run time (libpam for
@@ -269,7 +291,8 @@ done
 # programs (greetd, labelled xdm_exec_t, runs Wayfire and koon-greeter, then
 # start-koon-desktop), usr_t for the data (the session file, the greeter's
 # kiosk config, the default Wayfire config and the settings app's desktop
-# entry) and etc_t for the PAM file.
+# entry), etc_t for the PAM file and xdm_etc_t for the kiosk config's copy in
+# /etc/greetd, like greetd's own config there.
 if command -v matchpathcon >/dev/null; then
     type_of() { matchpathcon -n "$1" | cut -d: -f3; }
     for name in "${executables[@]}"; do
@@ -282,6 +305,8 @@ if command -v matchpathcon >/dev/null; then
     done
     got="$(type_of "$pam")"
     [[ "$got" == etc_t ]] || fail "$pam would be labelled $got, not etc_t"
+    got="$(type_of "$greeter_etc")"
+    [[ "$got" == xdm_etc_t ]] || fail "$greeter_etc would be labelled $got, not xdm_etc_t"
 else
     echo "koon-shell: matchpathcon not found; SELinux types not checked" >&2
 fi

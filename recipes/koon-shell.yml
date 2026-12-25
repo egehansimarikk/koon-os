@@ -24,10 +24,11 @@ modules:
   # for the login screen; its idle plugin switches the screens off after 15
   # minutes), swaybg (wallpaper), swayidle (runs koon-lock after 10 minutes
   # idle and before suspend), kitty (terminal), grim and slurp
-  # (screenshots), brightnessctl, and a polkit agent for apps that ask for an
-  # administrator password. Notifications, the lock screen and the login
-  # screen are koon-shell's own (koon-notify, koon-lock, koon-greeter), so
-  # mako, swaylock and tuigreet are not installed.
+  # (screenshots), brightnessctl, and polkit for apps that ask for an
+  # administrator password. Notifications, the lock screen, the login screen
+  # and the administrator prompt are koon-shell's own (koon-notify, koon-lock,
+  # koon-greeter, koon-polkit-agent), so mako, swaylock, tuigreet and other
+  # polkit agents (lxqt-policykit, polkit-kde) are not installed.
   # One file manager and one terminal: koon-shell defaults to Nautilus and
   # kitty, so pcmanfm-qt and foot are not installed.
   - type: dnf
@@ -39,7 +40,7 @@ modules:
         - grim
         - slurp
         - brightnessctl
-        - lxqt-policykit
+        - polkit
         # Terminal (Super+Enter, shell.toml's terminal = "kitty"). koon-shell
         # seeds ~/.config/kitty/kitty.conf at login when there is none; it
         # names "JetBrainsMono Nerd Font", which Fedora does not package, so
@@ -127,7 +128,7 @@ modules:
         - libnotify
 
   # The koon-shell release (panel with system tray, dock, launcher,
-  # notifications, lock and login screens, Kōon Settings
+  # notifications, lock and login screens, administrator prompts, Kōon Settings
   # (koon-settings and its desktop entry), the default Wayfire config, the
   # login screen's kiosk Wayfire config, the session file,
   # /etc/pam.d/koon-lock), pinned by version and checksum in the script. It
