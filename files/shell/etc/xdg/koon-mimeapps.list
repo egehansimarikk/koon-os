@@ -1,6 +1,6 @@
-# Kōon OS Shell Edition: folders open in Nautilus (the only file manager
-# installed). Read in the Kōon Desktop (XDG_CURRENT_DESKTOP=Koon), before
-# mimeapps.list, which every edition has. An account's ~/.config/mimeapps.list
-# comes first.
+# Kōon OS Shell Edition: folders open in Nautilus. Kōon Files, which can open
+# them too, is in the launcher. Read in the Kōon Desktop
+# (XDG_CURRENT_DESKTOP=Koon), before mimeapps.list, which every edition has. An
+# account's ~/.config/mimeapps.list comes first.
 [Default Applications]
 inode/directory=org.gnome.Nautilus.desktop

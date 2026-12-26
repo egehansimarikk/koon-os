@@ -56,9 +56,76 @@ jobs:
             { echo "::error::KOON_MOK_KEY does not belong to $cert. $help"; exit 1; }
           openssl x509 -inform DER -in "$cert" -noout -subject -enddate -fingerprint -sha256
 
+  # Compiles the Kōon apps (apps/) once, for all four editions. Unchanged apps
+  # come from the cache, so the daily rebuild ships the same programs again.
+  apps:
+    name: Build the Kōon apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # The programs need a glibc at least as new as the one they are linked with.
+    # Never use a newer Fedora here than the base images'.
+    container: registry.fedoraproject.org/fedora:45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The cache is only found again if zstd was there both times.
+      - name: Install what the actions need
+        run: dnf -y install git-core tar zstd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Saved only when this job succeeds, so a hit has also passed the checks.
+      - name: Look for these apps in the cache
+        id: apps
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: files/apps
+          key: koon-apps-${{ hashFiles('apps/**', '.github/workflows/build.yml') }}
+
+      - name: Install the build tools
+        if: steps.apps.outputs.cache-hit != 'true'
+        run: |
+          dnf -y install --setopt=install_weak_deps=False \
+            cargo clippy rustfmt gcc clang make pkgconf-pkg-config python3 \
+            fontconfig-devel libxkbcommon-devel pipewire-devel \
+            pipewire pipewire-utils wireplumber desktop-file-utils appstream \
+            util-linux
+      # Cargo's downloads and the compiled dependencies, for changed apps.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.apps.outputs.cache-hit != 'true'
+        with:
+          workspaces: apps
+      - name: Check and build
+        if: steps.apps.outputs.cache-hit != 'true'
+        env:
+          # Smaller test programs, and so a smaller cache.
+          CARGO_PROFILE_DEV_DEBUG: 0
+        run: |
+          # Not as root: some tests check what happens without permission.
+          useradd builder
+          chown -R builder apps files "$HOME"
+          # runuser changes HOME, but the cache is made of this one.
+          as_builder=(runuser -u builder -- env "HOME=$HOME")
+          "${as_builder[@]}" apps/check.sh
+          "${as_builder[@]}" apps/build.sh
+
+      # In a tar file: artifacts do not keep the executable bit.
+      - name: Pack them
+        run: tar --zstd -cf koon-apps.tar.zst files/apps
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: koon-apps
+          path: koon-apps.tar.zst
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
   bluebuild:
     name: Build ${{ matrix.recipe }}
-    needs: signing-key
+    needs: [signing-key, apps]
     runs-on: ubuntu-latest
     # Pull requests from forks and Dependabot cannot read SIGNING_SECRET.
     if: >-
@@ -99,6 +166,15 @@ jobs:
           fi
           sed -i '/^name: /a alt-tags: [testing]' "$RECIPE"
           grep -Fxq 'alt-tags: [testing]' "$RECIPE"
+
+      # Into files/apps, where the scripts in files/scripts install them from.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: koon-apps
+      - name: Unpack the Kōon apps
+        run: |
+          tar --zstd -xf koon-apps.tar.zst
+          rm koon-apps.tar.zst
 
       - name: Build, push and sign image
         uses: blue-build/github-action@fb86c457fd3d0e13d5e9c1875c6305cf28b09234 # v1.14.0

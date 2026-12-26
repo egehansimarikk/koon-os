@@ -11,7 +11,7 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
 | **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Edition** | The Kōon Desktop: [koon-shell](https://github.com/egehansimarikk/koon-shell) on Wayfire, with the [koon-apps](https://github.com/egehansimarikk/koon-apps) utilities. No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Edition** | The Kōon Desktop: [koon-shell](apps/koon-shell) on Wayfire, with all [Kōon apps](#kōon-apps). No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
@@ -23,7 +23,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **No terminal needed for maintenance:** [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), in all four editions, updates and rolls back the system with `bootc`, and a window alerts you when something breaks.
 - **Kōon kernel:** Fedora's kernel with the BORE scheduler, a 1000 Hz tick, full preemption, NTSYNC and `sched_ext`, signed with Kōon OS's own Secure Boot key. See [Kernel](#kernel).
 - **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards run on the open `nouveau` driver instead, switched to automatically at the first boot. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. See [NVIDIA](#nvidia).
-- **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. [Kōon DSP](https://github.com/egehansimarikk/koondsp), a system-wide parametric equalizer with headphone correction, is part of the image.
+- **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. [Kōon DSP](apps/koon-dsp), a system-wide parametric equalizer with headphone correction, is part of the image.
 - **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Web:** [Prism](#prism), a Chromium-based browser with WebHID for keyboard and mouse configurators, is the default in every edition. It has no Google Safe Browsing. It downloads Widevine for protected video by itself; H.264 and AAC are an optional download.
@@ -34,7 +34,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **GNOME and COSMIC Edition desktops:** GNOME as Fedora Silverblue ships it, and COSMIC from Fedora's packages with its own login screen. Both keep their own look. See [GNOME and COSMIC Editions](#gnome-and-cosmic-editions).
 - **Branding:** Kōon boot menu and boot splash in every edition, Kōon wallpapers in the KDE and Shell Editions; in the KDE Edition also the login screen, lock screen and About page.
 - **Kōon Welcome:** a system overview with one-click setup and check cards, opened at the first login in all four editions. See [Welcome window](#welcome-window).
-- **Kōon Store:** every edition includes [Kōon Store](https://github.com/egehansimarikk/Koon-Store), a software center for Kōon apps and Flathub apps. It updates with the OS image.
+- **Kōon Store:** every edition includes [Kōon Store](apps/koon-store), a software center for Kōon apps and Flathub apps. It updates with the OS image.
 - **Apps:** Flatseal and Vesktop are installed as Flatpaks after boot (the Shell Edition also gets Firefox). The full, unfiltered Flathub is the system remote, so apps such as Steam, Discord and OBS Studio can be installed straight away.
 - **Leaner image (KDE Edition):** the extra Plasma wallpapers, the KDE PIM database server (Akonadi with MariaDB) and the AWS Python libraries are removed. The default Breeze, Fedora and Kōon wallpapers stay. KDE PIM apps installed from Flathub are separate from these packages; software that expects Akonadi on the host will not find it.
 - **Signed:** the build workflow signs published images with cosign, and the kernel and NVIDIA modules for Secure Boot.
@@ -245,7 +245,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Edition
 
-The Shell Edition runs the **Kōon Desktop**: [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (checked against a pinned SHA-256 when the image is built) on the [Wayfire](https://wayfire.org) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
+The Shell Edition runs the **Kōon Desktop**: [koon-shell](apps/koon-shell), built from this repository, on the [Wayfire](https://wayfire.org) Wayland compositor. Everything around the windows is koon-shell's own Rust program: panel with system tray, dock, launcher, notification centre, lock screen, login screen and settings app. It has no KDE Plasma, GNOME or SDDM, and no mako, swaylock or tuigreet. The KDE Edition is not affected by koon-shell and keeps its Plasma desktop unchanged.
 
 **Logging in:** greetd runs the Kōon login screen, `koon-greeter`, full screen in Wayfire. Pick your account, type your password and press **Enter**: the Kōon Desktop starts. It has a session picker (the Kōon Desktop is preselected), a keyboard-layout indicator and a power menu. The login screen is locked down: Wayfire runs it with koon-shell's kiosk configuration (`/usr/share/koon/wayfire-greeter.ini`), which loads no shortcuts, so nobody can open a terminal (**Super+Enter**) or the window switcher there. **Ctrl+Alt+F1…F12** still switches to a text console for recovery.
 
@@ -262,7 +262,8 @@ If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still
 | Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
 | Lock screen | `koon-lock` (**Super+L**), checks your password through PAM (`/etc/pam.d/koon-lock`); swayidle starts it after 10 minutes idle and before suspend |
 | Terminal | kitty (**Super+Enter**), with the Kōon colours and JetBrains Mono; fish is installed for `chsh -s /usr/bin/fish` |
-| Files | Nautilus (GNOME Files), the default for folders: Space previews a file (Sushi), phones (MTP) and Windows shares (SMB) appear in the sidebar |
+| Files | Nautilus (GNOME Files), the default for folders: Space previews a file (Sushi), phones (MTP) and Windows shares (SMB) appear in the sidebar. **Kōon Files** (`koon-files`) is in the launcher too |
+| Disks | **Kōon Disk** (`koon-disk`): drive health and partitions. It asks for an administrator's password |
 | Browser | [Prism](#prism) (default), and Firefox, installed as a Flatpak after the first boot |
 | Text editor | FeatherPad |
 | Images | LXImage-Qt |
@@ -283,7 +284,7 @@ Kōon Settings' Secure Boot button runs `ujust enroll-secure-boot-key`, which in
 
 ### Kōon apps
 
-The Shell Edition includes the whole [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.1` suite (checked against a pinned SHA-256 when the image is built). The KDE, GNOME and COSMIC Editions include only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) and [Kōon Welcome](#welcome-window) from it. The [Prism](#prism) browser is released separately and is in every edition.
+The Kōon apps are built from this repository ([`apps/`](apps/AGENTS.md)) and updated with the OS image. Every edition has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), [Kōon Welcome](#welcome-window), Kōon DSP and Kōon Store. The Shell Edition also has the other apps in this table. The [Prism](#prism) browser is released separately and is in every edition.
 
 | App | What it does |
 |---|---|
@@ -293,6 +294,8 @@ The Shell Edition includes the whole [koon-apps](https://github.com/egehansimari
 | **Kōon Capture** (`koon-capture`) | Screenshots |
 | **Kōon Clipboard** (`koon-clip`) | Clipboard history and quick notes. Opened with **Super+V**; it has no launcher entry |
 | **Kōon Wallpapers** (`koon-wall`) | Wallpaper gallery; the shell's accent colour follows the wallpaper |
+| **Kōon Files** (`koon-files`) | A fast file manager with list and grid views. Its window is in English. Nautilus stays the default for folders |
+| **Kōon Disk** (`koon-disk`) | Drive health (SMART), and creating, formatting and resizing partitions. Its window is in Turkish |
 
 The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon Audio.
 
@@ -300,7 +303,7 @@ Not available in this image: instant replay (**Super+Shift+R**), which needs `gp
 
 ## GNOME and COSMIC Editions
 
-These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), [Kōon Welcome](#welcome-window), Kōon DSP, plus the [Prism](#prism) browser; they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+These two editions run their desktop as Fedora ships it, with the Kōon OS base: the NVIDIA drivers, audio tuning, gaming tools, boot menu and boot splash, Flatpak apps and `ujust` commands. They have no Kōon theme, and of the Kōon apps only [Kōon Hub](#kōon-hub-maintenance-and-error-alerts), [Kōon Welcome](#welcome-window), Kōon DSP and Kōon Store, plus the [Prism](#prism) browser; they start with their own wallpaper; the Kōon wallpapers are in `/usr/share/wallpapers/` (for example `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Edition:** GNOME on Wayland from the Fedora Silverblue base, with GDM as the login screen. At the first boot, GNOME Initial Setup asks for your language and keyboard and creates your user account, as plasma-setup does in the KDE Edition.
 
@@ -450,7 +453,7 @@ If the system cannot be started far enough to run a command, pick the previous e
 
 ### Kōon Hub: maintenance and error alerts
 
-All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.1`, in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
+All four editions include **Kōon Hub** (`koon-hub`, in the application menu or launcher) from [koon-apps](apps/koon-apps), in English, Turkish, German, Russian, French, Spanish or Japanese, following your locale (the last five translations have not been reviewed by native speakers; command output stays in English). It does without a terminal what the commands above do. When administrator rights are needed, a password window opens.
 
 **System & Maintenance** tab:
 
@@ -532,16 +535,18 @@ After the first boot, run `ujust koon-kargs` if kernel arguments are missing, th
 ```
 recipes/common.yml            shared core for all editions, including Kōon Hub, Welcome, DSP, Store and Prism
 recipes/koon-kde.yml          KDE Edition: Plasma, apps, Flatpaks, kernel arguments
-recipes/koon-shell.yml        Shell Edition: Wayfire, koon-shell, greetd, Flatpaks, kernel arguments
+recipes/koon-shell.yml        Shell Edition: Wayfire, koon-shell, Kōon Files and Disk, greetd, Flatpaks, kernel arguments
 recipes/koon-gnome.yml        GNOME Edition: Silverblue base, Flatpaks, kernel arguments
 recipes/koon-cosmic.yml       COSMIC Edition: COSMIC, cosmic-greeter, Flatpaks, kernel arguments
 files/system/                 overlay for every edition, copied to / (etc, usr)
 files/kde/, files/shell/,     each edition's own overlay
 files/gnome/, files/cosmic/
 files/firstboot/              first-account guard for the Shell and COSMIC Editions
-files/scripts/                build steps (kernel, initramfs, NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Store, Prism, boot splash, OS name)
+files/scripts/                build steps (kernel, initramfs, NVIDIA, Kōon apps, Prism, boot splash, OS name)
+apps/                         source code of the Kōon apps, one Cargo workspace
+files/apps/                   the compiled apps, made by apps/build.sh (not in Git)
 branding/                     artwork generator and wallpaper source
-.github/workflows/build.yml      build, sign and publish every edition's image
+.github/workflows/build.yml      compile the apps; build, sign and publish every edition's image
 .github/workflows/build-iso.yml  every edition's installer ISO and the release
 .github/release-notes.md      release notes template
 .github/scripts/              names the installer on the finished ISO
@@ -560,6 +565,8 @@ The shared core expects what the BlueBuild base images provide, such as `bootc` 
 
 The artwork is generated by code. Edit `branding/generate.py`, then run `branding/render.sh` (needs `python3` and `rsvg-convert`) to rebuild the SVG and PNG files.
 
+The Kōon apps are Rust programs. `build.yml` tests and compiles them once for all editions, and again only when something in `apps/` changes; [apps/AGENTS.md](apps/AGENTS.md) explains how to work on them. To build an image yourself, run `apps/build.sh` first: the recipes only copy the programs from `files/apps/`. Run it on a system whose glibc is not newer than the image's, such as a `fedora:45` container.
+
 Validate a recipe before pushing. The validator also checks the included `common.yml`.
 
 ```bash
@@ -577,3 +584,7 @@ cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-shell:latest
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-gnome:latest
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-cosmic:latest
 ```
+
+## License
+
+The Kōon apps, everything in `apps/`, are licensed under GPL-3.0-or-later; each has its `LICENSE` file. The rest of this repository is licensed under [Apache-2.0](LICENSE).

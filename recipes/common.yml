@@ -111,25 +111,27 @@ modules:
     scripts:
       - koon-vaapi.sh
 
-  # Kōon DSP (koondsp), the system-wide equalizer, from its release RPM,
-  # pinned by version and checksum in the script. Replaces EasyEffects and
-  # JamesDSP; "ujust koon-audio-eq" turns its engine on per account. Before
-  # koon-apps.sh, so koon-prism.sh's icon and desktop-database refresh
-  # covers it.
+  # The Kōon apps are compiled from apps/ before the image build: apps/build.sh
+  # leaves them in files/apps, and these scripts install them from there. The
+  # daily rebuild uses the same programs until something in apps/ changes.
+  #
+  # Kōon DSP (koondsp), the system-wide equalizer. Replaces EasyEffects and
+  # JamesDSP; "ujust koon-audio-eq" turns its engine on per account. Keep it
+  # before koon-apps.sh, which checks for koon-dsp.
   - type: script
     scripts:
       - koon-dsp.sh
 
-  # Kōon Hub and Kōon Welcome from the koon-apps release, pinned by version and
-  # checksum in the script: the first-login overview, visual
-  # bootc maintenance, and the error watcher that XDG autostart starts at
+  # Kōon Hub and Kōon Welcome from apps/koon-apps: the first-login overview,
+  # visual bootc maintenance, and the error watcher that XDG autostart starts at
   # login. The Shell Edition also gets the rest of the suite (the
   # script reads /usr/share/koon-os/edition). Keep after the dnf module above
   # (just, for ujust) and after the edition's overlay and modules.
-  # Kōon Store, the software center, and Prism, the default web browser, in
-  # every edition, each from its release RPM, pinned the same way. Prism
-  # replaces Kōon Browser. It is last, so its icon-cache and desktop-database
-  # refresh covers the Kōon icons and entries.
+  # Kōon Store, the software center.
+  # Prism, the default web browser, in every edition, from its release RPM,
+  # pinned by version and checksum in the script. It replaces Kōon Browser. It is
+  # last, so its icon-cache and desktop-database refresh covers the Kōon icons and
+  # entries.
   - type: script
     scripts:
       - koon-apps.sh
