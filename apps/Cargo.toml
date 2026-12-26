@@ -13,6 +13,7 @@ members = [
     "koon-files/crates/*",
     "koon-shell/crates/*",
     "koon-store",
+    "koon-theme",
 ]
 # Changed copies of other people's crates, see [patch.crates-io].
 exclude = ["koon-shell/vendor"]
@@ -33,6 +34,7 @@ koon-i18n = { path = "koon-apps/crates/koon-i18n" }
 koon-ipc = { path = "koon-apps/crates/koon-ipc" }
 koon-m3 = { path = "koon-apps/crates/koon-m3" }
 koon-sys = { path = "koon-apps/crates/koon-sys" }
+koon-theme = { path = "koon-theme" }
 koon-ui = { path = "koon-apps/crates/koon-ui" }
 koon-wayland = { path = "koon-shell/crates/koon-wayland" }
 koondsp-autoeq = { path = "koon-dsp/crates/koondsp-autoeq" }
@@ -56,6 +58,8 @@ iced = { version = "0.14", default-features = false, features = [
 ] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
+# Material You 3 palettes from a seed colour (koon-theme, Kōon DSP).
+material-colors = "0.5"
 rustix = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

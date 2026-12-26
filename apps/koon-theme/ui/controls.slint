@@ -1,0 +1,670 @@
+// The shared controls. Everything that can be pressed is a capsule; the
+// selected one of several is filled with the secondary container.
+
+import { Curve, Kind, Theme } from "theme.slint";
+
+// --- text ---
+
+export component Title inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-title;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+export component Heading inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-heading;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+export component Body inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-body;
+    wrap: word-wrap;
+}
+
+export component Caption inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: Theme.text-caption;
+    wrap: word-wrap;
+}
+
+export component Icon inherits Image {
+    in property <length> size: 20px;
+    width: self.size;
+    height: self.size;
+    colorize: Theme.on-surface-variant;
+    image-fit: contain;
+    accessible-role: none;
+}
+
+// --- building blocks ---
+
+// Hover and press: a layer of the text's colour over the control.
+export component StateLayer inherits Rectangle {
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <color> ink: Theme.on-surface;
+    border-radius: root.height / 2;
+    background: root.ink;
+    opacity: root.pressed ? Theme.press-opacity : root.hovered ? Theme.hover-opacity : 0;
+    animate opacity { duration: Theme.fast; easing: ease-out; }
+}
+
+// Around the control that has the keyboard.
+export component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius: ring.height / 2;
+    ring := Rectangle {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        visible: root.shown;
+        border-radius: root.radius;
+        border-width: 2px;
+        border-color: Theme.primary;
+    }
+}
+
+// Three dots taking turns while something is under way. It redraws four times
+// a second, not every frame.
+export component Dots inherits Rectangle {
+    in property <color> tint: Theme.primary;
+    property <int> active: 0;
+    width: 22px;
+    height: 6px;
+    Timer {
+        interval: 260ms;
+        running: root.visible;
+        triggered => { root.active = mod(root.active + 1, 3); }
+    }
+    for i in 3: Rectangle {
+        x: i * 8px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.active == i ? root.tint : root.tint.with-alpha(0.3);
+    }
+}
+
+// --- buttons ---
+
+export enum ButtonStyle { filled, tonal, outlined, plain, danger }
+
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <ButtonStyle> style: ButtonStyle.filled;
+    in property <bool> enabled: true;
+    in property <bool> busy: false;
+    // For panels and other narrow places.
+    in property <bool> compact: false;
+    callback clicked();
+    forward-focus: scope;
+
+    property <bool> active: root.enabled && !root.busy;
+    property <bool> bare: root.style == ButtonStyle.plain || root.style == ButtonStyle.outlined;
+    property <color> ink:
+        !root.active ? Theme.on-surface.with-alpha(Theme.disabled-opacity)
+        : root.style == ButtonStyle.filled ? Theme.on-primary
+        : root.style == ButtonStyle.tonal ? Theme.on-secondary-container
+        : root.style == ButtonStyle.danger ? Theme.on-error-container
+        : Theme.primary;
+    property <length> inset: root.compact ? 12px : 16px;
+
+    height: root.compact ? 32px : 40px;
+    min-width: layout.min-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: root.style == ButtonStyle.outlined ? 1px : 0px;
+    border-color: Theme.outline-variant;
+    background: root.bare ? transparent
+        : !root.active ? Theme.on-surface.with-alpha(0.1)
+        : root.style == ButtonStyle.filled ? Theme.primary
+        : root.style == ButtonStyle.danger ? Theme.error-container
+        : Theme.secondary-container;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.active;
+    accessible-action-default => { if (root.active) { root.clicked(); } }
+
+    StateLayer {
+        hovered: touch.has-hover && root.active;
+        pressed: touch.pressed && root.active;
+        ink: root.ink;
+    }
+    layout := HorizontalLayout {
+        padding-left: root.icon.width > 0 || root.busy ? root.inset : root.inset + 4px;
+        padding-right: root.text == "" ? root.inset : root.inset + 4px;
+        spacing: 8px;
+        alignment: center;
+        if root.busy: VerticalLayout {
+            alignment: center;
+            Dots { tint: root.ink; }
+        }
+        if !root.busy && root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: root.compact ? 16px : 18px;
+                colorize: root.ink;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            font-size: root.compact ? 13px : Theme.text-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.active;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.active;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A round button with only an icon. `checked` fills it.
+export component PillIconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> checked: false;
+    in property <color> ink: root.checked ? Theme.on-secondary-container : Theme.on-surface-variant;
+    in property <length> size: 40px;
+    in property <length> icon-size: 20px;
+    out property <bool> has-hover: touch.has-hover;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: Theme.secondary-container.with-alpha(root.checked ? 1 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    Icon {
+        source: root.icon;
+        size: root.icon-size;
+        colorize: root.enabled ? root.ink : root.ink.with-alpha(Theme.disabled-opacity);
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// --- navigation ---
+
+export struct Tab {
+    text: string,
+    icon: image,
+    // A small number or word at the end; empty for none.
+    badge: string,
+}
+
+// One tab or navigation item. On its own it draws its own pill; several with
+// one pill that slides between them are a `PillRail` or a `PillTabs`.
+export component PillTab inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <string> badge;
+    in property <bool> active;
+    in property <bool> centered: false;
+    // Something else draws the pill behind this tab.
+    in property <bool> bare: false;
+    callback clicked();
+    property <color> ink: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+    animate ink { duration: Theme.fast; easing: ease-out; }
+    height: 40px;
+    min-width: layout.min-width;
+    border-radius: self.height / 2;
+    background: Theme.secondary-container.with-alpha(root.active && !root.bare ? 1 : 0);
+    animate background { duration: Theme.medium; easing: Curve.decelerate; }
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    layout := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        alignment: root.centered ? center : stretch;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; colorize: root.ink; }
+        }
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.text-body;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.badge != "": Text {
+            text: root.badge;
+            color: root.ink;
+            font-size: Theme.text-caption;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Navigation down the side of a window: one pill slides to the current page.
+// Tab reaches it once; the arrow keys choose.
+export component PillRail inherits Rectangle {
+    in property <[Tab]> tabs;
+    in property <int> current;
+    callback selected(index: int);
+    property <length> step: 44px;
+    function move-to(index: int) {
+        if (index >= 0 && index < root.tabs.length && index != root.current) { root.selected(index); }
+    }
+    vertical-stretch: 0;
+    min-width: 160px;
+    height: root.tabs.length * root.step - 4px;
+    accessible-role: tab-list;
+    Rectangle {
+        y: root.current * root.step;
+        height: 40px;
+        visible: root.current >= 0 && root.current < root.tabs.length;
+        border-radius: self.height / 2;
+        background: Theme.secondary-container;
+        animate y { duration: Theme.spring; easing: Curve.springy; }
+        FocusRing { shown: scope.has-focus; }
+    }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) { root.move-to(root.current + 1); }
+            else if (event.text == Key.UpArrow) { root.move-to(root.current - 1); }
+            else if (event.text == Key.Home) { root.move-to(0); }
+            else if (event.text == Key.End) { root.move-to(root.tabs.length - 1); }
+            else { return EventResult.reject; }
+            return EventResult.accept;
+        }
+    }
+    for tab[index] in root.tabs: PillTab {
+        y: index * root.step;
+        width: root.width;
+        text: tab.text;
+        icon: tab.icon;
+        badge: tab.badge;
+        active: index == root.current;
+        bare: true;
+        clicked => { root.move-to(index); }
+    }
+}
+
+// Equal tabs in a capsule, for a few views of one page.
+export component PillTabs inherits Rectangle {
+    in property <[Tab]> tabs;
+    in property <int> current;
+    // How wide the tabs would like to be; they share what there is.
+    in property <length> tab-width: 128px;
+    callback selected(index: int);
+    property <length> share: (root.width - 8px) / max(1, root.tabs.length);
+    function move-to(index: int) {
+        if (index >= 0 && index < root.tabs.length && index != root.current) { root.selected(index); }
+    }
+    vertical-stretch: 0;
+    height: 48px;
+    preferred-width: root.tabs.length * root.tab-width + 8px;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-high;
+    accessible-role: tab-list;
+    Rectangle {
+        x: 4px + root.current * root.share;
+        width: root.share;
+        height: 40px;
+        visible: root.current >= 0 && root.current < root.tabs.length;
+        border-radius: self.height / 2;
+        background: Theme.secondary-container;
+        animate x { duration: Theme.spring; easing: Curve.springy; }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow) { root.move-to(root.current + 1); }
+            else if (event.text == Key.LeftArrow) { root.move-to(root.current - 1); }
+            else { return EventResult.reject; }
+            return EventResult.accept;
+        }
+    }
+    for tab[index] in root.tabs: PillTab {
+        x: 4px + index * root.share;
+        width: root.share;
+        text: tab.text;
+        icon: tab.icon;
+        badge: tab.badge;
+        active: index == root.current;
+        bare: true;
+        centered: true;
+        clicked => { root.move-to(index); }
+    }
+}
+
+// --- input ---
+
+export component M3Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback toggled(on: bool);
+    width: 52px;
+    height: 32px;
+    border-radius: self.height / 2;
+    border-width: root.checked ? 0px : 2px;
+    border-color: Theme.outline;
+    background: root.checked ? Theme.primary : Theme.surface-container-highest;
+    opacity: root.enabled ? 1 : 0.5;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggled(!root.checked); } }
+    thumb := Rectangle {
+        property <length> size: touch.pressed ? 26px : root.checked ? 24px : 16px;
+        property <length> center: root.checked ? root.width - 16px : 16px;
+        width: self.size;
+        height: self.size;
+        x: self.center - self.size / 2;
+        border-radius: self.size / 2;
+        background: root.checked ? Theme.on-primary : Theme.outline;
+        animate center { duration: Theme.spring; easing: Curve.springy; }
+        animate size { duration: Theme.fast; easing: ease-out; }
+        // The halo of hover, wider than the thumb.
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: root.checked ? Theme.primary : Theme.on-surface;
+            opacity: touch.pressed ? Theme.press-opacity : touch.has-hover ? Theme.hover-opacity : 0;
+            animate opacity { duration: Theme.fast; easing: ease-out; }
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.toggled(!root.checked); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+export component M3Input inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    // What a screen reader calls it; the placeholder if empty.
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> password: false;
+    in property <bool> enabled: true;
+    in property <bool> invalid: false;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+    callback accepted(text: string);
+    // Sees every key first, for lists that the arrow keys move in.
+    callback key-pressed(event: KeyEvent) -> EventResult;
+    forward-focus: input;
+    public function select-all() { input.select-all(); }
+    height: 44px;
+    min-width: 120px;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-highest;
+    border-width: input.has-focus || root.invalid ? 2px : 1px;
+    border-color: root.invalid ? Theme.error : input.has-focus ? Theme.primary : Theme.outline-variant;
+    opacity: root.enabled ? 1 : 0.5;
+    animate border-color { duration: Theme.fast; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: root.icon.width > 0 ? 14px : 18px;
+        padding-right: 18px;
+        spacing: 10px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; }
+        }
+        // Scrolls a long text so that the cursor stays in view.
+        view := Rectangle {
+            clip: true;
+            horizontal-stretch: 1;
+            Text {
+                x: 0;
+                width: parent.width;
+                height: parent.height;
+                visible: input.text == "" && input.preedit-text == "";
+                text: root.placeholder;
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-body;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+            input := TextInput {
+                x: 0;
+                width: max(view.width, self.preferred-width);
+                height: parent.height;
+                enabled: root.enabled;
+                color: Theme.on-surface;
+                font-size: Theme.text-body;
+                input-type: root.password ? InputType.password : InputType.text;
+                single-line: true;
+                vertical-alignment: center;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                accessible-role: text-input;
+                accessible-label: root.label != "" ? root.label : root.placeholder;
+                accessible-placeholder-text: root.placeholder;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+                key-pressed(event) => { return root.key-pressed(event); }
+                cursor-position-changed(cursor) => {
+                    if (cursor.x + self.x < 0px) {
+                        self.x = -cursor.x;
+                    } else if (cursor.x + self.x > view.width - 2px) {
+                        self.x = view.width - 2px - cursor.x;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// --- status ---
+
+// A short word about the state of something.
+export component M3StatusBadge inherits Rectangle {
+    in property <string> text;
+    in property <Kind> kind;
+    in property <bool> busy: false;
+    height: 24px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: Theme.container-of(root.kind);
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        if root.busy: VerticalLayout {
+            alignment: center;
+            Dots { tint: Theme.on-container-of(root.kind); }
+        }
+        Text {
+            text: root.text;
+            color: Theme.on-container-of(root.kind);
+            font-size: Theme.text-caption;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component M3Progress inherits Rectangle {
+    // From 0 to 1.
+    in property <float> value;
+    // Nothing is known about how much is left.
+    in property <bool> indeterminate: false;
+    in property <color> tint: Theme.primary;
+    in property <string> label;
+    property <int> step: 0;
+    height: 8px;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-highest;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: round(root.value * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    Timer {
+        interval: 350ms;
+        running: root.indeterminate && root.visible;
+        triggered => { root.step = mod(root.step + 1, 5); }
+    }
+    Rectangle {
+        x: root.indeterminate ? root.width * root.step / 5 : 0px;
+        width: root.indeterminate ? root.width / 5
+            : root.value <= 0 ? 0px : max(root.height, root.width * min(1, root.value));
+        height: parent.height;
+        border-radius: self.height / 2;
+        background: root.tint;
+        animate width, x { duration: Theme.medium; easing: ease-out; }
+    }
+}
+
+// --- containers ---
+
+// A group of things that belong together.
+export component M3Card inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    in property <string> badge;
+    in property <Kind> badge-kind;
+    in property <bool> badge-busy: false;
+    in property <length> inset: 20px;
+    in property <length> gap: 16px;
+    background: Theme.surface-container;
+    border-radius: Theme.radius-card;
+    VerticalLayout {
+        padding: root.inset;
+        spacing: root.gap;
+        if root.title != "": HorizontalLayout {
+            spacing: 12px;
+            if root.icon.width > 0: VerticalLayout {
+                alignment: center;
+                Icon { source: root.icon; size: 22px; colorize: Theme.primary; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Heading { text: root.title; }
+            }
+            if root.badge != "": VerticalLayout {
+                alignment: center;
+                M3StatusBadge { text: root.badge; kind: root.badge-kind; busy: root.badge-busy; }
+            }
+        }
+        @children
+    }
+}
+
+// A thin bar at the right edge of a list or page. Bind `offset` to the
+// viewport's `y`.
+export component PillScrollBar inherits Rectangle {
+    in property <length> visible-height;
+    in property <length> content-height;
+    in-out property <length> offset;
+    property <length> range: max(0px, root.content-height - root.visible-height);
+    property <length> travel: root.height - thumb.height;
+    width: 12px;
+    visible: root.range > 0.5px;
+    accessible-role: none;
+    thumb := Rectangle {
+        x: root.width - self.width - 3px;
+        width: drag.has-hover || drag.pressed ? 6px : 4px;
+        height: max(32px, root.height * root.visible-height / max(1px, root.content-height));
+        y: root.range <= 0px ? 0px : root.travel * clamp(-root.offset / root.range, 0, 1);
+        border-radius: self.width / 2;
+        background: Theme.on-surface-variant;
+        opacity: drag.pressed ? 0.8 : drag.has-hover ? 0.6 : 0.35;
+        animate width, opacity { duration: Theme.fast; easing: ease-out; }
+    }
+    drag := TouchArea {
+        property <length> start;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                // Beside the thumb: jump there, then follow the pointer.
+                if (self.mouse-y < thumb.y || self.mouse-y > thumb.y + thumb.height) {
+                    root.offset = -clamp((self.mouse-y - thumb.height / 2) / max(1px, root.travel), 0, 1) * root.range;
+                }
+                self.start = root.offset;
+            }
+        }
+        moved => {
+            root.offset = clamp(
+                self.start - (self.mouse-y - self.pressed-y) / max(1px, root.travel) * root.range,
+                -root.range, 0px);
+        }
+    }
+}

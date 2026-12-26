@@ -3816,6 +3816,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "koon-theme"
+version = "0.1.0"
+dependencies = [
+ "i-slint-backend-testing",
+ "image",
+ "material-colors",
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "slint",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "koon-ui"
 version = "0.2.1"
 dependencies = [

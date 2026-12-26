@@ -61,3 +61,53 @@ KOON_NESTED_TEST=1 cargo test -p koon-wayland --test nested
 
 Not supported: input methods (`text-input-v3`; compose sequences and dead keys
 work), and dragging things in or out.
+
+## 3. One palette
+
+`koon-theme` makes every colour from one seed, with Google's HCT algorithm
+(`material-colors`).
+
+```
+wallpaper ─ koon-wall ─ ~/.config/koon/theme.toml ─ koon-theme in every open app
+                        seed = "#7c5cff"            Palette → Slint's `Theme` global
+```
+
+- **Seed:** the colour of the picture that is both common and colourful enough
+  for a user interface (Material's scoring). A grey picture has none.
+- **Roles:** Material's names, for a dark and a light theme. `success` and
+  `warning` are added in the same pattern. A test checks that all text has at
+  least 4.5:1 contrast, for several seeds in every style.
+- **Without a wallpaper:** warm charcoal and muted sand. Sky blue, the accent
+  of older versions, counts as "no choice" where it is still in `theme.json`.
+- **Live:** each app watches the folder with inotify and changes its colours
+  while it is open. Nothing polls, and no D-Bus is needed.
+- **`theme.json` and the D-Bus signal** `org.koon.Wall.ThemeUpdated` stay for
+  programs from other repositories, such as Kōon Notes. The apps here read
+  `theme.json` only where there is no `theme.toml` yet.
+
+| `theme.toml` | Meaning |
+|---|---|
+| `seed` | `#rrggbb`; without it, the look without a wallpaper |
+| `style` | `tonal` (used if left out), `neutral`, `vibrant`, `expressive` |
+| `wallpaper` | the picture that the seed was taken from |
+
+## 4. One set of controls
+
+`koon-theme/ui` follows the settings pages of the Prism browser: what can be
+pressed is a capsule (`border-radius: self.height / 2`), and the current one of
+several lies on a soft `secondary-container` pill that slides to it.
+
+| Component | For |
+|---|---|
+| `PillRail`, `PillTabs`, `PillTab` | navigation down a side, a few views of one page, one tab alone |
+| `PillButton`, `PillIconButton` | actions: filled, tonal, outlined, plain, danger |
+| `M3Toggle`, `M3Input` | settings and text |
+| `M3Card`, `M3StatusBadge`, `M3Progress`, `PillScrollBar` | content |
+
+Hover and press put a layer of the text's colour over a control (8 % and 14 %);
+the keyboard's focus is a ring around it. Motion takes 120 to 280 ms and stops:
+nothing moves while the user does nothing.
+
+```bash
+cargo run -p koon-theme --example gallery   # all of them; follows theme.toml
+```

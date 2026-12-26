@@ -14,7 +14,9 @@ Rules for the Kōon apps: one Cargo workspace with one `Cargo.lock`. [`../AGENTS
 | `koon-shell` | The Kōon Desktop | `koon-panel`, `koon-dock`, `koon-launcher`, `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`, `koon-settings` | Shell |
 | `koon-store` | Kōon Store: the software center | `koon-store` | all |
 
-Kōon Store uses `koon-m3`, `koon-i18n`, `koon-ipc` and `koon-sys` from `koon-apps/crates`; the other apps share only settings and crates.io dependencies.
+`koon-theme` is the look that the apps share: a Material You 3 palette made from the wallpaper (`~/.config/koon/theme.toml`) and pill-shaped Slint controls. [`docs/slint-m3-migration.md`](docs/slint-m3-migration.md) explains both.
+
+Kōon Store uses `koon-m3`, `koon-i18n`, `koon-ipc` and `koon-sys` from `koon-apps/crates`; the other apps share only `koon-theme`, settings and crates.io dependencies.
 
 `koon-kernel`, Prism, Neiro, Nocturne and Kōon Notes stay in their own repositories.
 
@@ -31,7 +33,7 @@ cargo fmt --all
 ./build.sh koon-files           # of one app
 ```
 
-Without `-p`, Cargo works on all 32 crates, from an app's folder too. Only in `koon-disk` and `koon-store`, which are single crates, it means the app. Do not run `check.sh` as root.
+Without `-p`, Cargo works on all crates, from an app's folder too. Only in `koon-disk` and `koon-store`, which are single crates, it means the app. Do not run `check.sh` as root.
 
 A full `target/` takes about 20 GB. `cargo clean` empties it.
 

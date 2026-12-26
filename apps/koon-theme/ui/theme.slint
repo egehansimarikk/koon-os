@@ -1,0 +1,241 @@
+// The colours, sizes and speeds of all Kōon apps.
+//
+// The colours are Material You 3 roles that `koon_theme::Palette` makes from
+// one seed colour, usually that of the wallpaper. Depth comes from the tones of
+// the surfaces, not from shadows.
+
+import { Palette } from "std-widgets.slint";
+
+// What a message or a badge is about.
+export enum Kind { idle, info, ok, warn, err }
+
+export struct Scheme {
+    primary: color,
+    on-primary: color,
+    primary-container: color,
+    on-primary-container: color,
+    secondary: color,
+    on-secondary: color,
+    secondary-container: color,
+    on-secondary-container: color,
+    tertiary: color,
+    on-tertiary: color,
+    tertiary-container: color,
+    on-tertiary-container: color,
+    error: color,
+    on-error: color,
+    error-container: color,
+    on-error-container: color,
+    success: color,
+    on-success: color,
+    success-container: color,
+    on-success-container: color,
+    warning: color,
+    on-warning: color,
+    warning-container: color,
+    on-warning-container: color,
+    surface: color,
+    surface-dim: color,
+    surface-bright: color,
+    surface-container-lowest: color,
+    surface-container-low: color,
+    surface-container: color,
+    surface-container-high: color,
+    surface-container-highest: color,
+    on-surface: color,
+    on-surface-variant: color,
+    outline: color,
+    outline-variant: color,
+    inverse-surface: color,
+    inverse-on-surface: color,
+    inverse-primary: color,
+}
+
+export global Theme {
+    // The look without a wallpaper, until the program sets its own; a test in
+    // koon-theme compares both with `Palette::default()`.
+    in property <Scheme> dark-scheme: {
+        primary: #dbc2ac,
+        on-primary: #3d2d1e,
+        primary-container: #554433,
+        on-primary-container: #f8dec7,
+        secondary: #d5c3b5,
+        on-secondary: #392e25,
+        secondary-container: #50453a,
+        on-secondary-container: #f2dfd0,
+        tertiary: #e1c1a3,
+        on-tertiary: #402c18,
+        tertiary-container: #59422c,
+        on-tertiary-container: #feddbe,
+        error: #ffb4aa,
+        on-error: #5f150f,
+        error-container: #7d2b23,
+        on-error-container: #ffdad5,
+        success: #91d888,
+        on-success: #003908,
+        success-container: #0a5314,
+        on-success-container: #acf4a2,
+        warning: #ffb95f,
+        on-warning: #472a00,
+        warning-container: #653e00,
+        on-warning-container: #ffddb8,
+        surface: #151311,
+        surface-dim: #151311,
+        surface-bright: #3c3836,
+        surface-container-lowest: #100e0c,
+        surface-container-low: #1e1b19,
+        surface-container: #221f1d,
+        surface-container-high: #2c2927,
+        surface-container-highest: #373432,
+        on-surface: #e8e1dd,
+        on-surface-variant: #ccc5c2,
+        outline: #95908c,
+        outline-variant: #4a4643,
+        inverse-surface: #e8e1dd,
+        inverse-on-surface: #33302d,
+        inverse-primary: #6e5b49,
+    };
+    in property <Scheme> light-scheme: {
+        primary: #6e5b49,
+        on-primary: #ffffff,
+        primary-container: #f8dec7,
+        on-primary-container: #554433,
+        secondary: #695c50,
+        on-secondary: #ffffff,
+        secondary-container: #f2dfd0,
+        on-secondary-container: #50453a,
+        tertiary: #725a42,
+        on-tertiary: #ffffff,
+        tertiary-container: #feddbe,
+        on-tertiary-container: #59422c,
+        error: #9c4238,
+        on-error: #ffffff,
+        error-container: #ffdad5,
+        on-error-container: #410001,
+        success: #296b2a,
+        on-success: #ffffff,
+        success-container: #acf4a2,
+        on-success-container: #002203,
+        warning: #855300,
+        on-warning: #ffffff,
+        warning-container: #ffddb8,
+        on-warning-container: #2a1700,
+        surface: #fff8f4,
+        surface-dim: #e0d9d5,
+        surface-bright: #fff8f4,
+        surface-container-lowest: #ffffff,
+        surface-container-low: #faf2ee,
+        surface-container: #f4ece9,
+        surface-container-high: #eee7e3,
+        surface-container-highest: #e8e1dd,
+        on-surface: #1e1b19,
+        on-surface-variant: #4a4643,
+        outline: #7b7673,
+        outline-variant: #ccc5c2,
+        inverse-surface: #33302d,
+        inverse-on-surface: #f7efeb,
+        inverse-primary: #dbc2ac,
+    };
+    // 0 follows the desktop (dark where it has no setting), 1 is light, 2 is dark.
+    in property <int> appearance: 0;
+    out property <bool> dark: appearance == 2
+        || (appearance == 0 && Palette.color-scheme != ColorScheme.light);
+    out property <Scheme> scheme: dark ? dark-scheme : light-scheme;
+
+    // --- colours ---
+    out property <color> primary: scheme.primary;
+    out property <color> on-primary: scheme.on-primary;
+    out property <color> primary-container: scheme.primary-container;
+    out property <color> on-primary-container: scheme.on-primary-container;
+    out property <color> secondary: scheme.secondary;
+    out property <color> on-secondary: scheme.on-secondary;
+    out property <color> secondary-container: scheme.secondary-container;
+    out property <color> on-secondary-container: scheme.on-secondary-container;
+    out property <color> tertiary: scheme.tertiary;
+    out property <color> on-tertiary: scheme.on-tertiary;
+    out property <color> tertiary-container: scheme.tertiary-container;
+    out property <color> on-tertiary-container: scheme.on-tertiary-container;
+    out property <color> error: scheme.error;
+    out property <color> on-error: scheme.on-error;
+    out property <color> error-container: scheme.error-container;
+    out property <color> on-error-container: scheme.on-error-container;
+    out property <color> success: scheme.success;
+    out property <color> on-success: scheme.on-success;
+    out property <color> success-container: scheme.success-container;
+    out property <color> on-success-container: scheme.on-success-container;
+    out property <color> warning: scheme.warning;
+    out property <color> on-warning: scheme.on-warning;
+    out property <color> warning-container: scheme.warning-container;
+    out property <color> on-warning-container: scheme.on-warning-container;
+    out property <color> surface: scheme.surface;
+    out property <color> surface-dim: scheme.surface-dim;
+    out property <color> surface-bright: scheme.surface-bright;
+    out property <color> surface-container-lowest: scheme.surface-container-lowest;
+    out property <color> surface-container-low: scheme.surface-container-low;
+    out property <color> surface-container: scheme.surface-container;
+    out property <color> surface-container-high: scheme.surface-container-high;
+    out property <color> surface-container-highest: scheme.surface-container-highest;
+    out property <color> on-surface: scheme.on-surface;
+    out property <color> on-surface-variant: scheme.on-surface-variant;
+    out property <color> outline: scheme.outline;
+    out property <color> outline-variant: scheme.outline-variant;
+    out property <color> inverse-surface: scheme.inverse-surface;
+    out property <color> inverse-on-surface: scheme.inverse-on-surface;
+    out property <color> inverse-primary: scheme.inverse-primary;
+    // Behind dialogs that cover a window.
+    out property <color> scrim: #000000a0;
+
+    public pure function color-of(kind: Kind) -> color {
+        if (kind == Kind.ok) { return root.success; }
+        if (kind == Kind.warn) { return root.warning; }
+        if (kind == Kind.err) { return root.error; }
+        if (kind == Kind.info) { return root.primary; }
+        return root.on-surface-variant;
+    }
+    public pure function container-of(kind: Kind) -> color {
+        if (kind == Kind.ok) { return root.success-container; }
+        if (kind == Kind.warn) { return root.warning-container; }
+        if (kind == Kind.err) { return root.error-container; }
+        if (kind == Kind.info) { return root.secondary-container; }
+        return root.surface-container-highest;
+    }
+    public pure function on-container-of(kind: Kind) -> color {
+        if (kind == Kind.ok) { return root.on-success-container; }
+        if (kind == Kind.warn) { return root.on-warning-container; }
+        if (kind == Kind.err) { return root.on-error-container; }
+        if (kind == Kind.info) { return root.on-secondary-container; }
+        return root.on-surface-variant;
+    }
+
+    // --- state layers ---
+    out property <float> hover-opacity: 0.08;
+    out property <float> press-opacity: 0.14;
+    out property <float> disabled-opacity: 0.45;
+
+    // --- shapes; everything that can be pressed is a capsule ---
+    out property <length> radius-window: 28px;
+    out property <length> radius-card: 20px;
+    out property <length> radius-item: 16px;
+    out property <length> radius-small: 8px;
+
+    // --- text ---
+    out property <length> text-caption: 12px;
+    out property <length> text-body: 14px;
+    out property <length> text-heading: 16px;
+    out property <length> text-title: 24px;
+    out property <string> mono: "monospace";
+
+    // --- motion: hover and press, things that open, the sliding pill ---
+    out property <duration> fast: 120ms;
+    out property <duration> medium: 200ms;
+    out property <duration> spring: 280ms;
+}
+
+// The curves of these motions. A global of its own that programs do not
+// export: Slint cannot hand curves to Rust.
+export global Curve {
+    // Things that open or move.
+    out property <easing> decelerate: cubic-bezier(0.2, 0, 0, 1);
+    // The sliding pill and the switch; overshoots a little.
+    out property <easing> springy: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
