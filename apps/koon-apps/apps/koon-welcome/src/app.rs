@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use koon_i18n::Lang;
-use koon_ipc::ThemePalette;
-use koon_m3::appearance::{Colors, Shared};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
 use koon_m3::task::WindowCommand;
 use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogStream, Task, sync_model};
 use koon_sys::cmd::{CmdEvent, CommandSpec, OutputStream, spawn_detached, stream_command};
@@ -66,7 +66,7 @@ impl Card {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Palette(ThemePalette),
+    Theme(ThemeFile),
     SetLang(Lang),
     NextAppearance,
     Saved,
@@ -142,7 +142,7 @@ impl App {
             Task::perform(system::facts(), Message::FactsLoaded),
             Task::perform(async { Tools::detect() }, Message::ToolsLoaded),
             Task::perform(run_checks(), Message::ChecksLoaded),
-            Task::run(koon_ipc::palette::updates(), Message::Palette),
+            Task::run(theme_updates(), Message::Theme),
             Task::run(crate::instance::serve(), |()| Message::Activated),
         ]);
         (app, boot)
@@ -154,7 +154,7 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Palette(palette) => self.shared.colors = Colors::new(&palette),
+            Message::Theme(theme) => self.shared.palette = theme.palette(),
             Message::SetLang(lang) => self.shared.lang.set(lang),
             Message::NextAppearance => {
                 self.shared.mode = self.shared.mode.next();

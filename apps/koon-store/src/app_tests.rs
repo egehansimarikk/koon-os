@@ -4,6 +4,7 @@
 //! (the tasks the app returns are dropped, not run).
 
 use koon_i18n::Lang;
+use koon_m3::koon_theme::{Palette, Seed, ThemeFile};
 use koon_m3::testing::Ui;
 use slint::{ComponentHandle, Model};
 
@@ -17,7 +18,7 @@ use crate::models::{AppEntry, AppSource, Asset, AssetKind, TaskPhase};
 use crate::net::NetError;
 use crate::settings::{Accent, Settings};
 use crate::system_apps::Lookup;
-use crate::{Store, Theme, view};
+use crate::{Scheme, Store, Theme, view};
 
 struct Rig {
     ui: Ui<App>,
@@ -71,6 +72,11 @@ impl Rig {
 
     fn store(&self) -> Store<'_> {
         self.ui.window.global::<Store>()
+    }
+
+    /// The window's colours in the dark theme.
+    fn colors(&self) -> Scheme {
+        self.ui.window.global::<Theme>().get_dark_scheme()
     }
 
     /// The names of the rows of a model.
@@ -613,20 +619,16 @@ fn the_rail_navigates() {
 }
 
 #[test]
-fn the_accent_and_theme_are_chosen_in_settings_and_reach_koon_m3() {
+fn the_accent_and_theme_are_chosen_in_settings_and_reach_the_window() {
     let mut rig = rig_with(Settings::default());
+    rig.send(Message::Theme(ThemeFile::default()));
     rig.send(Message::Navigate(4));
-    let theme = rig.ui.window.global::<Theme>();
-    let before = (theme.get_accent_dark(), theme.get_surface_dark());
+    assert_eq!(rig.colors(), Palette::default().dark.into());
 
     let violet = Accent::ALL.iter().position(|a| *a == Accent::Violet).expect("listed");
     rig.send(Message::SetAccent(i32::try_from(violet).expect("small")));
-    let wallpaper = koon_ipc::ThemePalette::default();
-    let expected = Accent::Violet.colors(&wallpaper);
-    let theme = rig.ui.window.global::<Theme>();
-    assert_eq!(theme.get_accent_dark(), expected.dark.accent);
-    assert_eq!(theme.get_surface_dark(), expected.dark.surfaces.surface, "the surfaces are tinted by the seed");
-    assert_ne!((theme.get_accent_dark(), theme.get_surface_dark()), before);
+    assert_eq!(rig.colors(), Accent::Violet.palette(&Palette::default()).dark.into());
+    assert_ne!(rig.colors(), Palette::default().dark.into());
     assert_eq!(rig.ui.app.settings.accent, Accent::Violet);
 
     rig.send(Message::SetTheme(2));
@@ -647,18 +649,19 @@ fn the_accent_and_theme_are_chosen_in_settings_and_reach_koon_m3() {
 }
 
 #[test]
-fn the_wallpaper_accent_follows_koon_wall_only_while_system_is_chosen() {
+fn the_store_follows_the_wallpaper_only_while_system_is_chosen() {
     let mut rig = rig_with(Settings::default());
-    let orange = koon_ipc::ThemePalette { accent_hex: "#f97316".into(), ..koon_ipc::ThemePalette::default() };
-    rig.send(Message::Palette(orange.clone()));
-    assert_eq!(rig.ui.window.global::<Theme>().get_accent_dark(), Accent::System.colors(&orange).dark.accent);
+    let theme = |rgb| ThemeFile { seed: Some(Seed::new(rgb)), ..ThemeFile::default() };
+    rig.send(Message::Theme(theme(0xf9_7316)));
+    assert_eq!(rig.colors(), theme(0xf9_7316).palette().dark.into());
 
     rig.send(Message::SetAccent(1));
-    let blue = Accent::Blue.colors(&orange).dark.accent;
-    assert_eq!(rig.ui.window.global::<Theme>().get_accent_dark(), blue);
-    let green = koon_ipc::ThemePalette { accent_hex: "#22aa55".into(), ..koon_ipc::ThemePalette::default() };
-    rig.send(Message::Palette(green));
-    assert_eq!(rig.ui.window.global::<Theme>().get_accent_dark(), blue, "a preset ignores the wallpaper");
+    let blue = Scheme::from(Accent::Blue.palette(&Palette::default()).dark);
+    assert_eq!(rig.colors(), blue);
+    rig.send(Message::Theme(theme(0x22_aa55)));
+    assert_eq!(rig.colors(), blue, "a preset ignores the wallpaper");
+    rig.send(Message::SetAccent(0));
+    assert_eq!(rig.colors(), theme(0x22_aa55).palette().dark.into(), "but the store remembers it");
 }
 
 #[test]

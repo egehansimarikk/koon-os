@@ -15,8 +15,9 @@ use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use koon_i18n::Lang;
-use koon_ipc::{HubHandle, HubRequest, ServiceEvent, SystemStatus, ThemePalette};
-use koon_m3::appearance::{Colors, Shared};
+use koon_ipc::{HubHandle, HubRequest, ServiceEvent, SystemStatus};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
 use koon_m3::task::WindowCommand;
 use koon_m3::{Kind, LogBuffer, LogStream, Task};
 use koon_sys::supervise::{Control, JobEvent};
@@ -131,7 +132,7 @@ struct RecipeCard {
 #[derive(Debug, Clone)]
 pub enum Message {
     /// The wallpaper's accent changed (koon-wall).
-    Palette(ThemePalette),
+    Theme(ThemeFile),
     SetLang(Lang),
     NextAppearance,
     Saved(Result<(), String>),
@@ -351,7 +352,7 @@ impl App {
                 ServiceEvent::Ready(handle) => Message::IpcReady(handle),
                 ServiceEvent::Request(HubRequest::ShowMaintenance) => Message::ShowMaintenance,
             }),
-            Task::run(koon_ipc::palette::updates(), Message::Palette),
+            Task::run(theme_updates(), Message::Theme),
             Task::perform(backend::check_updates(tools), |c| Message::UpdatesChecked(Box::new(c))),
             Task::perform(backend::koon_recipes(), Message::RecipesLoaded),
             Task::perform(backend::gaming_status(tools), Message::GamingLoaded),
@@ -521,8 +522,8 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         let lang = self.lang();
         match message {
-            Message::Palette(palette) => {
-                self.shared.colors = Colors::new(&palette);
+            Message::Theme(theme) => {
+                self.shared.palette = theme.palette();
                 Task::none()
             }
             Message::SetLang(new) => {

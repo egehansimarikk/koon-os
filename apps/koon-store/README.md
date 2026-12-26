@@ -176,10 +176,11 @@ Stored in `$XDG_CONFIG_HOME/koon-store/settings.json` (usually
 address is hidden until you choose "Use my own manifest address…"; "Reset to
 default" clears it.
 
-The accent is one seed colour passed to koon-m3, which tints the surfaces from
-it (`Surfaces::tinted`); "System" follows the Kōon wallpaper palette live. The
-accent is used strongly only for Install/Update buttons, the active rail item
-and focus rings, so icons and screenshots stay the colourful part.
+The accent is a seed colour from which `koon-theme` makes a whole Material You 3
+palette, surfaces included. "System" uses the palette of the wallpaper, as every
+Kōon app does, and follows it live. The accent itself is only on Install and
+Update buttons and focus rings, and a soft tone of it marks the current page, so
+icons and screenshots stay the colourful part.
 
 ## Files
 
@@ -321,8 +322,6 @@ How downloads are handled:
   runtime/…"). Kōon downloads show real progress.
 - System-scope Flatpak operations rely on polkit to ask for permission.
 - Flatpak operations run one at a time; Kōon downloads run in parallel.
-- Dynamic accent is a single seed colour run through koon-m3's tint, not a full
-  Material colour-science palette.
 
 ## Contributing
 

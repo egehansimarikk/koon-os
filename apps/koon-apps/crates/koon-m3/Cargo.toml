@@ -8,8 +8,8 @@ rust-version.workspace = true
 
 [dependencies]
 koon-sys.workspace = true
-koon-ipc.workspace = true
 koon-i18n.workspace = true
+koon-theme.workspace = true
 # FemtoVG draws with OpenGL ES 2; where that fails, Slint falls back to the
 # software renderer. The UI uses only what both draw.
 slint = { workspace = true, features = ["accessibility", "renderer-femtovg", "unstable-winit-030"] }

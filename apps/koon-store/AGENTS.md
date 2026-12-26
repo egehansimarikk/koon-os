@@ -99,12 +99,15 @@ Pure logic first, effects last, so most of it is unit-tested without a network:
   file path; the package manager is not `kill_on_drop`.
 - File names must match `.github/workflows/release.yml` (`artifact_name`); change both together.
 
-### The `koon-m3` dependency
+### The shared crates
 
-`koon-m3`, `koon-i18n`, `koon-sys`, `koon-ipc` are **path dependencies** on `../koon-apps/crates`,
-declared once in the workspace's `../Cargo.toml` ([its guide](../AGENTS.md)). `build.rs` gives the
-Slint compiler koon-m3's `ui/` folder there as the `@koon` library. A change to koon-m3 changes the
-store too: run the store's tests as well.
+`koon-m3`, `koon-i18n`, `koon-sys` are **path dependencies** on `../koon-apps/crates`, declared once
+in the workspace's `../Cargo.toml` ([its guide](../AGENTS.md)). koon-m3 brings `../koon-theme`, the
+palette and controls of all Kōon apps. `build.rs` gives the Slint compiler both as the `@koon` and
+`@koon-theme` libraries. A change to either changes the store too: run the store's tests as well.
+
+**No colour is written into the store.** `.slint` files use the roles of `Theme`; the presets in
+`settings.rs` are only seeds for a palette.
 
 ## Strict rules
 

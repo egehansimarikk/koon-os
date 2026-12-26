@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use futures::stream::{AbortHandle, abortable};
 use koon_i18n::Lang;
-use koon_ipc::ThemePalette;
-use koon_m3::appearance::Shared;
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::{Palette, ThemeFile};
 use koon_m3::{Kind, Task};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
@@ -306,7 +306,7 @@ pub enum Message {
     MenuRepaired,
     InstalledLoaded(Scope, Result<Vec<InstalledApp>, FlatpakError>),
     UpdatesLoaded(Scope, Result<Vec<Update>, FlatpakError>),
-    Palette(ThemePalette),
+    Theme(ThemeFile),
     Image(String, Option<SharedPixelBuffer<Rgba8Pixel>>),
     Shot(AppKey, usize, Option<SharedPixelBuffer<Rgba8Pixel>>),
     FlatpakEvent(u64, flatpak::Event),
@@ -339,7 +339,8 @@ pub struct App {
     pub(crate) env: Env,
     pub(crate) settings: Settings,
     pub(crate) shared: Shared,
-    pub(crate) wallpaper: ThemePalette,
+    /// The colours of the other Kōon apps.
+    pub(crate) wallpaper: Palette,
 
     pub(crate) page: Page,
     pub(crate) search_text: String,
@@ -380,7 +381,7 @@ impl App {
     pub fn new(launch: Launch) -> (Self, Task<Message>) {
         let Launch { env, settings, settings_problem, open } = launch;
         let arch = env.arch;
-        let wallpaper = koon_ipc::palette::load_palette().unwrap_or_default();
+        let wallpaper = ThemeFile::load().palette();
         let lang = Lang::detect();
         let shared = shared_for(&settings, &wallpaper, lang);
         let registry = Registry::load(&env.dirs.registry_file());
@@ -427,7 +428,7 @@ impl App {
             app.load_popular(Fresh::Use),
             app.load_flatpak(),
             Task::perform(system_apps::identify(app.system.clone()), Message::SystemApps),
-            Task::run(koon_ipc::palette::updates(), Message::Palette),
+            Task::run(theme_updates(), Message::Theme),
             app.load_cache_size(),
             Task::perform(self_update::detect(), Message::InstallDetected),
             app.repair_menu(),
@@ -1223,11 +1224,9 @@ impl App {
                 }
                 Task::none()
             }
-            Message::Palette(palette) => {
-                if palette != self.wallpaper {
-                    self.wallpaper = palette;
-                    self.recolor();
-                }
+            Message::Theme(theme) => {
+                self.wallpaper = theme.palette();
+                self.recolor();
                 Task::none()
             }
             Message::Image(key, buffer) => {
@@ -1582,7 +1581,7 @@ impl App {
     /// Applies the theme mode and the accent.
     fn recolor(&mut self) {
         self.shared.mode = self.settings.mode.mode();
-        self.shared.colors = self.settings.accent.colors(&self.wallpaper);
+        self.shared.palette = self.settings.accent.palette(&self.wallpaper);
     }
 
     fn flatpak_event(&mut self, id: u64, event: flatpak::Event) -> Task<Message> {
@@ -1669,11 +1668,11 @@ impl App {
 }
 
 /// The colours and language koon-m3 draws with, from the settings.
-pub fn shared_for(settings: &Settings, wallpaper: &ThemePalette, lang: Lang) -> Shared {
+pub fn shared_for(settings: &Settings, wallpaper: &Palette, lang: Lang) -> Shared {
     Shared {
         lang: std::rc::Rc::new(std::cell::Cell::new(lang)),
         mode: settings.mode.mode(),
-        colors: settings.accent.colors(wallpaper),
+        palette: settings.accent.palette(wallpaper),
     }
 }
 

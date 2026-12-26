@@ -1,10 +1,11 @@
-//! Material You 3 look and the small runtime of the Slint-based Kōon apps
-//! (`koon-hub`, `koon-welcome`).
+//! Pages, translations and the small runtime of the Kōon apps, on top of the
+//! look in `koon-theme`.
 //!
-//! * `ui/koon.slint` holds the theme and the components. Apps import it as
-//!   `@koon`; their `build.rs` maps that name to the file.
-//! * [`appearance`] resolves light or dark, the wallpaper accent and the
-//!   surface colours tinted by it ([`appearance::Surfaces`]).
+//! * `ui/koon.slint` holds the components, those of `koon-theme` included.
+//!   Apps import it as `@koon`; their `build.rs` maps that name and
+//!   `@koon-theme` to the files.
+//! * [`appearance`] has what all windows share: light or dark, the colours and
+//!   the language.
 //! * [`task`] and [`runtime`] run an app as *message → state → window*: all
 //!   state lives in one struct, background work returns messages, and after
 //!   each batch of messages the window's properties are brought up to date.
@@ -18,6 +19,7 @@ pub mod task;
 pub mod testing;
 
 pub use koon_sys::{LogBuffer, LogStream};
+pub use koon_theme;
 pub use model::{LogModel, sync_model};
 pub use runtime::{App, Dispatch, run};
 pub use task::Task;
@@ -35,11 +37,13 @@ pub enum Kind {
 
 /// Connects a window to the shared globals and converts [`Kind`]
 /// to the `Kind` of the generated code. Use it once, next to
-/// `slint::include_modules!()`, whose root file must export `Theme`, `Tr`,
-/// `Preferences` and `Kind`.
+/// `slint::include_modules!()`, whose root file must export `Theme`, `Scheme`,
+/// `Tr`, `Preferences` and `Kind`.
 #[macro_export]
 macro_rules! ui_bindings {
     () => {
+        $crate::koon_theme::theme_bindings!();
+
         impl From<$crate::Kind> for Kind {
             fn from(kind: $crate::Kind) -> Self {
                 match kind {
@@ -89,27 +93,8 @@ macro_rules! ui_bindings {
             for<'a> Preferences<'a>: slint::Global<'a, W>,
             for<'a> Theme<'a>: slint::Global<'a, W>,
         {
-            let (theme, colors) = (ui.global::<Theme>(), shared.colors);
-            theme.set_appearance(shared.mode.index());
-            theme.set_accent_dark(colors.dark.accent);
-            theme.set_on_accent_dark(colors.dark.on_accent);
-            theme.set_accent_light(colors.light.accent);
-            theme.set_on_accent_light(colors.light.on_accent);
-            let (dark, light) = (colors.dark.surfaces, colors.light.surfaces);
-            theme.set_background_dark(dark.background);
-            theme.set_rail_dark(dark.rail);
-            theme.set_surface_dark(dark.surface);
-            theme.set_surface_high_dark(dark.surface_high);
-            theme.set_surface_highest_dark(dark.surface_highest);
-            theme.set_surface_lowest_dark(dark.surface_lowest);
-            theme.set_outline_dark(dark.outline);
-            theme.set_background_light(light.background);
-            theme.set_rail_light(light.rail);
-            theme.set_surface_light(light.surface);
-            theme.set_surface_high_light(light.surface_high);
-            theme.set_surface_highest_light(light.surface_highest);
-            theme.set_surface_lowest_light(light.surface_lowest);
-            theme.set_outline_light(light.outline);
+            apply_theme(ui, &shared.palette);
+            ui.global::<Theme>().set_appearance(shared.mode.index());
             let index = koon_i18n::Lang::ALL.iter().position(|l| *l == shared.lang.get()).unwrap_or(0);
             let index = i32::try_from(index).unwrap_or(0);
             let preferences = ui.global::<Preferences>();

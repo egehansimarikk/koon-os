@@ -11,7 +11,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use koon_i18n::Lang;
-use koon_m3::appearance::{Colors, Shared};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
 use koon_m3::{Dispatch, Kind, Task};
 use koon_sys::hidraw::{self, DeviceId};
 use slint::ComponentHandle;
@@ -79,7 +80,7 @@ fn udevadm(args: &[&str]) -> Result<(), String> {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Palette(koon_ipc::ThemePalette),
+    Theme(ThemeFile),
     SetLang(Lang),
     NextAppearance,
     Allow,
@@ -112,7 +113,7 @@ impl App {
     pub fn new(id: DeviceId, shared: Shared) -> (Self, Task<Message>) {
         let name = hidraw::nodes_of(id).into_iter().map(|n| n.name).find(|n| !n.is_empty());
         let app = Self { shared, id, name, phase: Phase::Ask, status: None };
-        (app, Task::run(koon_ipc::palette::updates(), Message::Palette))
+        (app, Task::run(theme_updates(), Message::Theme))
     }
 
     fn device(&self) -> String {
@@ -156,7 +157,7 @@ impl koon_m3::App for App {
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Palette(palette) => self.shared.colors = Colors::new(&palette),
+            Message::Theme(theme) => self.shared.palette = theme.palette(),
             Message::SetLang(lang) => self.shared.lang.set(lang),
             Message::NextAppearance => {
                 self.shared.mode = self.shared.mode.next();

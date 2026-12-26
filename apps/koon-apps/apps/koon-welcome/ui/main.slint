@@ -1,11 +1,11 @@
 // Kōon Welcome: a system overview and quick setup cards.
 
 import {
-    Act, ActButton, Banner, Caption, Card, Center, Icons, Item, ItemGrid, Kind, Log, LogRow, LogView, Page,
-    PreferenceButtons, Preferences, Stat, Theme, Title, Toggle, Tr
+    Act, ActButton, Banner, Caption, Center, Icon, Icons, Item, ItemGrid, Kind, Log, LogRow, LogView, M3Card,
+    M3Toggle, Page, PreferenceButtons, Preferences, Scheme, Stat, Theme, Title, Tr
 } from "@koon/koon.slint";
 
-export { Act, Item, Kind, LogRow, LogView, Preferences, Theme, Tr }
+export { Act, Item, Kind, LogRow, LogView, Preferences, Scheme, Theme, Tr }
 
 export global Welcome {
     in property <string> os;
@@ -55,7 +55,7 @@ export component WelcomeWindow inherits Window {
     preferred-height: 780px;
     min-width: 600px;
     min-height: 480px;
-    background: Theme.background;
+    background: Theme.surface;
     default-font-size: 14px;
 
     VerticalLayout {
@@ -68,15 +68,9 @@ export component WelcomeWindow inherits Window {
                 Rectangle {
                     width: 48px;
                     height: 48px;
-                    border-radius: 24px;
-                    background: Theme.primary-container;
-                    Image {
-                        source: Icons.system;
-                        width: 26px;
-                        height: 26px;
-                        colorize: Theme.primary;
-                        accessible-role: none;
-                    }
+                    border-radius: self.height / 2;
+                    background: Theme.secondary-container;
+                    Icon { source: Icons.system; size: 26px; colorize: Theme.on-secondary-container; }
                 }
             }
             VerticalLayout {
@@ -102,12 +96,12 @@ export component WelcomeWindow inherits Window {
         Page {
             vertical-stretch: 1;
             content-width: 920px;
-            Card {
+            M3Card {
                 title: Tr.t("welcome.overview");
                 icon: Icons.system;
                 Facts { }
             }
-            Card {
+            M3Card {
                 title: Tr.t("welcome.quick_setup");
                 icon: Icons.tools;
                 ItemGrid { items: Welcome.cards; act(id) => { Welcome.act(id); } }
@@ -120,7 +114,7 @@ export component WelcomeWindow inherits Window {
         }
         // Footer.
         Rectangle {
-            background: Theme.surface;
+            background: Theme.surface-container;
             HorizontalLayout {
                 padding: 16px;
                 padding-left: 24px;
@@ -137,7 +131,7 @@ export component WelcomeWindow inherits Window {
                     accessible-role: none;
                 }
                 Center {
-                    Toggle {
+                    M3Toggle {
                         label: Welcome.startup.label;
                         checked: Welcome.show-on-startup;
                         enabled: Welcome.startup.enabled;

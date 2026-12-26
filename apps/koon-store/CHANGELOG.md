@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The colours are a full Material You 3 palette made from the wallpaper (or from the accent chosen in
+  Settings), the same as in the other Kōon apps. Without a wallpaper it is warm charcoal, no longer blue.
+- The navigation is a list of pill-shaped entries with names beside their icons; a narrow window shows only
+  the icons.
+- The action of an app card is at its right edge.
+
 ## [0.1.4] - 2026-12-22
 
 ### Fixed

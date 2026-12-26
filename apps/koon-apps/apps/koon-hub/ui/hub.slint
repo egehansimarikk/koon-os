@@ -1,9 +1,9 @@
 // The Kōon Hub window: Updates, Apps and Tools.
 
 import {
-    Act, ActButton, Badge, Banner, Body, Button, ButtonStyle, Caption, Card, Center, Dialog, Heading, Icon,
-    Icons, Item, ItemGrid, ItemList, ItemRow, Kind, Log, LogRow, LogView, Page, PreferenceButtons,
-    ProgressBar, RailItem, Stat, TextField, Theme, Title, Tr
+    Act, ActButton, AppearanceButton, Banner, Body, Caption, Center, Dialog, Icon, Icons, Item, ItemGrid,
+    ItemList, ItemRow, Kind, LanguageButton, Log, LogRow, LogView, M3Card, M3Input, M3Progress,
+    M3StatusBadge, Page, PillRail, PreferenceButtons, Stat, Theme, Title, Tr
 } from "@koon/koon.slint";
 
 export struct Section {
@@ -125,28 +125,31 @@ component Notes inherits VerticalLayout {
     in property <Section> section;
     spacing: 8px;
     if root.section.note != "": Caption { text: root.section.note; }
-    if root.section.error != "": Caption { text: root.section.error; color: Theme.danger; }
+    if root.section.error != "": Caption { text: root.section.error; color: Theme.error; }
 }
 
-component SectionCard inherits Card {
+component SectionCard inherits M3Card {
     in property <Section> section;
     badge: root.section.badge;
     badge-kind: root.section.badge-kind;
     badge-busy: root.section.badge-busy;
 }
 
+// Those of the buttons that have something to do now.
 component Buttons inherits HorizontalLayout {
     in property <[Act]> acts;
     alignment: start;
-    spacing: 8px;
-    for act in root.acts: ActButton { act: act; act-pressed(id) => { Hub.act(id); } }
+    for act in root.acts: HorizontalLayout {
+        padding-right: act.label != "" ? 8px : 0px;
+        if act.label != "": ActButton { act: act; act-pressed(id) => { Hub.act(id); } }
+    }
 }
 
 // The live download: amount, speed and percentage in large type; the rest
 // in the log below.
 component TransferPanel inherits Rectangle {
     in property <TransferView> t;
-    background: Theme.surface-high;
+    background: Theme.surface-container-high;
     border-radius: Theme.radius-item;
     VerticalLayout {
         padding: 18px;
@@ -160,7 +163,7 @@ component TransferPanel inherits Rectangle {
                 Body { text: root.t.title; font-weight: 600; }
                 if root.t.state != "": Caption {
                     text: root.t.state;
-                    color: root.t.state-kind == Kind.idle ? Theme.text-muted : Theme.kind-color(root.t.state-kind);
+                    color: Theme.color-of(root.t.state-kind);
                 }
             }
             Text {
@@ -186,7 +189,7 @@ component TransferPanel inherits Rectangle {
                 horizontal-stretch: 1;
             }
         }
-        ProgressBar {
+        M3Progress {
             value: root.t.value;
             indeterminate: root.t.indeterminate;
             tint: root.t.pause.label == Tr.t("hub.transfer.resume") ? Theme.warning : Theme.primary;
@@ -230,9 +233,16 @@ component UpdatesTab inherits VerticalLayout {
         Notes { section: Hub.layers; }
         Buttons { acts: [Hub.layered-update, Hub.reset-layers]; }
     }
-    Card {
+    M3Card {
         title: Hub.background.name;
-        ItemRow { item: { name: "", detail: Hub.background.detail, toggle: Hub.background.toggle, checked: Hub.background.checked }; act(id) => { Hub.act(id); } }
+        ItemRow {
+            item: {
+                detail: Hub.background.detail,
+                toggle: Hub.background.toggle,
+                checked: Hub.background.checked,
+            };
+            act(id) => { Hub.act(id); }
+        }
     }
 }
 
@@ -268,7 +278,7 @@ component AppsTab inherits VerticalLayout {
             spacing: 8px;
             Caption { text: Hub.archive-file; }
             Caption { text: Tr.t("hub.archive.name_label"); }
-            TextField {
+            M3Input {
                 text <=> Hub.archive-name;
                 label: Tr.t("hub.archive.name_label");
                 edited(text) => { Hub.archive-name-edited(text); }
@@ -277,7 +287,7 @@ component AppsTab inherits VerticalLayout {
         }
         Buttons { acts: [Hub.archive-install, Hub.archive-cancel, Hub.archive-choose, Hub.archive-check]; }
         ItemList { items: Hub.archive-rows; act(id) => { Hub.act(id); } }
-        if Hub.archive.error != "": Caption { text: Hub.archive.error; color: Theme.danger; }
+        if Hub.archive.error != "": Caption { text: Hub.archive.error; color: Theme.error; }
     }
     SectionCard {
         title: Tr.t("hub.media.title");
@@ -343,45 +353,52 @@ component ToolsTab inherits VerticalLayout {
 }
 
 export component HubWindow inherits Window {
+    property <bool> narrow: root.width < 900px;
     title: "Kōon Hub";
     preferred-width: 1040px;
     preferred-height: 860px;
     min-width: 720px;
     min-height: 560px;
-    background: Theme.background;
+    background: Theme.surface;
     default-font-size: 14px;
 
     HorizontalLayout {
-        // Navigation rail.
         Rectangle {
-            width: 92px;
-            background: Theme.rail;
+            width: root.narrow ? 72px : 224px;
+            background: Theme.surface-container-low;
             VerticalLayout {
-                padding-top: 20px;
-                padding-bottom: 16px;
-                spacing: 12px;
-                RailItem {
-                    text: Tr.t("hub.tabs.updates");
-                    icon: Icons.update;
-                    selected: Hub.tab == 0;
-                    clicked => { Hub.select-tab(0); }
+                padding: 16px;
+                spacing: 16px;
+                HorizontalLayout {
+                    padding-left: root.narrow ? 6px : 12px;
+                    padding-top: 8px;
+                    spacing: 12px;
+                    alignment: start;
+                    Icon { source: Icons.system; size: 28px; colorize: Theme.primary; }
+                    if !root.narrow: Text {
+                        text: "Kōon Hub";
+                        color: Theme.on-surface;
+                        font-size: 18px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
                 }
-                RailItem {
-                    text: Tr.t("hub.tabs.apps");
-                    icon: Icons.apps;
-                    selected: Hub.tab == 1;
-                    clicked => { Hub.select-tab(1); }
-                }
-                RailItem {
-                    text: Tr.t("hub.tabs.tools");
-                    icon: Icons.tools;
-                    selected: Hub.tab == 2;
-                    clicked => { Hub.select-tab(2); }
+                PillRail {
+                    compact: root.narrow;
+                    tabs: [
+                        { text: Tr.t("hub.tabs.updates"), icon: Icons.update },
+                        { text: Tr.t("hub.tabs.apps"), icon: Icons.apps },
+                        { text: Tr.t("hub.tabs.tools"), icon: Icons.tools },
+                    ];
+                    current: Hub.tab;
+                    selected(index) => { Hub.select-tab(index); }
                 }
                 Rectangle { vertical-stretch: 1; }
-                VerticalLayout {
+                if !root.narrow: PreferenceButtons { menu-above: true; }
+                if root.narrow: VerticalLayout {
                     spacing: 4px;
-                    PreferenceButtons { menu-above: true; }
+                    AppearanceButton { }
+                    LanguageButton { menu-above: true; }
                 }
             }
         }
@@ -391,16 +408,13 @@ export component HubWindow inherits Window {
                 padding: 24px;
                 padding-bottom: 4px;
                 spacing: 12px;
-                VerticalLayout {
+                Title {
+                    text: Hub.tab == 0 ? Tr.t("hub.tabs.updates")
+                        : Hub.tab == 1 ? Tr.t("hub.tabs.apps_title") : Tr.t("hub.tabs.tools_title");
                     horizontal-stretch: 1;
-                    spacing: 2px;
-                    Title {
-                        text: Hub.tab == 0 ? Tr.t("hub.tabs.updates")
-                            : Hub.tab == 1 ? Tr.t("hub.tabs.apps_title") : Tr.t("hub.tabs.tools_title");
-                    }
-                    Caption { text: "Kōon Hub"; }
+                    vertical-alignment: center;
                 }
-                Center { Badge { text: Hub.panel-link; kind: Hub.panel-kind; } }
+                Center { M3StatusBadge { text: Hub.panel-link; kind: Hub.panel-kind; } }
             }
             if Hub.notice != "": HorizontalLayout {
                 padding-left: 24px;

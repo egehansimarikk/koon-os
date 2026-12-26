@@ -7,9 +7,10 @@
 //! never locks the user out of the store.
 
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
-use koon_ipc::ThemePalette;
-use koon_m3::appearance::{Colors, Mode};
+use koon_m3::appearance::Mode;
+use koon_m3::koon_theme::{Palette, Seed, Style};
 use serde_json::{Value, json};
 
 use crate::flatpak::Scope;
@@ -56,12 +57,8 @@ impl ThemeMode {
     }
 }
 
-/// The seed colour of the theme.
-///
-/// koon-m3 takes one accent colour, makes it readable on the surfaces of both
-/// themes, and tints the surfaces a little towards it (`Surfaces::tinted`).
-/// `System` is the wallpaper's accent, as `koon-wall` publishes it; the other
-/// seven are presets, none of them the stock Kōon Sky.
+/// Where the colours come from: the wallpaper (`System`, as in every other
+/// Kōon app) or one of seven seeds that only change the store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Accent {
     #[default]
@@ -106,17 +103,18 @@ impl Accent {
         }
     }
 
-    /// The seed of a preset; `None` for the wallpaper.
-    pub const fn hex(self) -> Option<&'static str> {
+    /// What a preset is made from; `None` for the wallpaper. Only the hue of a
+    /// seed shows, so slate needs the style that takes nearly all colour away.
+    const fn preset(self) -> Option<(Seed, Style)> {
         match self {
             Self::System => None,
-            Self::Blue => Some("#3b82f6"),
-            Self::Violet => Some("#8b5cf6"),
-            Self::Teal => Some("#14b8a6"),
-            Self::Green => Some("#22c55e"),
-            Self::Amber => Some("#f59e0b"),
-            Self::Coral => Some("#f4604f"),
-            Self::Slate => Some("#64748b"),
+            Self::Blue => Some((Seed::new(0x4a_6fa5), Style::Tonal)),
+            Self::Violet => Some((Seed::new(0x7a_5fa8), Style::Tonal)),
+            Self::Teal => Some((Seed::new(0x3f_8c85), Style::Tonal)),
+            Self::Green => Some((Seed::new(0x4f_8a5b), Style::Tonal)),
+            Self::Amber => Some((Seed::new(0xa8_7a2f), Style::Tonal)),
+            Self::Coral => Some((Seed::new(0xb0_614f), Style::Tonal)),
+            Self::Slate => Some((Seed::new(0x66_707c), Style::Neutral)),
         }
     }
 
@@ -128,22 +126,17 @@ impl Accent {
         usize::try_from(index).ok().and_then(|i| Self::ALL.get(i).copied())
     }
 
-    /// The palette koon-m3 builds its colours from.
-    pub fn palette(self, wallpaper: &ThemePalette) -> ThemePalette {
-        match self.hex() {
-            Some(hex) => ThemePalette { accent_hex: hex.to_owned(), ..ThemePalette::default() },
-            None => wallpaper.clone(),
+    /// The colours of both themes. `wallpaper` are those of the other apps.
+    pub fn palette(self, wallpaper: &Palette) -> Palette {
+        /// Made once: the settings page shows all of them.
+        static PRESETS: LazyLock<Vec<(Accent, Palette)>> = LazyLock::new(|| {
+            let made = |accent: Accent| accent.preset().map(|(seed, style)| (accent, Palette::new(seed, style)));
+            Accent::ALL.into_iter().filter_map(made).collect()
+        });
+        if self == Self::System {
+            return *wallpaper;
         }
-    }
-
-    /// The accent and surface colours of both themes.
-    pub fn colors(self, wallpaper: &ThemePalette) -> Colors {
-        Colors::new(&self.palette(wallpaper))
-    }
-
-    /// The colour to show on the swatch of this choice.
-    pub fn swatch(self, wallpaper: &ThemePalette) -> String {
-        self.hex().map_or_else(|| wallpaper.accent_hex.clone(), str::to_owned)
+        PRESETS.iter().find(|(accent, _)| *accent == self).map_or(*wallpaper, |(_, palette)| *palette)
     }
 }
 
@@ -367,32 +360,25 @@ mod tests {
     }
 
     #[test]
-    fn every_preset_is_a_distinct_colour_that_is_not_the_stock_sky() {
-        let wallpaper = ThemePalette::default();
-        let mut seen = vec![];
-        for accent in Accent::ALL.into_iter().filter(|a| a.hex().is_some()) {
-            let hex = accent.hex().expect("a preset");
-            assert!(koon_ipc::palette::parse_rgb(hex).is_some(), "{hex}");
-            assert_ne!(hex, ThemePalette::DEFAULT_ACCENT);
-            let colors = accent.colors(&wallpaper);
-            assert!(!seen.contains(&colors.dark.accent), "{accent:?} repeats a colour");
-            seen.push(colors.dark.accent);
-            // The surfaces are tinted by the seed, so the theme is not the stock one.
-            assert_ne!(colors.dark.surfaces, koon_m3::appearance::Surfaces::dark(), "{accent:?}");
-            assert_ne!(colors.light.surfaces, koon_m3::appearance::Surfaces::light(), "{accent:?}");
+    fn every_preset_has_its_own_colours() {
+        let wallpaper = Palette::default();
+        let palettes = Accent::ALL.map(|accent| accent.palette(&wallpaper));
+        for (i, one) in palettes.iter().enumerate() {
+            for (other, accent) in palettes[..i].iter().zip(Accent::ALL) {
+                let clash = one.dark.primary == other.dark.primary || one.light.primary == other.light.primary;
+                assert!(!clash, "{:?} looks like {accent:?}", Accent::ALL[i]);
+                assert_ne!(one.dark.surface, other.dark.surface, "the surfaces are tinted too");
+            }
         }
-        assert_eq!(seen.len(), 7);
     }
 
     #[test]
-    fn the_system_choice_follows_the_wallpaper() {
-        let orange = ThemePalette { accent_hex: "#f97316".into(), ..ThemePalette::default() };
-        assert_eq!(Accent::System.colors(&orange), Colors::new(&orange));
-        assert_ne!(Accent::System.colors(&orange), Accent::System.colors(&ThemePalette::default()));
-        assert_eq!(Accent::System.swatch(&orange), "#f97316");
-        assert_eq!(Accent::Violet.swatch(&orange), "#8b5cf6");
-        // A preset ignores the wallpaper.
-        assert_eq!(Accent::Violet.colors(&orange), Accent::Violet.colors(&ThemePalette::default()));
+    fn only_the_system_choice_follows_the_wallpaper() {
+        let orange = Palette::new(Seed::new(0xf9_7316), Style::Tonal);
+        assert_eq!(Accent::System.palette(&orange), orange);
+        for accent in &Accent::ALL[1..] {
+            assert_eq!(accent.palette(&orange), accent.palette(&Palette::default()), "{accent:?}");
+        }
     }
 
     #[test]

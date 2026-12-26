@@ -1,6 +1,8 @@
 // `koon-hub --webhid-access`: may this session use a WebHID device?
 
-import { Banner, Body, Button, ButtonStyle, Caption, Kind, Page, Theme, Title, Tr } from "@koon/koon.slint";
+import {
+    Banner, Body, ButtonStyle, Caption, Kind, Page, PillButton, Theme, Title, Tr
+} from "@koon/koon.slint";
 
 export global Access {
     in property <string> device;
@@ -19,7 +21,7 @@ export component WebhidWindow inherits Window {
     preferred-height: 420px;
     min-width: 460px;
     min-height: 360px;
-    background: Theme.background;
+    background: Theme.surface;
     default-font-size: 14px;
 
     Page {
@@ -40,19 +42,19 @@ export component WebhidWindow inherits Window {
         HorizontalLayout {
             alignment: end;
             spacing: 8px;
-            if Access.phase < 2: Button {
+            if Access.phase < 2: PillButton {
                 text: Tr.t("common.cancel");
                 style: ButtonStyle.plain;
                 enabled: Access.phase == 0;
                 clicked => { Access.close(); }
             }
-            if Access.phase < 2: Button {
+            if Access.phase < 2: PillButton {
                 text: Tr.t("hub.webhid.allow_access");
                 enabled: Access.phase == 0;
                 busy: Access.phase == 1;
                 clicked => { Access.allow(); }
             }
-            if Access.phase == 2: Button {
+            if Access.phase == 2: PillButton {
                 text: Tr.t("common.close");
                 clicked => { Access.close(); }
             }

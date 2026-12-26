@@ -245,6 +245,8 @@ export component PillTab inherits Rectangle {
     in property <string> badge;
     in property <bool> active;
     in property <bool> centered: false;
+    // Only the icon; the text is still what a screen reader says.
+    in property <bool> compact: false;
     // Something else draws the pill behind this tab.
     in property <bool> bare: false;
     callback clicked();
@@ -261,15 +263,15 @@ export component PillTab inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
     layout := HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: root.compact ? 10px : 16px;
+        padding-right: self.padding-left;
         spacing: 12px;
-        alignment: root.centered ? center : stretch;
+        alignment: root.centered || root.compact ? center : stretch;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
             Icon { source: root.icon; colorize: root.ink; }
         }
-        Text {
+        if !root.compact: Text {
             text: root.text;
             color: root.ink;
             font-size: Theme.text-body;
@@ -279,7 +281,7 @@ export component PillTab inherits Rectangle {
             horizontal-stretch: 1;
             accessible-role: none;
         }
-        if root.badge != "": Text {
+        if root.badge != "" && !root.compact: Text {
             text: root.badge;
             color: root.ink;
             font-size: Theme.text-caption;
@@ -298,13 +300,15 @@ export component PillTab inherits Rectangle {
 export component PillRail inherits Rectangle {
     in property <[Tab]> tabs;
     in property <int> current;
+    // Only icons, for narrow windows.
+    in property <bool> compact: false;
     callback selected(index: int);
     property <length> step: 44px;
     function move-to(index: int) {
         if (index >= 0 && index < root.tabs.length && index != root.current) { root.selected(index); }
     }
     vertical-stretch: 0;
-    min-width: 160px;
+    min-width: root.compact ? 40px : 160px;
     height: root.tabs.length * root.step - 4px;
     accessible-role: tab-list;
     Rectangle {
@@ -335,6 +339,7 @@ export component PillRail inherits Rectangle {
         badge: tab.badge;
         active: index == root.current;
         bare: true;
+        compact: root.compact;
         clicked => { root.move-to(index); }
     }
 }
@@ -550,7 +555,8 @@ export component M3StatusBadge inherits Rectangle {
             alignment: center;
             Dots { tint: Theme.on-container-of(root.kind); }
         }
-        Text {
+        // The dots say it already.
+        if !(root.busy && root.text == "…"): Text {
             text: root.text;
             color: Theme.on-container-of(root.kind);
             font-size: Theme.text-caption;

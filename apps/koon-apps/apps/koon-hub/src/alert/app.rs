@@ -4,7 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use koon_m3::appearance::{Colors, Shared};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
 use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogStream, Task, sync_model};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -20,7 +21,7 @@ pub const PKEXEC_DISMISSED: i32 = 126;
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Palette(koon_ipc::ThemePalette),
+    Theme(ThemeFile),
     SetLang(Lang),
     NextAppearance,
     Saved,
@@ -92,7 +93,7 @@ impl App {
         };
         let boot = Task::batch([
             Task::perform(backend::system_image(tools), Message::SystemLoaded),
-            Task::run(koon_ipc::palette::updates(), Message::Palette),
+            Task::run(theme_updates(), Message::Theme),
             journal,
         ]);
 
@@ -335,7 +336,7 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Palette(palette) => self.shared.colors = Colors::new(&palette),
+            Message::Theme(theme) => self.shared.palette = theme.palette(),
             Message::SetLang(lang) => {
                 self.shared.lang.set(lang);
                 self.lang = lang;

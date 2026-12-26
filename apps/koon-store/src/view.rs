@@ -323,11 +323,13 @@ impl App {
         Accent::ALL
             .iter()
             .map(|accent| {
-                let hex = accent.swatch(&self.wallpaper);
-                let rgb = koon_ipc::palette::parse_rgb(&hex).unwrap_or([0x38, 0xbd, 0xf8]);
+                let colors = accent.palette(&self.wallpaper);
                 AccentRow {
                     name: self.t(accent.name_key()).into(),
-                    color: slint::Color::from_rgb_u8(rgb[0], rgb[1], rgb[2]),
+                    dark: colors.dark.primary,
+                    on_dark: colors.dark.on_primary,
+                    light: colors.light.primary,
+                    on_light: colors.light.on_primary,
                     selected: *accent == self.settings.accent,
                 }
             })
@@ -653,7 +655,9 @@ impl App {
         let detected_system = self.settings.scope.is_none() && self.scope == Scope::System;
         store.set_scope_note(if detected_system { self.t("flatpak.auto_system") } else { String::new() }.into());
         store.set_manifest_custom(!self.settings.manifest_url.is_empty());
-        sync_model(&m.accents, self.accent_rows());
+        if self.page == Page::Settings {
+            sync_model(&m.accents, self.accent_rows());
+        }
         store.set_cache_text(
             match self.cache_size {
                 Some(0) | None => self.t("settings.cache_empty"),

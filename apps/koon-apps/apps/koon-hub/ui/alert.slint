@@ -1,8 +1,8 @@
 // The error dialog (`koon-hub --alert`).
 
 import {
-    Act, ActButton, Badge, Banner, Body, Button, ButtonStyle, Caption, Center, Dialog, Kind, LogDrawer,
-    LogRow, Page, Theme, Title, Tr
+    Act, ActButton, Banner, Body, ButtonStyle, Caption, Center, Dialog, Kind, LogDrawer, LogRow,
+    M3StatusBadge, Page, PillButton, Theme, Title, Tr
 } from "@koon/koon.slint";
 
 export global Alert {
@@ -44,14 +44,14 @@ export component AlertWindow inherits Window {
     min-height: 420px;
     // Wayland compositors may ignore this; the notification covers that.
     always-on-top: true;
-    background: Theme.background;
+    background: Theme.surface;
     default-font-size: 14px;
 
     Page {
         content-width: 760px;
         HorizontalLayout {
             spacing: 12px;
-            Badge {
+            M3StatusBadge {
                 text: Alert.resolved ? Tr.t("hub.alert.resolved") : Tr.t("hub.alert.problem");
                 kind: Alert.resolved ? Kind.ok : Kind.err;
             }
@@ -83,7 +83,7 @@ export component AlertWindow inherits Window {
             }
             VerticalLayout {
                 alignment: start;
-                Button {
+                PillButton {
                     text: Alert.copy-label;
                     style: ButtonStyle.plain;
                     enabled: Alert.log-text != "";

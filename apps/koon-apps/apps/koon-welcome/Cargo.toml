@@ -9,7 +9,6 @@ rust-version.workspace = true
 [dependencies]
 koon-sys.workspace = true
 koon-m3.workspace = true
-koon-ipc.workspace = true
 koon-i18n.workspace = true
 zbus.workspace = true
 slint.workspace = true

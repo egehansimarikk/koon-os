@@ -5,15 +5,16 @@
 // does. Every sentence is `Strings.t("key")`, from src/strings.rs.
 
 import {
-    Badge, Banner, Body, Button, ButtonStyle, Caption, Card, Center, Dialog, Dots, Heading, Icon, IconButton, Icons,
-    Kind, Page, Preferences, ProgressBar, RailItem, TextField, Theme, Title, Toggle, Tr
+    Banner, Body, ButtonStyle, Caption, Center, Dialog, Dots, Heading, Icon, Icons, Kind, M3Card, M3Input,
+    M3Progress, M3StatusBadge, M3Toggle, Page, PillButton, PillIconButton, PillRail, PillTabs, Preferences,
+    Scheme, Theme, Title, Tr
 } from "@koon/koon.slint";
 import {
     AccentRow, AppGrid, AppIcon, AppRow, CategoryGrid, CategoryRow, Chip, EmptyState, InstalledItem, InstalledRow,
-    Segmented, SearchBar, SectionHeader, SourceBadge, StoreIcons, Strings, TaskRow
+    SearchBar, SectionHeader, SourceBadge, StoreIcons, Strings, TaskRow
 } from "components.slint";
 
-export { AccentRow, AppRow, CategoryRow, InstalledRow, Kind, Preferences, Strings, TaskRow, Theme, Tr }
+export { AccentRow, AppRow, CategoryRow, InstalledRow, Kind, Preferences, Scheme, Strings, TaskRow, Theme, Tr }
 
 // What the detail page shows. `action`: 0 get, 1 installed, 2 update, 3 working,
 // 4 not available here, 5 part of the system (only "Open").
@@ -207,7 +208,7 @@ component DiscoverPage inherits Page {
         title: Strings.t("discover.koon");
         subtitle: Strings.t("discover.koon_hint");
         if Store.koon-state == 0: Center {
-            Button {
+            PillButton {
                 text: Strings.t("discover.see_all");
                 style: ButtonStyle.plain;
                 clicked => { Store.navigate(1); }
@@ -236,7 +237,7 @@ component KoonPage inherits Page {
     content-width: 1400px;
     // The rail says "Kōon" (it must fit in 88px); the page has room for the full name.
     Title { text: Strings.t("koon.title"); }
-    Body { text: Strings.t("koon.intro"); color: Theme.text-muted; }
+    Body { text: Strings.t("koon.intro"); color: Theme.on-surface-variant; }
     if Store.koon-state == 0: AppGrid {
         rows: Store.koon-apps;
         open(key) => { Store.open-app(key); }
@@ -253,7 +254,7 @@ component CategoriesPage inherits Page {
         chosen(id) => { Store.select-category(id); }
     }
     if Store.category-title != "": SectionHeader { title: Store.category-title; }
-    if Store.category-title == "": Body { text: Strings.t("categories.pick"); color: Theme.text-muted; }
+    if Store.category-title == "": Body { text: Strings.t("categories.pick"); color: Theme.on-surface-variant; }
     if Store.category-title != "" && Store.category-state == 0: AppGrid {
         rows: Store.category-apps;
         open(key) => { Store.open-app(key); }
@@ -273,14 +274,14 @@ component InstalledPage inherits Page {
         title: Store.updates-text;
         subtitle: Store.installed-state == 0 && Store.updates-count == 0 ? Strings.t("installed.up_to_date") : "";
         Center {
-            IconButton {
+            PillIconButton {
                 icon: Icons.refresh;
                 label: Strings.t("action.check_updates");
                 clicked => { Store.refresh(); }
             }
         }
         if Store.updates-count > 0: Center {
-            Button {
+            PillButton {
                 text: Strings.t("action.update_all");
                 icon: Icons.update;
                 clicked => { Store.update-all(); }
@@ -316,6 +317,9 @@ component Swatch inherits Rectangle {
     in property <AccentRow> data;
     in property <bool> dynamic;
     callback chosen();
+    // What the accent would look like in the theme in use.
+    property <color> fill: Theme.dark ? root.data.dark : root.data.light;
+    property <color> ink: Theme.dark ? root.data.on-dark : root.data.on-light;
     width: 60px;
     height: 70px;
     accessible-role: button;
@@ -331,25 +335,25 @@ component Swatch inherits Rectangle {
                 width: 40px;
                 height: 40px;
                 border-radius: 20px;
-                background: root.data.color;
+                background: root.fill;
                 // The chosen colour is ringed in the text colour, not the accent.
                 border-width: root.data.selected || focus.has-focus ? 3px : 1px;
-                border-color: root.data.selected || focus.has-focus ? Theme.text : Theme.outline;
+                border-color: root.data.selected || focus.has-focus ? Theme.on-surface : Theme.outline-variant;
                 if root.dynamic: Icon {
                     source: Icons.auto;
                     size: 20px;
-                    colorize: #ffffff;
+                    colorize: root.ink;
                 }
                 if root.data.selected && !root.dynamic: Icon {
                     source: Icons.check;
                     size: 20px;
-                    colorize: #ffffff;
+                    colorize: root.ink;
                 }
             }
         }
         Text {
             text: root.data.name;
-            color: root.data.selected ? Theme.text : Theme.text-muted;
+            color: root.data.selected ? Theme.on-surface : Theme.on-surface-variant;
             font-size: 12px;
             font-weight: root.data.selected ? 600 : 400;
             horizontal-alignment: center;
@@ -374,9 +378,9 @@ component Swatch inherits Rectangle {
 
 // A new version of Kōon Store: what it is, how it would be installed, and what to do.
 component UpdateNotice inherits Rectangle {
-    property <color> tint: Theme.kind-color(Store.update-kind);
+    property <color> tint: Theme.color-of(Store.update-kind);
     border-radius: Theme.radius-item;
-    background: root.tint.mix(Theme.surface, 0.14);
+    background: root.tint.mix(Theme.surface-container, 0.14);
     HorizontalLayout {
         padding: 12px;
         padding-left: 16px;
@@ -390,14 +394,14 @@ component UpdateNotice inherits Rectangle {
             horizontal-stretch: 1;
             spacing: 8px;
             Body { text: Store.update-text; }
-            if Store.update-busy: ProgressBar {
+            if Store.update-busy: M3Progress {
                 value: Store.update-progress;
                 indeterminate: Store.update-indeterminate;
             }
         }
         if Store.update-second != "": VerticalLayout {
             alignment: center;
-            Button {
+            PillButton {
                 text: Store.update-second;
                 style: ButtonStyle.plain;
                 clicked => { Store.update-press(1); }
@@ -405,7 +409,7 @@ component UpdateNotice inherits Rectangle {
         }
         if Store.update-main != "": VerticalLayout {
             alignment: center;
-            Button {
+            PillButton {
                 text: Store.update-main;
                 style: ButtonStyle.tonal;
                 clicked => { Store.update-press(0); }
@@ -413,7 +417,7 @@ component UpdateNotice inherits Rectangle {
         }
         if Store.update-dismissable: VerticalLayout {
             alignment: center;
-            IconButton {
+            PillIconButton {
                 icon: Icons.close;
                 label: Strings.t("common.close");
                 clicked => { Store.dismiss-update(); }
@@ -429,16 +433,20 @@ component SettingsPage inherits Page {
     Title { text: Strings.t("nav.settings"); }
     if Store.settings-note != "": Banner { text: Store.settings-note; kind: Kind.warn; }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.appearance");
         icon: Icons.tune;
         Caption { text: Strings.t("settings.theme"); }
         HorizontalLayout {
             alignment: start;
-            Segmented {
-                options: [Strings.t("theme.system"), Strings.t("theme.light"), Strings.t("theme.dark")];
-                selected: Store.theme-index;
-                chosen(index) => { Store.set-theme(index); }
+            PillTabs {
+                tabs: [
+                    { text: Strings.t("theme.system"), icon: Icons.auto },
+                    { text: Strings.t("theme.light"), icon: Icons.light },
+                    { text: Strings.t("theme.dark"), icon: Icons.dark },
+                ];
+                current: Store.theme-index;
+                selected(index) => { Store.set-theme(index); }
             }
         }
         Caption { text: Strings.t("settings.accent"); }
@@ -454,16 +462,17 @@ component SettingsPage inherits Page {
         Caption { text: Strings.t("settings.accent_hint"); }
     }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.flatpak");
         icon: Icons.flatpak;
         Caption { text: Strings.t("settings.scope"); }
         HorizontalLayout {
             alignment: start;
-            Segmented {
-                options: [Strings.t("scope.user"), Strings.t("scope.system")];
-                selected: Store.scope-index;
-                chosen(index) => { Store.set-scope(index); }
+            PillTabs {
+                tab-width: 168px;
+                tabs: [{ text: Strings.t("scope.user") }, { text: Strings.t("scope.system") }];
+                current: Store.scope-index;
+                selected(index) => { Store.set-scope(index); }
             }
         }
         Caption { text: Strings.t("settings.scope_hint"); }
@@ -471,20 +480,20 @@ component SettingsPage inherits Page {
         Caption { text: Store.flatpak-text; }
     }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.koon");
         icon: Icons.apps;
         Caption { text: Strings.t("settings.koon_auto"); }
         if !Store.manifest-custom && !root.override-open: HorizontalLayout {
             alignment: start;
-            Button {
+            PillButton {
                 text: Strings.t("settings.manifest_custom");
                 style: ButtonStyle.plain;
                 clicked => { root.override-open = true; }
             }
         }
         if Store.manifest-custom || root.override-open: Caption { text: Strings.t("settings.manifest"); }
-        if Store.manifest-custom || root.override-open: TextField {
+        if Store.manifest-custom || root.override-open: M3Input {
             text <=> Store.manifest-url;
             label: Strings.t("settings.manifest");
             accepted => { Store.apply-manifest(); }
@@ -493,12 +502,12 @@ component SettingsPage inherits Page {
         if Store.manifest-custom || root.override-open: HorizontalLayout {
             alignment: start;
             spacing: 8px;
-            Button {
+            PillButton {
                 text: Strings.t("action.apply");
                 style: ButtonStyle.tonal;
                 clicked => { Store.apply-manifest(); }
             }
-            if Store.manifest-custom: Button {
+            if Store.manifest-custom: PillButton {
                 text: Strings.t("action.reset_default");
                 style: ButtonStyle.outlined;
                 clicked => {
@@ -510,7 +519,7 @@ component SettingsPage inherits Page {
         }
     }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.updates");
         icon: Icons.download;
         HorizontalLayout {
@@ -521,7 +530,7 @@ component SettingsPage inherits Page {
                 Body { text: Strings.t("settings.updates_auto"); }
             }
             Center {
-                Toggle {
+                M3Toggle {
                     checked: Store.update-auto;
                     label: Strings.t("settings.updates_auto");
                     toggled(on) => { Store.set-check-updates(on); }
@@ -534,14 +543,14 @@ component SettingsPage inherits Page {
         HorizontalLayout {
             alignment: start;
             spacing: 8px;
-            Button {
+            PillButton {
                 text: Strings.t("update.action.check");
                 style: ButtonStyle.outlined;
                 enabled: !Store.update-checking;
                 busy: Store.update-checking;
                 clicked => { Store.check-updates(); }
             }
-            if Store.update-settings-action != "": Button {
+            if Store.update-settings-action != "": PillButton {
                 text: Store.update-settings-action;
                 style: ButtonStyle.tonal;
                 clicked => { Store.update-press(2); }
@@ -549,13 +558,13 @@ component SettingsPage inherits Page {
         }
     }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.cache");
         icon: Icons.folder;
         Caption { text: Store.cache-text; }
         HorizontalLayout {
             alignment: start;
-            Button {
+            PillButton {
                 text: Strings.t("action.clear_cache");
                 style: ButtonStyle.outlined;
                 clicked => { Store.clear-cache(); }
@@ -563,7 +572,7 @@ component SettingsPage inherits Page {
         }
     }
 
-    Card {
+    M3Card {
         title: Strings.t("settings.about");
         icon: Icons.info;
         Body { text: Store.about-text; }
@@ -575,7 +584,7 @@ component DetailPage inherits Page {
     content-width: 980px;
     HorizontalLayout {
         alignment: start;
-        Button {
+        PillButton {
             text: Strings.t("action.back");
             icon: StoreIcons.back;
             style: ButtonStyle.plain;
@@ -607,30 +616,30 @@ component DetailPage inherits Page {
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
-        if Store.detail.action == 0 || Store.detail.action == 2: Button {
+        if Store.detail.action == 0 || Store.detail.action == 2: PillButton {
             text: Store.detail.label;
             enabled: !Store.detail.busy;
             clicked => { Store.detail-primary(); }
         }
-        if Store.detail.action == 1 || Store.detail.action == 4: Button {
+        if Store.detail.action == 1 || Store.detail.action == 4: PillButton {
             text: Store.detail.label;
             style: ButtonStyle.tonal;
             enabled: false;
         }
-        if Store.detail.can-open: Button {
+        if Store.detail.can-open: PillButton {
             text: Strings.t("action.open");
             style: ButtonStyle.outlined;
             icon: StoreIcons.open;
             enabled: !Store.detail.busy;
             clicked => { Store.detail-open-app(); }
         }
-        if Store.detail.can-uninstall: Button {
+        if Store.detail.can-uninstall: PillButton {
             text: Strings.t("action.uninstall");
             style: ButtonStyle.plain;
             enabled: !Store.detail.busy;
             clicked => { Store.detail-uninstall(); }
         }
-        if Store.detail.has-website: Button {
+        if Store.detail.has-website: PillButton {
             text: Strings.t("action.website");
             style: ButtonStyle.plain;
             clicked => { Store.detail-website(); }
@@ -638,14 +647,14 @@ component DetailPage inherits Page {
     }
     if Store.detail.busy: VerticalLayout {
         spacing: 8px;
-        ProgressBar { value: Store.detail.progress; indeterminate: Store.detail.indeterminate; }
+        M3Progress { value: Store.detail.progress; indeterminate: Store.detail.indeterminate; }
         HorizontalLayout {
             spacing: 12px;
             Center {
                 Caption { text: Store.detail.status; overflow: elide; horizontal-stretch: 1; }
             }
             Rectangle { horizontal-stretch: 1; }
-            if Store.detail.can-cancel: Button {
+            if Store.detail.can-cancel: PillButton {
                 text: Strings.t("action.cancel");
                 style: ButtonStyle.outlined;
                 clicked => { Store.detail-cancel(); }
@@ -664,7 +673,7 @@ component DetailPage inherits Page {
                 width: shot.width > 0 && shot.height > 0 ? shot.width / shot.height * 216px : 0px;
                 height: 216px;
                 border-radius: Theme.radius-item;
-                background: Theme.surface-high;
+                background: Theme.surface-container-high;
                 Image { source: shot; image-fit: contain; width: parent.width; height: parent.height; }
             }
         }
@@ -672,14 +681,14 @@ component DetailPage inherits Page {
 
     if Store.detail.summary != "": Heading { text: Store.detail.summary; font-size: 18px; }
     if Store.detail.loading: HorizontalLayout { alignment: start; Dots { } }
-    if Store.detail.description != "": Body { text: Store.detail.description; color: Theme.text-muted; }
+    if Store.detail.description != "": Body { text: Store.detail.description; color: Theme.on-surface-variant; }
 }
 
 // --- the task drawer ---
 
 component TaskItem inherits Rectangle {
     in property <TaskRow> data;
-    background: Theme.surface;
+    background: Theme.surface-container;
     border-radius: Theme.radius-item;
     VerticalLayout {
         padding: 12px;
@@ -692,25 +701,25 @@ component TaskItem inherits Rectangle {
                 spacing: 2px;
                 horizontal-stretch: 1;
                 min-width: 0px;
-                Text { text: root.data.name; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
-                Text { text: root.data.detail; color: Theme.text-muted; font-size: 12px; overflow: elide; }
+                Text { text: root.data.name; color: Theme.on-surface; font-size: 14px; font-weight: 600; overflow: elide; }
+                Text { text: root.data.detail; color: Theme.on-surface-variant; font-size: 12px; overflow: elide; }
             }
             if root.data.state <= 1: Center {
-                IconButton {
+                PillIconButton {
                     icon: Icons.close;
                     label: Strings.t("action.cancel") + " " + root.data.name;
                     clicked => { Store.cancel-task(root.data.id); }
                 }
             }
             if root.data.state > 1: Center {
-                Badge {
+                M3StatusBadge {
                     text: root.data.state == 2 ? Strings.t("task.done")
                         : root.data.state == 3 ? Strings.t("task.failed") : Strings.t("task.cancelled");
                     kind: root.data.state == 2 ? Kind.ok : root.data.state == 3 ? Kind.err : Kind.idle;
                 }
             }
         }
-        if root.data.state <= 1: ProgressBar {
+        if root.data.state <= 1: M3Progress {
             value: root.data.progress;
             indeterminate: root.data.indeterminate || root.data.state == 0;
             height: 6px;
@@ -726,9 +735,9 @@ component TaskDrawer inherits Rectangle {
         width: min(400px, parent.width - 32px);
         height: min(560px, parent.height - 96px);
         border-radius: 24px;
-        background: Theme.surface-high;
+        background: Theme.surface-container-high;
         border-width: 1px;
-        border-color: Theme.outline;
+        border-color: Theme.outline-variant;
         TouchArea { }
         VerticalLayout {
             padding: 16px;
@@ -737,12 +746,12 @@ component TaskDrawer inherits Rectangle {
                 spacing: 8px;
                 Center { Heading { text: Strings.t("task.title"); } }
                 Rectangle { horizontal-stretch: 1; }
-                if Store.has-finished: Button {
+                if Store.has-finished: PillButton {
                     text: Strings.t("task.clear");
                     style: ButtonStyle.plain;
                     clicked => { Store.clear-finished(); }
                 }
-                IconButton {
+                PillIconButton {
                     icon: Icons.close;
                     label: Strings.t("common.close");
                     clicked => { Store.drawer-open = false; }
@@ -764,12 +773,13 @@ component TaskDrawer inherits Rectangle {
 // --- the window ---
 
 export component StoreWindow inherits Window {
+    property <bool> narrow: root.width < 960px;
     title: Strings.t("app.title");
     preferred-width: 1120px;
     preferred-height: 720px;
     min-width: 720px;
     min-height: 480px;
-    background: Theme.background;
+    background: Theme.surface;
     default-font-size: 14px;
 
     // Ctrl+<letter>. Slint reports the letter itself (upper case with Shift), never a control code.
@@ -811,63 +821,42 @@ export component StoreWindow inherits Window {
         }
 
         HorizontalLayout {
-            // The navigation rail.
             Rectangle {
-                width: 88px;
-                background: Theme.rail;
+                width: root.narrow ? 72px : 224px;
+                background: Theme.surface-container-low;
                 VerticalLayout {
-                    padding-top: 16px;
-                    padding-bottom: 16px;
-                    spacing: 6px;
+                    padding: 16px;
+                    spacing: 16px;
                     alignment: start;
-                    RailItem {
-                        text: Strings.t("nav.discover");
-                        icon: StoreIcons.explore;
-                        selected: Store.page == 0 && !Store.search-active && !Store.detail-open;
-                        clicked => { Store.navigate(0); }
-                    }
-                    RailItem {
-                        text: Strings.t("nav.koon");
-                        icon: Icons.apps;
-                        selected: Store.page == 1 && !Store.search-active && !Store.detail-open;
-                        clicked => { Store.navigate(1); }
-                    }
-                    RailItem {
-                        text: Strings.t("nav.categories");
-                        icon: StoreIcons.grid;
-                        selected: Store.page == 2 && !Store.search-active && !Store.detail-open;
-                        clicked => { Store.navigate(2); }
-                    }
-                    Rectangle {
-                        height: 64px;
-                        RailItem {
-                            text: Strings.t("nav.installed");
-                            icon: Icons.download;
-                            selected: Store.page == 3 && !Store.search-active && !Store.detail-open;
-                            clicked => { Store.navigate(3); }
-                        }
-                        if Store.updates-count > 0: Rectangle {
-                            x: parent.width / 2 + 8px;
-                            y: 4px;
-                            width: max(18px, badge-text.preferred-width + 10px);
-                            height: 18px;
-                            border-radius: 9px;
-                            background: Theme.text;
-                            badge-text := Text {
-                                text: Store.updates-count;
-                                color: Theme.background;
-                                font-size: 11px;
-                                font-weight: 700;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
+                    HorizontalLayout {
+                        padding-left: root.narrow ? 6px : 12px;
+                        height: 44px;
+                        spacing: 12px;
+                        alignment: start;
+                        Center { Icon { source: StoreIcons.store; size: 28px; colorize: Theme.primary; } }
+                        if !root.narrow: Text {
+                            text: Strings.t("app.title");
+                            color: Theme.on-surface;
+                            font-size: 18px;
+                            font-weight: 600;
+                            vertical-alignment: center;
                         }
                     }
-                    RailItem {
-                        text: Strings.t("nav.settings");
-                        icon: Icons.tune;
-                        selected: Store.page == 4 && !Store.search-active && !Store.detail-open;
-                        clicked => { Store.navigate(4); }
+                    PillRail {
+                        compact: root.narrow;
+                        tabs: [
+                            { text: Strings.t("nav.discover"), icon: StoreIcons.explore },
+                            { text: Strings.t("nav.koon"), icon: Icons.apps },
+                            { text: Strings.t("nav.categories"), icon: StoreIcons.grid },
+                            {
+                                text: Strings.t("nav.installed"),
+                                icon: Icons.download,
+                                badge: Store.updates-count > 0 ? Store.updates-count : "",
+                            },
+                            { text: Strings.t("nav.settings"), icon: Icons.tune },
+                        ];
+                        current: Store.search-active || Store.detail-open ? -1 : Store.page;
+                        selected(index) => { Store.navigate(index); }
                     }
                 }
             }
@@ -890,7 +879,7 @@ export component StoreWindow inherits Window {
                         height: 44px;
                         horizontal-stretch: 0;
                         Center {
-                            IconButton {
+                            PillIconButton {
                                 icon: Icons.download;
                                 label: Strings.t("task.title");
                                 clicked => { Store.drawer-open = !Store.drawer-open; }
@@ -953,21 +942,21 @@ export component StoreWindow inherits Window {
             width: min(560px, parent.width - 48px);
             height: toast-row.preferred-height + 24px;
             border-radius: 16px;
-            background: Theme.kind-color(Store.toast-kind).mix(Theme.surface-highest, 0.18);
+            background: Theme.color-of(Store.toast-kind).mix(Theme.surface-container-highest, 0.18);
             border-width: 1px;
-            border-color: Theme.kind-color(Store.toast-kind);
+            border-color: Theme.color-of(Store.toast-kind);
             toast-row := HorizontalLayout {
                 padding: 12px;
                 padding-left: 16px;
                 spacing: 10px;
-                Center { Icon { source: Icons.for-kind(Store.toast-kind); colorize: Theme.kind-color(Store.toast-kind); } }
+                Center { Icon { source: Icons.for-kind(Store.toast-kind); colorize: Theme.color-of(Store.toast-kind); } }
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
                     Body { text: Store.toast-text; }
                 }
                 Center {
-                    IconButton {
+                    PillIconButton {
                         icon: Icons.close;
                         label: Strings.t("common.close");
                         clicked => { Store.dismiss-toast(); }
