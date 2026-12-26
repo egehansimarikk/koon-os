@@ -1,8 +1,11 @@
 //! Background work started by an app's `update`.
 
+use std::time::Duration;
+
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use futures::{FutureExt, Stream, StreamExt};
+use tokio::time::MissedTickBehavior;
 
 /// Something only the window can do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +64,29 @@ impl<M: Send + 'static> Task<M> {
         map: impl FnOnce(T) -> M + Send + 'static,
     ) -> Self {
         Self(vec![Effect::Future(future.map(map).boxed())])
+    }
+
+    /// Sends `message` after `delay`.
+    pub fn after(delay: Duration, message: M) -> Self {
+        Self::perform(tokio::time::sleep(delay), |()| message)
+    }
+
+    /// Sends `message` every `period`, the first time after one period. A
+    /// computer that slept does not make up for what it missed.
+    pub fn every(period: Duration, message: M) -> Self
+    where
+        M: Clone + Sync,
+    {
+        let ticks = futures::stream::unfold(None, move |timer| async move {
+            let mut timer = timer.unwrap_or_else(|| {
+                let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+                timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+                timer
+            });
+            timer.tick().await;
+            Some(((), Some(timer)))
+        });
+        Self::run(ticks, move |()| message.clone())
     }
 
     /// Maps each item of `stream` to a message.

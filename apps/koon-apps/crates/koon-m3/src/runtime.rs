@@ -108,6 +108,7 @@ pub fn run<A: App>(
     let tokio = runtime.handle().clone();
     let failed = |e: slint::PlatformError| format!("cannot open the window: {e}");
 
+    koon_theme::fonts::init("");
     let (dispatch, mut messages) = Dispatch::channel();
     let ui = window(&app, dispatch.clone()).map_err(failed)?;
     // Wayland shows the desktop file's icon and name for this ID. It needs the

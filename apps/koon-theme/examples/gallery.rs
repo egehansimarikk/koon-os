@@ -6,8 +6,9 @@ slint::slint! {
     #[style = "fluent"]
     export { Theme, Scheme } from "../ui/koon-theme.slint";
     import {
-        Body, ButtonStyle, Caption, Heading, Kind, M3Card, M3Input, M3Progress, M3StatusBadge, M3Toggle,
-        PillButton, PillIconButton, PillRail, PillTab, PillTabs, Theme, Title,
+        Body, ButtonStyle, Caption, Heading, Kind, M3Card, M3History, M3Input, M3Progress, M3Select, M3Slider,
+        M3StatusBadge, M3TextArea, M3Toggle, PillButton, PillIconButton, PillRail, PillTab, PillTabs,
+        SettingRow, Theme, Title, ToggleRow,
     } from "../ui/koon-theme.slint";
 
     component Swatch inherits Rectangle {
@@ -18,8 +19,70 @@ slint::slint! {
         Text { text: root.name; color: root.on; font-size: Theme.text-caption; }
     }
 
+    component Fields inherits VerticalLayout {
+        in property <image> glyph;
+        property <float> volume: 40;
+        property <int> output: 1;
+        property <bool> on: true;
+        spacing: 16px;
+        alignment: start;
+        M3Card {
+            title: "Sound";
+            SettingRow {
+                text: "Output";
+                detail: "Where everything plays";
+                icon: root.glyph;
+                M3Select {
+                    width: 260px;
+                    label: "Output";
+                    options: ["Speakers", "Headphones", "A very long name of a digital output (S/PDIF)", "Monitor", "TV",
+                        "Bluetooth", "Virtual", "Another one"];
+                    current: root.output;
+                    selected(index) => { root.output = index; }
+                }
+            }
+            ToggleRow {
+                text: "Louder than 100 %";
+                detail: "Can distort";
+                checked: root.on;
+                toggled(on) => { root.on = on; }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                M3Slider {
+                    label: "Volume";
+                    value: root.volume;
+                    maximum: root.on ? 150 : 100;
+                    changed(value) => { root.volume = value; }
+                }
+                Body { width: 48px; text: root.volume + "%"; font-family: Theme.mono; vertical-alignment: center; }
+                M3Slider { label: "Disabled"; value: 70; enabled: false; }
+            }
+        }
+        M3Card {
+            title: "Equalizer";
+            HorizontalLayout {
+                height: 160px;
+                spacing: 16px;
+                for gain[index] in [6, 3, 0, -2, -4, 1, 5, 9]: M3Slider {
+                    property <float> mine: gain;
+                    label: "Band " + (index + 1);
+                    vertical: true;
+                    minimum: -12;
+                    maximum: 12;
+                    step: 0.5;
+                    origin: 0;
+                    value: self.mine;
+                    changed(value) => { self.mine = value; }
+                }
+                M3TextArea { placeholder: "Notes"; horizontal-stretch: 1; }
+            }
+            M3History { values: [0.2, 0.3, 0.25, 0.5, 0.8, 1, 0.7, 0.4, 0.42, 0.38, 0.1, 0, 0.2, 0.6]; capacity: 40; }
+        }
+    }
+
     export component Gallery inherits Window {
-        property <int> page: 1;
+        property <int> page: 0;
         property <int> view: 0;
         property <bool> on: true;
         in property <image> glyph: @image-url("../../koon-apps/crates/koon-m3/ui/icons/tune.svg");
@@ -37,10 +100,9 @@ slint::slint! {
                 Title { text: "Gallery"; }
                 PillRail {
                     tabs: [
-                        { text: "Appearance", icon: root.glyph },
-                        { text: "Sound", icon: root.glyph, badge: "3" },
-                        { text: "Power", icon: root.glyph },
-                        { text: "Displays", icon: root.glyph },
+                        { text: "Controls", icon: root.glyph },
+                        { text: "Fields", icon: root.glyph, badge: "3" },
+                        { text: "Nothing", icon: root.glyph },
                     ];
                     current: root.page;
                     selected(index) => { root.page = index; }
@@ -52,7 +114,8 @@ slint::slint! {
                     toggled(light) => { Theme.appearance = light ? 1 : 2; }
                 }
             }
-            VerticalLayout {
+            if root.page == 1: Fields { glyph: root.glyph; }
+            if root.page == 0: VerticalLayout {
                 spacing: 16px;
                 alignment: start;
                 HorizontalLayout {

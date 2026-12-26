@@ -2,15 +2,16 @@
 // controls of koon-theme.
 
 import {
-    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Card, M3Input, M3Progress,
-    M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScroll, PillScrollBar, PillTab,
-    PillTabs, Scheme, StateLayer, Tab, Theme, Title
+    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Card, M3History, M3Input,
+    M3Progress, M3Select, M3Slider, M3StatusBadge, M3TextArea, M3Toggle, PillButton, PillIconButton, PillRail,
+    PillScroll, PillScrollBar, PillTab, PillTabs, Scheme, SettingRow, StateLayer, Tab, Theme, Title, ToggleRow
 } from "@koon-theme";
 import { Icons, Preferences, Tr } from "globals.slint";
 export {
-    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Icons, Kind, M3Card, M3Input,
-    M3Progress, M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScroll, PillScrollBar,
-    PillTab, PillTabs, Preferences, Scheme, StateLayer, Tab, Theme, Title, Tr
+    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Icons, Kind, M3Card, M3History,
+    M3Input, M3Progress, M3Select, M3Slider, M3StatusBadge, M3TextArea, M3Toggle, PillButton, PillIconButton,
+    PillRail, PillScroll, PillScrollBar, PillTab, PillTabs, Preferences, Scheme, SettingRow, StateLayer, Tab,
+    Theme, Title, ToggleRow, Tr
 }
 
 // A message across the page.
@@ -219,7 +220,7 @@ export component LogDrawer inherits VerticalLayout {
                 for line in root.lines: Text {
                     text: line.text;
                     color: line.kind == Kind.idle ? Theme.on-surface-variant : Theme.color-of(line.kind);
-                    font-family: "monospace";
+                    font-family: Theme.mono;
                     font-size: 12px;
                     wrap: word-wrap;
                 }

@@ -249,6 +249,7 @@ export component PillTab inherits Rectangle {
     in property <bool> compact: false;
     // Something else draws the pill behind this tab.
     in property <bool> bare: false;
+    in property <bool> enabled: true;
     callback clicked();
     property <color> ink: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
     animate ink { duration: Theme.fast; easing: ease-out; }
@@ -260,10 +261,11 @@ export component PillTab inherits Rectangle {
     accessible-role: tab;
     accessible-label: root.text;
     accessible-item-selected: root.active;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
     StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
     layout := HorizontalLayout {
-        padding-left: root.compact ? 10px : 16px;
+        padding-left: root.compact || root.centered ? 10px : 16px;
         padding-right: self.padding-left;
         spacing: 12px;
         alignment: root.centered || root.compact ? center : stretch;
@@ -290,6 +292,7 @@ export component PillTab inherits Rectangle {
         }
     }
     touch := TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
@@ -350,11 +353,15 @@ export component PillTabs inherits Rectangle {
     in property <int> current;
     // How wide the tabs would like to be; they share what there is.
     in property <length> tab-width: 128px;
+    in property <bool> enabled: true;
     callback selected(index: int);
     property <length> share: (root.width - 8px) / max(1, root.tabs.length);
     function move-to(index: int) {
-        if (index >= 0 && index < root.tabs.length && index != root.current) { root.selected(index); }
+        if (root.enabled && index >= 0 && index < root.tabs.length && index != root.current) {
+            root.selected(index);
+        }
     }
+    opacity: root.enabled ? 1 : 0.5;
     vertical-stretch: 0;
     height: 48px;
     preferred-width: root.tabs.length * root.tab-width + 8px;
@@ -372,6 +379,7 @@ export component PillTabs inherits Rectangle {
     }
     FocusRing { shown: scope.has-focus; }
     scope := FocusScope {
+        enabled: root.enabled;
         focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.RightArrow) { root.move-to(root.current + 1); }
@@ -387,6 +395,7 @@ export component PillTabs inherits Rectangle {
         icon: tab.icon;
         badge: tab.badge;
         active: index == root.current;
+        enabled: root.enabled;
         bare: true;
         centered: true;
         clicked => { root.move-to(index); }

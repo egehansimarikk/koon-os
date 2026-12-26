@@ -8,7 +8,8 @@ license.workspace = true
 
 [dependencies]
 material-colors.workspace = true
-slint.workspace = true
+# The font database, to look up names.
+slint = { workspace = true, features = ["unstable-fontique-012"] }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

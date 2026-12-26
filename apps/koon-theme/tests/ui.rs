@@ -3,9 +3,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use i_slint_backend_testing::{AccessibleRole, ElementHandle, init_no_event_loop};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot, init_no_event_loop};
 use koon_theme::{Palette, Seed, Style};
-use slint::platform::{Key, WindowEvent};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, SharedString};
 
 slint::slint! {
@@ -45,22 +45,76 @@ slint::slint! {
 }
 koon_theme::theme_bindings!();
 
-fn key(ui: &Controls, text: impl Into<SharedString>) {
+mod fields {
+    slint::slint! {
+        #[edition = "1.19"]
+        #[style = "fluent"]
+        import { M3Select, M3Slider, M3TextArea, ToggleRow } from "../ui/koon-theme.slint";
+
+        export component Fields inherits Window {
+            in-out property <float> volume: 40;
+            in-out property <float> gain: 0;
+            in-out property <int> output: -1;
+            in-out property <bool> on;
+            out property <string> notes <=> area.text;
+            callback released(value: float);
+            width: 420px;
+            height: 600px;
+            VerticalLayout {
+                alignment: start;
+                // 400px between the ends of the knob's way.
+                M3Slider {
+                    label: "Volume";
+                    value: root.volume;
+                    changed(value) => { root.volume = value; }
+                    released(value) => { root.released(value); }
+                }
+                M3Slider {
+                    label: "Gain";
+                    vertical: true;
+                    height: 120px;
+                    minimum: -10;
+                    maximum: 10;
+                    origin: 0;
+                    step: 0.5;
+                    value: root.gain;
+                    changed(value) => { root.gain = value; }
+                }
+                M3Select {
+                    label: "Output";
+                    placeholder: "Automatic";
+                    options: ["Speakers", "Headphones", "Monitor", "TV", "S/PDIF", "USB", "Bluetooth", "Virtual"];
+                    current: root.output;
+                    selected(index) => { root.output = index; }
+                }
+                ToggleRow { text: "Louder"; detail: "Can distort"; checked: root.on; toggled(on) => { root.on = on; } }
+                area := M3TextArea { placeholder: "Notes"; }
+            }
+        }
+    }
+}
+use fields::Fields;
+
+fn key(ui: &impl ComponentHandle, text: impl Into<SharedString>) {
     let text = text.into();
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text });
 }
 
-fn element(ui: &Controls, label: &str) -> ElementHandle {
+fn element(ui: &impl ElementRoot, label: &str) -> ElementHandle {
     let mut found = ElementHandle::find_by_accessible_label(ui, label);
     found.next().unwrap_or_else(|| panic!("nothing is called {label}"))
 }
 
-fn click(ui: &Controls, label: &str) {
-    let element = element(ui, label);
+/// A point in an element, from its top left (0) to its bottom right (1).
+fn point(element: &ElementHandle, across: f32, down: f32) -> slint::LogicalPosition {
     let (at, size) = (element.absolute_position(), element.size());
-    let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
-    let button = slint::platform::PointerEventButton::Left;
+    slint::LogicalPosition::new(at.x + size.width * across, at.y + size.height * down)
+}
+
+fn click(ui: &(impl ElementRoot + ComponentHandle), label: &str) {
+    let position = point(&element(ui, label), 0.5, 0.5);
+    let button = PointerEventButton::Left;
     ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
     ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
 }
@@ -147,4 +201,97 @@ fn switches_buttons_and_fields_work_with_the_keyboard() {
     assert_eq!(ui.get_typed(), "ağ");
     key(&ui, Key::Return);
     assert!(accepted.get());
+}
+
+#[test]
+fn sliders_follow_the_pointer_and_the_keyboard() {
+    init_no_event_loop();
+    let ui = Fields::new().unwrap();
+    let released = Rc::new(Cell::new((0, 0.0)));
+    ui.on_released({
+        let released = released.clone();
+        move |value| released.set((released.get().0 + 1, value))
+    });
+    let button = PointerEventButton::Left;
+    let volume = element(&ui, "Volume");
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position: point(&volume, 0.5, 0.5), button });
+    assert_eq!((ui.get_volume(), released.get().0), (50.0, 0), "a press jumps there");
+    // Outside of it, too, as long as the button is held.
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: point(&volume, 1.5, 9.0) });
+    assert_eq!((ui.get_volume(), released.get().0), (100.0, 0));
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: point(&volume, 0.25, 0.5) });
+    let position = point(&volume, 0.25, 0.5);
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!((ui.get_volume(), released.get()), (24.0, (1, 24.0)), "whole steps");
+
+    key(&ui, Key::Tab);
+    key(&ui, Key::RightArrow);
+    assert_eq!((ui.get_volume(), released.get()), (25.0, (2, 25.0)));
+    key(&ui, Key::Home);
+    key(&ui, Key::LeftArrow);
+    assert_eq!((ui.get_volume(), released.get().0), (0.0, 3), "nothing below the minimum");
+
+    // The top of a vertical one is its maximum.
+    let position = point(&element(&ui, "Gain"), 0.5, 0.0);
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(ui.get_gain(), 10.0);
+    key(&ui, Key::Tab);
+    key(&ui, Key::DownArrow);
+    assert_eq!(ui.get_gain(), 9.5);
+    element(&ui, "Gain").invoke_accessible_increment_action();
+    assert_eq!(ui.get_gain(), 10.0);
+}
+
+#[test]
+fn options_are_chosen_from_a_menu_or_with_the_arrow_keys() {
+    init_no_event_loop();
+    let ui = Fields::new().unwrap();
+    assert_eq!(element(&ui, "Output").accessible_value().as_deref(), Some("Automatic"));
+    click(&ui, "Output");
+    // The menu's elements know their place in the menu only.
+    element(&ui, "Headphones").invoke_accessible_default_action();
+    assert_eq!(ui.get_output(), 1);
+    assert_eq!(element(&ui, "Output").accessible_value().as_deref(), Some("Headphones"));
+
+    // Volume, gain, output.
+    (0..3).for_each(|_| key(&ui, Key::Tab));
+    key(&ui, Key::DownArrow);
+    assert_eq!(ui.get_output(), 2);
+    key(&ui, Key::Return);
+    (0..9).for_each(|_| key(&ui, Key::DownArrow));
+    assert_eq!(ui.get_output(), 2, "only marked");
+    key(&ui, Key::Return);
+    assert_eq!(ui.get_output(), 7);
+    key(&ui, Key::Return);
+    key(&ui, Key::UpArrow);
+    key(&ui, Key::Escape);
+    assert_eq!(ui.get_output(), 7, "Escape changes nothing");
+}
+
+#[test]
+fn a_setting_can_be_pressed_anywhere() {
+    init_no_event_loop();
+    let ui = Fields::new().unwrap();
+    click(&ui, "Can distort");
+    assert!(ui.get_on());
+    click(&ui, "Notes");
+    key(&ui, "a");
+    key(&ui, Key::Return);
+    key(&ui, "b");
+    assert_eq!(ui.get_notes(), "a\nb");
+}
+
+#[test]
+fn numbers_have_a_font_of_their_own() {
+    init_no_event_loop();
+    let ui = Controls::new().unwrap();
+    apply_theme(&ui, &Palette::default());
+    let name = ui.global::<Theme>().get_mono();
+    let mut fonts = slint::fontique_012::shared_collection();
+    // A build machine may have no fonts at all.
+    let any = fonts.generic_families(slint::fontique_012::fontique::GenericFamily::Monospace).next();
+    assert!(any.is_none() || fonts.family_id(&name).is_some(), "{name:?} is not installed");
+    assert!(koon_theme::fonts::init(""));
+    assert!(!koon_theme::fonts::init("No such font"));
 }

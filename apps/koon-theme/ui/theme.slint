@@ -223,7 +223,8 @@ export global Theme {
     out property <length> text-body: 14px;
     out property <length> text-heading: 16px;
     out property <length> text-title: 24px;
-    out property <string> mono: "monospace";
+    // Every digit is as wide as the others. Rust gives the name of the font.
+    in property <string> mono;
 
     // --- motion: hover and press, things that open, the sliding pill ---
     out property <duration> fast: 120ms;

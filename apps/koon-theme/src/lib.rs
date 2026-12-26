@@ -4,11 +4,13 @@
 //!   theme, made from one [`Seed`] colour.
 //! * [`ThemeFile`] is `~/.config/koon/theme.toml`. `koon-wall` writes the seed
 //!   of the wallpaper there; [`watch::start`] keeps an open window up to date.
+//! * [`fonts`] picks the fonts among the installed ones.
 //! * `ui/koon-theme.slint` has the `Theme` global with the same roles and the
 //!   shared controls. An app imports it as `@koon-theme`; its `build.rs` maps
 //!   that name to the file, and [`theme_bindings!`] connects the two sides.
 
 pub mod file;
+pub mod fonts;
 pub mod scheme;
 pub mod watch;
 
@@ -76,6 +78,7 @@ macro_rules! theme_bindings {
             let theme = ui.global::<Theme>();
             theme.set_dark_scheme(palette.dark.into());
             theme.set_light_scheme(palette.light.into());
+            theme.set_mono($crate::fonts::mono());
         }
     };
 }
