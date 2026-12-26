@@ -1,0 +1,363 @@
+// What the login screen and the lock screen are made of: `import { … } from
+// "@koon-shell/session.slint";`. `koon_core::session_bindings!` fills
+// `Session`.
+
+import { Curve, Dots, FocusRing, Icon, Kind, M3Input, StateLayer, Theme, Title } from "@koon-theme";
+import { AuthStatus, Avatar, Entrance, Look, Shake } from "shell.slint";
+
+// Something about the computer, such as its battery.
+export struct Pill {
+    icon: image,
+    text: string,
+    kind: Kind,
+}
+
+export global Session {
+    // In exactly the size of the window, or empty.
+    in property <image> wallpaper;
+    // The characters of the time, each on its own.
+    in property <[string]> time;
+    in property <string> time-text;
+    in property <string> date;
+    in property <[Pill]> pills;
+}
+
+// Text whose digits all have the same width, so that it does not move when
+// they change.
+export component Digits inherits HorizontalLayout {
+    in property <[string]> characters;
+    in property <string> text;
+    in property <length> font-size: Theme.text-body;
+    in property <int> font-weight: 600;
+    in property <color> color: Theme.on-surface;
+    horizontal-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    zero := Text {
+        width: 0px;
+        visible: false;
+        text: "0";
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        accessible-role: none;
+    }
+    for character in root.characters: Text {
+        width: character.is-float() ? zero.preferred-width : self.preferred-width;
+        text: character;
+        color: root.color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// The wallpaper with the clock at the top, and everything else over it.
+export component SessionScreen inherits FocusScope {
+    callback escape();
+    callback typed(text: string, shift: bool);
+    callback caps-lock-pressed();
+    // The wallpaper has to be made for another size.
+    callback resized();
+
+    width: 100%;
+    height: 100%;
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.escape();
+            return EventResult.accept;
+        }
+        if (event.text == Key.CapsLock) {
+            root.caps-lock-pressed();
+        } else {
+            root.typed(event.text, event.modifiers.shift);
+        }
+        return EventResult.reject;
+    }
+
+    changed width => { root.resized(); }
+    changed height => { root.resized(); }
+
+    property <bool> pictured: Session.wallpaper.width > 0;
+    Rectangle {
+        background: @linear-gradient(145deg, Theme.surface-dim 0%, Theme.surface-container 60%,
+            Theme.surface-container-high 100%);
+    }
+    Image {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        source: Session.wallpaper;
+        opacity: root.pictured ? 1 : 0;
+        animate opacity { duration: Theme.medium; easing: ease-out; }
+        accessible-role: none;
+    }
+    // Text on the wallpaper stays readable on any picture.
+    Rectangle {
+        visible: root.pictured;
+        background: @linear-gradient(180deg, Theme.surface-dim.with-alpha(0.72) 0%,
+            Theme.surface-dim.with-alpha(0.42) 45%, Theme.surface-dim.with-alpha(0.62) 100%);
+    }
+    VerticalLayout {
+        y: min(56px, root.height * 0.06);
+        height: self.preferred-height;
+        spacing: 4px;
+        HorizontalLayout {
+            alignment: center;
+            Digits {
+                characters: Session.time;
+                text: Session.time-text;
+                font-size: 64px;
+            }
+        }
+        Text {
+            text: Session.date;
+            color: Theme.on-surface;
+            font-size: Theme.text-heading;
+            font-weight: 500;
+            horizontal-alignment: center;
+        }
+    }
+    @children
+}
+
+component Glass inherits Rectangle {
+    height: 36px;
+    min-width: self.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: Look.rim;
+    background: Look.glass-surface;
+}
+
+// The state of the computer, for the corner at the top right; what is put in
+// it comes after.
+export component SessionPills inherits HorizontalLayout {
+    width: self.preferred-width;
+    height: self.preferred-height;
+    spacing: 8px;
+    for pill in Session.pills: item := Glass {
+        property <color> ink: pill.kind == Kind.idle ? Theme.on-surface : Theme.color-of(pill.kind);
+        accessible-role: AccessibleRole.text;
+        accessible-label: pill.text;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 14px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: pill.icon; size: 16px; colorize: item.ink; }
+            }
+            Text {
+                text: pill.text;
+                color: item.ink;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+    @children
+}
+
+// A button on the wallpaper: round, or as wide as its text.
+export component GlassButton inherits Glass {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> text;
+    // Another icon at the end.
+    in property <image> trailing;
+    // The next click does something that cannot be taken back.
+    in property <bool> armed: false;
+    callback clicked();
+    property <color> ink: root.armed ? Theme.on-error-container : Theme.on-surface;
+    background: root.armed ? Theme.error-container : Look.glass-surface;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text != "" ? root.text : root.label;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    HorizontalLayout {
+        padding-left: root.text != "" ? 14px : 10px;
+        padding-right: root.trailing.width > 0 ? 10px : root.text != "" ? 16px : 10px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 16px; colorize: root.ink; }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.trailing.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.trailing; size: 16px; colorize: root.ink; }
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SubmitButton inherits Rectangle {
+    in property <bool> enabled;
+    in property <bool> busy;
+    in property <string> label;
+    callback clicked();
+    width: 44px;
+    height: 44px;
+    border-radius: self.height / 2;
+    background: root.enabled || root.busy ? Theme.primary : Theme.surface-container-highest;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: Theme.on-primary; }
+    if !root.busy: Icon {
+        source: @image-url("icons/arrow-right.svg");
+        size: 18px;
+        colorize: root.enabled ? Theme.on-primary : Theme.on-surface-variant;
+    }
+    if root.busy: Dots { tint: Theme.on-primary; }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Who logs in, and their password, in the middle of the screen. What is put in
+// it is between the two.
+export component LoginCard inherits Rectangle {
+    in property <image> picture;
+    in property <string> initial;
+    in property <string> name;
+    in property <string> answer;
+    in property <string> placeholder;
+    // The name of the button that sends the answer.
+    in property <string> action;
+    in property <string> show-password;
+    in property <string> hide-password;
+    in property <bool> secret: true;
+    in property <bool> checking;
+    in property <string> error;
+    in property <string> caps-lock;
+    in property <string> info;
+    // Goes up with every wrong password.
+    in property <int> failures;
+    callback edited(text: string);
+    callback submit();
+    forward-focus: field;
+    public function enter() { entrance.play(); }
+
+    width: 100%;
+    height: 100%;
+    entrance := Entrance { }
+    shake := Shake { count: root.failures; }
+
+    Rectangle {
+        x: (root.width - self.width) / 2 + shake.offset;
+        y: (root.height - self.height) / 2 + (1 - entrance.progress) * 16px;
+        width: min(420px, root.width - 32px);
+        height: content.preferred-height;
+        border-radius: Theme.radius-window;
+        border-width: 1px;
+        border-color: Look.rim;
+        background: Look.glass-surface;
+        content := VerticalLayout {
+            padding: 24px;
+            padding-bottom: 16px;
+            spacing: 16px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 88px;
+                    height: 88px;
+                    border-radius: self.height / 2;
+                    border-width: 2px;
+                    border-color: Theme.primary;
+                    Avatar {
+                        picture: root.picture;
+                        initial: root.initial;
+                        size: 80px;
+                    }
+                }
+            }
+            if root.name != "": Title {
+                text: root.name;
+                horizontal-alignment: center;
+                wrap: no-wrap;
+                overflow: elide;
+            }
+            @children
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    field := M3Input {
+                        horizontal-stretch: 1;
+                        value: root.answer;
+                        placeholder: root.placeholder;
+                        password: root.secret;
+                        reveal-label: root.show-password;
+                        hide-label: root.hide-password;
+                        read-only: root.checking;
+                        invalid: root.error != "";
+                        edited(text) => { root.edited(text); }
+                        accepted => { root.submit(); }
+                    }
+                    SubmitButton {
+                        label: root.action;
+                        busy: root.checking;
+                        enabled: field.text != "" && !root.checking;
+                        clicked => {
+                            root.submit();
+                            field.focus();
+                        }
+                    }
+                }
+                AuthStatus {
+                    error: root.error;
+                    caps-lock: root.caps-lock;
+                    info: root.info;
+                }
+            }
+        }
+    }
+}

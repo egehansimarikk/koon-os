@@ -15,6 +15,7 @@
 //! | [`look`]       | Palette, opacity and speed of the Slint windows             |
 //! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
 //! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
+//! | [`session_screen`] | Clock, wallpaper and status of login and lock screen; `ui/session.slint` |
 //! | [`stream`]     | Streams made by a function that sends items                 |
 //! | [`fonts`]      | UI and monospace font selection                             |
 //! | [`widgets`]    | Reusable tiles, sliders, clock header, avatar, media card   |
@@ -71,6 +72,7 @@ pub mod outputs;
 pub mod pam;
 pub mod perf;
 pub mod pictures;
+pub mod session_screen;
 pub mod sessions;
 pub mod setup;
 pub mod state;

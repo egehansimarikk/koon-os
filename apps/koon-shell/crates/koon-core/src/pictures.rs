@@ -8,11 +8,13 @@ use std::path::{Path, PathBuf};
 use i_slint_core::graphics::{IntSize, image_to_rgba8_with_target_size};
 use image::imageops::{self, FilterType};
 use image::{DynamicImage, RgbaImage};
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::icons;
 
 pub type Pixels = SharedPixelBuffer<Rgba8Pixel>;
+/// Without transparency, for pictures that fill a screen.
+pub type Opaque = SharedPixelBuffer<Rgb8Pixel>;
 
 /// The picture at `path`, decoded by its content: AccountsService icons have
 /// no file extension.
@@ -30,11 +32,20 @@ pub fn read(path: &Path) -> Option<DynamicImage> {
     }
 }
 
+fn filled(picture: &DynamicImage, width: u32, height: u32) -> DynamicImage {
+    // Averages while it shrinks, so a wallpaper needs no slower filter.
+    picture.resize_to_fill(width.max(1), height.max(1), FilterType::Triangle)
+}
+
 /// Fills `width`×`height` with the middle of the picture.
 pub fn cover(picture: &DynamicImage, width: u32, height: u32) -> Pixels {
-    // Averages while it shrinks, so a wallpaper needs no slower filter.
-    let filled = picture.resize_to_fill(width.max(1), height.max(1), FilterType::Triangle);
-    pixels(&filled.into_rgba8())
+    pixels(&filled(picture, width, height).into_rgba8())
+}
+
+/// [`cover`] for a picture behind everything else.
+pub fn opaque(picture: &DynamicImage, width: u32, height: u32) -> Opaque {
+    let picture = filled(picture, width, height).into_rgb8();
+    SharedPixelBuffer::clone_from_slice(picture.as_raw(), picture.width(), picture.height())
 }
 
 /// [`cover`] with the corners cut off along circles of `radius`; half of the

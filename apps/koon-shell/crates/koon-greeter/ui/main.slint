@@ -1,0 +1,289 @@
+import { FocusRing, Icon, Kind, M3Input, PillScroll, Scheme, StateLayer, Theme } from "@koon-theme";
+import { Avatar, Look } from "@koon-shell/shell.slint";
+import { GlassButton, LoginCard, Pill, Session, SessionPills, SessionScreen } from "@koon-shell/session.slint";
+
+export { Kind, Look, Pill, Scheme, Session, Theme }
+
+// Someone who can log in.
+export struct Person {
+    name: string,
+    initial: string,
+    picture: image,
+}
+
+// A desktop to log in to.
+export struct Desktop {
+    name: string,
+    detail: string,
+}
+
+export global Strings {
+    in property <string> user-name;
+    in property <string> log-in;
+    in property <string> show-password;
+    in property <string> hide-password;
+    in property <string> session;
+    in property <string> no-sessions;
+    in property <string> suspend;
+    in property <string> restart;
+    in property <string> power-off;
+}
+
+// A row of a list that can be chosen.
+component Choice inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    out property <color> ink: root.active ? Theme.on-secondary-container : Theme.on-surface;
+    callback clicked();
+    border-radius: Theme.radius-item;
+    background: Theme.secondary-container.with-alpha(root.active ? 1 : 0);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    StateLayer {
+        border-radius: parent.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        ink: root.ink;
+    }
+    @children
+    FocusRing { shown: scope.has-focus; radius: Theme.radius-item + 4px; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GreeterWindow inherits Window {
+    // Who logs in, and whom to change to; without anyone to choose from, the
+    // name is typed.
+    in property <Person> account;
+    in property <[Person]> people;
+    in property <int> person;
+    in property <string> user-name;
+
+    in property <[Desktop]> desktops;
+    in property <int> desktop;
+    in property <bool> desktops-open;
+
+    in property <string> answer;
+    in property <string> placeholder;
+    in property <bool> secret: true;
+    in property <bool> checking;
+    in property <string> error;
+    in property <string> caps-lock;
+    in property <string> info;
+    in property <int> failures;
+    // Goes up when the field is to have the keyboard again.
+    in property <int> prompts;
+
+    callback select-person(index: int);
+    callback user-name-edited(text: string);
+    callback edited(text: string);
+    callback submit();
+    callback toggle-desktops();
+    callback select-desktop(index: int);
+    callback suspend();
+    callback restart();
+    callback power-off();
+    callback escape();
+    callback typed(text: string, shift: bool);
+    callback caps-lock-pressed();
+    callback resized();
+
+    public function enter() {
+        root.resized();
+        card.enter();
+    }
+    changed prompts => { card.focus(); }
+
+    background: Theme.surface-dim;
+    forward-focus: card;
+
+    SessionScreen {
+        escape => { root.escape(); }
+        typed(text, shift) => { root.typed(text, shift); }
+        caps-lock-pressed => { root.caps-lock-pressed(); }
+        resized => { root.resized(); }
+
+        card := LoginCard {
+            picture: root.account.picture;
+            initial: root.account.initial;
+            name: root.account.name;
+            answer: root.answer;
+            placeholder: root.placeholder;
+            action: Strings.log-in;
+            show-password: Strings.show-password;
+            hide-password: Strings.hide-password;
+            secret: root.secret;
+            checking: root.checking;
+            error: root.error;
+            caps-lock: root.caps-lock;
+            info: root.info;
+            failures: root.failures;
+            edited(text) => { root.edited(text); }
+            submit => { root.submit(); }
+
+            if root.people.length > 1: HorizontalLayout {
+                alignment: center;
+                spacing: 4px;
+                for person[index] in root.people: choice := Choice {
+                    label: person.name;
+                    active: index == root.person;
+                    clicked => {
+                        root.select-person(index);
+                        card.focus();
+                    }
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Avatar { size: 32px; picture: person.picture; initial: person.initial; }
+                        }
+                        Text {
+                            max-width: 72px;
+                            text: person.name;
+                            color: choice.ink;
+                            font-size: Theme.text-caption;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+            if root.people.length == 0: M3Input {
+                value: root.user-name;
+                placeholder: Strings.user-name;
+                read-only: root.checking;
+                edited(text) => { root.user-name-edited(text); }
+                accepted => { card.focus(); }
+            }
+        }
+
+        SessionPills {
+            x: parent.width - self.width - 16px;
+            y: 16px;
+            GlassButton {
+                icon: @image-url("../../koon-core/ui/icons/suspend.svg");
+                label: Strings.suspend;
+                clicked => { root.suspend(); }
+            }
+            GlassButton {
+                icon: @image-url("../../koon-core/ui/icons/restart.svg");
+                label: Strings.restart;
+                clicked => { root.restart(); }
+            }
+            GlassButton {
+                icon: @image-url("../../koon-core/ui/icons/power.svg");
+                label: Strings.power-off;
+                clicked => { root.power-off(); }
+            }
+        }
+
+        // A click beside the list closes it.
+        if root.desktops-open: TouchArea {
+            clicked => {
+                root.toggle-desktops();
+                card.focus();
+            }
+        }
+        VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(360px, parent.width - 32px);
+            height: self.preferred-height;
+            spacing: 8px;
+            if root.desktops-open: Rectangle {
+                height: min(320px, list.preferred-height + 8px);
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Look.rim;
+                background: Look.raised-surface;
+                PillScroll {
+                    x: 0;
+                    y: 4px;
+                    width: 100%;
+                    height: parent.height - 8px;
+                    list := VerticalLayout {
+                        padding: 4px;
+                        spacing: 4px;
+                        for desktop[index] in root.desktops: row := Choice {
+                            label: desktop.name;
+                            active: index == root.desktop;
+                            clicked => {
+                                root.select-desktop(index);
+                                card.focus();
+                            }
+                            HorizontalLayout {
+                                padding: 8px;
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    spacing: 2px;
+                                    Text {
+                                        text: desktop.name;
+                                        color: row.ink;
+                                        font-size: Theme.text-body;
+                                        font-weight: row.active ? 600 : 500;
+                                        overflow: elide;
+                                        accessible-role: none;
+                                    }
+                                    Text {
+                                        text: desktop.detail;
+                                        color: row.active ? row.ink : Theme.on-surface-variant;
+                                        font-size: Theme.text-caption;
+                                        overflow: elide;
+                                        accessible-role: none;
+                                    }
+                                }
+                                if row.active: VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: @image-url("../../koon-core/ui/icons/check.svg");
+                                        size: 16px;
+                                        colorize: row.ink;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                if root.desktops.length > 0: GlassButton {
+                    icon: @image-url("../../koon-core/ui/icons/settings.svg");
+                    text: Strings.session + ": " + root.desktops[root.desktop].name;
+                    trailing: root.desktops-open ? @image-url("../../koon-core/ui/icons/chevron-down.svg")
+                        : @image-url("../../koon-core/ui/icons/chevron-up.svg");
+                    clicked => {
+                        root.toggle-desktops();
+                        card.focus();
+                    }
+                }
+                if root.desktops.length == 0: Text {
+                    text: Strings.no-sessions;
+                    color: Theme.warning;
+                    font-size: Theme.text-body;
+                }
+            }
+        }
+    }
+}

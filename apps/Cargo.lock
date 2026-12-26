@@ -3623,13 +3623,15 @@ dependencies = [
 name = "koon-greeter"
 version = "0.1.12"
 dependencies = [
- "chrono",
- "futures",
  "greetd_ipc",
- "iced",
- "iced_layershell",
+ "i-slint-backend-testing",
  "koon-core",
+ "koon-m3",
+ "koon-theme",
+ "koon-wayland",
  "log",
+ "slint",
+ "slint-build",
  "tokio",
 ]
 
