@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonTwilightCliff",
+        "Name": "Kōon Twilight Cliff",
+        "Name[tr]": "Kōon Alacakaranlık Uçurumu",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

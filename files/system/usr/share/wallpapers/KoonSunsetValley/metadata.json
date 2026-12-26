@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonSunsetValley",
+        "Name": "Kōon Sunset Valley",
+        "Name[tr]": "Kōon Gün Batımı Vadisi",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

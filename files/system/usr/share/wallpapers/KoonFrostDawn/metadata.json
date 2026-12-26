@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonFrostDawn",
+        "Name": "Kōon Frost Dawn",
+        "Name[tr]": "Kōon Ayaz Şafağı",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

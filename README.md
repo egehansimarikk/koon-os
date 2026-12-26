@@ -213,7 +213,7 @@ This section describes the KDE Edition. The boot menu and boot splash are the sa
 | Boot | A Plymouth theme with the Kōon logo and an audio level animation. The firmware and Fedora logos are not drawn. |
 | Login | The desktop wallpaper with the Kōon logo, in Kōon Dark colours. |
 | Desktop | The **Kōon OS Dark** global theme: Kōon Dark colours (Breeze Dark with violet and cyan accents), Papirus-Dark icons and the 4K wave wallpaper. |
-| Wallpapers | Six more in **System Settings → Wallpaper**: Aurora, Horizon, Rings, Spectrum, Minimal and Dusk (a light one). |
+| Wallpapers | Twelve more in **System Settings → Wallpaper**: Aurora, Horizon, Rings, Spectrum, Minimal and Dusk (a light one), and six painted landscapes: Coastal Tide, Frost Dawn, Meadow Morning, Sakura Courtyard, Sunset Valley and Twilight Cliff. The Shell Edition shows them in Kōon Wallpapers and Kōon Settings. |
 | Panel | Floating, at the bottom: launcher, Dolphin, Konsole, your default browser, System Settings, Kōon DSP, system tray with the volume control always shown, and clock. |
 | Konsole | The **Kōon** profile and colour scheme. |
 | About This System | Kōon logo, name and project link. |

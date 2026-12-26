@@ -213,7 +213,7 @@ Bu bölüm KDE Sürümü'nü anlatır. Önyükleme menüsü ve açılış ekran�
 | Açılış | Kōon logosu ve ses seviyesi animasyonu içeren bir Plymouth teması. Aygıt yazılımı (firmware) ve Fedora logoları çizilmez. |
 | Giriş | Kōon Dark renkleriyle, Kōon logolu masaüstü duvar kâğıdı. |
 | Masaüstü | **Kōon OS Dark** genel teması: Kōon Dark renkleri (mor ve camgöbeği vurgulu Breeze Dark), Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
-| Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde altı tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli). |
+| Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde on iki tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli) ile altı manzara resmi: Kıyı Gelgiti, Ayaz Şafağı, Çayır Sabahı, Sakura Avlusu, Gün Batımı Vadisi ve Alacakaranlık Uçurumu. Shell Sürümü bunları Kōon Wallpapers ve Kōon Ayarları içinde gösterir. |
 | Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, Kōon DSP, ses denetimi hep görünen sistem tepsisi ve saat. |
 | Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
