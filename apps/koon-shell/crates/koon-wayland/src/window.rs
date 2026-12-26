@@ -54,6 +54,10 @@ struct Mapped {
     waiting: bool,
     /// All buffers are with the compositor.
     starved: bool,
+    /// The surface still has its old size or scale. The new ones go with the
+    /// first picture drawn for them: the compositor would stretch the old
+    /// picture until then.
+    outgrown: bool,
 }
 
 impl Drop for Mapped {
@@ -174,6 +178,7 @@ impl SurfaceWindow {
             configured: false,
             waiting: false,
             starved: false,
+            outgrown: false,
         });
         Ok(())
     }
@@ -227,10 +232,7 @@ impl SurfaceWindow {
                 mapped.frames = Frames::default();
             }
             mapped.frames.resize((width, height));
-            match &mapped.viewport {
-                Some(viewport) => viewport.set_destination(size.0 as i32, size.1 as i32),
-                None => mapped.surface.set_buffer_scale(scale as i32),
-            }
+            mapped.outgrown = true;
         }
         self.redraw.set(true);
         let factor = scale as f32;
@@ -365,6 +367,14 @@ impl SurfaceWindow {
                 height: size.height,
             })
             .collect();
+        if std::mem::take(&mut mapped.outgrown) {
+            let (width, height) = self.size.get();
+            match &mapped.viewport {
+                Some(viewport) => viewport.set_destination(width as i32, height as i32),
+                None => mapped.surface.set_buffer_scale(self.scale.get() as i32),
+            }
+            self.commit.set(true);
+        }
         if areas.is_empty() {
             return Ok(());
         }

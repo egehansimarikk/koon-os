@@ -34,6 +34,11 @@ const SMALLEST_ICON: f32 = 24.0;
 /// Transparent room left and right of the card for the name bubbles of the
 /// outer icons.
 const SIDE_ROOM: f32 = 64.0;
+/// The surface has room for a multiple of this many cells. A compositor moves
+/// a centred surface as soon as it asks for another size, one frame before
+/// the picture for it arrives, so the dock jumps. This way it only does when
+/// it outgrows its room, not each time an app opens or closes.
+const ROOM_STEP: usize = 8;
 /// Closest the menu gets to the surface's side edges.
 const EDGE: f32 = 4.0;
 
@@ -85,6 +90,8 @@ pub enum Input {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
     pub icon: f32,
+    /// Width of the screen, if that is known; the surface stays within it.
+    pub screen: Option<f32>,
     /// Slots before the divider (0 = no pinned apps, no divider).
     pub pinned: usize,
     /// All slots, the "all apps" button not included.
@@ -95,7 +102,10 @@ impl Layout {
     /// The same slots on a screen that is `width` wide: with many of them the
     /// icons get smaller, so that the dock does not run off the screen.
     pub fn fitted(self, width: f32) -> Self {
-        let mut layout = self;
+        let mut layout = Self {
+            screen: Some(width),
+            ..self
+        };
         while layout.card_width() + 2.0 * EDGE > width && layout.icon > SMALLEST_ICON {
             layout.icon -= 1.0;
         }
@@ -162,20 +172,24 @@ impl Layout {
         self.icon + 2.0 * PAD_Y
     }
 
-    /// Size of the layer surface: the card and the room above and beside it
-    /// that bubbles and the menu need.
+    /// Size of the layer surface: the card, room for more apps, and the room
+    /// above and beside it that bubbles and the menu need.
     pub fn surface(&self) -> (f32, f32) {
+        let cells = (self.slots + 1).next_multiple_of(ROOM_STEP) as f32;
+        let widest = 2.0 * (CARD_PAD_X + DIVIDER + CELL_GAP) + cells * self.pitch() - CELL_GAP;
+        let width = (widest + 2.0 * SIDE_ROOM)
+            .min(self.screen.unwrap_or(f32::INFINITY))
+            .max(self.card_width() + 2.0 * EDGE)
+            .max(MENU_WIDTH + 2.0 * EDGE);
         let above = (menu_height(MENU_MAX_ROWS) + MENU_GAP).max(TIP_HEIGHT + TIP_GAP) + EDGE;
         (
-            (self.card_width() + 2.0 * SIDE_ROOM)
-                .max(MENU_WIDTH + 2.0 * EDGE)
-                .ceil(),
+            width.ceil(),
             (above + self.card_height() + BOTTOM_GAP).ceil(),
         )
     }
 
     pub fn card_x(&self) -> f32 {
-        (self.surface().0 - self.card_width()) / 2.0
+        ((self.surface().0 - self.card_width()) / 2.0).floor()
     }
 
     /// What maximised windows stay clear of: the card and the gaps above and
@@ -215,6 +229,7 @@ mod tests {
 
     const DEFAULT: Layout = Layout {
         icon: 48.0,
+        screen: None,
         pinned: 4,
         slots: 6,
     };
@@ -241,10 +256,10 @@ mod tests {
     fn fits_the_screen_at_every_scale() {
         for width in [1920.0, 1536.0, 1280.0, 960.0, 800.0] {
             // The usual dock keeps its size.
-            assert_eq!(DEFAULT.fitted(width), DEFAULT, "{width}");
+            assert_eq!(DEFAULT.fitted(width).icon, DEFAULT.icon, "{width}");
             for slots in 1..=16 {
                 let layout = Layout { slots, ..DEFAULT }.fitted(width);
-                assert!(layout.card_width() <= width, "{slots} on {width}");
+                assert!(layout.surface().0 <= width, "{slots} on {width}");
                 assert!((SMALLEST_ICON..=48.0).contains(&layout.icon));
             }
         }
@@ -254,6 +269,27 @@ mod tests {
             ..DEFAULT
         };
         assert_eq!(crowded.fitted(1280.0).icon, SMALLEST_ICON);
+    }
+
+    /// Each new size lets a centred surface jump.
+    #[test]
+    fn the_surface_keeps_its_size_when_apps_open() {
+        let with = |pinned, slots| Layout {
+            pinned,
+            slots,
+            ..DEFAULT
+        };
+        let usual = with(4, 4).surface();
+        for slots in 4..=7 {
+            assert_eq!(with(4, slots).surface(), usual, "{slots} apps");
+        }
+        assert!(with(4, 8).surface().0 > usual.0);
+        // The outer names have their room even when it is full.
+        for slots in 0..40 {
+            for pinned in 0..=slots {
+                assert!(with(pinned, slots).card_x() >= SIDE_ROOM);
+            }
+        }
     }
 
     #[test]
@@ -277,6 +313,7 @@ mod tests {
         // Nothing at all: just the "all apps" button.
         let empty = Layout {
             icon: 42.0,
+            screen: None,
             pinned: 0,
             slots: 0,
         };

@@ -426,6 +426,7 @@ impl Dock {
     fn layout(&self) -> Layout {
         let layout = Layout {
             icon: f32::from(self.config.dock.icon_size),
+            screen: None,
             pinned: self.pinned.len(),
             slots: self.items.len(),
         };

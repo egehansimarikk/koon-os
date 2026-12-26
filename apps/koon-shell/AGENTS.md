@@ -48,7 +48,7 @@ crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
 crates/koon-panel     bin (daemon): top bar (+ system tray strip) + Quick
                       Settings / tray-menu popovers + click catcher + OSD
                       surfaces; `--ctl <cmd>` IPC client
-crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself;
+crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself in steps of 8 icons;
                       oversized surface + input region for name/menu/hide)
 crates/koon-launcher  bin: Overlay launcher, exclusive keyboard, toggles via IPC
 crates/koon-notify    bin (daemon, Background start): org.freedesktop.Notifications
