@@ -504,6 +504,8 @@ export component M3Input inherits Rectangle {
     in property <bool> invalid: false;
     // For a few letters, as in a table.
     in property <bool> compact: false;
+    // The name of a button that empties the field; without one there is none.
+    in property <string> clear-label;
     out property <bool> has-focus: input.has-focus;
     callback edited(text: string);
     callback accepted(text: string);
@@ -522,7 +524,7 @@ export component M3Input inherits Rectangle {
     animate border-color { duration: Theme.fast; easing: ease-out; }
     HorizontalLayout {
         padding-left: root.compact ? 8px : root.icon.width > 0 ? 14px : 18px;
-        padding-right: root.compact ? 8px : 18px;
+        padding-right: root.compact ? 8px : clear.visible ? 4px : 18px;
         spacing: 10px;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
@@ -569,6 +571,23 @@ export component M3Input inherits Rectangle {
                     } else if (cursor.x + self.x > view.width - 2px) {
                         self.x = view.width - 2px - cursor.x;
                     }
+                }
+            }
+        }
+        clear := VerticalLayout {
+            visible: root.clear-label != "" && input.text != "" && root.enabled;
+            width: self.visible ? 32px : 0px;
+            alignment: center;
+            if clear.visible: PillIconButton {
+                icon: @image-url("icons/close.svg");
+                label: root.clear-label;
+                size: 32px;
+                icon-size: 18px;
+                clicked => {
+                    input.text = "";
+                    input.x = 0;
+                    root.edited("");
+                    input.focus();
                 }
             }
         }

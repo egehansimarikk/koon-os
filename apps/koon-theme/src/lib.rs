@@ -10,6 +10,7 @@
 //!   shared controls. An app imports it as `@koon-theme`; its `build.rs` maps
 //!   that name to the file, and [`theme_bindings!`] connects the two sides.
 
+pub mod accent;
 pub mod file;
 pub mod fonts;
 pub mod scheme;
@@ -17,6 +18,7 @@ pub mod scheme;
 pub mod testing;
 pub mod watch;
 
+pub use accent::Accent;
 pub use file::{Mode, ThemeFile};
 pub use scheme::{Palette, Scheme, Seed, Style, contrast};
 
