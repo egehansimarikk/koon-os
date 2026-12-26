@@ -1,64 +1,72 @@
-//! koon-wall GUI: wallpaper gallery with a live accent-palette preview.
+//! The window: the pictures, and what the chosen one does to the colours.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::rc::Rc;
 
 use futures::StreamExt;
-use iced::widget::{button, column, container, image, row, scrollable, space, text};
-use iced::{Alignment, Border, Color, ContentFit, Element, Length, Subscription, Task, Theme};
-use koon_ipc::{ThemePalette, WallHandle};
-use koon_ui::accent::parse_hex;
-use koon_ui::theme::{self, spacing};
-use koon_ui::typography::{caption, mono, title};
-use koon_ui::{Accent, BadgeKind, accent_button, banner, ghost_button, glass_card_with, status_badge};
+use koon_ipc::WallHandle;
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::{Dispatch, Kind, Task, sync_model};
+use koon_theme::{Palette, Seed, ThemeFile};
+use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::config::{self, Applied};
 use crate::gallery::{self, Wallpaper};
-use crate::palette::{self, from_hex};
-use crate::setter::Backend;
-
-const TILE_WIDTH: f32 = 210.0;
-const TILE_HEIGHT: f32 = 118.0;
-const SIDEBAR_WIDTH: f32 = 320.0;
-const SPINNER_INTERVAL: Duration = Duration::from_millis(90);
+use crate::setter::{self, Backend};
+use crate::{Look, Picture, Wall, WallWindow, bind_shared, sync_shared};
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Accent(ThemePalette),
+    /// `theme.toml` changed: by this window, `koon-wall --set` or by hand.
+    Theme(ThemeFile),
+    NextAppearance,
+    Saved,
     IpcReady(WallHandle),
     Scanned(Vec<Wallpaper>),
-    Thumb(PathBuf, Result<PathBuf, String>),
+    Thumb(PathBuf, Result<SharedPixelBuffer<Rgb8Pixel>, String>),
     Select(usize),
-    Previewed(PathBuf, Result<ThemePalette, String>),
+    Previewed(PathBuf, Result<Option<Seed>, String>),
     Apply,
     Applied(Result<Applied, String>),
     Import,
     Imported(Result<Option<PathBuf>, String>),
     Rescan,
     Reset,
-    ResetDone(Result<ThemePalette, String>),
+    ResetDone(Result<ThemeFile, String>),
     DismissNotice,
-    Spin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Busy {
+    Applying,
+    Resetting,
+}
+
+/// What the chosen picture would do to the colours.
+struct Preview {
+    path: PathBuf,
+    colors: Result<(Palette, Option<Seed>), String>,
 }
 
 pub struct App {
-    accent: Accent,
+    shared: Shared,
+    theme: ThemeFile,
     ipc: WallHandle,
     backend: Option<Backend>,
     wallpapers: Vec<Wallpaper>,
     scanning: bool,
-    thumbs: HashMap<PathBuf, PathBuf>,
+    thumbs: HashMap<PathBuf, Image>,
     selected: Option<usize>,
     /// Select this wallpaper once the next scan lands (after an import).
     pending_select: Option<PathBuf>,
-    preview: Option<(PathBuf, Result<ThemePalette, String>)>,
-    busy: Option<&'static str>,
-    notice: Option<(BadgeKind, String)>,
-    spin: usize,
+    preview: Option<Preview>,
+    busy: Option<Busy>,
+    notice: Option<(Kind, String)>,
+    pictures: Rc<VecModel<Picture>>,
 }
 
-fn scan_task() -> Task<Message> {
+fn scan() -> Task<Message> {
     Task::perform(
         async {
             tokio::task::spawn_blocking(|| gallery::scan(&gallery::default_dirs())).await.unwrap_or_default()
@@ -67,27 +75,32 @@ fn scan_task() -> Task<Message> {
     )
 }
 
-fn thumbs_task(paths: Vec<PathBuf>) -> Task<Message> {
+fn load_thumbs(paths: Vec<PathBuf>) -> Task<Message> {
     let cache = gallery::thumb_cache();
-    let stream = futures::stream::iter(paths).then(move |path| {
+    let thumbs = futures::stream::iter(paths).then(move |path| {
         let cache = cache.clone();
         async move {
-            let p = path.clone();
-            let result = tokio::task::spawn_blocking(move || gallery::ensure_thumbnail(&cache, &p))
+            let picture = path.clone();
+            let result = tokio::task::spawn_blocking(move || gallery::thumbnail(&cache, &picture))
                 .await
                 .unwrap_or_else(|e| Err(e.to_string()));
-            Message::Thumb(path, result)
+            (path, result)
         }
     });
-    Task::run(stream, |m| m)
+    Task::run(thumbs, |(path, result)| Message::Thumb(path, result))
+}
+
+/// Where the colours of a theme come from.
+fn source(seed: Option<Seed>, without: &str) -> String {
+    seed.map_or_else(|| without.to_owned(), |seed| format!("Made from {seed}"))
 }
 
 impl App {
-    pub fn new() -> (Self, Task<Message>) {
-        let accent = Accent::load();
-        let initial = accent.palette().clone();
+    pub fn new(shared: Shared, theme: ThemeFile) -> (Self, Task<Message>) {
+        let announced = config::shared_palette(&theme);
         let app = Self {
-            accent,
+            shared,
+            theme,
             ipc: WallHandle::disabled(),
             backend: Backend::detect(),
             wallpapers: Vec::new(),
@@ -98,98 +111,85 @@ impl App {
             preview: None,
             busy: None,
             notice: None,
-            spin: 0,
+            pictures: Rc::default(),
         };
-        (app, Task::batch([scan_task(), Task::perform(WallHandle::serve(initial), Message::IpcReady)]))
+        let boot = Task::batch([
+            scan(),
+            Task::perform(WallHandle::serve(announced), Message::IpcReady),
+            Task::run(theme_updates(), Message::Theme),
+        ]);
+        (app, boot)
     }
 
-    pub fn theme(&self) -> Theme {
-        self.accent.theme()
+    /// Uses `theme` and tells other programs.
+    fn adopt(&mut self, theme: ThemeFile) -> Task<Message> {
+        self.shared.palette = theme.palette();
+        self.theme = theme;
+        let (ipc, palette) = (self.ipc.clone(), config::shared_palette(&self.theme));
+        Task::perform(async move { ipc.publish_palette(palette).await }, |()| Message::Saved)
     }
 
-    pub fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![koon_ui::accent_subscription().map(Message::Accent)];
-        if self.busy.is_some() || self.scanning {
-            subs.push(iced::time::every(SPINNER_INTERVAL).map(|_| Message::Spin));
-        }
-        Subscription::batch(subs)
-    }
-
-    fn current_wallpaper(&self) -> &str {
-        &self.accent.palette().wallpaper
-    }
-
-    fn adopt(&mut self, palette: ThemePalette) -> Task<Message> {
-        self.accent.apply(palette.clone());
-        let ipc = self.ipc.clone();
-        Task::future(async move { ipc.publish_palette(palette).await }).discard()
+    fn chosen(&self) -> Option<&Wallpaper> {
+        self.wallpapers.get(self.selected?)
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Accent(palette) => {
-                // Changes made by `koon-wall --set/--reset` while we own the
-                // bus name: adopt and relay them.
-                if palette != *self.accent.palette() {
-                    return self.adopt(palette);
+            // Also what this window saved itself, which it has adopted already.
+            Message::Theme(theme) => {
+                if theme != self.theme {
+                    return self.adopt(theme);
                 }
             }
+            Message::NextAppearance => {
+                self.shared.mode = self.shared.mode.next();
+                return Task::perform(self.shared.mode.save(), |_| Message::Saved);
+            }
+            Message::Saved => {}
             Message::IpcReady(handle) => self.ipc = handle,
             Message::Scanned(wallpapers) => {
                 self.scanning = false;
-                let selected_path = self
+                let selected = self
                     .pending_select
                     .take()
-                    .or_else(|| self.selected.and_then(|i| self.wallpapers.get(i)).map(|w| w.path.clone()));
+                    .or_else(|| self.chosen().map(|w| w.path.clone()))
+                    .or_else(|| self.theme.wallpaper.clone());
                 self.wallpapers = wallpapers;
-                self.selected = selected_path
-                    .or_else(|| Some(PathBuf::from(self.current_wallpaper())))
-                    .and_then(|p| self.wallpapers.iter().position(|w| w.path == p));
-                let missing: Vec<PathBuf> = self
-                    .wallpapers
-                    .iter()
-                    .map(|w| w.path.clone())
-                    .filter(|p| !self.thumbs.contains_key(p))
-                    .collect();
-                let mut tasks = vec![thumbs_task(missing)];
-                if let Some(i) = self.selected {
-                    tasks.push(self.update(Message::Select(i)));
-                }
-                return Task::batch(tasks);
+                self.selected = selected.and_then(|p| self.wallpapers.iter().position(|w| w.path == p));
+                let paths = self.wallpapers.iter().map(|w| &w.path);
+                let missing = paths.filter(|p| !self.thumbs.contains_key(*p)).cloned().collect();
+                let select = self.selected.map_or_else(Task::none, |i| self.update(Message::Select(i)));
+                return Task::batch([load_thumbs(missing), select]);
             }
-            Message::Thumb(path, result) => match result {
-                Ok(thumb) => {
-                    self.thumbs.insert(path, thumb);
-                }
-                Err(err) => tracing::warn!("thumbnail: {err}"),
-            },
+            Message::Thumb(path, Ok(pixels)) => {
+                self.thumbs.insert(path, Image::from_rgb8(pixels));
+            }
+            Message::Thumb(_, Err(err)) => tracing::warn!("thumbnail: {err}"),
             Message::Select(i) => {
                 let Some(wallpaper) = self.wallpapers.get(i) else { return Task::none() };
                 self.selected = Some(i);
                 let path = wallpaper.path.clone();
-                if self.preview.as_ref().is_some_and(|(p, _)| *p == path) {
+                if self.preview.as_ref().is_some_and(|p| p.path == path) {
                     return Task::none();
                 }
                 self.preview = None;
-                return Task::perform(config::extract(path.clone()), move |r| {
-                    Message::Previewed(path.clone(), r)
-                });
+                return Task::perform(config::seed_of(path.clone()), move |r| Message::Previewed(path, r));
             }
             Message::Previewed(path, result) => {
-                let still_selected =
-                    self.selected.and_then(|i| self.wallpapers.get(i)).is_some_and(|w| w.path == path);
-                if still_selected {
-                    self.preview = Some((path, result));
+                if self.chosen().is_some_and(|w| w.path == path) {
+                    let palette = |seed| ThemeFile { seed, ..self.theme.clone() }.palette();
+                    self.preview = Some(Preview { path, colors: result.map(|seed| (palette(seed), seed)) });
                 }
             }
             Message::Apply => {
-                let Some(wallpaper) = self.selected.and_then(|i| self.wallpapers.get(i)) else {
+                let Some(path) = self.chosen().map(|w| w.path.clone()) else { return Task::none() };
+                if self.busy.is_some() {
                     return Task::none();
-                };
-                self.busy = Some("Applying…");
-                let (path, backend) = (wallpaper.path.clone(), self.backend);
+                }
+                self.busy = Some(Busy::Applying);
+                let (backend, theme) = (self.backend, self.theme.clone());
                 return Task::perform(
-                    async move { config::apply_wallpaper(&path, backend).await },
+                    async move { config::apply_wallpaper(&path, backend, theme).await },
                     Message::Applied,
                 );
             }
@@ -198,12 +198,12 @@ impl App {
                 match result {
                     Ok(applied) => {
                         self.notice = Some(match applied.warning {
-                            Some(w) => (BadgeKind::Warn, w),
-                            None => (BadgeKind::Ok, "Wallpaper and accent applied".into()),
+                            Some(w) => (Kind::Warn, w),
+                            None => (Kind::Ok, "Wallpaper and colours applied".into()),
                         });
-                        return self.adopt(applied.palette);
+                        return self.adopt(applied.theme);
                     }
-                    Err(err) => self.notice = Some((BadgeKind::Err, err)),
+                    Err(err) => self.notice = Some((Kind::Err, err)),
                 }
             }
             Message::Import => {
@@ -222,233 +222,222 @@ impl App {
                     Message::Imported,
                 );
             }
-            Message::Imported(result) => match result {
-                Ok(Some(path)) => {
-                    self.notice = Some((BadgeKind::Ok, format!("Imported {}", path.display())));
-                    self.pending_select = Some(path);
-                    self.scanning = true;
-                    return scan_task();
-                }
-                Ok(None) => {}
-                Err(err) => self.notice = Some((BadgeKind::Err, format!("Import failed: {err}"))),
-            },
+            Message::Imported(Ok(Some(path))) => {
+                self.notice = Some((Kind::Ok, format!("Imported {}", path.display())));
+                self.pending_select = Some(path);
+                self.scanning = true;
+                return scan();
+            }
+            Message::Imported(Ok(None)) => {}
+            Message::Imported(Err(err)) => {
+                self.notice = Some((Kind::Err, format!("Import failed: {err}")));
+            }
             Message::Rescan => {
                 self.scanning = true;
-                return scan_task();
+                return scan();
             }
             Message::Reset => {
-                self.busy = Some("Resetting…");
-                let palette = config::reset_palette(Some(self.accent.palette()));
+                self.busy = Some(Busy::Resetting);
+                let theme = config::without_seed(&self.theme);
                 return Task::perform(
-                    async move { config::save(&palette).await.map(|()| palette) },
+                    async move { config::save(&theme).await.map(|()| theme) },
                     Message::ResetDone,
                 );
             }
             Message::ResetDone(result) => {
                 self.busy = None;
                 match result {
-                    Ok(palette) => {
-                        self.notice = Some((BadgeKind::Ok, "Accent reset to Kōon Sky Blue".into()));
-                        return self.adopt(palette);
+                    Ok(theme) => {
+                        self.notice = Some((Kind::Ok, "The colours are warm charcoal again".into()));
+                        return self.adopt(theme);
                     }
-                    Err(err) => self.notice = Some((BadgeKind::Err, format!("Reset failed: {err}"))),
+                    Err(err) => self.notice = Some((Kind::Err, format!("Reset failed: {err}"))),
                 }
             }
             Message::DismissNotice => self.notice = None,
-            Message::Spin => self.spin = self.spin.wrapping_add(1),
         }
         Task::none()
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
-        let backend_badge = match self.backend {
-            Some(b) => status_badge(BadgeKind::Ok, b.name()),
-            None => status_badge(BadgeKind::Warn, "no swww / swaybg"),
+    fn rows(&self) -> Vec<Picture> {
+        let row = |w: &Wallpaper| Picture {
+            name: w.name.as_str().into(),
+            thumb: self.thumbs.get(&w.path).cloned().unwrap_or_default(),
+            current: self.theme.wallpaper.as_ref() == Some(&w.path),
         };
-        let header = row![
-            title("Wallpapers"),
-            space::horizontal(),
-            backend_badge,
-            ghost_button("Rescan", Some(Message::Rescan), self.scanning.then_some(self.spin)),
-            ghost_button("Import…", Some(Message::Import), None),
-        ]
-        .spacing(spacing::SM)
-        .align_y(Alignment::Center);
-
-        let mut page = column![header].spacing(spacing::MD);
-        if self.backend.is_none() {
-            page = page.push(banner(BadgeKind::Warn, crate::setter::MISSING, None));
-        }
-        if let Some((kind, msg)) = &self.notice {
-            page = page.push(banner(*kind, msg.as_str(), Some(Message::DismissNotice)));
-        }
-        page = page.push(row![self.grid(), self.sidebar()].spacing(spacing::LG).height(Length::Fill));
-        container(page).padding(spacing::XL).width(Length::Fill).height(Length::Fill).into()
-    }
-
-    fn grid(&self) -> Element<'_, Message> {
-        if self.wallpapers.is_empty() {
-            let msg = if self.scanning {
-                "Looking for wallpapers…".to_owned()
-            } else {
-                format!(
-                    "No wallpapers found in {} or {}. Use Import… to add one.",
-                    gallery::SYSTEM_DIR,
-                    gallery::user_dir().display()
-                )
-            };
-            return container(caption(msg)).center(Length::Fill).into();
-        }
-        iced::widget::responsive(move |size| {
-            let columns = ((size.width / (TILE_WIDTH + spacing::MD)) as usize).max(1);
-            let rows = self.wallpapers.chunks(columns).enumerate().map(|(r, chunk)| {
-                let mut line = row![].spacing(spacing::MD);
-                for (c, w) in chunk.iter().enumerate() {
-                    line = line.push(self.tile(r * columns + c, w));
-                }
-                for _ in chunk.len()..columns {
-                    line = line.push(space::horizontal());
-                }
-                line.into()
-            });
-            scrollable(column(rows).spacing(spacing::MD).padding([0.0, spacing::SM]))
-                .style(theme::scrollbar)
-                .height(Length::Fill)
-                .into()
-        })
-        .into()
-    }
-
-    fn tile<'a>(&'a self, index: usize, w: &'a Wallpaper) -> Element<'a, Message> {
-        let selected = self.selected == Some(index);
-        let current = w.path.to_str() == Some(self.current_wallpaper());
-        let thumb: Element<'a, Message> = match self.thumbs.get(&w.path) {
-            Some(t) => image(image::Handle::from_path(t))
-                .width(Length::Fill)
-                .height(Length::Fixed(TILE_HEIGHT))
-                .content_fit(ContentFit::Cover)
-                .into(),
-            None => container(caption("…")).center_x(Length::Fill).height(Length::Fixed(TILE_HEIGHT)).into(),
-        };
-        let mut label = row![text(w.name.as_str()).size(13)].spacing(spacing::XS).align_y(Alignment::Center);
-        if current {
-            label = label.push(space::horizontal()).push(status_badge(BadgeKind::Info, "Current"));
-        }
-        button(column![thumb, label].spacing(spacing::XS))
-            .padding(spacing::XS)
-            .width(Length::Fill)
-            .on_press(Message::Select(index))
-            .style(move |theme: &Theme, status| {
-                let base = if selected { theme::selected_panel(theme) } else { theme::panel(theme) };
-                let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
-                button::Style {
-                    background: base.background,
-                    text_color: theme::TEXT,
-                    border: if hovered && !selected {
-                        Border { color: theme.palette().primary, ..base.border }
-                    } else {
-                        base.border
-                    },
-                    shadow: base.shadow,
-                    snap: true,
-                }
-            })
-            .into()
-    }
-
-    fn sidebar(&self) -> Element<'_, Message> {
-        let selected = self.selected.and_then(|i| self.wallpapers.get(i));
-        let mut content = column![].spacing(spacing::MD);
-
-        match (selected, &self.preview) {
-            (None, _) => content = content.push(caption("Select a wallpaper to preview its palette.")),
-            (Some(w), preview) => {
-                if let Some(t) = self.thumbs.get(&w.path) {
-                    content = content.push(
-                        image(image::Handle::from_path(t))
-                            .width(Length::Fill)
-                            .height(Length::Fixed(170.0))
-                            .content_fit(ContentFit::Cover),
-                    );
-                }
-                content = content.push(text(w.name.as_str()).size(15));
-                content = match preview {
-                    Some((_, Ok(p))) => content.push(palette_preview(p)),
-                    Some((_, Err(err))) if !err.is_empty() => content.push(caption(err.as_str())),
-                    _ => content.push(caption("Extracting colours…")),
-                };
-                let busy = self.busy.is_some();
-                content = content.push(
-                    container(accent_button("Apply wallpaper", (!busy).then_some(Message::Apply)))
-                        .width(Length::Fill),
-                );
-            }
-        }
-
-        let current = glass_card_with(
-            "Current accent",
-            self.busy.map(|b| status_badge(BadgeKind::Info, b)),
-            column![
-                palette_preview(self.accent.palette()),
-                ghost_button(
-                    "Reset to Kōon Sky Blue",
-                    (!self.accent.palette().is_koon_default() && self.busy.is_none())
-                        .then_some(Message::Reset),
-                    None,
-                ),
-            ]
-            .spacing(spacing::MD),
-        );
-
-        container(
-            scrollable(
-                column![glass_card_with("Preview", None::<Element<'_, Message>>, content), current]
-                    .spacing(spacing::LG),
-            )
-            .style(theme::scrollbar),
-        )
-        .width(Length::Fixed(SIDEBAR_WIDTH))
-        .height(Length::Fill)
-        .into()
+        self.wallpapers.iter().map(row).collect()
     }
 }
 
-fn swatch<'a>(label: &'a str, hex: &'a str) -> Element<'a, Message> {
-    let color = parse_hex(hex).unwrap_or(Color::BLACK);
-    column![
-        container(space::horizontal()).width(Length::Fill).height(Length::Fixed(44.0)).style(
-            move |theme: &Theme| container::Style {
-                background: Some(color.into()),
-                border: Border {
-                    color: theme::tokens(theme).border_strong,
-                    width: 1.0,
-                    radius: theme::RADIUS_SM.into()
-                },
-                ..container::Style::default()
-            }
-        ),
-        caption(label),
-        mono(hex),
-    ]
-    .spacing(2)
-    .width(Length::Fill)
-    .into()
-}
-
-fn palette_preview(p: &ThemePalette) -> Element<'_, Message> {
-    let ratio = match (from_hex(&p.accent_hex), from_hex(&p.bg_hex)) {
-        (Some(a), Some(b)) => format!("Accent contrast {:.1}:1", palette::contrast_ratio(a, b)),
-        _ => String::new(),
+/// Makes the window and connects it to `dispatch`.
+pub fn window(app: &App, dispatch: Dispatch<Message>) -> Result<WallWindow, slint::PlatformError> {
+    let ui = WallWindow::new()?;
+    let send = |message: Message| {
+        let dispatch = dispatch.clone();
+        move || dispatch.send(message.clone())
     };
-    column![
-        row![
-            swatch("Accent", &p.accent_hex),
-            swatch("Surface", &p.surface_hex),
-            swatch("Background", &p.bg_hex)
-        ]
-        .spacing(spacing::SM),
-        caption(ratio),
-    ]
-    .spacing(spacing::XS)
-    .into()
+    bind_shared(&ui, &app.shared, |_| {}, send(Message::NextAppearance));
+    let wall = ui.global::<Wall>();
+    wall.set_pictures(ModelRc::from(app.pictures.clone()));
+    wall.set_tool(app.backend.map_or("", Backend::name).into());
+    wall.set_tool_missing(setter::MISSING.into());
+    let (system, user) = (gallery::SYSTEM_DIR, gallery::user_dir());
+    wall.set_empty_text(format!("No wallpapers in {system} or {}. Import… adds one.", user.display()).into());
+    wall.on_apply(send(Message::Apply));
+    wall.on_import(send(Message::Import));
+    wall.on_rescan(send(Message::Rescan));
+    wall.on_reset(send(Message::Reset));
+    wall.on_dismiss(send(Message::DismissNotice));
+    wall.on_select(move |index| {
+        if let Ok(index) = usize::try_from(index) {
+            dispatch.send(Message::Select(index));
+        }
+    });
+    Ok(ui)
+}
+
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = WallWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        Self::update(self, message)
+    }
+
+    fn sync(&self, ui: &WallWindow) {
+        sync_shared(ui, &self.shared);
+        sync_model(&self.pictures, self.rows());
+        let wall = ui.global::<Wall>();
+        wall.set_selected(self.selected.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
+        wall.set_scanning(self.scanning);
+        let (kind, notice) = self.notice.clone().unwrap_or_default();
+        wall.set_notice(notice.into());
+        wall.set_notice_kind(kind.into());
+
+        let mut note = String::new();
+        let mut has_preview = false;
+        match self.preview.as_ref().map(|p| &p.colors) {
+            Some(Ok((colors, seed))) => {
+                has_preview = true;
+                wall.set_preview(Look {
+                    dark: colors.dark.into(),
+                    light: colors.light.into(),
+                    source: source(*seed, "This picture has no colour of its own: warm charcoal").into(),
+                });
+            }
+            Some(Err(err)) => note.clone_from(err),
+            None if self.selected.is_some() => note = "Looking at the colours…".into(),
+            None => {}
+        }
+        wall.set_has_preview(has_preview);
+        wall.set_preview_note(note.into());
+        wall.set_applying(self.busy == Some(Busy::Applying));
+
+        wall.set_current_source(
+            source(self.theme.seed, "Warm charcoal, without a wallpaper's colour").into(),
+        );
+        wall.set_can_reset(self.theme.seed.is_some());
+        wall.set_resetting(self.busy == Some(Busy::Resetting));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use koon_i18n::Lang;
+    use koon_m3::testing::Ui;
+
+    fn wallpaper(name: &str) -> Wallpaper {
+        Wallpaper { path: format!("/w/{name}.png").into(), name: name.into() }
+    }
+
+    fn ui() -> Ui<App> {
+        let theme = ThemeFile { wallpaper: Some("/w/Dunes.png".into()), ..ThemeFile::default() };
+        let mut app = App::new(Shared::plain(Lang::En), theme).0;
+        app.backend = Some(Backend::Swaybg);
+        let mut ui = Ui::new(app, window);
+        ui.send(Message::Scanned(vec![wallpaper("Aurora"), wallpaper("Dunes")]));
+        ui
+    }
+
+    fn seed(rgb: u32) -> Option<Seed> {
+        Some(Seed::new(rgb))
+    }
+
+    #[test]
+    fn the_current_wallpaper_is_chosen_first() {
+        let ui = ui();
+        let wall = ui.window.global::<Wall>();
+        assert_eq!(wall.get_selected(), 1);
+        assert!(!wall.get_scanning());
+        ui.assert_shows("Current");
+        ui.assert_shows("Looking at the colours…");
+    }
+
+    #[test]
+    fn a_picture_shows_its_colours_before_it_is_applied() {
+        let mut ui = ui();
+        ui.click("Aurora");
+        assert_eq!(ui.app.selected, Some(0));
+        // The answer for the picture chosen before comes too late.
+        ui.send(Message::Previewed("/w/Dunes.png".into(), Ok(seed(0xf9_7316))));
+        assert!(!ui.window.global::<Wall>().get_has_preview());
+        ui.send(Message::Previewed("/w/Aurora.png".into(), Ok(seed(0x22_aa55))));
+        ui.assert_shows("Made from #22aa55");
+        let look = ui.window.global::<Wall>().get_preview();
+        let green = ThemeFile { seed: seed(0x22_aa55), ..ThemeFile::default() }.palette();
+        assert_eq!(look.dark, green.dark.into());
+        assert_eq!(ui.app.shared.palette, Palette::default(), "nothing is applied yet");
+
+        ui.send(Message::Previewed("/w/Aurora.png".into(), Ok(None)));
+        ui.assert_shows("This picture has no colour of its own: warm charcoal");
+        ui.send(Message::Previewed("/w/Aurora.png".into(), Err("Aurora.png: broken".into())));
+        ui.assert_shows("Aurora.png: broken");
+    }
+
+    #[test]
+    fn applying_changes_the_colours_of_this_window_too() {
+        let mut ui = ui();
+        ui.click("Aurora");
+        ui.click("Apply wallpaper");
+        assert_eq!(ui.app.busy, Some(Busy::Applying));
+        assert!(ui.press("Reset colours").is_empty(), "one thing at a time");
+        let theme = ThemeFile {
+            seed: seed(0x22_aa55),
+            wallpaper: Some("/w/Aurora.png".into()),
+            ..Default::default()
+        };
+        ui.send(Message::Applied(Ok(Applied { theme: theme.clone(), warning: None })));
+        ui.assert_shows("Wallpaper and colours applied");
+        assert_eq!(ui.app.shared.palette, theme.palette());
+        assert!(ui.app.rows()[0].current && !ui.app.rows()[1].current);
+
+        ui.click("Reset colours");
+        ui.send(Message::ResetDone(Ok(config::without_seed(&theme))));
+        assert_eq!(ui.app.shared.palette, Palette::default());
+        assert!(!ui.can_click("Reset colours"), "there is nothing left to reset");
+        assert!(ui.app.rows()[0].current, "the picture stays");
+    }
+
+    #[test]
+    fn a_change_from_outside_is_followed() {
+        let mut ui = ui();
+        let theme = ThemeFile { seed: seed(0xf9_7316), ..ui.app.theme.clone() };
+        ui.send(Message::Theme(theme.clone()));
+        assert_eq!(ui.app.shared.palette, theme.palette());
+        assert_eq!(ui.app.theme, theme);
+    }
+
+    #[test]
+    fn an_import_is_chosen_after_the_next_scan() {
+        let mut ui = ui();
+        ui.send(Message::Imported(Ok(Some("/w/New.png".into()))));
+        assert!(ui.app.scanning);
+        ui.send(Message::Scanned(vec![wallpaper("Aurora"), wallpaper("Dunes"), wallpaper("New")]));
+        assert_eq!(ui.app.selected, Some(2));
+        ui.send(Message::Imported(Err("not an image".into())));
+        ui.assert_shows("Import failed: not an image");
+        ui.click("Close");
+        assert!(ui.app.notice.is_none());
+    }
 }

@@ -32,8 +32,7 @@ impl Backend {
 }
 
 /// Error shown when neither backend is installed.
-pub const MISSING: &str =
-    "No wallpaper tool found: install swww or swaybg. The accent palette was still applied.";
+pub const MISSING: &str = "No wallpaper tool found: install swww or swaybg. The colours were still applied.";
 
 async fn swww_ready() -> bool {
     koon_sys::run("swww", &["query"], TIMEOUT).await.is_ok_and(|o| o.success())

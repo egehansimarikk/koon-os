@@ -1,22 +1,29 @@
-//! Kōon Wall — wallpaper gallery and dynamic accent palette engine.
+//! Kōon Wall — the wallpaper, and the colours of the desktop with it.
 //!
-//! Applying a wallpaper extracts its dominant and accent colours, saves them
-//! to `~/.config/koon/theme.json` and broadcasts `org.koon.Wall.ThemeUpdated`
-//! so `koon-shell` and every Kōon app re-theme live.
+//! Applying a wallpaper takes its most fitting colour and saves it to
+//! `~/.config/koon/theme.toml`. Every open Kōon app follows that file and
+//! makes its Material You palette from it.
 
 mod app;
 mod cli;
 mod config;
 mod gallery;
-mod palette;
 mod setter;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use app::App;
 use cli::Mode;
+use koon_i18n::Lang;
+use koon_m3::appearance::Shared;
+use koon_theme::ThemeFile;
 use tracing_subscriber::EnvFilter;
+
+slint::include_modules!();
+koon_m3::ui_bindings!();
+
+/// Desktop file and Wayland app ID.
+const APP_ID: &str = "org.koon.Wall";
 
 const EXIT_FAILURE: u8 = 1;
 const EXIT_USAGE: u8 = 2;
@@ -24,9 +31,7 @@ const EXIT_USAGE: u8 = 2;
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                EnvFilter::new("info,wgpu=error,wgpu_hal=error,wgpu_core=warn,naga=warn,iced_wgpu=warn,iced_winit=warn,cosmic_text=warn")
-            }),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,winit=warn,zbus=warn")),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -63,28 +68,12 @@ fn main() -> ExitCode {
 }
 
 fn run_gui() -> ExitCode {
-    let result = iced::application(App::new, App::update, App::view)
-        .title("Kōon Wallpapers")
-        .theme(App::theme)
-        .style(|_, theme| koon_ui::app_style(theme))
-        .subscription(App::subscription)
-        .window(iced::window::Settings {
-            size: iced::Size::new(1180.0, 760.0),
-            min_size: Some(iced::Size::new(760.0, 520.0)),
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "org.koon.Wall".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .antialiasing(true)
-        .run();
-    match result {
+    let theme = ThemeFile::load();
+    // The window has no translations.
+    let (app, boot) = app::App::new(Shared::load_in(Lang::En), theme);
+    match koon_m3::run(APP_ID, app, boot, app::window) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            eprintln!("koon-wall: {err}");
-            ExitCode::from(EXIT_FAILURE)
-        }
+        Err(err) => ExitCode::from(fail(err)),
     }
 }
 
@@ -94,13 +83,56 @@ fn fail(msg: impl std::fmt::Display) -> u8 {
 }
 
 async fn set(path: &Path) -> u8 {
-    match config::apply_wallpaper(path, setter::Backend::detect()).await {
+    match config::apply_wallpaper(path, setter::Backend::detect(), ThemeFile::load()).await {
         Ok(applied) => {
             if let Some(w) = &applied.warning {
                 eprintln!("koon-wall: {w}");
             }
-            println!("Accent {} applied from {}", applied.palette.accent_hex, path.display());
-            config::broadcast(applied.palette).await;
+            let accent = config::shared_palette(&applied.theme).accent_hex;
+            println!("Accent {accent} applied from {}", path.display());
+            config::broadcast(&applied.theme).await;
+            0
+        }
+        Err(err) => fail(err),
+    }
+}
+
+async fn restore() -> u8 {
+    let session = std::env::var_os("KOON_WALLPAPER").map(PathBuf::from);
+    if let Some(theme) = config::first_theme(&koon_theme::file::folder(), session).await {
+        return match config::save(&theme).await {
+            Ok(()) => {
+                config::broadcast(&theme).await;
+                0
+            }
+            Err(err) => fail(err),
+        };
+    }
+    let theme = ThemeFile::load();
+    if theme == ThemeFile::default() {
+        println!("Nothing to restore (no wallpaper in ~/.config/koon/theme.toml)");
+        return 0;
+    }
+    if let Some(path) = theme.wallpaper.as_deref().filter(|p| p.is_file()) {
+        match setter::Backend::detect() {
+            Some(backend) => {
+                if let Err(err) = setter::apply(backend, path).await {
+                    eprintln!("koon-wall: {}: {err}", backend.name());
+                }
+            }
+            None => eprintln!("koon-wall: {}", setter::MISSING),
+        }
+    }
+    config::broadcast(&theme).await;
+    0
+}
+
+async fn reset() -> u8 {
+    let theme = config::without_seed(&ThemeFile::load());
+    match config::save(&theme).await {
+        Ok(()) => {
+            println!("The colours are warm charcoal again");
+            config::broadcast(&theme).await;
             0
         }
         Err(err) => fail(err),
@@ -110,43 +142,12 @@ async fn set(path: &Path) -> u8 {
 async fn run_headless(mode: Mode) -> u8 {
     match mode {
         Mode::Set(path) => set(&path).await,
-        Mode::Restore => match config::load() {
-            Some(palette) if !palette.wallpaper.is_empty() && Path::new(&palette.wallpaper).is_file() => {
-                let path = palette.wallpaper.clone();
-                match setter::Backend::detect() {
-                    Some(backend) => {
-                        if let Err(err) = setter::apply(backend, Path::new(&path)).await {
-                            eprintln!("koon-wall: {}: {err}", backend.name());
-                        }
-                    }
-                    None => eprintln!("koon-wall: {}", setter::MISSING),
-                }
-                config::broadcast(palette).await;
-                0
-            }
-            Some(palette) => {
-                config::broadcast(palette).await;
-                0
-            }
-            None => {
-                println!("Nothing to restore (no ~/.config/koon/theme.json)");
-                0
-            }
-        },
-        Mode::Reset => {
-            let palette = config::reset_palette(config::load().as_ref());
-            match config::save(&palette).await {
-                Ok(()) => {
-                    println!("Accent reset to Kōon Sky Blue ({})", palette.accent_hex);
-                    config::broadcast(palette).await;
-                    0
-                }
-                Err(err) => fail(err),
-            }
-        }
-        Mode::Palette(path) => match config::extract(path).await {
-            Ok(palette) => {
-                print!("{}", config::to_json(&palette));
+        Mode::Restore => restore().await,
+        Mode::Reset => reset().await,
+        Mode::Palette(path) => match config::seed_of(path.clone()).await {
+            Ok(seed) => {
+                let theme = ThemeFile { seed, wallpaper: Some(path), ..ThemeFile::load() };
+                print!("{}", config::to_json(&config::shared_palette(&theme)));
                 0
             }
             Err(err) => fail(err),

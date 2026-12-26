@@ -674,3 +674,30 @@ export component PillScrollBar inherits Rectangle {
         }
     }
 }
+
+// Scrolls its content up and down. The content is as wide as this.
+export component PillScroll inherits Rectangle {
+    // 0px at the top, negative below.
+    in-out property <length> offset <=> flick.content-y;
+    out property <length> content-height: flick.content-height;
+    flick := Flickable {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        // A mouse has the wheel and the bar; fingers drag.
+        mouse-drag-pan-enabled: false;
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            alignment: start;
+            @children
+        }
+    }
+    PillScrollBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        visible-height: flick.height;
+        content-height: flick.content-height;
+        offset <=> flick.content-y;
+    }
+}

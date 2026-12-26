@@ -86,11 +86,13 @@ pub struct Shared {
 
 impl Shared {
     pub fn load() -> Self {
-        Self {
-            lang: Rc::new(Cell::new(Lang::detect())),
-            mode: Mode::load(),
-            palette: ThemeFile::load().palette(),
-        }
+        Self::load_in(Lang::detect())
+    }
+
+    /// For apps without translations: the texts of the shared controls are in
+    /// their language too.
+    pub fn load_in(lang: Lang) -> Self {
+        Self { lang: Rc::new(Cell::new(lang)), mode: Mode::load(), palette: ThemeFile::load().palette() }
     }
 
     /// Fixed values, for tests.

@@ -1,0 +1,328 @@
+// Kōon Wallpapers: the pictures, and what the chosen one does to the colours.
+
+import {
+    AppearanceButton, Banner, Body, ButtonStyle, Caption, Center, Dots, FocusRing, Icons, Kind, M3Card,
+    M3StatusBadge, PillButton, PillScroll, Preferences, Scheme, StateLayer, Theme, Title, Tr
+} from "@koon/koon.slint";
+
+export { Kind, Preferences, Scheme, Theme, Tr }
+
+export struct Picture {
+    name: string,
+    // Empty until it is made.
+    thumb: image,
+    // On the desktop now.
+    current: bool,
+}
+
+// What the colours of a picture look like.
+export struct Look {
+    dark: Scheme,
+    light: Scheme,
+    source: string,
+}
+
+export global Wall {
+    in property <[Picture]> pictures;
+    in property <int> selected: -1;
+    in property <bool> scanning;
+    // Where pictures are looked for, when there is none.
+    in property <string> empty-text;
+    // The program that draws the wallpaper; empty if none is installed.
+    in property <string> tool;
+    in property <string> tool-missing;
+    in property <string> notice;
+    in property <Kind> notice-kind;
+
+    in property <bool> has-preview;
+    in property <Look> preview;
+    // Why there is none: still reading, or an error.
+    in property <string> preview-note;
+    in property <bool> applying;
+
+    in property <string> current-source;
+    in property <bool> can-reset;
+    in property <bool> resetting;
+
+    callback select(index: int);
+    callback apply();
+    callback import();
+    callback rescan();
+    callback reset();
+    callback dismiss();
+}
+
+component Swatches inherits HorizontalLayout {
+    in property <Scheme> dark;
+    in property <Scheme> light;
+    property <Scheme> look: Theme.dark ? root.dark : root.light;
+    spacing: 8px;
+    for tone in [
+        root.look.primary,
+        root.look.secondary-container,
+        root.look.tertiary-container,
+        root.look.surface-container-highest,
+        root.look.surface,
+    ]: Rectangle {
+        height: 36px;
+        border-radius: self.height / 2;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        background: tone;
+        animate background { duration: Theme.medium; easing: ease-out; }
+    }
+}
+
+component PictureTile inherits Rectangle {
+    in property <Picture> picture;
+    in property <bool> chosen;
+    callback clicked();
+    border-radius: Theme.radius-item;
+    background: root.chosen ? Theme.secondary-container : Theme.surface-container;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.picture.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: parent.border-radius; hovered: touch.has-hover; pressed: touch.pressed; }
+    VerticalLayout {
+        padding: 6px;
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.radius-item - 6px;
+            background: Theme.surface-container-high;
+            clip: true;
+            if root.picture.thumb.width > 0: Image {
+                width: 100%;
+                height: 100%;
+                source: root.picture.thumb;
+                image-fit: cover;
+                accessible-role: none;
+            }
+            if root.picture.thumb.width == 0: Dots { }
+        }
+        HorizontalLayout {
+            height: 36px;
+            padding-left: 8px;
+            padding-right: 4px;
+            spacing: 8px;
+            Text {
+                text: root.picture.name;
+                color: root.chosen ? Theme.on-secondary-container : Theme.on-surface;
+                font-size: 13px;
+                font-weight: root.chosen ? 600 : 500;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                accessible-role: none;
+            }
+            if root.picture.current: Center { M3StatusBadge { text: "Current"; kind: Kind.ok; } }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Gallery inherits Rectangle {
+    // Kept free at every side.
+    out property <length> ring-width: 4px;
+    property <length> gap: 12px;
+    property <int> columns: max(2, floor((grid.width + root.gap) / (212px + root.gap)));
+    property <length> tile-width: (grid.width - (root.columns - 1) * root.gap) / root.columns;
+    // 16:9 pictures.
+    property <length> tile-height: (root.tile-width - 12px) * 9 / 16 + 48px;
+    property <length> step: root.tile-height + root.gap;
+    property <int> count: Wall.pictures.length;
+    function move-to(index: int) {
+        if (index >= 0 && index < root.count) { Wall.select(index); }
+    }
+    // Keeps what the arrow keys choose in view.
+    property <int> selected: Wall.selected;
+    changed selected => {
+        if (root.selected >= 0) {
+            root.show-row(floor(root.selected / root.columns));
+        }
+    }
+    function show-row(row: int) {
+        if (row * root.step < -scroll.offset) {
+            scroll.offset = -row * root.step;
+        } else if (root.end-of(row) + scroll.offset > root.height) {
+            scroll.offset = root.height - root.end-of(row);
+        }
+    }
+    // Where a row and its focus ring end.
+    pure function end-of(row: int) -> length {
+        (row + 1) * root.step - root.gap + 2 * root.ring-width
+    }
+    // The ring is for the keyboard; a click shows what it chose anyway.
+    property <bool> ring;
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-gained(reason) => { root.ring = reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            root.ring = true;
+            if (event.text == Key.RightArrow) { root.move-to(Wall.selected + 1); }
+            else if (event.text == Key.LeftArrow) { root.move-to(Wall.selected - 1); }
+            else if (event.text == Key.DownArrow && Wall.selected < 0) { root.move-to(0); }
+            else if (event.text == Key.DownArrow) { root.move-to(Wall.selected + root.columns); }
+            else if (event.text == Key.UpArrow) { root.move-to(Wall.selected - root.columns); }
+            else if (event.text == Key.Home) { root.move-to(0); }
+            else if (event.text == Key.End) { root.move-to(root.count - 1); }
+            else if (event.text == Key.Return && Wall.selected >= 0) { Wall.apply(); }
+            else { return EventResult.reject; }
+            return EventResult.accept;
+        }
+    }
+    scroll := PillScroll {
+        HorizontalLayout {
+            padding: root.ring-width;
+            // Room for the scroll bar.
+            padding-right: 16px;
+            grid := Rectangle {
+                height: max(0px, ceil(root.count / root.columns) * root.step - root.gap);
+                for picture[index] in Wall.pictures: PictureTile {
+                    x: mod(index, root.columns) * (root.tile-width + root.gap);
+                    y: floor(index / root.columns) * root.step;
+                    width: root.tile-width;
+                    height: root.tile-height;
+                    picture: picture;
+                    chosen: index == Wall.selected;
+                    clicked => {
+                        keys.focus();
+                        root.ring = false;
+                        Wall.select(index);
+                    }
+                    FocusRing {
+                        shown: keys.has-focus && root.ring && index == max(0, Wall.selected);
+                        radius: Theme.radius-item;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Sidebar inherits PillScroll {
+    VerticalLayout {
+        padding-right: 16px;
+        spacing: 16px;
+        M3Card {
+            title: "Preview";
+            if Wall.selected < 0: Caption { text: "Choose a wallpaper to see its colours."; }
+            if Wall.selected >= 0: Rectangle {
+                height: 156px;
+                border-radius: Theme.radius-item;
+                background: Theme.surface-container-high;
+                clip: true;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Wall.pictures[Wall.selected].thumb;
+                    image-fit: cover;
+                    accessible-role: none;
+                }
+            }
+            if Wall.selected >= 0: Body { text: Wall.pictures[Wall.selected].name; font-weight: 600; }
+            if Wall.has-preview: Swatches { dark: Wall.preview.dark; light: Wall.preview.light; }
+            if Wall.has-preview: Caption { text: Wall.preview.source; }
+            if Wall.preview-note != "": Caption { text: Wall.preview-note; }
+            if Wall.selected >= 0: PillButton {
+                text: "Apply wallpaper";
+                enabled: !Wall.resetting;
+                busy: Wall.applying;
+                clicked => { Wall.apply(); }
+            }
+        }
+        M3Card {
+            title: "Current colours";
+            Swatches { dark: Theme.dark-scheme; light: Theme.light-scheme; }
+            Caption { text: Wall.current-source; }
+            PillButton {
+                text: "Reset colours";
+                style: ButtonStyle.outlined;
+                enabled: Wall.can-reset && !Wall.applying;
+                busy: Wall.resetting;
+                clicked => { Wall.reset(); }
+            }
+        }
+    }
+}
+
+export component WallWindow inherits Window {
+    title: "Kōon Wallpapers";
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 760px;
+    min-height: 520px;
+    background: Theme.surface;
+    default-font-size: 14px;
+
+    VerticalLayout {
+        padding: 24px;
+        padding-right: 8px;
+        spacing: 16px;
+        HorizontalLayout {
+            padding-right: 16px;
+            spacing: 8px;
+            Title { text: "Wallpapers"; vertical-alignment: center; horizontal-stretch: 1; }
+            Center {
+                M3StatusBadge {
+                    text: Wall.tool != "" ? Wall.tool : "no swww or swaybg";
+                    kind: Wall.tool != "" ? Kind.ok : Kind.warn;
+                }
+            }
+            Center { AppearanceButton { } }
+            PillButton {
+                text: "Rescan";
+                icon: Icons.update;
+                style: ButtonStyle.plain;
+                busy: Wall.scanning;
+                clicked => { Wall.rescan(); }
+            }
+            PillButton {
+                text: "Import…";
+                icon: Icons.folder;
+                style: ButtonStyle.tonal;
+                clicked => { Wall.import(); }
+            }
+        }
+        if Wall.tool == "": HorizontalLayout {
+            padding-right: 16px;
+            Banner { text: Wall.tool-missing; kind: Kind.warn; }
+        }
+        if Wall.notice != "": HorizontalLayout {
+            padding-right: 16px;
+            Banner {
+                text: Wall.notice;
+                kind: Wall.notice-kind;
+                dismissable: true;
+                dismissed => { Wall.dismiss(); }
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                if Wall.pictures.length > 0: Gallery {
+                    x: -self.ring-width;
+                    y: -self.ring-width;
+                    width: parent.width + self.ring-width;
+                    height: parent.height + 2 * self.ring-width;
+                }
+                if Wall.pictures.length == 0: VerticalLayout {
+                    alignment: center;
+                    Caption {
+                        text: Wall.scanning ? "Looking for wallpapers…" : Wall.empty-text;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            Sidebar { width: 336px; }
+        }
+    }
+}

@@ -12,7 +12,7 @@ Native desktop utilities for **Kōon OS**, written in Rust. Kōon Hub and Kōon 
 | `koon-audio` | Output devices, per-app volume, system-wide 10-band parametric EQ | `org.koon.Audio` | none | |
 | `koon-capture` | Screenshots and instant replay | `org.koon.Capture` | `--fullscreen`, `--region`, `--window`, `--no-clipboard`, `--save-replay`, `--replay-start [SECS]`, `--replay-stop`, `--daemon [SECS]` | `PrintScreen` → `koon-capture --region` |
 | `koon-clip` | Clipboard history and quick notes | `org.koon.Clip` | `--daemon`, `--toggle`, `--show`, `--hide`, `--clear`, `--clear-all` | `Super+V` → `koon-clip --toggle` |
-| `koon-wall` | Wallpaper gallery and accent palette | `org.koon.Wall` | `--set PATH`, `--restore`, `--reset`, `--palette PATH` | |
+| `koon-wall` | Wallpaper gallery; the colours of all Kōon apps come from its choice | `org.koon.Wall` | `--set PATH`, `--restore`, `--reset`, `--palette PATH` | |
 
 `koon-hub`, `koon-welcome`, `koon-capture`, `koon-clip` and `koon-wall` also accept `-h`/`--help` and `-V`/`--version`. Run any of the seven without arguments to open its window.
 
@@ -89,7 +89,7 @@ Five entries are installed to `/etc/xdg/autostart` by a system-wide install:
 - `koon-clip --daemon` records clipboard history.
 - `koon-hub --watch-errors` raises alerts for failed services.
 - `koon-hub --background` runs the tray icon and update notifications.
-- `koon-wall --restore` re-applies the saved wallpaper and accent colour.
+- `koon-wall --restore` re-applies the saved wallpaper. In an account without saved colours it takes them from the session's wallpaper (`$KOON_WALLPAPER`).
 - `koon-welcome --autostart` opens the welcome window while **Show on startup** is on.
 
 ### Files
@@ -99,7 +99,8 @@ Five entries are installed to `/etc/xdg/autostart` by a system-wide install:
 | `~/Pictures/Screenshots` | Screenshots |
 | `~/Videos/Clips` | Replay clips |
 | `~/.local/share/koon-clip/` | Clipboard history and quick notes |
-| `~/.config/koon/theme.json` | Wallpaper and accent palette |
+| `~/.config/koon/theme.toml` | Wallpaper, and the colour that the palette of all Kōon apps is made from |
+| `~/.config/koon/theme.json` | The same colours for programs of other projects |
 | `~/.config/koon/locale.json` | Language override |
 
 ## WebHID access

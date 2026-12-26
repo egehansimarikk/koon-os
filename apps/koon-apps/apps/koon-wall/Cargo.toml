@@ -1,16 +1,18 @@
 [package]
 name = "koon-wall"
-description = "Wallpaper manager and dynamic accent palette engine for Kōon OS"
+description = "Wallpaper manager for Kōon OS; all apps take their colours from its choice"
 version = "0.2.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-koon-ui.workspace = true
+koon-m3.workspace = true
+koon-theme = { workspace = true, features = ["image"] }
+koon-i18n.workspace = true
 koon-ipc.workspace = true
 koon-sys.workspace = true
-iced = { workspace = true, features = ["image-without-codecs"] }
+slint.workspace = true
 image = { workspace = true, features = ["webp"] }
 rfd.workspace = true
 tokio.workspace = true
@@ -18,6 +20,13 @@ futures.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["default"] }
+
+[dev-dependencies]
+koon-m3 = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
 
 [lints]
 workspace = true

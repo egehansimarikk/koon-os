@@ -81,6 +81,8 @@ wallpaper ─ koon-wall ─ ~/.config/koon/theme.toml ─ koon-theme in every op
   of older versions, counts as "no choice" where it is still in `theme.json`.
 - **Live:** each app watches the folder with inotify and changes its colours
   while it is open. Nothing polls, and no D-Bus is needed.
+- **New accounts:** the first `koon-wall --restore`, at login, takes the seed
+  from the wallpaper that the session shows (`$KOON_WALLPAPER`).
 - **`theme.json` and the D-Bus signal** `org.koon.Wall.ThemeUpdated` stay for
   programs from other repositories, such as Kōon Notes. The apps here read
   `theme.json` only where there is no `theme.toml` yet.
@@ -102,7 +104,7 @@ several lies on a soft `secondary-container` pill that slides to it.
 | `PillRail`, `PillTabs`, `PillTab` | navigation down a side, a few views of one page, one tab alone |
 | `PillButton`, `PillIconButton` | actions: filled, tonal, outlined, plain, danger |
 | `M3Toggle`, `M3Input` | settings and text |
-| `M3Card`, `M3StatusBadge`, `M3Progress`, `PillScrollBar` | content |
+| `M3Card`, `M3StatusBadge`, `M3Progress`, `PillScroll`, `PillScrollBar` | content |
 
 Hover and press put a layer of the text's colour over a control (8 % and 14 %);
 the keyboard's focus is a ring around it. Motion takes 120 to 280 ms and stops:

@@ -256,10 +256,11 @@ pub struct ThemePalette {
 }
 
 impl ThemePalette {
-    /// Kōon Sky Blue accent.
-    pub const DEFAULT_ACCENT: &'static str = "#38bdf8";
-    pub const DEFAULT_SURFACE: &'static str = "#0f172a";
-    pub const DEFAULT_BG: &'static str = "#0b0f19";
+    /// The colours without a wallpaper: `koon_theme`'s, as text. `koon-wall`
+    /// has a test that they stay the same.
+    pub const DEFAULT_ACCENT: &'static str = "#dbc2ac";
+    pub const DEFAULT_SURFACE: &'static str = "#221f1d";
+    pub const DEFAULT_BG: &'static str = "#151311";
 
     /// The stock Kōon palette, keeping `wallpaper`.
     pub fn koon_default(wallpaper: impl Into<String>) -> Self {
@@ -413,7 +414,8 @@ mod tests {
         assert_eq!(palette.wallpaper, "");
         assert!(!palette.is_koon_default());
         assert!(ThemePalette::default().is_koon_default());
-        assert!(ThemePalette { accent_hex: "#38BDF8".into(), ..ThemePalette::default() }.is_koon_default());
+        let upper = ThemePalette::DEFAULT_ACCENT.to_uppercase();
+        assert!(ThemePalette { accent_hex: upper, ..ThemePalette::default() }.is_koon_default());
     }
 
     #[test]

@@ -8,15 +8,17 @@ Usage: koon-wall [ACTION]
 
 Without an action the wallpaper gallery opens.
 
-  --set PATH       Apply a wallpaper and its accent palette
-  --restore        Re-apply the saved wallpaper and palette (for autostart)
-  --reset          Reset the accent to Kōon Sky Blue (#38bdf8)
-  --palette PATH   Print the palette extracted from an image as JSON
+  --set PATH       Apply a wallpaper and its colours
+  --restore        Re-apply the saved wallpaper (for autostart). A new account
+                   gets the colours of $KOON_WALLPAPER
+  --reset          Forget the wallpaper's colour: warm charcoal
+  --palette PATH   Print the colours of an image as JSON
 
   -h, --help       Show this help
   -V, --version    Show the version
 
-The palette is saved to ~/.config/koon/theme.json and broadcast as
+The colours are saved to ~/.config/koon/theme.toml, which open Kōon apps follow.
+Other programs find them in theme.json beside it and in the D-Bus signal
 org.koon.Wall.ThemeUpdated. Wallpapers are set with swww or swaybg.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

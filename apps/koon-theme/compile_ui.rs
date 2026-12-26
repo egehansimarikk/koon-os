@@ -1,0 +1,20 @@
+// Compiles the windows of an app. A build script takes it in with `include!`.
+
+/// `root` may import `@koon-theme`, the look of all Kōon apps, and `@koon`,
+/// the pages that koon-m3 adds to it.
+fn compile_ui(root: &str) {
+    let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .find(|folder| folder.join("koon-theme/ui").is_dir())
+        .expect("the app is in the workspace of the Kōon apps");
+    let libraries = [
+        ("koon-theme".to_owned(), apps.join("koon-theme/ui/koon-theme.slint")),
+        ("koon".to_owned(), apps.join("koon-apps/crates/koon-m3/ui")),
+    ];
+    let config = slint_build::CompilerConfiguration::new()
+        .with_library_paths(libraries.into())
+        .with_style("fluent".into())
+        // Tests find elements by their accessible labels.
+        .with_debug_info(std::env::var("PROFILE").is_ok_and(|p| p == "debug"));
+    slint_build::compile_with_config(root, config).expect("the Slint UI compiles");
+}

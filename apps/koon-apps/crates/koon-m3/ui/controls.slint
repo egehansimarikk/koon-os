@@ -3,14 +3,14 @@
 
 import {
     Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Card, M3Input, M3Progress,
-    M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScrollBar, PillTab, PillTabs, Scheme,
-    StateLayer, Tab, Theme, Title
+    M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScroll, PillScrollBar, PillTab,
+    PillTabs, Scheme, StateLayer, Tab, Theme, Title
 } from "@koon-theme";
 import { Icons, Preferences, Tr } from "globals.slint";
 export {
-    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Icons, Kind, M3Card, M3Input, M3Progress,
-    M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScrollBar, PillTab, PillTabs,
-    Preferences, Scheme, StateLayer, Tab, Theme, Title, Tr
+    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Icons, Kind, M3Card, M3Input,
+    M3Progress, M3StatusBadge, M3Toggle, PillButton, PillIconButton, PillRail, PillScroll, PillScrollBar,
+    PillTab, PillTabs, Preferences, Scheme, StateLayer, Tab, Theme, Title, Tr
 }
 
 // A message across the page.
@@ -90,31 +90,17 @@ export component Center inherits VerticalLayout {
 // A scrolling page. Its content keeps a readable width on wide windows.
 export component Page inherits Rectangle {
     in property <length> content-width: 1000px;
-    public function scroll-to-top() { flick.content-y = 0px; }
-    flick := Flickable {
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: root.height;
-        interactive: false;
-        content-height: content.preferred-height;
-        content := HorizontalLayout {
+    public function scroll-to-top() { scroll.offset = 0px; }
+    scroll := PillScroll {
+        HorizontalLayout {
             alignment: center;
             VerticalLayout {
-                width: min(flick.width, root.content-width);
+                width: min(root.width, root.content-width);
                 padding: 24px;
                 spacing: 16px;
-                alignment: start;
                 @children
             }
         }
-    }
-    PillScrollBar {
-        x: parent.width - self.width;
-        height: parent.height;
-        visible-height: flick.height;
-        content-height: flick.content-height;
-        offset <=> flick.content-y;
     }
 }
 
@@ -216,7 +202,7 @@ export component LogDrawer inherits VerticalLayout {
             y: 10px;
             width: parent.width - 24px;
             height: parent.height - 20px;
-            interactive: false;
+            mouse-drag-pan-enabled: false;
             content-height: max(rows.preferred-height, self.height);
             // Follow the output unless the user scrolled up.
             property <length> content: rows.preferred-height;

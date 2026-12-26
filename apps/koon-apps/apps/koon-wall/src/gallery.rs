@@ -3,6 +3,8 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use slint::{Rgb8Pixel, SharedPixelBuffer};
+
 /// Kōon's bundled wallpapers.
 pub const SYSTEM_DIR: &str = "/usr/share/wallpapers/koon";
 /// How deep to look below a wallpaper directory (KDE-style packages keep
@@ -96,17 +98,28 @@ pub fn thumb_cache() -> PathBuf {
     koon_sys::cache_dir().join("koon-wall/thumbs")
 }
 
+/// Reads a picture (blocking).
+pub fn decode(path: &Path) -> Result<image::DynamicImage, String> {
+    image::ImageReader::open(path)
+        .and_then(|r| r.with_guessed_format())
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .decode()
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The pixels of a picture's thumbnail (blocking).
+pub fn thumbnail(cache: &Path, path: &Path) -> Result<SharedPixelBuffer<Rgb8Pixel>, String> {
+    let small = decode(&ensure_thumbnail(cache, path)?)?.into_rgb8();
+    Ok(SharedPixelBuffer::clone_from_slice(small.as_raw(), small.width(), small.height()))
+}
+
 /// Returns the cached thumbnail, generating it if needed (blocking).
 pub fn ensure_thumbnail(cache: &Path, path: &Path) -> Result<PathBuf, String> {
     let thumb = thumbnail_path(cache, path);
     if thumb.exists() {
         return Ok(thumb);
     }
-    let image = image::ImageReader::open(path)
-        .and_then(|r| r.with_guessed_format())
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .decode()
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let image = decode(path)?;
     std::fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
     let small = if image.width() > THUMB_SIZE.0 || image.height() > THUMB_SIZE.1 {
         image.thumbnail(THUMB_SIZE.0, THUMB_SIZE.1)
@@ -191,6 +204,9 @@ mod tests {
         assert!(thumb.exists());
         assert_eq!(ensure_thumbnail(&cache, &img).unwrap(), thumb);
         assert_eq!(image::image_dimensions(&thumb).unwrap(), (40, 20));
+        let pixels = thumbnail(&cache, &img).unwrap();
+        assert_eq!((pixels.width(), pixels.height()), (40, 20));
+        assert_eq!(pixels.as_slice()[0], Rgb8Pixel::new(1, 2, 3));
         assert!(ensure_thumbnail(&cache, &root.join("nope.png")).is_err());
         let _ = std::fs::remove_dir_all(root);
     }
