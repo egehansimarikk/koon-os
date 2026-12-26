@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use koon_i18n::Lang;
 use koon_sys::{LogBuffer, LogStream};
 use slint::{Model, ModelRc, VecModel};
 
@@ -69,6 +70,31 @@ impl<T: Clone + 'static> LogModel<T> {
             self.rows.push(row(&line.text, kind));
         }
         self.shown.set((start, end));
+    }
+}
+
+/// The texts around the lines of a log.
+pub struct LogTexts {
+    /// How much there is; the label of the button that opens it.
+    pub summary: String,
+    /// How many lines of an open log are not shown.
+    pub hidden: String,
+    pub last: String,
+}
+
+impl LogTexts {
+    pub fn new(log: &LogBuffer, open: bool, lang: Lang) -> Self {
+        let summary = match log.len() {
+            0 => lang.t("hub.log.output").to_owned(),
+            n => lang.plural("hub.log.output_lines", n as u64, &[]),
+        };
+        let hidden = if log.hidden() > 0 && open {
+            lang.plural("hub.log.hidden_lines", log.hidden() as u64, &[])
+        } else {
+            String::new()
+        };
+        let last = log.last().map(|line| line.text.clone()).unwrap_or_default();
+        Self { summary, hidden, last }
     }
 }
 

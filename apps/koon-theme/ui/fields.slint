@@ -313,6 +313,10 @@ export component M3Select inherits Rectangle {
 // Several lines of text.
 export component M3TextArea inherits Rectangle {
     in-out property <string> text <=> input.text;
+    // What the program wants in the field, see `M3Input`.
+    in property <string> value;
+    changed value => { if (input.text != root.value) { input.text = root.value; } }
+    init => { if (root.value != "") { input.text = root.value; } }
     in property <string> placeholder;
     in property <string> label;
     callback edited(text: string);

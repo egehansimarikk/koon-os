@@ -3515,13 +3515,14 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 name = "koon-audio"
 version = "0.2.1"
 dependencies = [
- "futures",
- "iced",
+ "koon-i18n",
  "koon-ipc",
+ "koon-m3",
  "koon-sys",
- "koon-ui",
  "serde",
  "serde_json",
+ "slint",
+ "slint-build",
  "thiserror 2.0.24",
  "tokio",
  "tracing",

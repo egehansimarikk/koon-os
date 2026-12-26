@@ -68,7 +68,8 @@ impl<M: Send + 'static> Task<M> {
 
     /// Sends `message` after `delay`.
     pub fn after(delay: Duration, message: M) -> Self {
-        Self::perform(tokio::time::sleep(delay), |()| message)
+        // The timer has to be made on the runtime, not where the task is made.
+        Self::perform(async move { tokio::time::sleep(delay).await }, |()| message)
     }
 
     /// Sends `message` every `period`, the first time after one period. A

@@ -20,7 +20,7 @@ pub mod testing;
 
 pub use koon_sys::{LogBuffer, LogStream};
 pub use koon_theme;
-pub use model::{LogModel, sync_model};
+pub use model::{LogModel, LogTexts, sync_model};
 pub use runtime::{App, Dispatch, run};
 pub use task::Task;
 

@@ -466,6 +466,11 @@ export component M3Toggle inherits Rectangle {
 
 export component M3Input inherits Rectangle {
     in-out property <string> text <=> input.text;
+    // What the program wants in the field. Unlike a binding of `text`, it
+    // keeps its effect after the user has typed.
+    in property <string> value;
+    changed value => { if (input.text != root.value) { input.text = root.value; } }
+    init => { if (root.value != "") { input.text = root.value; } }
     in property <string> placeholder;
     // What a screen reader calls it; the placeholder if empty.
     in property <string> label;
@@ -473,6 +478,8 @@ export component M3Input inherits Rectangle {
     in property <bool> password: false;
     in property <bool> enabled: true;
     in property <bool> invalid: false;
+    // For a few letters, as in a table.
+    in property <bool> compact: false;
     out property <bool> has-focus: input.has-focus;
     callback edited(text: string);
     callback accepted(text: string);
@@ -480,8 +487,8 @@ export component M3Input inherits Rectangle {
     callback key-pressed(event: KeyEvent) -> EventResult;
     forward-focus: input;
     public function select-all() { input.select-all(); }
-    height: 44px;
-    min-width: 120px;
+    height: root.compact ? 32px : 44px;
+    min-width: root.compact ? 44px : 120px;
     vertical-stretch: 0;
     border-radius: self.height / 2;
     background: Theme.surface-container-highest;
@@ -490,8 +497,8 @@ export component M3Input inherits Rectangle {
     opacity: root.enabled ? 1 : 0.5;
     animate border-color { duration: Theme.fast; easing: ease-out; }
     HorizontalLayout {
-        padding-left: root.icon.width > 0 ? 14px : 18px;
-        padding-right: 18px;
+        padding-left: root.compact ? 8px : root.icon.width > 0 ? 14px : 18px;
+        padding-right: root.compact ? 8px : 18px;
         spacing: 10px;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
@@ -519,9 +526,10 @@ export component M3Input inherits Rectangle {
                 height: parent.height;
                 enabled: root.enabled;
                 color: Theme.on-surface;
-                font-size: Theme.text-body;
+                font-size: root.compact ? 13px : Theme.text-body;
                 input-type: root.password ? InputType.password : InputType.text;
                 single-line: true;
+                horizontal-alignment: root.compact ? center : left;
                 vertical-alignment: center;
                 selection-background-color: Theme.primary;
                 selection-foreground-color: Theme.on-primary;

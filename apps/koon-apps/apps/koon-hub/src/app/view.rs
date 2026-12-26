@@ -5,7 +5,7 @@ use std::cell::RefMut;
 use std::rc::Rc;
 
 use koon_i18n::Lang;
-use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, sync_model};
+use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogTexts, sync_model};
 use koon_sys::supervise::Phase;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -1251,19 +1251,11 @@ fn transfer_view(m: &Meter, cx: &mut Ctx<'_>) -> TransferView {
 }
 
 fn log_view(log: &LogBuffer, open: bool, lang: Lang, toggle: i32, clear: i32) -> LogView {
-    let summary = match log.len() {
-        0 => lang.t("hub.log.output").to_owned(),
-        n => lang.plural("hub.log.output_lines", n as u64, &[]),
-    };
-    let hidden = if log.hidden() > 0 && open {
-        lang.plural("hub.log.hidden_lines", log.hidden() as u64, &[])
-    } else {
-        String::new()
-    };
+    let texts = LogTexts::new(log, open, lang);
     LogView {
-        summary: summary.into(),
-        hidden_note: hidden.into(),
-        last_line: log.last().map(|l| l.text.as_str()).unwrap_or_default().into(),
+        summary: texts.summary.into(),
+        hidden_note: texts.hidden.into(),
+        last_line: texts.last.into(),
         open,
         toggle,
         clear,

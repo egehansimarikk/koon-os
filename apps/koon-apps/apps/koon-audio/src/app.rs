@@ -1,110 +1,90 @@
 //! koon-audio: device/format telemetry, per-app volume and the system-wide EQ.
 
-use std::fmt;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use futures::{Stream, StreamExt};
-use iced::widget::{
-    button, column, container, pick_list, row, scrollable, slider, space, text, text_input, vertical_slider,
-};
-use iced::{Alignment, Element, Length, Subscription, Task, Theme};
 use koon_ipc::{AudioHandle, AudioRequest, AudioState, ServiceEvent};
-use koon_sys::{CmdEvent, CommandSpec, stream_command};
-use koon_ui::theme::{self, spacing};
-use koon_ui::typography::{body, caption, mono, title};
-use koon_ui::{
-    BadgeKind, LogBuffer, LogStream, accent_button, banner, ghost_button, glass_card_with, log_viewer,
-    segmented, spinner, status_badge, toggle_row,
-};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
+use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogStream, LogTexts, Task, sync_model};
+use koon_sys::{CmdEvent, stream_command};
+use slint::{ComponentHandle, SharedString, VecModel};
 
 use crate::backend::{self, Source, Tools};
 use crate::eq::{self, BANDS, EqConfig, GAIN_RANGE, PREAMP_RANGE, Preset};
 use crate::parsers::{AudioNode, Graph, format_label};
+use crate::{Audio, AudioWindow, Badge, Band, LogRow, LogView, Tab, Volume, bind_shared, sync_shared};
 
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 const LIVE_DEBOUNCE: Duration = Duration::from_millis(150);
-const SPINNER_INTERVAL: Duration = Duration::from_millis(90);
 /// Grace period for PipeWire to come back after a restart.
 const RESTART_SETTLE: Duration = Duration::from_millis(1500);
 
-/// What a volume slider controls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VolumeTarget {
-    Node(u32),
-}
-
-/// A sink entry for pick lists.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SinkChoice {
-    id: u32,
-    name: String,
-    label: String,
-}
-
-impl fmt::Display for SinkChoice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.label)
-    }
-}
-
-impl SinkChoice {
-    fn from_node(n: &AudioNode) -> Self {
-        Self { id: n.id, name: n.name.clone(), label: n.description.clone() }
-    }
-}
-
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The Kōon accent palette changed (koon-wall).
-    Accent(koon_ui::ThemePalette),
+    Theme(ThemeFile),
+    NextAppearance,
     Ipc(ServiceEvent<AudioHandle, AudioRequest>),
     Tick,
     Snapshot(Result<(Graph, Source), String>),
     SettingsLoaded(EqConfig),
-    SelectDefault(SinkChoice),
-    Volume(VolumeTarget, u32),
+    /// The output at this place in the list.
+    SelectDefault(usize),
+    /// A slider moves the volume of a device or an app.
+    Volume(u32, u32),
     VolumeRelease,
-    Mute(VolumeTarget, bool),
+    Mute(u32, bool),
     ActionDone(Result<(), String>),
     // EQ
-    Preset(Preset),
+    Preset(usize),
     Preamp(f32),
     Gain(usize, f32),
     FreqInput(usize, String),
     QInput(usize, String),
     CycleKind(usize),
-    SetOutput(SinkChoice),
+    SetOutput(usize),
     SetEnabled(bool),
     SetBypass(bool),
     Apply,
     LiveFlush,
     Written(EqConfig, bool, Result<(), String>),
     LiveApplied(EqConfig, Result<(), String>),
-    Job((u64, CmdEvent)),
+    Job(u64, CmdEvent),
     ToggleLog,
     ClearLog,
     DismissNotice,
-    Spin,
+    Saved,
     Published,
 }
 
+/// A restart of PipeWire.
 struct Job {
     id: u64,
-    spec: CommandSpec,
-    /// Config being loaded by this restart.
+    /// The configuration it loads.
     cfg: EqConfig,
 }
 
+/// What the window's lists show.
+#[derive(Default)]
+struct Rows {
+    badges: Rc<VecModel<Badge>>,
+    outputs: Rc<VecModel<SharedString>>,
+    apps: Rc<VecModel<Volume>>,
+    eq_outputs: Rc<VecModel<SharedString>>,
+    bands: Rc<VecModel<Band>>,
+    log: LogModel<LogRow>,
+}
+
 pub struct App {
-    accent: koon_ui::Accent,
+    shared: Shared,
     tools: Tools,
     ipc: AudioHandle,
     graph: Option<Graph>,
     source: Option<Source>,
     graph_error: Option<String>,
     refreshing: bool,
-    /// Slider value being dragged (committed on release).
-    drag: Option<(VolumeTarget, u32)>,
+    /// The node whose slider is being dragged, and its value (committed on release).
+    drag: Option<(u32, u32)>,
     eq: EqConfig,
     /// Configuration currently loaded in PipeWire, if known.
     applied: Option<EqConfig>,
@@ -118,16 +98,15 @@ pub struct App {
     route_to_eq: bool,
     log: LogBuffer,
     log_open: bool,
-    notice: Option<(BadgeKind, String)>,
-    spin: usize,
+    notice: Option<(Kind, String)>,
+    rows: Rows,
 }
 
 impl App {
-    pub fn new() -> (Self, Task<Message>) {
-        let tools = Tools::detect();
+    pub fn new(shared: Shared, tools: Tools) -> (Self, Task<Message>) {
         let eq = EqConfig::default();
         let app = Self {
-            accent: koon_ui::Accent::load(),
+            shared,
             tools,
             ipc: AudioHandle::disabled(),
             graph: None,
@@ -147,35 +126,25 @@ impl App {
             log: LogBuffer::default(),
             log_open: false,
             notice: None,
-            spin: 0,
+            rows: Rows::default(),
         };
         let boot = Task::batch([
             Task::run(AudioHandle::serve_stream(AudioState::default()), Message::Ipc),
             Task::perform(backend::load_settings(), Message::SettingsLoaded),
             Task::perform(backend::snapshot(tools), Message::Snapshot),
+            Task::every(REFRESH_INTERVAL, Message::Tick),
+            Task::run(theme_updates(), Message::Theme),
         ]);
         (app, boot)
     }
 
-    pub fn theme(&self) -> Theme {
-        self.accent.theme()
-    }
-
-    pub fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![iced::time::every(REFRESH_INTERVAL).map(|_| Message::Tick)];
-        if self.live_dirty.is_some() {
-            subs.push(iced::time::every(LIVE_DEBOUNCE / 3).map(|_| Message::LiveFlush));
-        }
-        if let Some(job) = &self.job {
-            subs.push(Subscription::run_with((job.id, job.spec.clone()), job_stream).map(Message::Job));
-            subs.push(iced::time::every(SPINNER_INTERVAL).map(|_| Message::Spin));
-        }
-        subs.push(koon_ui::accent_subscription().map(Message::Accent));
-        Subscription::batch(subs)
-    }
-
     fn eq_node(&self) -> Option<&AudioNode> {
         self.graph.as_ref()?.eq_sink()
+    }
+
+    /// The devices the equalizer can play to.
+    fn eq_outputs(&self) -> impl Iterator<Item = &AudioNode> {
+        self.graph.iter().flat_map(Graph::hardware_sinks).filter(|n| !n.name.starts_with('#'))
     }
 
     fn refresh(&mut self) -> Task<Message> {
@@ -188,9 +157,13 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Accent(palette) => {
-                self.accent.apply(palette);
+            Message::Theme(theme) => {
+                self.shared.palette = theme.palette();
                 Task::none()
+            }
+            Message::NextAppearance => {
+                self.shared.mode = self.shared.mode.next();
+                Task::perform(self.shared.mode.save(), |_| Message::Saved)
             }
             Message::Ipc(ServiceEvent::Ready(handle)) => {
                 self.ipc = handle;
@@ -238,23 +211,23 @@ impl App {
                 self.set_eq(cfg);
                 self.publish()
             }
-            Message::SelectDefault(choice) => {
-                Task::perform(backend::set_default(choice.id), Message::ActionDone)
+            Message::SelectDefault(index) => {
+                let sink = self.graph.as_ref().and_then(|g| g.sinks.get(index));
+                let Some(id) = sink.map(|n| n.id) else { return Task::none() };
+                Task::perform(backend::set_default(id), Message::ActionDone)
             }
-            Message::Volume(target, pct) => {
-                self.drag = Some((target, pct));
+            Message::Volume(id, pct) => {
+                self.drag = Some((id, pct));
                 Task::none()
             }
             Message::VolumeRelease => {
-                let Some((VolumeTarget::Node(id), pct)) = self.drag else { return Task::none() };
+                let Some((id, pct)) = self.drag else { return Task::none() };
                 Task::perform(backend::set_volume(id, pct), Message::ActionDone)
             }
-            Message::Mute(VolumeTarget::Node(id), muted) => {
-                Task::perform(backend::set_mute(id, muted), Message::ActionDone)
-            }
+            Message::Mute(id, muted) => Task::perform(backend::set_mute(id, muted), Message::ActionDone),
             Message::ActionDone(result) => {
                 if let Err(err) = result {
-                    self.notice = Some((BadgeKind::Err, err));
+                    self.notice = Some((Kind::Err, err));
                 }
                 self.drag = None;
                 self.refreshing = false;
@@ -262,8 +235,9 @@ impl App {
             }
 
             // ----------------------------------------------------------- EQ
-            Message::Preset(p) => {
-                self.eq.apply_preset(p);
+            Message::Preset(index) => {
+                let Some(preset) = Preset::ALL.get(index) else { return Task::none() };
+                self.eq.apply_preset(*preset);
                 self.sync_inputs();
                 self.mark_dirty()
             }
@@ -276,32 +250,35 @@ impl App {
                 self.mark_dirty()
             }
             Message::FreqInput(i, raw) => {
+                let mut task = Task::none();
                 if let Ok(v) = raw.trim().trim_end_matches(['k', 'K']).parse::<f32>() {
                     let hz = if raw.trim().ends_with(['k', 'K']) { v * 1000.0 } else { v };
                     if (eq::FREQ_RANGE.0..=eq::FREQ_RANGE.1).contains(&hz) {
                         self.eq.bands[i].freq = hz;
-                        self.live_dirty = Some(Instant::now());
+                        task = self.mark_dirty();
                     }
                 }
                 self.freq_inputs[i] = raw;
-                Task::none()
+                task
             }
             Message::QInput(i, raw) => {
+                let mut task = Task::none();
                 if let Ok(q) = raw.trim().parse::<f32>()
                     && (eq::Q_RANGE.0..=eq::Q_RANGE.1).contains(&q)
                 {
                     self.eq.bands[i].q = q;
-                    self.live_dirty = Some(Instant::now());
+                    task = self.mark_dirty();
                 }
                 self.q_inputs[i] = raw;
-                Task::none()
+                task
             }
             Message::CycleKind(i) => {
                 self.eq.bands[i].kind = self.eq.bands[i].kind.next();
                 Task::none()
             }
-            Message::SetOutput(choice) => {
-                self.eq.output = Some(choice.name);
+            Message::SetOutput(index) => {
+                let name = self.eq_outputs().nth(index).map(|n| n.name.clone());
+                self.eq.output = name.or(self.eq.output.take());
                 Task::none()
             }
             Message::SetEnabled(on) => {
@@ -326,6 +303,7 @@ impl App {
             }
             Message::LiveFlush => {
                 let Some(since) = self.live_dirty else { return Task::none() };
+                // Changed again since; that change has a flush of its own.
                 if since.elapsed() < LIVE_DEBOUNCE {
                     return Task::none();
                 }
@@ -345,7 +323,7 @@ impl App {
                 let cfg = self.eq.clamped();
                 let restart = self.restart_needed();
                 if restart && !self.tools.systemctl {
-                    self.notice = Some((BadgeKind::Err, "systemctl is required to reload PipeWire".into()));
+                    self.notice = Some((Kind::Err, "systemctl is required to reload PipeWire".into()));
                     return Task::none();
                 }
                 Task::perform(backend::write_eq(cfg.clone()), move |r| {
@@ -354,7 +332,7 @@ impl App {
             }
             Message::Written(cfg, restart, result) => {
                 if let Err(err) = result {
-                    self.notice = Some((BadgeKind::Err, format!("Couldn't write EQ config: {err}")));
+                    self.notice = Some((Kind::Err, format!("Couldn't write EQ config: {err}")));
                     return Task::none();
                 }
                 if restart {
@@ -367,8 +345,9 @@ impl App {
                     ));
                     self.log_open = true;
                     self.next_job += 1;
-                    self.job = Some(Job { id: self.next_job, spec, cfg });
-                    return Task::none();
+                    let id = self.next_job;
+                    self.job = Some(Job { id, cfg });
+                    return Task::run(stream_command(spec), move |event| Message::Job(id, event));
                 }
                 match self.eq_node().map(|n| n.id) {
                     Some(id) if cfg.enabled && self.tools.pw_cli => {
@@ -387,12 +366,12 @@ impl App {
                     Ok(()) => self.applied = Some(cfg),
                     Err(err) => {
                         self.log.push(LogStream::Stderr, &err);
-                        self.notice = Some((BadgeKind::Err, err));
+                        self.notice = Some((Kind::Err, err));
                     }
                 }
                 self.publish()
             }
-            Message::Job((id, event)) => {
+            Message::Job(id, event) => {
                 let Some(job) = self.job.as_ref().filter(|j| j.id == id) else { return Task::none() };
                 let code = match event {
                     CmdEvent::Line(stream, line) => {
@@ -412,14 +391,14 @@ impl App {
                     self.applied = cfg.enabled.then(|| cfg.clone());
                     self.route_to_eq = cfg.enabled;
                     self.notice = Some((
-                        BadgeKind::Ok,
+                        Kind::Ok,
                         if cfg.enabled { "Equalizer loaded".into() } else { "Equalizer removed".into() },
                     ));
                 } else {
                     self.log.info(format!("Finished with exit code {code}"));
-                    self.notice = Some((BadgeKind::Err, "Restarting PipeWire failed — see the log".into()));
+                    self.notice = Some((Kind::Err, "Restarting PipeWire failed — see the log".into()));
                 }
-                Task::perform(tokio::time::sleep(RESTART_SETTLE), |()| Message::Tick)
+                Task::after(RESTART_SETTLE, Message::Tick)
             }
             Message::ToggleLog => {
                 self.log_open = !self.log_open;
@@ -433,17 +412,14 @@ impl App {
                 self.notice = None;
                 Task::none()
             }
-            Message::Spin => {
-                self.spin = self.spin.wrapping_add(1);
-                Task::none()
-            }
-            Message::Published => Task::none(),
+            Message::Saved | Message::Published => Task::none(),
         }
     }
 
+    /// Applies the edits once they pause.
     fn mark_dirty(&mut self) -> Task<Message> {
         self.live_dirty = Some(Instant::now());
-        Task::none()
+        Task::after(LIVE_DEBOUNCE, Message::LiveFlush)
     }
 
     fn set_eq(&mut self, cfg: EqConfig) {
@@ -492,265 +468,276 @@ impl App {
     }
 
     // -----------------------------------------------------------------------
-    // View
+    // Window
     // -----------------------------------------------------------------------
 
-    pub fn view(&self) -> Element<'_, Message> {
-        let mut badges = row![].spacing(spacing::SM).align_y(Alignment::Center);
+    fn volume(&self, node: &AudioNode) -> Volume {
+        let percent = match self.drag {
+            Some((id, percent)) if id == node.id => percent,
+            _ => node.volume_percent.unwrap_or(0),
+        };
+        Volume {
+            id: to_i32(node.id),
+            name: node.description.as_str().into(),
+            percent: to_i32(percent),
+            muted: node.muted,
+        }
+    }
+
+    fn sync_badges(&self) {
+        let mut badges = Vec::new();
         for (present, name) in
             [(self.tools.pw_dump, "pw-dump"), (self.tools.wpctl, "wpctl"), (self.tools.pactl, "pactl")]
         {
             if !present {
-                badges = badges.push(status_badge(BadgeKind::Warn, format!("{name} missing")));
+                badges.push(badge(Kind::Warn, format!("{name} missing")));
             }
         }
         if self.source == Some(Source::Wpctl) {
-            badges = badges.push(status_badge(BadgeKind::Warn, "wpctl fallback"));
+            badges.push(badge(Kind::Warn, "wpctl fallback"));
         }
-        badges = badges.push(if self.ipc.is_active() {
-            status_badge(BadgeKind::Ok, "Panel link")
+        badges.push(if self.ipc.is_active() {
+            badge(Kind::Ok, "Panel link")
         } else {
-            status_badge(BadgeKind::Idle, "IPC offline")
+            badge(Kind::Idle, "No panel link")
         });
-
-        let header = row![
-            column![title("Audio"), caption("Devices, app volumes and system-wide parametric EQ")].spacing(2),
-            space::horizontal(),
-            badges,
-        ]
-        .align_y(Alignment::Center);
-
-        let mut page = column![header].spacing(spacing::LG);
-        if let Some((kind, msg)) = &self.notice {
-            page = page.push(banner(*kind, msg.as_str(), Some(Message::DismissNotice)));
-        }
-        if let Some(err) = &self.graph_error {
-            page = page.push(banner(BadgeKind::Err, format!("Couldn't read PipeWire graph: {err}"), None));
-        }
-        page =
-            page.push(row![self.device_card(), self.apps_card()].spacing(spacing::LG)).push(self.eq_card());
-
-        scrollable(container(page).padding(spacing::XL).width(Length::Fill))
-            .style(theme::scrollbar)
-            .height(Length::Fill)
-            .into()
+        sync_model(&self.rows.badges, badges);
     }
 
-    fn volume_value(&self, node: &AudioNode) -> u32 {
-        match self.drag {
-            Some((VolumeTarget::Node(id), pct)) if id == node.id => pct,
-            _ => node.volume_percent.unwrap_or(0),
-        }
-    }
-
-    fn volume_row<'a>(&self, node: &'a AudioNode) -> Element<'a, Message> {
-        let target = VolumeTarget::Node(node.id);
-        let pct = self.volume_value(node);
-        let mute = button(text(if node.muted { "🔇" } else { "🔊" }).size(16))
-            .style(theme::link_button)
-            .on_press(Message::Mute(target, !node.muted));
-        row![
-            mute,
-            slider(0..=150, pct, move |v| Message::Volume(target, v))
-                .on_release(Message::VolumeRelease)
-                .width(Length::Fill),
-            mono(format!("{pct:>3}%")).width(48),
-        ]
-        .spacing(spacing::SM)
-        .align_y(Alignment::Center)
-        .into()
-    }
-
-    fn device_card(&self) -> Element<'_, Message> {
-        let Some(graph) = &self.graph else {
-            return glass_card_with(
-                "Output",
-                Some(status_badge(BadgeKind::Idle, "Loading…")),
-                caption("Reading PipeWire graph…"),
-            );
+    fn sync_devices(&self, audio: &Audio<'_>) {
+        let sink = self.graph.as_ref().and_then(Graph::default_sink_node);
+        let (status, note) = match (&self.graph, sink) {
+            (None, _) => (badge(Kind::Idle, "Loading…"), "Reading PipeWire graph…"),
+            (_, None) => (badge(Kind::Warn, "No sink"), "No default audio output."),
+            (_, Some(sink)) => {
+                let status = match sink.format {
+                    Some(f) => badge(if f.active { Kind::Ok } else { Kind::Idle }, format_label(&f)),
+                    None => badge(Kind::Idle, "Format unknown"),
+                };
+                (status, "")
+            }
         };
-        let Some(sink) = graph.default_sink_node() else {
-            return glass_card_with(
-                "Output",
-                Some(status_badge(BadgeKind::Warn, "No sink")),
-                caption("No default audio output."),
-            );
-        };
-        let format_badge = match sink.format {
-            Some(f) if f.active => status_badge(BadgeKind::Ok, format_label(&f)),
-            Some(f) => status_badge(BadgeKind::Idle, format_label(&f)),
-            None => status_badge(BadgeKind::Idle, "Format unknown"),
-        };
-        let choices: Vec<SinkChoice> = graph.sinks.iter().map(SinkChoice::from_node).collect();
-        let selected = choices.iter().find(|c| c.id == sink.id).cloned();
+        audio.set_output_badge(status);
+        audio.set_output_note(note.into());
 
-        let mut content = column![
-            caption("Default output"),
-            pick_list(choices, selected, Message::SelectDefault).width(Length::Fill),
-            self.volume_row(sink),
-        ]
-        .spacing(spacing::SM);
+        let sinks = self.graph.as_ref().map(|g| g.sinks.as_slice()).unwrap_or_default();
+        sync_model(&self.rows.outputs, sinks.iter().map(|n| n.description.as_str().into()).collect());
+        audio.set_output(position(sinks.iter(), |n| Some(n.id) == sink.map(|s| s.id)));
+        audio.set_volume(sink.map(|n| self.volume(n)).unwrap_or_default());
 
-        if sink.is_eq()
-            && let Some(out) =
-                self.eq.output.as_deref().and_then(|o| graph.sinks.iter().find(|n| n.name == o))
-        {
-            let fmt = out.format.map_or_else(|| "format unknown".into(), |f| format_label(&f));
-            content = content.push(caption(format!("Through Kōon EQ → {} · {fmt}", out.description)));
-        }
-        if let Some(src) = graph.default_source_node() {
-            let fmt = src.format.map_or_else(|| "format unknown".into(), |f| format_label(&f));
-            content = content
-                .push(space::vertical().height(spacing::SM))
-                .push(caption("Default input"))
-                .push(body(src.description.as_str()))
-                .push(caption(fmt));
-        }
-        glass_card_with("Output", Some(format_badge), content)
+        let eq_target = self.eq.output.as_deref().and_then(|o| sinks.iter().find(|n| n.name == o));
+        let route = match eq_target {
+            Some(out) if sink.is_some_and(AudioNode::is_eq) => {
+                format!("Through Kōon EQ → {} · {}", out.description, node_format(out))
+            }
+            _ => String::new(),
+        };
+        audio.set_route(route.into());
+
+        let source = sink.and(self.graph.as_ref()).and_then(Graph::default_source_node);
+        audio.set_input(source.map(|n| n.description.as_str()).unwrap_or_default().into());
+        audio.set_input_format(source.map(node_format).unwrap_or_default().into());
     }
 
-    fn apps_card(&self) -> Element<'_, Message> {
+    fn sync_apps(&self, audio: &Audio<'_>) {
         let streams = self.graph.as_ref().map(|g| g.streams.as_slice()).unwrap_or_default();
-        let content: Element<'_, Message> = if streams.is_empty() {
-            caption("No applications are playing audio.").into()
-        } else {
-            column(streams.iter().map(|s| {
-                column![body(s.description.as_str()), self.volume_row(s)].spacing(spacing::XS).into()
-            }))
-            .spacing(spacing::MD)
-            .into()
-        };
-        let count = status_badge(BadgeKind::Info, format!("{} active", streams.len()));
-        glass_card_with("Applications", Some(count), content)
+        audio.set_apps_badge(format!("{} active", streams.len()).into());
+        sync_model(&self.rows.apps, streams.iter().map(|s| self.volume(s)).collect());
     }
 
-    fn eq_card(&self) -> Element<'_, Message> {
+    fn sync_eq(&self, audio: &Audio<'_>) {
         let busy = self.job.is_some();
         let present = self.eq_node().is_some();
         let restart = self.restart_needed();
-        let badge = if busy {
-            status_badge(BadgeKind::Info, format!("{} Reloading", spinner(self.spin)))
+        audio.set_eq_badge(if busy {
+            Badge { busy: true, ..badge(Kind::Info, "Reloading") }
         } else if !self.eq.enabled {
-            status_badge(BadgeKind::Idle, "Off")
+            badge(Kind::Idle, "Off")
         } else if !present {
-            status_badge(BadgeKind::Warn, "Not loaded")
+            badge(Kind::Warn, "Not loaded")
         } else if self.eq.bypass {
-            status_badge(BadgeKind::Warn, "Bypassed")
+            badge(Kind::Warn, "Bypassed")
         } else {
-            status_badge(BadgeKind::Ok, "Active")
-        };
+            badge(Kind::Ok, "Active")
+        });
+        audio.set_eq_busy(busy);
+        audio.set_eq_editable(self.settings_loaded && !busy);
+        audio.set_eq_enabled(self.eq.enabled);
+        audio.set_eq_bypass(self.eq.bypass);
+        let preset = self.eq.matching_preset();
+        audio.set_preset(position(Preset::ALL.iter(), |p| Some(*p) == preset));
 
-        let can_edit = self.settings_loaded && !busy;
-        let enable = toggle_row(
-            "System-wide equalizer",
-            format!("Filter-chain sink in {}", backend::eq_conf_path().display()),
-            [],
-            self.eq.enabled,
-            can_edit.then_some(Message::SetEnabled),
+        sync_model(&self.rows.eq_outputs, self.eq_outputs().map(|n| n.description.as_str().into()).collect());
+        audio.set_eq_output(position(self.eq_outputs(), |n| {
+            Some(n.name.as_str()) == self.eq.output.as_deref()
+        }));
+
+        audio.set_preamp(self.eq.preamp_db);
+        let bands = self.eq.bands.iter().zip(&self.freq_inputs).zip(&self.q_inputs);
+        let band = |((band, freq), q): ((&eq::Band, &String), &String)| Band {
+            gain: band.gain_db,
+            freq: freq.as_str().into(),
+            q: q.as_str().into(),
+            filter: band.kind.short_label().into(),
+        };
+        sync_model(&self.rows.bands, bands.map(band).collect());
+
+        audio.set_hint(
+            if self.eq.enabled && restart && present {
+                "Filter types or output changed — applying will briefly restart audio."
+            } else if self.eq.enabled {
+                "Gain, frequency and Q changes apply live."
+            } else {
+                "Enable the equalizer to load it into PipeWire."
+            }
+            .into(),
         );
-        let bypass = toggle_row(
-            "Bypass",
-            "Instantly pass audio through unchanged (no restart)",
-            [],
-            self.eq.bypass,
-            (can_edit && self.eq.enabled).then_some(Message::SetBypass),
+        audio.set_apply_label(
+            if busy {
+                "Reloading"
+            } else if !self.eq.enabled {
+                "Save"
+            } else if restart {
+                "Apply · restarts PipeWire"
+            } else {
+                "Apply"
+            }
+            .into(),
         );
+    }
+}
 
-        let presets: Vec<(Preset, &str)> = Preset::ALL.iter().map(|&p| (p, p.label())).collect();
-        let preset_row = segmented(&presets, self.eq.matching_preset(), can_edit, Message::Preset);
+fn badge(kind: Kind, text: impl Into<SharedString>) -> Badge {
+    Badge { text: text.into(), kind: kind.into(), busy: false }
+}
 
-        let hardware: Vec<SinkChoice> = self
-            .graph
-            .as_ref()
-            .map(|g| {
-                g.hardware_sinks().filter(|n| !n.name.starts_with('#')).map(SinkChoice::from_node).collect()
-            })
-            .unwrap_or_default();
-        let current_out =
-            self.eq.output.as_deref().and_then(|o| hardware.iter().find(|c| c.name == o)).cloned();
-        let output_row = row![
-            body("EQ output"),
-            space::horizontal(),
-            pick_list(hardware, current_out, Message::SetOutput).placeholder("Default device").width(320),
-        ]
-        .spacing(spacing::MD)
-        .align_y(Alignment::Center);
+fn node_format(node: &AudioNode) -> String {
+    node.format.map_or_else(|| "format unknown".into(), |f| format_label(&f))
+}
 
-        let preamp_row = row![
-            body("Preamp"),
-            slider(PREAMP_RANGE.0..=PREAMP_RANGE.1, self.eq.preamp_db, Message::Preamp)
-                .step(0.5_f32)
-                .width(Length::Fill),
-            mono(format!("{:+.1} dB", self.eq.preamp_db)).width(72),
-        ]
-        .spacing(spacing::MD)
-        .align_y(Alignment::Center);
+fn to_i32(value: u32) -> i32 {
+    i32::try_from(value).unwrap_or(-1)
+}
 
-        let bands = row((0..BANDS).map(|i| self.band_column(i))).spacing(spacing::SM).width(Length::Fill);
+/// The place of the first match; -1 if there is none.
+fn position<T>(mut items: impl Iterator<Item = T>, matches: impl Fn(T) -> bool) -> i32 {
+    items.position(matches).and_then(|i| i32::try_from(i).ok()).unwrap_or(-1)
+}
 
-        let apply_label = if !self.eq.enabled {
-            "Save"
-        } else if restart {
-            "Apply · restarts PipeWire"
-        } else {
-            "Apply"
-        };
-        let apply: Element<'_, Message> = if busy {
-            ghost_button("Reloading", None, Some(self.spin)).into()
-        } else {
-            accent_button(apply_label, can_edit.then_some(Message::Apply)).into()
-        };
-        let hint = if self.eq.enabled && restart && present {
-            caption("Filter types or output changed — applying will briefly restart audio.")
-        } else if self.eq.enabled {
-            caption("Gain, frequency and Q changes apply live.")
-        } else {
-            caption("Enable the equalizer to load it into PipeWire.")
-        };
+/// Makes the window and connects it to `dispatch`.
+pub fn window(app: &App, dispatch: Dispatch<Message>) -> Result<AudioWindow, slint::PlatformError> {
+    let ui = AudioWindow::new()?;
+    let send = |message: Message| {
+        let dispatch = dispatch.clone();
+        move || dispatch.send(message.clone())
+    };
+    let choose = |message: fn(usize) -> Message| {
+        let dispatch = dispatch.clone();
+        move |index: i32| {
+            if let Ok(index) = usize::try_from(index) {
+                dispatch.send(message(index));
+            }
+        }
+    };
+    let switch = |message: fn(bool) -> Message| {
+        let dispatch = dispatch.clone();
+        move |on| dispatch.send(message(on))
+    };
+    // An edit of one of the bands.
+    fn edit<T>(dispatch: &Dispatch<Message>, message: fn(usize, T) -> Message) -> impl Fn(i32, T) + use<T> {
+        let dispatch = dispatch.clone();
+        move |band, value| {
+            if let Some(band) = usize::try_from(band).ok().filter(|b| *b < BANDS) {
+                dispatch.send(message(band, value));
+            }
+        }
+    }
+    bind_shared(&ui, &app.shared, |_| {}, send(Message::NextAppearance));
 
-        let content = column![
-            enable,
-            bypass,
-            preset_row,
-            output_row,
-            preamp_row,
-            bands,
-            row![hint, space::horizontal(), apply].align_y(Alignment::Center),
-            log_viewer(&self.log, self.log_open, Message::ToggleLog, Some(Message::ClearLog)),
-        ]
-        .spacing(spacing::MD);
-        glass_card_with("Parametric EQ", Some(badge), content)
+    let audio = ui.global::<Audio>();
+    audio.set_badges(app.rows.badges.clone().into());
+    audio.set_outputs(app.rows.outputs.clone().into());
+    audio.set_apps(app.rows.apps.clone().into());
+    audio.set_eq_outputs(app.rows.eq_outputs.clone().into());
+    audio.set_bands(app.rows.bands.clone().into());
+    audio.set_log_lines(app.rows.log.model());
+    let presets: Vec<_> = Preset::ALL.map(|p| Tab { text: p.label().into(), ..Tab::default() }).into();
+    audio.set_presets(Rc::new(VecModel::from(presets)).into());
+    audio.set_eq_file(backend::eq_conf_path().display().to_string().into());
+    audio.set_gain_minimum(GAIN_RANGE.0);
+    audio.set_gain_maximum(GAIN_RANGE.1);
+    audio.set_preamp_minimum(PREAMP_RANGE.0);
+    audio.set_preamp_maximum(PREAMP_RANGE.1);
+
+    audio.on_dismiss_notice(send(Message::DismissNotice));
+    audio.on_choose_output(choose(Message::SelectDefault));
+    audio.on_move_volume({
+        let dispatch = dispatch.clone();
+        move |id, percent| {
+            if let (Ok(id), Ok(percent)) = (u32::try_from(id), u32::try_from(percent)) {
+                dispatch.send(Message::Volume(id, percent));
+            }
+        }
+    });
+    audio.on_set_volume(send(Message::VolumeRelease));
+    audio.on_set_muted({
+        let dispatch = dispatch.clone();
+        move |id, muted| {
+            if let Ok(id) = u32::try_from(id) {
+                dispatch.send(Message::Mute(id, muted));
+            }
+        }
+    });
+    audio.on_enable_eq(switch(Message::SetEnabled));
+    audio.on_bypass_eq(switch(Message::SetBypass));
+    audio.on_choose_preset(choose(Message::Preset));
+    audio.on_choose_eq_output(choose(Message::SetOutput));
+    audio.on_set_preamp({
+        let dispatch = dispatch.clone();
+        move |db| dispatch.send(Message::Preamp(db))
+    });
+    audio.on_set_gain(edit(&dispatch, Message::Gain));
+    let (freq, q) = (edit(&dispatch, Message::FreqInput), edit(&dispatch, Message::QInput));
+    audio.on_edit_freq(move |band, text| freq(band, text.into()));
+    audio.on_edit_q(move |band, text| q(band, text.into()));
+    audio.on_next_filter(choose(Message::CycleKind));
+    audio.on_apply(send(Message::Apply));
+    audio.on_toggle_log(send(Message::ToggleLog));
+    audio.on_clear_log(send(Message::ClearLog));
+    Ok(ui)
+}
+
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = AudioWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        Self::update(self, message)
     }
 
-    fn band_column(&self, i: usize) -> Element<'_, Message> {
-        let band = self.eq.bands[i];
-        let input = |value: &str, f: fn(usize, String) -> Message| {
-            text_input("", value).on_input(move |s| f(i, s)).size(12).padding(4).style(theme::input)
-        };
-        let kind = button(text(band.kind.short_label()).size(11).center())
-            .style(theme::ghost_button)
-            .padding([2, 6])
-            .width(Length::Fill)
-            .on_press(Message::CycleKind(i));
-        container(
-            column![
-                mono(format!("{:+.1}", band.gain_db)),
-                vertical_slider(GAIN_RANGE.0..=GAIN_RANGE.1, band.gain_db, move |v| Message::Gain(i, v))
-                    .step(0.5_f32)
-                    .height(150),
-                caption("Hz"),
-                input(&self.freq_inputs[i], Message::FreqInput),
-                caption("Q"),
-                input(&self.q_inputs[i], Message::QInput),
-                kind,
-            ]
-            .spacing(spacing::XS)
-            .align_x(Alignment::Center),
-        )
-        .padding(spacing::SM)
-        .width(Length::FillPortion(1))
-        .style(theme::panel)
-        .into()
+    fn sync(&self, ui: &AudioWindow) {
+        sync_shared(ui, &self.shared);
+        let audio = ui.global::<Audio>();
+        self.sync_badges();
+        let (kind, notice) = self.notice.as_ref().map_or((Kind::Idle, ""), |(kind, text)| (*kind, text));
+        audio.set_notice(notice.into());
+        audio.set_notice_kind(kind.into());
+        let error = self.graph_error.as_ref().map(|e| format!("Couldn't read PipeWire graph: {e}"));
+        audio.set_graph_error(error.unwrap_or_default().into());
+        self.sync_devices(&audio);
+        self.sync_apps(&audio);
+        self.sync_eq(&audio);
+
+        let texts = LogTexts::new(&self.log, self.log_open, self.shared.lang());
+        audio.set_log(LogView {
+            summary: texts.summary.into(),
+            hidden_note: texts.hidden.into(),
+            last_line: texts.last.into(),
+            open: self.log_open,
+            ..LogView::default()
+        });
+        let row = |text: &str, kind: Kind| LogRow { text: text.into(), kind: kind.into() };
+        self.rows.log.sync(&self.log, self.log_open, row);
     }
 }
 
@@ -764,15 +751,128 @@ fn fmt_freq(hz: f32) -> String {
     }
 }
 
-/// Subscription builder: streams a job's output tagged with its id.
-fn job_stream(data: &(u64, CommandSpec)) -> impl Stream<Item = (u64, CmdEvent)> + use<> {
-    let (id, spec) = data.clone();
-    stream_command(spec).map(move |event| (id, event))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parsers::{AudioFormat, EQ_SINK_NAME, NodeKind};
+    use koon_i18n::Lang;
+    use koon_m3::testing::Ui;
+    use slint::Model;
+
+    fn node(id: u32, name: &str, kind: NodeKind) -> AudioNode {
+        AudioNode {
+            id,
+            name: name.into(),
+            description: format!("{name} (test)"),
+            kind,
+            app_name: None,
+            volume_percent: Some(40),
+            muted: false,
+            format: Some(AudioFormat { sample: None, rate: Some(48_000), channels: Some(2), active: true }),
+            state: None,
+        }
+    }
+
+    fn graph(with_eq: bool) -> Graph {
+        let mut sinks = vec![node(50, "speakers", NodeKind::Sink), node(51, "headphones", NodeKind::Sink)];
+        if with_eq {
+            sinks.push(node(60, EQ_SINK_NAME, NodeKind::Sink));
+        }
+        Graph {
+            sinks,
+            sources: vec![node(70, "microphone", NodeKind::Source)],
+            streams: vec![node(80, "music", NodeKind::Stream), node(81, "game", NodeKind::Stream)],
+            default_sink: Some(if with_eq { EQ_SINK_NAME } else { "speakers" }.into()),
+            default_source: Some("microphone".into()),
+        }
+    }
+
+    /// A window with a graph and loaded settings.
+    fn ui(with_eq: bool) -> Ui<App> {
+        let tools = Tools { pw_dump: true, wpctl: true, pactl: true, pw_cli: true, systemctl: true };
+        let mut ui = Ui::new(App::new(Shared::plain(Lang::En), tools).0, window);
+        ui.assert_shows("Reading PipeWire graph…");
+        let config = EqConfig { enabled: with_eq, output: Some("speakers".into()), ..EqConfig::default() };
+        ui.send(Message::SettingsLoaded(config));
+        ui.send(Message::Snapshot(Ok((graph(with_eq), Source::PwDump))));
+        ui
+    }
+
+    #[test]
+    fn the_graph_fills_the_cards() {
+        let ui = ui(false);
+        for text in ["48 kHz", "2 active", "music (test)", "microphone (test)", "Off", "Save"] {
+            ui.assert_shows(text);
+        }
+        let audio = ui.window.global::<Audio>();
+        assert_eq!((audio.get_output(), audio.get_outputs().row_count()), (0, 2));
+        assert_eq!((audio.get_eq_output(), audio.get_eq_outputs().row_count()), (0, 2));
+        assert_eq!(audio.get_volume().percent, 40);
+        assert!(!ui.shows("Through Kōon EQ"));
+    }
+
+    #[test]
+    fn a_dragged_volume_stays_until_it_is_read_again() {
+        let mut ui = ui(false);
+        let shown = |ui: &Ui<App>| ui.window.global::<Audio>().get_apps().row_data(1).unwrap().percent;
+        let audio = ui.window.global::<Audio>();
+        audio.invoke_move_volume(81, 90);
+        ui.apply_sent();
+        ui.send(Message::Snapshot(Ok((graph(false), Source::PwDump))));
+        assert_eq!(shown(&ui), 90, "a snapshot from before the change does not move the slider back");
+        ui.send(Message::ActionDone(Ok(())));
+        assert_eq!(shown(&ui), 40);
+        ui.send(Message::ActionDone(Err("no such node".into())));
+        ui.assert_shows("no such node");
+        // Unknown nodes and bands are ignored.
+        ui.window.global::<Audio>().invoke_move_volume(-1, 90);
+        ui.window.global::<Audio>().invoke_set_gain(10, 3.0);
+        ui.apply_sent();
+        assert!(ui.app.drag.is_none());
+    }
+
+    #[test]
+    fn bands_and_presets() {
+        let mut ui = ui(true);
+        ui.assert_shows("Active");
+        ui.assert_shows("Through Kōon EQ → speakers (test) · 48 kHz");
+        assert_eq!(ui.window.global::<Audio>().get_preset(), 0);
+        ui.click("Bass Boost");
+        let band = |ui: &Ui<App>, index| ui.window.global::<Audio>().get_bands().row_data(index).unwrap();
+        assert_eq!((ui.window.global::<Audio>().get_preset(), band(&ui, 0).gain), (1, 6.0));
+        ui.window.global::<Audio>().invoke_set_gain(0, 2.5);
+        ui.window.global::<Audio>().invoke_edit_freq(3, "1.2k".into());
+        ui.window.global::<Audio>().invoke_edit_freq(4, "loud".into());
+        ui.apply_sent();
+        assert_eq!((ui.window.global::<Audio>().get_preset(), band(&ui, 0).gain), (-1, 2.5));
+        assert_eq!((ui.app.eq.bands[3].freq, band(&ui, 3).freq.as_str()), (1200.0, "1.2k"));
+        assert_eq!((ui.app.eq.bands[4].freq, band(&ui, 4).freq.as_str()), (500.0, "loud"));
+        assert!(ui.app.live_dirty.is_some());
+        ui.assert_shows("Gain, frequency and Q changes apply live.");
+        // Another filter type needs a restart.
+        ui.window.global::<Audio>().invoke_next_filter(2);
+        ui.apply_sent();
+        ui.assert_shows("Apply · restarts PipeWire");
+    }
+
+    #[test]
+    fn a_restart_shows_its_output() {
+        let mut ui = ui(false);
+        let config = EqConfig { enabled: true, ..ui.app.eq.clone() };
+        ui.send(Message::Written(config, true, Ok(())));
+        ui.assert_shows("Reloading");
+        let command = ui.app.log.last().unwrap().text.clone();
+        assert!(command.starts_with("$ systemctl --user restart"), "{command}");
+        ui.assert_shows(&command);
+        assert!(!ui.can_click("Reloading"));
+        ui.send(Message::Job(7, CmdEvent::Exited(1)));
+        assert!(ui.app.job.is_some(), "the end of another job");
+        ui.send(Message::Job(1, CmdEvent::Exited(0)));
+        ui.assert_shows("Equalizer loaded");
+        assert!(ui.app.job.is_none() && ui.app.route_to_eq);
+        ui.send(Message::Written(EqConfig::default(), true, Err("disk full".into())));
+        ui.assert_shows("Couldn't write EQ config: disk full");
+    }
 
     #[test]
     fn freq_formatting() {

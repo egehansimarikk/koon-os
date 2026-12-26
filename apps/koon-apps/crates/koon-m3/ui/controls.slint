@@ -47,6 +47,39 @@ export component Banner inherits Rectangle {
     }
 }
 
+// A message that floats over the bottom of a page, so that it is seen wherever
+// the page is scrolled to. Fills the window and lets everything through. Good
+// news goes away by itself.
+export component FloatingBanner inherits Rectangle {
+    in property <string> text;
+    in property <Kind> kind;
+    callback dismissed();
+    changed text => { good-news.restart(); }
+    good-news := Timer {
+        interval: 5s;
+        running: root.text != "" && root.kind == Kind.ok;
+        triggered => { root.dismissed(); }
+    }
+    if root.text != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 24px;
+        width: min(parent.width - 48px, 640px);
+        height: banner.preferred-height;
+        border-radius: Theme.radius-item;
+        background: Theme.surface-container;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 6px;
+        drop-shadow-color: Theme.scrim;
+        TouchArea { }
+        banner := Banner {
+            text: root.text;
+            kind: root.kind;
+            dismissable: true;
+            dismissed => { root.dismissed(); }
+        }
+    }
+}
+
 // --- containers ---
 
 // A tonal tile inside a card.
