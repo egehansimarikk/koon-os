@@ -78,6 +78,11 @@ strings! {
     EDIT: "Edit", "Düzenle";
     CANCEL: "Cancel", "Vazgeç";
     SAVE: "Save", "Kaydet";
+    MOVE_UP: "Move up", "Yukarı taşı";
+    MOVE_DOWN: "Move down", "Aşağı taşı";
+    REMOVE: "Remove", "Kaldır";
+    SHOW_PASSWORD: "Show password", "Parolayı göster";
+    HIDE_PASSWORD: "Hide password", "Parolayı gizle";
 
     // Appearance
     PERFORMANCE: "Performance / old hardware mode", "Performans / Eski Donanım Modu";
@@ -93,7 +98,7 @@ strings! {
     THEME: "App style", "Uygulama teması";
     THEME_DARK: "Dark", "Koyu";
     THEME_LIGHT: "Light", "Açık";
-    THEME_HINT: "For GTK, Qt and web apps. The Kōon shell itself stays dark.", "GTK, Qt ve web uygulamaları için. Kōon kabuğu koyu kalır.";
+    THEME_HINT: "For GTK, Qt and web apps. The Kōon shell and apps follow the light/dark button of Kōon Hub.", "GTK, Qt ve web uygulamaları için. Kōon kabuğu ve uygulamaları Kōon Hub'daki açık/koyu düğmesini izler.";
     NO_GSETTINGS: "gsettings (glib) or its desktop schema is not installed.", "gsettings (glib) veya masaüstü şeması kurulu değil.";
     ACCENT: "Accent colour", "Vurgu rengi";
     ACCENT_AUTO: "Wallpaper", "Duvar kâğıdı";

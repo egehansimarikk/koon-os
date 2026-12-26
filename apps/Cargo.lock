@@ -3566,6 +3566,7 @@ dependencies = [
  "chrono",
  "env_logger",
  "futures",
+ "i-slint-core",
  "iced",
  "image",
  "koon-m3",
@@ -3786,11 +3787,13 @@ name = "koon-settings"
 version = "0.1.12"
 dependencies = [
  "futures",
- "iced",
- "image",
+ "i-slint-backend-testing",
  "koon-core",
+ "koon-m3",
  "koon-theme",
  "log",
+ "slint",
+ "slint-build",
  "tokio",
 ]
 

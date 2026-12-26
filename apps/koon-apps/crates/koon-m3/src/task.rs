@@ -72,22 +72,12 @@ impl<M: Send + 'static> Task<M> {
         Self::perform(async move { tokio::time::sleep(delay).await }, |()| message)
     }
 
-    /// Sends `message` every `period`, the first time after one period. A
-    /// computer that slept does not make up for what it missed.
+    /// Sends `message` every `period`, see [`ticks`].
     pub fn every(period: Duration, message: M) -> Self
     where
         M: Clone + Sync,
     {
-        let ticks = futures::stream::unfold(None, move |timer| async move {
-            let mut timer = timer.unwrap_or_else(|| {
-                let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
-                timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
-                timer
-            });
-            timer.tick().await;
-            Some(((), Some(timer)))
-        });
-        Self::run(ticks, move |()| message.clone())
+        Self::run(ticks(period), move |()| message.clone())
     }
 
     /// Maps each item of `stream` to a message.
@@ -97,6 +87,21 @@ impl<M: Send + 'static> Task<M> {
     ) -> Self {
         Self(vec![Effect::Stream(stream.map(map).boxed())])
     }
+}
+
+/// An item every `period`, the first after one period. A computer that slept
+/// does not make up for what it missed.
+pub fn ticks(period: Duration) -> impl Stream<Item = ()> + Send + 'static {
+    futures::stream::unfold(None, move |timer| async move {
+        // Made here, on the runtime, and not where the stream is made.
+        let mut timer = timer.unwrap_or_else(|| {
+            let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+            timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            timer
+        });
+        timer.tick().await;
+        Some(((), Some(timer)))
+    })
 }
 
 /// Background work that ends when this is dropped. A message that it has sent

@@ -7,13 +7,13 @@
 //! snapshot that was requested before a change of the user is dropped
 //! ([`App::revision`]).
 
-use iced::Task;
 use koon_core::audio::{self, Sink, Volume};
 use koon_core::autostart;
 use koon_core::dbus::power_profiles::{self, PowerProfile, PowerProfiles};
 use koon_core::desktop::{self, DesktopEntry};
 use koon_core::night_light::{self, NightLight};
 use koon_core::{brightness, launch, setup};
+use koon_m3::Task;
 
 use crate::{App, Message, Status};
 

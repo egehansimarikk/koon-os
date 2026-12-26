@@ -58,10 +58,14 @@ where
         std::iter::from_fn(|| self.messages.try_recv().ok()).collect()
     }
 
-    /// Applies what the window sent outside of [`Ui::press`].
+    /// What the window sent outside of [`Ui::press`].
+    pub fn sent(&mut self) -> Vec<A::Message> {
+        std::iter::from_fn(|| self.messages.try_recv().ok()).collect()
+    }
+
+    /// Applies [`Ui::sent`].
     pub fn apply_sent(&mut self) -> Vec<WindowCommand> {
-        let messages: Vec<_> = std::iter::from_fn(|| self.messages.try_recv().ok()).collect();
-        messages.into_iter().flat_map(|m| self.send(m)).collect()
+        self.sent().into_iter().flat_map(|m| self.send(m)).collect()
     }
 
     /// Clicks and applies what the click sent.

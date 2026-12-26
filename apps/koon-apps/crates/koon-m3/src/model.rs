@@ -23,6 +23,33 @@ pub fn sync_model<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec
     }
 }
 
+/// [`sync_model`] for rows that `key` tells apart: a row keeps its state, such
+/// as the cursor in a field, when others before it come and go.
+pub fn sync_keyed<T, K>(model: &VecModel<T>, rows: Vec<T>, key: impl Fn(&T) -> K)
+where
+    T: Clone + PartialEq + 'static,
+    K: PartialEq,
+{
+    let count = rows.len();
+    for (index, row) in rows.into_iter().enumerate() {
+        let wanted = key(&row);
+        let is_row = |i: &usize| model.row_data(*i).is_some_and(|r| key(&r) == wanted);
+        let Some(at) = (index..model.row_count()).find(is_row) else {
+            model.insert(index, row);
+            continue;
+        };
+        for _ in index..at {
+            model.remove(index);
+        }
+        if model.row_data(index).as_ref() != Some(&row) {
+            model.set_row_data(index, row);
+        }
+    }
+    while model.row_count() > count {
+        model.remove(model.row_count() - 1);
+    }
+}
+
 /// The visible tail of a [`LogBuffer`] as a model of `T` rows.
 pub struct LogModel<T: 'static> {
     rows: Rc<VecModel<T>>,
@@ -113,6 +140,41 @@ mod tests {
         assert_eq!(rows(&model), [1, 9]);
         sync_model(&model, vec![1, 9, 4, 5]);
         assert_eq!(rows(&model), [1, 9, 4, 5]);
+    }
+
+    #[test]
+    fn keyed_rows_stay_when_others_come_and_go() {
+        #[derive(Default)]
+        struct Changes(std::cell::RefCell<Vec<String>>);
+        impl slint::private_unstable_api::re_exports::ModelChangeListener for Changes {
+            fn row_changed(self: std::pin::Pin<&Self>, row: usize) {
+                self.0.borrow_mut().push(format!("change {row}"));
+            }
+            fn row_added(self: std::pin::Pin<&Self>, row: usize, _: usize) {
+                self.0.borrow_mut().push(format!("add {row}"));
+            }
+            fn row_removed(self: std::pin::Pin<&Self>, row: usize, _: usize) {
+                self.0.borrow_mut().push(format!("remove {row}"));
+            }
+            fn reset(self: std::pin::Pin<&Self>) {
+                self.0.borrow_mut().push("reset".into());
+            }
+        }
+
+        let model = VecModel::from(vec![("a", 1), ("b", 2), ("c", 3)]);
+        let changes = Box::pin(slint::private_unstable_api::re_exports::ModelChangeListenerContainer::<
+            Changes,
+        >::default());
+        model.model_tracker().attach_peer(changes.as_ref().model_peer());
+        let sync = |rows: &[(&'static str, i32)], expected: &[&str]| {
+            sync_keyed(&model, rows.to_vec(), |r| r.0);
+            assert_eq!(super::tests::rows(&model), rows);
+            assert_eq!(changes.as_ref().get().0.take(), expected);
+        };
+        sync(&[("new", 0), ("a", 1), ("b", 2), ("c", 3)], &["add 0"]);
+        sync(&[("a", 1), ("b", 7), ("c", 3)], &["remove 0", "change 1"]);
+        sync(&[("c", 3), ("a", 1)], &["remove 0", "remove 0", "add 1"]);
+        sync(&[], &["remove 1", "remove 0"]);
     }
 
     #[test]

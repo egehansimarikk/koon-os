@@ -9,6 +9,7 @@
 //! `apps/scalable` are found); themes without one are probed with the common
 //! layouts. Results are cached per process.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -141,12 +142,19 @@ pub mod symbolic {
     pub const APP_FALLBACK: &[u8] = icon!("app-fallback");
 }
 
-/// A built-in icon for a Slint `Icon`, which gives it its colour.
+/// A built-in icon for a Slint `Icon`, which gives it its colour. Every call
+/// returns the same picture, so setting it again changes nothing.
 pub fn glyph(bytes: &'static [u8]) -> slint::Image {
-    slint::Image::load_from_svg_data(bytes).unwrap_or_else(|err| {
-        log::error!("a built-in icon is broken: {err}");
-        slint::Image::default()
-    })
+    thread_local! {
+        static LOADED: RefCell<HashMap<*const u8, slint::Image>> = RefCell::default();
+    }
+    let load = || {
+        slint::Image::load_from_svg_data(bytes).unwrap_or_else(|err| {
+            log::error!("a built-in icon is broken: {err}");
+            slint::Image::default()
+        })
+    };
+    LOADED.with_borrow_mut(|loaded| loaded.entry(bytes.as_ptr()).or_insert_with(load).clone())
 }
 
 /// Convenience: a tinted built-in symbolic icon as an element.

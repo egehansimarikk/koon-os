@@ -19,7 +19,9 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::wayfire;
+use koon_theme::{Seed, ThemeFile};
+
+use crate::{pictures, wayfire};
 
 pub const LANG: &str = "LANG";
 pub const XKB_LAYOUT: &str = "XKB_DEFAULT_LAYOUT";
@@ -166,6 +168,15 @@ pub async fn set_wallpaper(path: PathBuf) -> Result<(), String> {
     }
     let value = path.to_string_lossy().into_owned();
     write_environment(vec![(WALLPAPER.into(), value.clone())]).await?;
+    // The colours of the shell and the apps come from the wallpaper.
+    blocking(move || {
+        let seed = pictures::read(&path).and_then(|p| Seed::from_image(&p));
+        ThemeFile::update(|theme| {
+            theme.seed = seed;
+            theme.wallpaper = Some(path);
+        })
+    })
+    .await?;
     if crate::launch::find_in_path("swaybg").is_none() {
         return Err("swaybg is not installed".into());
     }

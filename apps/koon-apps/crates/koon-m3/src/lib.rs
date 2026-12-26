@@ -20,9 +20,9 @@ pub mod testing;
 
 pub use koon_sys::{LogBuffer, LogStream};
 pub use koon_theme;
-pub use model::{LogModel, LogTexts, sync_model};
+pub use model::{LogModel, LogTexts, sync_keyed, sync_model};
 pub use runtime::{App, Dispatch, Program, run, run_program};
-pub use task::{Job, Task};
+pub use task::{Job, Task, ticks};
 
 /// What a badge, banner or log line expresses.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

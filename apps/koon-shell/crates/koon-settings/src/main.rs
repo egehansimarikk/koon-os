@@ -30,42 +30,52 @@
 //! `update()`. A page loads its data when it is opened ([`App::enter`]), so
 //! the window starts fast on slow machines.
 //!
+//! The pages describe themselves in Rust ([`pages`], [`form`]); `ui/` draws
+//! the window and the kinds of rows they are made of.
+//!
 //! Single instance: a second `koon-settings` asks the open window (IPC
 //! socket `settings`) to come to the front (on the page it was given) and
 //! exits.
 
+mod form;
 mod pages;
 mod strings;
 mod system;
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::process::ExitCode;
+use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use iced::widget::image as img;
-use iced::{Element, Size, Subscription, Task, window};
-use koon_core::anim::{self, Tween, spring};
 use koon_core::config::{self, Accent, Config, ConfigEdit, Motion, NotifyPosition};
 use koon_core::dbus::bluetooth::{self, BluetoothState};
 use koon_core::dbus::network::{self, AccessPoint, Link, NetworkStatus};
 use koon_core::dbus::notify_center::{self, CenterState};
 use koon_core::desktop::{self, DesktopEntry};
 use koon_core::display::{self, Output};
-use koon_core::icons::{IconHandle, symbolic};
+use koon_core::icons::{self, symbolic};
 use koon_core::keybinds::{self, Keybind};
+use koon_core::look::{self, Look as ShellLook};
 use koon_core::night_light::{self, NightLight};
+use koon_core::pictures::{self, Pixels, Scalable};
 use koon_core::setup::{self, Input, Libinput};
 use koon_core::sysinfo::{self, SystemInfo};
-use koon_core::theme;
 use koon_core::{autostart, dock_pins, ipc, launch, perf};
+use koon_m3::task::WindowCommand;
+use koon_m3::{Dispatch, Job, Task, sync_model, ticks};
+use koon_theme::{Seed, ThemeFile};
+use slint::{Color, ComponentHandle, Image, PlatformError, VecModel};
 
 use system::{Level, Power, Sound, SystemMessage};
 
+slint::include_modules!();
+koon_core::ui_bindings!();
+
 const IPC_NAME: &str = "settings";
 const APP_ID: &str = "koon-settings";
-const WIDTH: f32 = 980.0;
-const HEIGHT: f32 = 680.0;
 const SECURE_BOOT_COMMAND: &str = "ujust enroll-secure-boot-key";
 const GITHUB_URL: &str = "https://github.com/egehansimarikk/koon-shell";
 const KOFI_URL: &str = "https://ko-fi.com/egehansimarikk";
@@ -76,14 +86,16 @@ const SCAN_WINDOW: Duration = Duration::from_secs(30);
 const REFRESH: Duration = Duration::from_secs(3);
 /// Wi-Fi scan results arrive a few seconds after the request.
 const WIFI_SCAN: Duration = Duration::from_secs(4);
-/// Pin-list icon size.
-const PIN_ICON: u16 = 28;
+/// Pinned apps' icons are read in this size, enough for a scale of 2.
+const PIN_ICON: u32 = 56;
+/// Size of a wallpaper preview and its corners, as in `ui/rows.slint`.
+const THUMBNAIL: (f32, f32, f32) = (143.0, 80.0, 10.0);
 /// Popup duration slider range (seconds).
 const TOAST_SECS: (f32, f32) = (3.0, 10.0);
 /// Dock icon size slider range (px).
 const ICON_SIZES: (f32, f32) = (36.0, 64.0);
 
-fn main() -> iced::Result {
+fn main() -> ExitCode {
     // The wallpaper previews decode full-size images.
     perf::release_big_buffers();
     koon_core::init_logging();
@@ -102,37 +114,39 @@ fn main() -> iced::Result {
     };
     if ipc::send(IPC_NAME, &request).is_ok() {
         log::info!("koon-settings is already open");
-        return Ok(());
+        return ExitCode::SUCCESS;
     }
 
     strings::init();
-    let config = Config::load();
-    // Multisampling is wasted work on the GPUs the performance mode is for.
-    let antialiasing = !config.appearance.performance_mode;
-    let result = iced::application(
-        move || App::new(page.unwrap_or(Page::Network), config.clone()),
-        App::update,
-        App::view,
-    )
-    .title(|_: &App| strings::WINDOW_TITLE.get().to_string())
-    .theme(|_: &App| theme::theme())
-    .style(theme::window_surface)
-    .subscription(App::subscription)
-    .exit_on_close_request(false)
-    .window(window::Settings {
-        size: Size::new(WIDTH, HEIGHT),
-        min_size: Some(Size::new(820.0, 560.0)),
-        position: window::Position::Centered,
-        platform_specific: window::settings::PlatformSpecific {
-            application_id: APP_ID.into(),
-            ..Default::default()
-        },
-        ..Default::default()
-    })
-    .antialiasing(antialiasing)
-    .run();
+    koon_core::ui::init_fonts();
+    let mut app = App::new(page.unwrap_or(Page::Network), Config::load());
+    let boot = app.boot();
+    let result = koon_m3::run(APP_ID, app, boot, new_window);
     ipc::cleanup(IPC_NAME);
-    result
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            log::error!("{err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn new_window(app: &App, dispatch: Dispatch<Message>) -> Result<SettingsWindow, PlatformError> {
+    let window = SettingsWindow::new()?;
+    window.set_logo(icons::glyph(symbolic::LOGO));
+    window.set_pages(app.tabs.clone().into());
+    let controls = window.global::<Controls>();
+    controls.set_lock(icons::glyph(symbolic::LOCK));
+    controls.set_check(icons::glyph(symbolic::CHECK));
+    app.shown.attach(&window, &dispatch);
+    window.on_open(move |index| {
+        let page = usize::try_from(index).ok().and_then(|i| Page::ALL.get(i));
+        if let Some(page) = page {
+            dispatch.send(Message::Page(*page));
+        }
+    });
+    Ok(window)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,7 +339,7 @@ pub fn clock_flags(format: &str) -> (bool, bool) {
 /// A wallpaper candidate and its (lazily decoded) thumbnail.
 pub struct Wallpaper {
     pub path: PathBuf,
-    pub thumb: Option<img::Handle>,
+    pub thumb: Option<Image>,
 }
 
 /// The chosen mode and scale of one monitor before "Apply".
@@ -375,26 +389,26 @@ pub enum BtAction {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The wallpaper accent changed ([`koon_core::accent`]).
-    WallAccent(u32),
+    /// The colours changed ([`look::stream`]), and what they come from.
+    Look(Box<(ShellLook, ThemeFile)>),
     /// Light mode turned on or off ([`koon_core::perf`]).
     Light(bool),
     /// Sound, Power and Startup pages, night light.
     System(SystemMessage),
     Page(Page),
-    Frame(Instant),
     Ipc(String),
-    CloseRequested(window::Id),
     Exit,
     /// `shell.toml` written and the reload broadcast sent.
     Saved(Result<(), String>),
     /// A system call finished; failures are shown in the status line.
     Done(Result<(), String>),
+    /// [`Message::Done`] for one that changes the Network page.
+    NetDone(Result<(), String>),
 
     // Appearance
     EnvLoaded(HashMap<String, String>),
     WallpapersListed(Vec<PathBuf>),
-    Thumbnail(PathBuf, Option<img::Handle>),
+    Thumbnail(PathBuf, Option<Pixels>),
     PickWallpaper(PathBuf),
     WallpaperSet(PathBuf, Result<(), String>),
     WallpaperPath(String),
@@ -433,6 +447,7 @@ pub enum Message {
     PinMove(usize, bool),
     PinRemove(usize),
     PinsSaved(Result<(), String>),
+    PinIcon(String, Option<Pixels>),
 
     // Display, mouse & keyboard
     Outputs(Result<Vec<Output>, String>),
@@ -492,8 +507,16 @@ pub enum Status {
 
 pub struct App {
     pub page: Page,
-    /// 0 → 1 when a page appears (fade + slide).
-    pub page_in: Tween,
+    /// Refreshes the page while it is open.
+    refresh: Option<Job>,
+    look: ShellLook,
+    theme: ThemeFile,
+    /// The accents already made into a dark and a light colour.
+    swatches: RefCell<Vec<(Accent, Color, Color)>>,
+    /// The window's scale factor when it was last brought up to date.
+    scale: Cell<f32>,
+    shown: form::Shown,
+    tabs: Rc<VecModel<Tab>>,
     pub config: Config,
     pub status: Status,
     pub terminal: String,
@@ -519,7 +542,8 @@ pub struct App {
     pub center: Option<CenterState>,
 
     pub entries: Arc<Vec<DesktopEntry>>,
-    pub pin_icons: HashMap<String, IconHandle>,
+    /// `None` for an app without an icon, and while it is being read.
+    pub pin_icons: HashMap<String, Option<Scalable>>,
     pub pins: Vec<String>,
 
     pub outputs: Option<Result<Vec<Output>, String>>,
@@ -564,17 +588,22 @@ pub struct App {
 }
 
 impl App {
-    fn new(page: Page, config: Config) -> (Self, Task<Message>) {
-        theme::apply(&config.appearance);
-        koon_core::accent::init();
+    fn new(page: Page, config: Config) -> Self {
+        let theme = ThemeFile::load();
         let pins = dock_pins::load().unwrap_or_else(|| config.dock.pinned.clone());
         let accent_input = match config.appearance.accent {
             accent @ Accent::Custom(_) => accent.to_string(),
             _ => String::new(),
         };
-        let mut app = App {
+        App {
             page,
-            page_in: Tween::spring(1.0, spring::SMOOTH),
+            refresh: None,
+            look: ShellLook::new(&config, &theme, false),
+            theme,
+            swatches: RefCell::default(),
+            scale: Cell::new(1.0),
+            shown: form::Shown::default(),
+            tabs: Rc::default(),
             terminal: config.terminal.clone(),
             config,
             status: Status::Idle,
@@ -621,16 +650,35 @@ impl App {
             startup_query: String::new(),
             sys: None,
             has_ujust: launch::find_in_path("ujust").is_some(),
-        };
-        let enter = app.enter(page);
-        (app, enter)
+        }
+    }
+
+    /// What runs from start to end, and the data of the first page.
+    fn boot(&mut self) -> Task<Message> {
+        let look = |look| Message::Look(Box::new((look, ThemeFile::load())));
+        Task::batch([
+            Task::run(ipc::listen(&IPC_NAME), Message::Ipc),
+            Task::run(notify_center::stream(), Message::Center),
+            Task::run(look::stream(), look),
+            Task::run(perf::stream(), Message::Light),
+            self.enter(self.page),
+        ])
     }
 
     /// Load what `page` shows. Data that can't change behind our back is
     /// loaded only once.
     fn enter(&mut self, page: Page) -> Task<Message> {
         let system = |m| Task::done(Message::System(m));
-        match page {
+        let refresh = match page {
+            Page::Network => Some(Message::NetRefresh),
+            Page::Sound => Some(Message::System(SystemMessage::SoundRefresh)),
+            Page::Power => Some(Message::System(SystemMessage::PowerRefresh)),
+            _ => None,
+        };
+        let refresh = refresh.map(|m| Task::job(ticks(REFRESH), move |()| m.clone()));
+        let (refresh, job) = refresh.map_or((Task::none(), None), |(task, job)| (task, Some(job)));
+        self.refresh = job;
+        let load = match page {
             Page::Network => Task::batch([
                 Task::done(Message::NetRefresh),
                 Task::done(Message::WifiScan),
@@ -670,7 +718,8 @@ impl App {
                 Task::perform(sysinfo::gather(), |s| Message::SysInfo(Box::new(s)))
             }
             Page::About | Page::Panel => Task::none(),
-        }
+        };
+        Task::batch([load, refresh])
     }
 
     fn load_entries(&self) -> Task<Message> {
@@ -681,32 +730,24 @@ impl App {
         }
     }
 
-    fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![
-            Subscription::run_with(IPC_NAME, ipc::listen).map(Message::Ipc),
-            Subscription::run(notify_center::stream).map(Message::Center),
-            Subscription::run(koon_core::accent::stream).map(Message::WallAccent),
-            Subscription::run(perf::stream).map(Message::Light),
-            window::close_requests().map(Message::CloseRequested),
-            anim::frames(self.page_in.is_animating(), Message::Frame),
-        ];
-        let every = || iced::time::every(REFRESH);
-        match self.page {
-            Page::Network => subs.push(every().map(|_| Message::NetRefresh)),
-            Page::Sound => {
-                subs.push(every().map(|_| Message::System(SystemMessage::SoundRefresh)));
-            }
-            Page::Power => {
-                subs.push(every().map(|_| Message::System(SystemMessage::PowerRefresh)));
-            }
-            _ => {}
-        }
-        Subscription::batch(subs)
+    /// Shows a change of the appearance at once, before it is saved.
+    fn restyle(&mut self) {
+        self.look = ShellLook::new(&self.config, &self.theme, self.light);
     }
 
-    /// Opacity of the page content (page transition).
-    pub fn fade(&self) -> f32 {
-        self.page_in.value().clamp(0.0, 1.0)
+    /// The colour that stands for `accent`.
+    pub fn swatch(&self, accent: Accent, dark: bool) -> Color {
+        let mut made = self.swatches.borrow_mut();
+        let at = made
+            .iter()
+            .position(|(a, ..)| *a == accent)
+            .unwrap_or_else(|| {
+                let palette = accent.palette(&self.theme);
+                made.push((accent, palette.dark.primary, palette.light.primary));
+                made.len() - 1
+            });
+        let (_, on_dark, on_light) = made[at];
+        if dark { on_dark } else { on_light }
     }
 
     /// Write `edits` to shell.toml off-thread, then tell the shell.
@@ -747,19 +788,19 @@ impl App {
         self.net.bluetooth.adapter.clone()
     }
 
-    /// End a running Bluetooth scan (BlueZ discovery is per client).
-    fn stop_scan(&mut self) -> Task<Message> {
-        if !self.bt_scanning {
-            return Task::none();
-        }
-        self.bt_scanning = false;
-        self.bt_scan += 1;
-        match self.adapter() {
-            Some(adapter) => Task::perform(
-                async move { bluetooth::stop_discovery(&adapter).await },
-                Message::Done,
-            ),
-            None => Task::none(),
+    /// End a running Bluetooth scan (BlueZ discovery is per client) and send
+    /// `then` afterwards; at once if there is none.
+    fn stop_scan(&mut self, then: fn(Result<(), String>) -> Message) -> Task<Message> {
+        let scanning = std::mem::take(&mut self.bt_scanning);
+        match self.adapter().filter(|_| scanning) {
+            Some(adapter) => {
+                self.bt_scan += 1;
+                Task::perform(
+                    async move { bluetooth::stop_discovery(&adapter).await },
+                    then,
+                )
+            }
+            None => Task::done(then(Ok(()))),
         }
     }
 
@@ -773,8 +814,8 @@ impl App {
         match self.wallpapers.iter().find(|w| w.thumb.is_none()) {
             Some(w) => {
                 self.decoding = true;
-                let path = w.path.clone();
-                Task::perform(decode_thumbnail(path), |(p, h)| Message::Thumbnail(p, h))
+                let thumbnail = decode_thumbnail(w.path.clone(), self.scale.get());
+                Task::perform(thumbnail, |(p, h)| Message::Thumbnail(p, h))
             }
             None => Task::none(),
         }
@@ -785,14 +826,14 @@ impl App {
         self.status = Status::Failed(err);
     }
 
-    fn update(&mut self, message: Message) -> Task<Message> {
+    fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::WallAccent(rgb) => {
-                theme::set_wall_accent(rgb);
+            Message::Look(new) => {
+                (self.look, self.theme) = *new;
+                self.swatches.take();
                 Task::none()
             }
             Message::Light(on) => {
-                anim::set_light(on);
                 self.light = on;
                 Task::none()
             }
@@ -802,37 +843,21 @@ impl App {
                     return Task::none();
                 }
                 let leave = if self.page == Page::Network {
-                    self.stop_scan()
+                    self.stop_scan(Message::Done)
                 } else {
                     Task::none()
                 };
                 self.page = page;
-                if !anim::light() {
-                    self.page_in.restart(0.0, 1.0);
-                }
-                let enter = self.enter(page);
-                let top = iced::widget::operation::snap_to(
-                    pages::PAGE_SCROLL,
-                    iced::widget::scrollable::RelativeOffset::START,
-                );
-                Task::batch([leave, enter, top])
-            }
-            Message::Frame(now) => {
-                self.page_in.tick(now);
-                Task::none()
+                Task::batch([leave, self.enter(page)])
             }
             Message::Ipc(line) => {
-                let focus = window::latest().and_then(window::gain_focus);
+                let focus = Task::window(WindowCommand::Attention);
                 match line.trim().strip_prefix("page:").and_then(Page::from_id) {
-                    Some(page) => Task::batch([self.update(Message::Page(page)), focus]),
+                    Some(page) => Task::batch([self.handle(Message::Page(page)), focus]),
                     None => focus,
                 }
             }
-            Message::CloseRequested(_) => {
-                let stop = self.stop_scan();
-                stop.chain(Task::done(Message::Exit))
-            }
-            Message::Exit => iced::exit(),
+            Message::Exit => Task::exit(),
             Message::Saved(result) => {
                 match result {
                     Ok(()) => self.status = Status::Saved,
@@ -846,6 +871,10 @@ impl App {
                 }
                 Task::none()
             }
+            Message::NetDone(result) => Task::batch([
+                self.handle(Message::Done(result)),
+                Task::done(Message::NetRefresh),
+            ]),
             message => self.update_page(message),
         }
     }
@@ -872,9 +901,9 @@ impl App {
             Message::Thumbnail(path, handle) => {
                 self.decoding = false;
                 match handle {
-                    Some(h) => {
+                    Some(pixels) => {
                         if let Some(w) = self.wallpapers.iter_mut().find(|w| w.path == path) {
-                            w.thumb = Some(h);
+                            w.thumb = Some(pictures::image(pixels));
                         }
                     }
                     // Undecodable: drop it from the grid.
@@ -925,7 +954,7 @@ impl App {
             Message::FileChosen(None) => Task::none(),
             Message::Accent(accent) => {
                 self.config.appearance.accent = accent;
-                theme::apply(&self.config.appearance);
+                self.restyle();
                 self.save(vec![ConfigEdit::new(
                     "appearance",
                     "accent",
@@ -934,7 +963,7 @@ impl App {
             }
             Message::Glass(value) => {
                 self.config.appearance.glass_opacity = value;
-                theme::apply(&self.config.appearance);
+                self.restyle();
                 Task::none()
             }
             Message::GlassRelease => {
@@ -943,7 +972,7 @@ impl App {
             }
             Message::Motion(motion) => {
                 self.config.appearance.motion = motion;
-                theme::apply(&self.config.appearance);
+                self.restyle();
                 self.save(vec![ConfigEdit::new(
                     "appearance",
                     "motion",
@@ -954,19 +983,18 @@ impl App {
                 self.accent_input = value;
                 Task::none()
             }
-            Message::AccentSubmit => match koon_core::accent::parse_hex(&self.accent_input) {
-                Some(rgb) => {
-                    Task::done(Message::Accent(Accent::Custom(koon_theme::Seed::new(rgb))))
-                }
+            Message::AccentSubmit => match typed_accent(&self.accent_input) {
+                Some(accent) => Task::done(Message::Accent(accent)),
                 None => Task::none(),
             },
             Message::Blur(on) => {
                 self.config.appearance.blur = on;
-                theme::apply(&self.config.appearance);
+                self.restyle();
                 Self::save_effects(ConfigEdit::new("appearance", "blur", on))
             }
             Message::PerformanceMode(on) => {
                 self.config.appearance.performance_mode = on;
+                self.restyle();
                 Self::save_effects(ConfigEdit::new("appearance", "performance_mode", on))
             }
             Message::DarkLoaded(dark) => {
@@ -1062,7 +1090,10 @@ impl App {
                 // dock shows.
                 let installed = |id: &str| self.entries.iter().any(|e| e.id == id);
                 self.pins = dock_pins::resolve(&self.pins, installed);
-                self.refresh_pin_icons();
+                self.load_pin_icons()
+            }
+            Message::PinIcon(id, icon) => {
+                self.pin_icons.insert(id, icon.as_ref().map(Scalable::new));
                 Task::none()
             }
             Message::PinMove(i, up) => {
@@ -1267,8 +1298,7 @@ impl App {
             }
             Message::WifiToggle(on) => {
                 self.net.wifi_enabled = Some(on);
-                Task::perform(network::set_wifi_enabled(on), Message::Done)
-                    .chain(Task::done(Message::NetRefresh))
+                Task::perform(network::set_wifi_enabled(on), Message::NetDone)
             }
             // The known networks at once, then the result of the scan.
             Message::WifiScan => Task::batch([
@@ -1355,12 +1385,16 @@ impl App {
                     return Task::none();
                 };
                 self.net.bluetooth.powered = on;
-                let stop = if on { Task::none() } else { self.stop_scan() };
+                let stop = if on {
+                    Task::none()
+                } else {
+                    self.stop_scan(Message::Done)
+                };
                 let power = Task::perform(
                     async move { bluetooth::set_powered(&adapter, on).await },
-                    Message::Done,
+                    Message::NetDone,
                 );
-                Task::batch([stop, power.chain(Task::done(Message::NetRefresh))])
+                Task::batch([stop, power])
             }
             Message::BtScan => {
                 let Some(adapter) = self.adapter() else {
@@ -1377,14 +1411,12 @@ impl App {
                         async move { bluetooth::start_discovery(&adapter).await },
                         Message::Done,
                     ),
-                    Task::perform(tokio::time::sleep(SCAN_WINDOW), move |()| {
-                        Message::BtScanStop(generation)
-                    }),
+                    Task::after(SCAN_WINDOW, Message::BtScanStop(generation)),
                 ])
             }
             Message::BtScanStop(generation) => {
                 if generation == self.bt_scan {
-                    return self.stop_scan();
+                    return self.stop_scan(Message::Done);
                 }
                 Task::none()
             }
@@ -1478,21 +1510,21 @@ impl App {
         self.entries.iter().find(|e| e.id == id)
     }
 
-    fn refresh_pin_icons(&mut self) {
+    /// Reads the icons of the pinned apps that are not there yet.
+    fn load_pin_icons(&mut self) -> Task<Message> {
+        let mut tasks = Vec::new();
         for id in &self.pins {
-            if self.pin_icons.contains_key(id) {
+            let icon = self.entry(id).and_then(|e| e.icon.clone());
+            let Some(icon) = icon.filter(|_| !self.pin_icons.contains_key(id)) else {
                 continue;
-            }
-            let icon = self
-                .entries
-                .iter()
-                .find(|e| &e.id == id)
-                .and_then(|e| e.icon.clone());
-            self.pin_icons.insert(
-                id.clone(),
-                IconHandle::from_icon_name(icon.as_deref(), PIN_ICON),
-            );
+            };
+            let read = tokio_blocking(move || pictures::icon(&icon, PIN_ICON));
+            let id = id.clone();
+            tasks.push(Task::perform(read, move |icon| {
+                Message::PinIcon(id, icon.flatten())
+            }));
         }
+        Task::batch(tasks)
     }
 
     fn save_pins(&mut self) -> Task<Message> {
@@ -1507,10 +1539,67 @@ impl App {
             Message::PinsSaved,
         )
     }
+}
 
-    fn view(&self) -> Element<'_, Message> {
-        pages::view(self)
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = SettingsWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        self.handle(message)
     }
+
+    fn sync(&self, window: &SettingsWindow) {
+        apply_look(window, &self.look);
+        self.scale.set(window.window().scale_factor());
+        window.set_window_title(strings::WINDOW_TITLE.get().into());
+        window.set_heading(strings::HEADING.get().into());
+        let controls = window.global::<Controls>();
+        controls.set_show_password(strings::SHOW_PASSWORD.get().into());
+        controls.set_hide_password(strings::HIDE_PASSWORD.get().into());
+
+        let tabs = Page::ALL.map(|page| Tab {
+            text: page.label().into(),
+            icon: icons::glyph(page.icon()),
+            ..Tab::default()
+        });
+        sync_model(&self.tabs, tabs.into());
+        let index = Page::ALL.iter().position(|p| *p == self.page).unwrap_or(0);
+        window.set_page(index as i32);
+        window.set_page_title(self.page.label().into());
+
+        let (outcome, icon, text, detail) = match &self.status {
+            Status::Idle => (Kind::Idle, symbolic::INFO, "", "".into()),
+            Status::Saved => (Kind::Ok, symbolic::CHECK, strings::SAVED.get(), "".into()),
+            Status::Failed(err) => {
+                let text = strings::SAVE_FAILED.get();
+                (Kind::Err, symbolic::ALERT, text, strings::error(err))
+            }
+        };
+        window.set_outcome(outcome);
+        window.set_outcome_icon(icons::glyph(icon));
+        window.set_outcome_text(text.into());
+        window.set_outcome_detail((&*detail).into());
+
+        let dark = window.global::<Theme>().get_dark();
+        let form = pages::form(self, dark, self.scale.get());
+        self.shown.sync(self.page.id(), form);
+    }
+
+    fn close_requested(&mut self) -> Task<Message> {
+        self.stop_scan(|_| Message::Exit)
+    }
+}
+
+/// The colour in the field for one's own accent.
+fn typed_accent(text: &str) -> Option<Accent> {
+    let rgb = koon_core::accent::parse_hex(text)?;
+    Some(Accent::Custom(Seed::new(rgb)))
+}
+
+/// Runs `work` off the window's thread; `None` if it panicked.
+async fn tokio_blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    tokio::task::spawn_blocking(work).await.ok()
 }
 
 async fn load_entries() -> Arc<Vec<DesktopEntry>> {
@@ -1522,23 +1611,17 @@ async fn load_entries() -> Arc<Vec<DesktopEntry>> {
 }
 
 /// Decode a small preview of `path` off the UI thread.
-async fn decode_thumbnail(path: PathBuf) -> (PathBuf, Option<img::Handle>) {
+async fn decode_thumbnail(path: PathBuf, scale: f32) -> (PathBuf, Option<Pixels>) {
     let p = path.clone();
-    let handle = tokio::task::spawn_blocking(move || {
-        let image = ::image::ImageReader::open(&p)
-            .ok()?
-            .with_guessed_format()
-            .ok()?
-            .decode()
-            .ok()?;
-        let thumb = image.thumbnail(320, 180).to_rgba8();
-        let (w, h) = thumb.dimensions();
-        Some(img::Handle::from_rgba(w, h, thumb.into_raw()))
-    })
-    .await
-    .ok()
-    .flatten();
-    (path, handle)
+    let (width, height, radius) = THUMBNAIL;
+    let size = move |length: f32| (length * scale).round() as u32;
+    let made = tokio_blocking(move || {
+        let picture = pictures::read(&p)?;
+        let (width, height) = (size(width), size(height));
+        Some(pictures::rounded(&picture, width, height, radius * scale))
+    });
+    let made = made.await.flatten();
+    (path, made)
 }
 
 /// Ask `zenity` or `kdialog` for an image; `None` if cancelled.
@@ -1569,6 +1652,11 @@ async fn choose_file(tool: &'static str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    use koon_m3::testing::Ui;
+
     use super::*;
 
     #[test]
@@ -1587,6 +1675,330 @@ mod tests {
         assert_eq!(Layout::from_xkb("tr,us"), Some(Layout::Turkish));
         assert_eq!(Layout::from_xkb("us"), Some(Layout::Us));
         assert_eq!(Layout::from_xkb("de"), None);
+    }
+
+    /// The page's window. The language is one for the whole process, so tests
+    /// with a window wait for each other: until their thread ends.
+    fn ui(page: Page) -> Ui<App> {
+        static LANGUAGE: Mutex<()> = Mutex::new(());
+        thread_local! {
+            static HELD: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
+        }
+        HELD.with_borrow_mut(|held| {
+            held.get_or_insert_with(|| LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner));
+        });
+        strings::set_turkish(false);
+        Ui::new(App::new(page, Config::default()), new_window)
+    }
+
+    fn output(name: &str) -> Output {
+        let json = format!(
+            r#"[{{"name": "{name}", "description": "", "enabled": true, "scale": 1.0, "modes": [
+                {{"width": 1920, "height": 1080, "refresh": 143.98, "preferred": true, "current": true}},
+                {{"width": 1920, "height": 1080, "refresh": 60.0, "preferred": false, "current": false}},
+                {{"width": 1280, "height": 720, "refresh": 60.0, "preferred": false, "current": false}}
+            ]}}]"#
+        );
+        display::parse(&json).unwrap().remove(0)
+    }
+
+    fn access_point(ssid: &str, secured: bool, known: bool, active: bool) -> AccessPoint {
+        AccessPoint {
+            ssid: ssid.into(),
+            strength: 72,
+            secured,
+            sae_only: false,
+            active,
+            known,
+            path: String::new(),
+            device: String::new(),
+        }
+    }
+
+    fn device(name: &str, connected: bool, paired: bool) -> bluetooth::BluetoothDevice {
+        bluetooth::BluetoothDevice {
+            path: format!("/{name}"),
+            name: name.into(),
+            icon: String::new(),
+            paired,
+            connected,
+            battery: connected.then_some(80),
+            rssi: (!paired).then_some(-61),
+        }
+    }
+
+    fn net() -> NetSnapshot {
+        NetSnapshot {
+            wifi_enabled: Some(true),
+            has_wifi: true,
+            status: Some(NetworkStatus::Disconnected),
+            bluetooth: BluetoothState {
+                adapter: Some("/hci0".into()),
+                powered: true,
+                devices: vec![
+                    device("Headphones", true, true),
+                    device("Mouse", false, true),
+                ],
+                available: vec![device("Speaker", false, false)],
+                ..BluetoothState::default()
+            },
+            links: vec![Link {
+                interface: "eth0".into(),
+                wifi: false,
+                connected: true,
+                addresses: vec!["192.0.2.7/24".into()],
+                gateway: "192.0.2.1".into(),
+                dns: vec!["192.0.2.1".into()],
+                mac: "02:00:00:00:00:01".into(),
+            }],
+        }
+    }
+
+    #[test]
+    fn the_rail_opens_pages() {
+        let mut ui = ui(Page::Panel);
+        ui.shot("settings-panel", 980.0, 680.0);
+        for page in Page::ALL.into_iter().filter(|p| *p != Page::Panel) {
+            let messages = ui.press(page.label());
+            assert!(matches!(messages[..], [Message::Page(p)] if p == page));
+            ui.app.page = page;
+            ui.sync();
+            assert_eq!(ui.window.get_page_title(), page.label());
+        }
+        let commands = ui.send(Message::Ipc("page:panel".into()));
+        assert_eq!(commands, [WindowCommand::Attention]);
+        ui.assert_shows(strings::CLOCK_24H.get());
+    }
+
+    #[test]
+    fn switches_and_options_change_the_config() {
+        let mut ui = ui(Page::Appearance);
+        ui.app.dark = Some(true);
+        ui.app.wallpapers_loaded = true;
+        ui.sync();
+        ui.shot("settings-appearance", 980.0, 1500.0);
+        let muted = ui.app.look.palette;
+        ui.click(strings::ACCENT_EMERALD.get());
+        assert_eq!(ui.app.config.appearance.accent, Accent::Emerald);
+        assert_ne!(ui.app.look.palette, muted, "shown before it is saved");
+
+        // A colour of one's own is offered once it is one.
+        assert!(!ui.can_click(strings::SET.get()));
+        ui.send(Message::AccentInput("#12345".into()));
+        assert!(!ui.can_click(strings::ACCENT_CUSTOM.get()));
+        ui.send(Message::AccentInput("#123456".into()));
+        ui.click(strings::ACCENT_CUSTOM.get());
+        let custom = Accent::Custom(Seed::new(0x12_3456));
+        assert_eq!(ui.app.config.appearance.accent, custom);
+
+        ui.click(strings::MOTION_FAST.get());
+        assert_eq!(ui.app.config.appearance.motion, Motion::Fast);
+        // Opacity needs the blur.
+        ui.assert_shows(strings::GLASS_LABEL.get());
+        ui.click(strings::BLUR.get());
+        assert!(!ui.app.config.appearance.blur && !ui.shows(strings::GLASS_LABEL.get()));
+
+        // The whole window changes its language at once.
+        ui.click(strings::LANG_TR);
+        ui.assert_shows("Vurgu rengi");
+        assert_eq!(ui.window.get_page_title(), "Görünüm");
+    }
+
+    #[test]
+    fn a_slider_previews_and_then_saves() {
+        let mut ui = ui(Page::Dock);
+        let label = strings::ICON_SIZE.get();
+        let slider = ElementHandle::find_by_accessible_label(&ui.window, label)
+            .find(|e| e.accessible_role() == Some(AccessibleRole::Slider))
+            .unwrap();
+        slider.set_accessible_value("50");
+        let sent = ui.sent();
+        assert!(matches!(
+            sent[..],
+            [Message::IconSize(50.0), Message::IconSizeRelease]
+        ));
+        for message in sent {
+            ui.send(message);
+        }
+        assert_eq!(ui.app.config.dock.icon_size, 50);
+    }
+
+    #[test]
+    fn pins_move_and_go() {
+        let mut ui = ui(Page::Dock);
+        ui.app.pins = ["one", "two", "three"].map(String::from).to_vec();
+        ui.sync();
+        ui.shot("settings-dock", 980.0, 680.0);
+        ui.click(strings::MOVE_DOWN.get());
+        assert_eq!(ui.app.pins, ["two", "one", "three"]);
+        ui.click(strings::REMOVE.get());
+        assert_eq!(ui.app.pins, ["one", "three"]);
+    }
+
+    #[test]
+    fn a_new_network_asks_for_its_password() {
+        let mut ui = ui(Page::Network);
+        ui.send(Message::Net(Box::new(net())));
+        ui.send(Message::AccessPoints(vec![
+            access_point("Home", true, true, true),
+            access_point("Office", true, false, false),
+            access_point("Café", false, false, false),
+        ]));
+        assert!(!ui.can_click("Home"), "connected already");
+        let sent = ui.press("Office");
+        assert!(matches!(&sent[..], [Message::ApPick(ssid)] if ssid == "Office"));
+        ui.click("Office");
+        ui.assert_shows(strings::SHOW_PASSWORD.get());
+        ui.send(Message::Password("secret".into()));
+        ui.send(Message::WifiResult(Err("a password is required".into())));
+        ui.assert_shows("a password is required");
+        ui.shot("settings-network", 980.0, 1400.0);
+        assert_eq!(ui.app.password, "secret", "kept, to be corrected");
+        ui.send(Message::WifiResult(Ok(())));
+        assert!(ui.app.password.is_empty() && !ui.shows(strings::SHOW_PASSWORD.get()));
+
+        // An open network is joined at once.
+        ui.click("Café");
+        assert!(!ui.shows(strings::SHOW_PASSWORD.get()));
+        // A device is busy until BlueZ has answered.
+        ui.click(strings::DISCONNECT.get());
+        assert!(!ui.can_click(strings::DISCONNECT.get()));
+        ui.send(Message::BtResult("/Headphones".into(), Err("no".into())));
+        assert!(ui.can_click(strings::DISCONNECT.get()));
+        assert_eq!(ui.window.get_outcome(), Kind::Err);
+    }
+
+    #[test]
+    fn a_monitor_mode_is_applied_when_it_differs() {
+        let mut ui = ui(Page::Display);
+        ui.app.has_wlsunset = true;
+        ui.app.night.enabled = true;
+        ui.send(Message::Outputs(Ok(vec![output("DP-1")])));
+        ui.shot("settings-display", 980.0, 900.0);
+        assert!(!ui.can_click(strings::APPLY.get()));
+        ui.click("1280×720");
+        assert_eq!(ui.app.output_choice["DP-1"].hz, 60, "the rate it has");
+        ui.click("1920×1080");
+        ui.click("144 Hz");
+        assert!(!ui.can_click(strings::APPLY.get()), "back to what it was");
+        ui.click("150%");
+        ui.click(strings::APPLY.get());
+        assert_eq!(ui.app.applying_output.as_deref(), Some("DP-1"));
+        assert!(!ui.can_click(strings::APPLYING.get()));
+    }
+
+    #[test]
+    fn a_shortcut_is_checked_before_it_is_saved() {
+        let mut ui = ui(Page::Shortcuts);
+        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        ui.send(Message::KeybindsLoaded(keybinds::parse(ini)));
+        ui.shot("settings-shortcuts", 980.0, 680.0);
+        ui.click(strings::EDIT.get());
+        assert!(ui.can_click(strings::SAVE.get()));
+        ui.send(Message::KeyInput("<super> nonsense".into()));
+        assert!(!ui.can_click(strings::SAVE.get()));
+        ui.shot("settings-shortcut-edit", 820.0, 560.0);
+        ui.click(strings::CANCEL.get());
+        assert!(ui.app.key_edit.is_none() && !ui.shows(strings::CANCEL.get()));
+    }
+
+    #[test]
+    fn startup_apps_are_added_from_the_search() {
+        let mut ui = ui(Page::Startup);
+        ui.assert_shows(strings::NO_STARTUP.get());
+        ui.send(Message::System(SystemMessage::StartupQuery(
+            "sleep 5".into(),
+        )));
+        ui.click(strings::ADD.get());
+        assert_eq!(ui.app.startup[0].command, "sleep 5");
+        ui.shot("settings-startup", 980.0, 680.0);
+        ui.click("sleep 5");
+        assert!(!ui.app.startup[0].enabled);
+        ui.click(strings::REMOVE.get());
+        assert!(ui.app.startup.is_empty());
+    }
+
+    #[test]
+    fn sound_and_power_show_what_the_system_has() {
+        use koon_core::audio::{Sink, Volume};
+        use koon_core::dbus::power_profiles::{PowerProfile, PowerProfiles};
+        let sink = |name: &str, default| Sink {
+            key: name.into(),
+            name: name.into(),
+            default,
+        };
+        let mut ui = ui(Page::Sound);
+        ui.assert_shows(strings::LOADING.get());
+        let sound = Sound {
+            output: Some(Volume {
+                percent: 40,
+                muted: false,
+            }),
+            sinks: vec![sink("Speakers", true), sink("HDMI", false)],
+            quantum: Some(None),
+            ..Sound::default()
+        };
+        ui.send(Message::System(SystemMessage::Sound(0, Box::new(sound))));
+        ui.shot("settings-sound", 980.0, 900.0);
+        ui.assert_shows(strings::NO_INPUT.get());
+        ui.click("512");
+        assert_eq!(ui.app.sound.quantum, Some(Some(512)));
+        let sent = ui.press("HDMI");
+        let device = SystemMessage::Device(Level::Output, "HDMI".into());
+        assert_eq!(
+            format!("{sent:?}"),
+            format!("{:?}", [Message::System(device)])
+        );
+
+        ui.app.page = Page::Power;
+        let power = Power {
+            profiles: Some(PowerProfiles {
+                active: PowerProfile::Balanced,
+                available: PowerProfile::ALL.to_vec(),
+                tuned: Some("balanced".into()),
+            }),
+            brightness: Some(70),
+            idle: Some(7),
+        };
+        let revision = ui.app.revision;
+        ui.send(Message::System(SystemMessage::Power(
+            revision,
+            Box::new(power),
+        )));
+        ui.shot("settings-power", 980.0, 680.0);
+        ui.assert_shows("7 min");
+        ui.click(strings::NEVER.get());
+        assert_eq!(ui.app.power.idle, None);
+    }
+
+    #[test]
+    fn closing_ends_a_bluetooth_scan_first() {
+        let mut ui = ui(Page::Network);
+        ui.send(Message::Net(Box::new(net())));
+        ui.click(strings::SEARCH_DEVICES.get());
+        assert!(!ui.can_click(strings::SEARCHING.get()));
+        use koon_m3::App as _;
+        assert!(ui.app.close_requested().window_commands().is_empty());
+        assert!(!ui.app.bt_scanning);
+        assert_eq!(ui.send(Message::Exit), [WindowCommand::Exit]);
+    }
+
+    #[test]
+    fn the_about_page_names_the_system() {
+        let mut ui = ui(Page::About);
+        ui.app.has_ujust = false;
+        let info = SystemInfo {
+            os: "Fedora".into(),
+            gpus: vec!["Some GPU".into()],
+            ..SystemInfo::default()
+        };
+        ui.send(Message::SysInfo(Box::new(info)));
+        ui.shot("settings-about", 980.0, 1000.0);
+        ui.assert_shows("Some GPU");
+        assert!(!ui.can_click(strings::ENROLL.get()));
+        ui.app.has_ujust = true;
+        ui.sync();
+        assert!(ui.can_click(strings::ENROLL.get()));
     }
 
     #[test]

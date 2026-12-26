@@ -2,95 +2,71 @@
 
 use koon_core::audio::{QUANTA, Sink, Volume};
 
-use iced::widget::column;
-
-use super::*;
+use super::level_slider;
+use crate::form::{Form, option};
 use crate::system::{Level, SystemMessage as M};
+use crate::{App, Message, RowKind, strings};
 
-pub fn view(app: &App) -> Element<'_, Message> {
+pub fn form(app: &App, page: &mut Form) {
     if !app.sound_loaded {
-        return hint(strings::LOADING.get());
+        return page.hint(strings::LOADING.get());
     }
     let s = &app.sound;
-    column![
-        device_card(
-            strings::OUTPUT.get(),
-            strings::NO_OUTPUT.get(),
-            Level::Output,
-            s.output,
-            &s.sinks
-        ),
-        device_card(
-            strings::INPUT.get(),
-            strings::NO_INPUT.get(),
-            Level::Input,
-            s.input,
-            &s.sources
-        ),
-        buffer(s.quantum),
-    ]
-    .spacing(metrics::SPACE_4)
-    .into()
+    page.card(strings::OUTPUT.get());
+    device(
+        page,
+        strings::NO_OUTPUT.get(),
+        Level::Output,
+        s.output,
+        &s.sinks,
+    );
+    page.card(strings::INPUT.get());
+    device(
+        page,
+        strings::NO_INPUT.get(),
+        Level::Input,
+        s.input,
+        &s.sources,
+    );
+    buffer(page, s.quantum);
 }
 
-fn device_card<'a>(
-    title: &'a str,
-    none: &'a str,
-    level: Level,
-    volume: Option<Volume>,
-    devices: &'a [Sink],
-) -> Element<'a, Message> {
-    let mut col = column![].spacing(metrics::SPACE_3);
+fn device(page: &mut Form, none: &str, level: Level, volume: Option<Volume>, devices: &[Sink]) {
     if let Some(v) = volume {
-        col = col
-            .push(level_slider(strings::SOUND_VOLUME.get(), level, v.percent))
-            .push(switch(strings::MUTED.get(), v.muted, move |_| {
-                Message::System(M::Mute(level))
-            }));
+        level_slider(page, strings::SOUND_VOLUME.get(), level, v.percent);
+        let mute = move |_| Message::System(M::Mute(level));
+        page.toggle(strings::MUTED.get(), v.muted, mute);
     }
     if devices.is_empty() {
-        col = col.push(hint(none));
+        return page.hint(none);
     }
-    for device in devices {
-        col = col.push(choice(
-            &device.name,
-            "",
-            device.default,
-            Message::System(M::Device(level, device.key.clone())),
-        ));
-    }
-    card(title, col)
+    let options = devices.iter().map(|device| {
+        let message = Message::System(M::Device(level, device.key.clone()));
+        option(&device.name, device.default, message)
+    });
+    page.choose(RowKind::List, "", options);
 }
 
-fn buffer<'a>(quantum: Option<Option<u32>>) -> Element<'a, Message> {
+fn buffer(page: &mut Form, quantum: Option<Option<u32>>) {
+    page.card(strings::BUFFER.get());
     let Some(current) = quantum else {
-        return card(strings::BUFFER.get(), hint(strings::NO_PIPEWIRE.get()));
+        return page.hint(strings::NO_PIPEWIRE.get());
     };
+    page.hint(strings::BUFFER_HINT.get());
     let option = |title: String, text: strings::Text, value: Option<u32>| {
-        choice(
-            title,
-            text.get(),
-            current == value,
-            Message::System(M::Quantum(value)),
-        )
+        let message = Message::System(M::Quantum(value));
+        option(title, current == value, message).detail(text.get())
     };
-    let mut col = column![
-        hint(strings::BUFFER_HINT.get()),
-        option(
-            strings::BUFFER_AUTO.get().into(),
-            strings::BUFFER_AUTO_HINT,
-            None
-        ),
-    ]
-    .spacing(metrics::SPACE_2);
-    for quantum in QUANTA {
+    let auto = strings::BUFFER_AUTO.get().to_owned();
+    let auto = option(auto, strings::BUFFER_AUTO_HINT, None);
+    let fixed = QUANTA.map(|quantum| {
         let text = match quantum {
             256 => strings::BUFFER_256,
             512 => strings::BUFFER_512,
             1024 => strings::BUFFER_1024,
             _ => strings::BUFFER_2048,
         };
-        col = col.push(option(quantum.to_string(), text, Some(quantum)));
-    }
-    card(strings::BUFFER.get(), col)
+        option(quantum.to_string(), text, Some(quantum))
+    });
+    page.choose(RowKind::List, "", std::iter::once(auto).chain(fixed));
 }
