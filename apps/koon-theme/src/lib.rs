@@ -13,6 +13,8 @@
 pub mod file;
 pub mod fonts;
 pub mod scheme;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod watch;
 
 pub use file::{Mode, ThemeFile};

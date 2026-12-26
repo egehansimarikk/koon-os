@@ -23,7 +23,7 @@ i-slint-backend-testing = { workspace = true, optional = true }
 
 [features]
 # `testing::Ui`, for the apps' tests.
-testing = ["dep:i-slint-backend-testing"]
+testing = ["dep:i-slint-backend-testing", "koon-theme/testing"]
 
 [lints]
 workspace = true

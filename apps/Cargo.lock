@@ -3588,6 +3588,8 @@ dependencies = [
 name = "koon-disk"
 version = "0.1.3"
 dependencies = [
+ "i-slint-backend-testing",
+ "koon-theme",
  "libc",
  "semver",
  "serde",

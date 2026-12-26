@@ -5,6 +5,8 @@ mod partitions;
 mod pending;
 mod smart;
 mod updater;
+#[cfg(test)]
+mod window_tests;
 use disks::Drive;
 use partitions::resize;
 
@@ -13,6 +15,7 @@ use smart::{Health, Report};
 use std::rc::Rc;
 
 slint::include_modules!();
+koon_theme::theme_bindings!();
 
 fn number(value: Option<impl std::fmt::Display>, unit: &str) -> SharedString {
     value.map_or_else(|| "—".into(), |n| format!("{n}{unit}").into())
@@ -139,17 +142,17 @@ fn present(ui: &MainWindow, drive: &Drive, report: Option<&Report>, status: &str
     ui.set_rows(Rc::new(VecModel::from(entries)).into());
 }
 
-fn tint(fs: &str) -> slint::Color {
-    let rgb = match fs.to_ascii_lowercase().as_str() {
-        "ext4" => 0x83e6d1,
-        "btrfs" => 0xb4a0ff,
-        "exfat" => 0xffba89,
-        "fat32" | "vfat" => 0xb2dc86,
-        "ntfs" => 0x82c4ff,
-        "swap" => 0xf398b2,
-        _ => 0xb0baca,
-    };
-    slint::Color::from_argb_encoded(0xff000000 | rgb)
+/// The colour of a file system: a number for `Theme.series()`.
+fn tint(fs: &str) -> i32 {
+    match fs.to_ascii_lowercase().as_str() {
+        "ext4" => 0,
+        "btrfs" => 1,
+        "exfat" => 2,
+        "fat32" | "vfat" => 3,
+        "ntfs" => 4,
+        "swap" => 5,
+        _ => -1,
+    }
 }
 
 fn preview(layout: &partitions::Layout, index: i32, input: &str, gb: bool, ratio: f32) -> Preview {
@@ -343,7 +346,7 @@ fn show_partitions(ui: &MainWindow, real: &Drive, queue: &pending::Queue) {
                 offset,
                 fraction,
                 row: s.part.map_or(-1, |i| i as i32),
-                tint: part.map_or(slint::Color::from_rgb_u8(62, 76, 96), |p| p.tint),
+                tint: part.map_or(-1, |p| p.tint),
                 title: part.map_or_else(
                     || format!("{} · Ayrılmamış", capacity(s.range.len.into())).into(),
                     |p| format!("{} · {} · {}", p.name, p.fs, capacity(s.range.len.into())).into(),
@@ -685,11 +688,11 @@ fn update(
     });
     let items: Vec<_> = list
         .iter()
-        .map(|d| Device {
-            title: d.title().into(),
-            path: d.path().into(),
-            size: capacity(d.size.into()),
-            bus: d.bus().into(),
+        .map(|d| Tab {
+            text: d.title().into(),
+            detail: format!("{} · {} · {}", d.bus(), d.name, capacity(d.size.into())).into(),
+            icon: ui.get_drive_icon(),
+            ..Default::default()
         })
         .collect();
     ui.set_drives(Rc::new(VecModel::from(items)).into());
@@ -717,8 +720,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if uid == "0" {
         return Err("Kōon Disk'i normal kullanıcı olarak başlatın.".into());
     }
+    koon_theme::fonts::init("");
     let ui = MainWindow::new()?;
     slint::set_xdg_app_id("io.github.egehansimarikk.KoonDisk")?;
+    koon_theme::watch::start(&ui, apply_theme);
     deps::refresh(&ui);
     let weak = ui.as_weak();
     ui.on_recheck(move || {

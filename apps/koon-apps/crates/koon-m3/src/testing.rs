@@ -24,8 +24,7 @@ where
     A::Window: ElementRoot,
 {
     pub fn new(app: A, window: WindowFn<A>) -> Self {
-        thread_local!(static BACKEND: () = i_slint_backend_testing::init_no_event_loop());
-        BACKEND.with(|_| ());
+        koon_theme::testing::init();
         let (dispatch, messages) = Dispatch::channel();
         let window = window(&app, dispatch).expect("the window opens");
         // Tall enough that no row is scrolled out: the testing backend finds
@@ -75,10 +74,14 @@ where
         ElementHandle::find_by_accessible_label(&self.window, label).next().is_some()
     }
 
-    #[track_caller]
     /// Shows the app's state after a change made directly to it.
     pub fn sync(&self) {
         self.app.sync(&self.window);
+    }
+
+    /// Saves a picture of the window, see [`koon_theme::testing::shot`].
+    pub fn shot(&self, name: &str, width: f32, height: f32) {
+        koon_theme::testing::shot(&self.window, name, width, height);
     }
 
     #[track_caller]

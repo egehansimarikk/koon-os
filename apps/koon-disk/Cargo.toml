@@ -13,6 +13,11 @@ serde.workspace = true
 serde_json.workspace = true
 # Just the workspace's features: the software renderer, no OpenGL.
 slint.workspace = true
+koon-theme.workspace = true
+
+[dev-dependencies]
+koon-theme = { workspace = true, features = ["testing"] }
+i-slint-backend-testing.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

@@ -15,10 +15,13 @@ serde_json.workspace = true
 toml.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 image = { workspace = true, optional = true }
+i-slint-backend-testing = { workspace = true, optional = true }
 
 [features]
 # `Seed::from_image`: the seed colour of a wallpaper.
 image = ["dep:image", "material-colors/quantize"]
+# `testing`: windows and pictures of them in tests, without a screen.
+testing = ["dep:i-slint-backend-testing", "i-slint-backend-testing/renderer-software", "dep:image"]
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true

@@ -1,5 +1,5 @@
+include!("../koon-theme/compile_ui.rs");
+
 fn main() {
-    let config = slint_build::CompilerConfiguration::new()
-        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
-    slint_build::compile_with_config("ui/main.slint", config).unwrap();
+    compile_ui("ui/main.slint");
 }
