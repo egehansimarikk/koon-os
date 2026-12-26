@@ -17,7 +17,7 @@ slint.workspace = true
 # Draws an SVG file in a given size.
 i-slint-core.workspace = true
 # PNG for icons, JPEG for avatars (~/.face) and wallpapers.
-image.workspace = true
+image = { workspace = true, features = ["webp"] }
 zbus = { workspace = true, features = ["tokio"] }
 tokio.workspace = true
 futures.workspace = true

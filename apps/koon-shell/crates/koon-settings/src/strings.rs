@@ -93,7 +93,7 @@ strings! {
     NO_WALLPAPERS: "No wallpapers found in the usual folders.", "Bilinen klasörlerde duvar kâğıdı bulunamadı.";
     CHOOSE_FILE: "Choose file…", "Dosya seç…";
     WALLPAPER_PATH: "/path/to/image.jpg", "/görselin/yolu.jpg";
-    NOT_AN_IMAGE: "not a PNG or JPEG image", "PNG veya JPEG görseli değil";
+    NOT_AN_IMAGE: "not a PNG, JPEG or WebP image", "PNG, JPEG veya WebP görseli değil";
     SET: "Set", "Ayarla";
     THEME: "App style", "Uygulama teması";
     THEME_DARK: "Dark", "Koyu";

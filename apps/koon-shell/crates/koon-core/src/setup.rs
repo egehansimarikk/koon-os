@@ -84,7 +84,7 @@ pub async fn write_environment(vars: Vec<(String, String)>) -> Result<PathBuf, S
     .await
 }
 
-/// Images (PNG/JPEG) under `/usr/share/backgrounds`, `/usr/share/wallpapers`
+/// Images (PNG, JPEG, WebP) under `/usr/share/backgrounds`, `/usr/share/wallpapers`
 /// and `~/.local/share/wallpapers`, up to three folders deep, sorted by
 /// file name.
 pub async fn list_wallpapers() -> Vec<PathBuf> {
@@ -152,11 +152,14 @@ fn image_size(path: &Path) -> (bool, u64) {
         .map_or((false, 0), |(w, h)| (w > h && w <= 2 * h, w * h))
 }
 
-/// PNG or JPEG by extension (the codecs `image` is built with).
+/// PNG, JPEG or WebP by extension (the codecs `image` is built with).
 pub fn is_image(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg"))
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "png" | "jpg" | "jpeg" | "webp"
+        )
+    })
 }
 
 /// Make `path` the desktop wallpaper: save it as `KOON_WALLPAPER` (read by
@@ -556,6 +559,20 @@ mod tests {
             [images.join("5120x2880.png"), root.join("plain.jpg")]
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The pictures that the image installs from this repository: the shell must
+    /// list and decode each of them.
+    #[test]
+    fn reads_every_wallpaper_of_the_image() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../files/system/usr/share/wallpapers");
+        let mut found = Vec::new();
+        collect_images(&dir, 3, &mut found);
+        assert_eq!(found.len(), std::fs::read_dir(&dir).unwrap().count());
+        for path in found {
+            assert!(pictures::read(&path).is_some(), "{}", path.display());
+        }
     }
 
     #[test]

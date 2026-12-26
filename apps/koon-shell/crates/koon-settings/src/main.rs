@@ -1633,7 +1633,7 @@ async fn choose_file(tool: &'static str) -> Option<PathBuf> {
                 "--title",
                 strings::WALLPAPER.get(),
                 "--file-filter",
-                "Images | *.png *.jpg *.jpeg *.PNG *.JPG *.JPEG",
+                "Images | *.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP",
             ]);
         }
         _ => {
