@@ -37,6 +37,20 @@ export component Entrance {
     }
 }
 
+// How far a popover is out of its edge: it comes when it opens and goes back
+// before its surface does (`koon_core::ui::Popover`).
+export component Slide {
+    in property <bool> open;
+    out property <float> progress: root.open ? 1 : 0;
+    animate progress {
+        duration: root.open ? Theme.medium : Theme.fast;
+        easing: Curve.decelerate;
+    }
+    // An animation starts at the last value that was read.
+    property <float> start;
+    init => { root.start = root.progress; }
+}
+
 // The shake of a wrong password, each time `count` goes up by one.
 export component Shake {
     in property <int> count: 0;

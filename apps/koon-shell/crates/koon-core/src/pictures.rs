@@ -6,8 +6,9 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use i_slint_core::graphics::{IntSize, image_to_rgba8_with_target_size};
+pub use image::DynamicImage;
+use image::RgbaImage;
 use image::imageops::{self, FilterType};
-use image::{DynamicImage, RgbaImage};
 use slint::{Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::icons;
@@ -72,6 +73,11 @@ pub async fn avatar(path: PathBuf, size: u32) -> Option<Pixels> {
     let size = size * 2;
     let make = move || read(&path).map(|p| rounded(&p, size, size, size as f32 / 2.0));
     tokio::task::spawn_blocking(make).await.ok().flatten()
+}
+
+/// A picture from rows of RGBA bytes without gaps.
+pub fn from_rgba(width: u32, height: u32, bytes: Vec<u8>) -> Option<DynamicImage> {
+    RgbaImage::from_raw(width, height, bytes).map(DynamicImage::ImageRgba8)
 }
 
 pub fn pixels(picture: &RgbaImage) -> Pixels {

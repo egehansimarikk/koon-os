@@ -7,42 +7,37 @@
 //! history drawer that the panel's bell opens. With Do Not Disturb on, only
 //! critical notifications pop up; the rest go straight to history.
 //!
-//! Runs as an iced_layershell daemon: no surface exists while there is
-//! nothing to show; the toast stack and the drawer are created on demand.
+//! No surface exists while there is nothing to show; the popups and the drawer
+//! have one each ([`koon_wayland`]).
 //!
-//! Toasts slide in from the right while fading in, slide out when they are
-//! dismissed or expire, and the cards below close the gap; all of it is
-//! draw-time movement, the layout stays put. Each toast that expires has one
-//! timer, so a popup that just sits there costs nothing. The
-//! drawer springs open out of the top-right corner and plays the reverse
-//! before its surface goes ([`anim::Popover`], like the panel's popovers).
-//! The frame subscription only runs while something is moving.
+//! Toasts slide in from the right while fading in and slide out when they are
+//! dismissed or expire; then the cards below close the gap. Each toast that
+//! expires has one timer, so a popup that just sits there costs nothing. The
+//! drawer slides out from below the panel and back before its surface goes
+//! ([`Popover`], like the panel's popovers).
 
 mod notification;
 mod server;
 
+use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use koon_core::anim::{self, Popover, Tween, spring};
-
-use iced::keyboard::{self, Key, key::Named};
-use iced::widget::{
-    Space, button, column, container, mouse_area, opaque, row, scrollable, stack, text,
-};
-use iced::window::Id;
-use iced::{Alignment, Element, Event, Font, Length, Subscription, Task, event};
-use iced_layershell::build_pattern::daemon;
-use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings};
-use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
-use iced_layershell::to_layer_message;
 use koon_core::config::{Config, NotifyConfig, NotifyPosition};
-use koon_core::icons::{self, symbolic};
-use koon_core::theme::{self, metrics, palette};
-use koon_core::widgets::{self, SEMIBOLD, truncate};
+use koon_core::look::{self, Look as ShellLook};
+use koon_core::pictures::Scalable;
+use koon_core::ui::{self, Popover, present, truncate};
+use koon_m3::{Dispatch, Program, Task, sync_keyed};
+use koon_wayland::{
+    Anchor, KeyboardInteractivity, Layer, LayerOptions, LayerWindow, Length, Margin,
+};
+use slint::{ComponentHandle, Image, Model, ModelRc, PlatformError, SharedString, VecModel};
 
-use notification::{Notification, Picture, Urgency};
+use notification::{Notification, PICTURE_SIZE, Urgency};
 use server::{CloseReason, ServerEvent};
+
+slint::include_modules!();
+koon_core::ui_bindings!();
 
 /// UI strings.
 mod strings {
@@ -51,220 +46,217 @@ mod strings {
     pub const CLEAR_ALL: &str = "Clear All";
     pub const DND: &str = "Do Not Disturb";
     pub const UNNAMED: &str = "Notification";
+    pub const DISMISS: &str = "Dismiss";
+    pub const CLOSE: &str = "Close";
 }
 
-const TOAST_SPACING: f32 = metrics::SPACE_2;
-const PAD: f32 = metrics::SPACE_3;
-const ICON: f32 = 36.0;
-/// Gap between the picture and the texts.
-const ICON_GAP: f32 = metrics::SPACE_3;
-const TEXT_GAP: f32 = 2.0;
-/// Action buttons and the gap above them.
-const ACTION_H: f32 = 32.0;
-const ACTION_GAP: f32 = metrics::SPACE_2;
-/// Close button, laid over the corner of a card.
-const CLOSE: f32 = metrics::TARGET_PANEL;
-const CLOSE_INSET: f32 = metrics::SPACE_1;
-/// How far (px) a toast travels while sliding in or out.
-const SLIDE: f32 = 48.0;
-const TOAST_LINES: usize = 2;
-const DRAWER_LINES: usize = 4;
-/// Width left for the texts of a card.
-const TOAST_TEXT: f32 = metrics::TOAST_WIDTH as f32 - PAD * 2.0 - ICON - ICON_GAP;
-const DRAWER_TEXT: f32 =
-    metrics::POPOVER_WIDTH as f32 - metrics::SPACE_4 * 2.0 - PAD * 2.0 - ICON - ICON_GAP;
+/// Width of a popup and its distance from the panel and the screen's edge.
+const TOAST_WIDTH: u32 = 340;
+const TOAST_MARGIN: i32 = 12;
+/// Like the panel's popovers.
+const DRAWER_WIDTH: u32 = 380;
+const DRAWER_MARGIN: i32 = 8;
+/// How long a toast takes to slide out (`Theme.medium`), and the frame in
+/// which it ends.
+const LEAVING: Duration = Duration::from_millis(200);
+const FRAME: Duration = Duration::from_millis(20);
+/// More of a text is never seen.
+const LONGEST: usize = 600;
 
-fn main() -> Result<(), iced_layershell::Error> {
+fn main() -> Result<(), String> {
     koon_core::init_logging();
-    iced_layershell::disable_clipboard();
-
-    daemon(App::new, "koon-notify", App::update, App::view)
-        .theme(|_: &App, _| theme::theme())
-        .style(theme::transparent_surface)
-        .subscription(App::subscription)
-        .settings(Settings {
-            layer_settings: LayerShellSettings {
-                start_mode: StartMode::Background,
-                ..Default::default()
+    ui::run(|shell, dispatch| {
+        shell.refuse_clipboard();
+        let (center, task) = Center::new();
+        let toasts = LayerOptions {
+            layer: Layer::Overlay,
+            width: Length::Px(TOAST_WIDTH),
+            height: Length::Content,
+            ..LayerOptions::new("koon-notify")
+        };
+        let drawer = LayerOptions {
+            layer: Layer::Overlay,
+            anchor: Anchor::TOP | Anchor::RIGHT | Anchor::BOTTOM,
+            width: Length::Px(DRAWER_WIDTH),
+            height: Length::Fill,
+            margin: Margin {
+                top: DRAWER_MARGIN,
+                right: DRAWER_MARGIN,
+                bottom: DRAWER_MARGIN,
+                left: 0,
             },
-            default_text_size: metrics::FONT_MD.into(),
-            antialiasing: true,
-            ..Default::default()
-        })
-        .run()
+            keyboard: KeyboardInteractivity::OnDemand,
+            ..LayerOptions::new("koon-notify-drawer")
+        };
+        let toasts = shell.layer(toasts, || toast_window(&dispatch))?;
+        let drawer = shell.layer(drawer, || drawer_window(&dispatch))?;
+        let send = dispatch.clone();
+        drawer.on_closed(move || send.send(Message::DrawerGone));
+        let windows = Windows {
+            center,
+            toasts,
+            drawer,
+        };
+        Ok((windows, task))
+    })
 }
 
-#[to_layer_message(multi)]
+struct Windows {
+    center: Center,
+    toasts: LayerWindow<ToastWindow>,
+    drawer: LayerWindow<DrawerWindow>,
+}
+
+impl Program for Windows {
+    type Message = Message;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        self.center.update(message)
+    }
+
+    fn sync(&mut self) {
+        let center = &self.center;
+        let position = center.config.position;
+        self.toasts.update(|options| {
+            let m = TOAST_MARGIN;
+            let (edge, top, bottom) = match position {
+                NotifyPosition::TopRight => (Anchor::TOP, m, 0),
+                NotifyPosition::BottomRight => (Anchor::BOTTOM, 0, m),
+            };
+            options.anchor = edge | Anchor::RIGHT;
+            options.margin = Margin {
+                top,
+                right: m,
+                bottom,
+                left: 0,
+            };
+        });
+        let any = !center.toasts.is_empty();
+        present(&self.toasts, any, |ui| center.sync_toasts(ui), |_| {});
+        let shown = center.drawer.is_shown();
+        present(&self.drawer, shown, |ui| center.sync_drawer(ui), |_| {});
+    }
+}
+
 #[derive(Debug, Clone)]
 enum Message {
-    /// The wallpaper accent changed ([`koon_core::accent`]).
-    WallAccent(u32),
+    Look(Box<ShellLook>),
     Server(ServerEvent),
     /// A toast's time may be up.
     Expire,
-    Frame(Instant),
+    /// The toast with this key has slid out.
+    Gone(i32),
     /// User closed a toast or history entry.
     Dismiss(u32),
-    /// User clicked an action (`default` for the card itself).
-    Invoke(u32, String),
-    ToggleDrawer,
+    /// User clicked a card.
+    Click(u32),
+    /// User clicked the n-th button of a card.
+    Act(u32, usize),
     CloseDrawer,
+    /// The drawer has closed.
+    DrawerGone,
     ClearAll,
     SetDnd(bool),
-    Escape(Id),
-    WindowClosed(Id),
     Emitted(Result<(), String>),
     Saved(Result<(), String>),
     /// `org.koon.Shell.ReloadConfig` (koon-settings saved something).
     ReloadConfig,
-    /// Light mode turned on or off ([`koon_core::perf`]).
-    Light(bool),
 }
 
-/// The texts of a card, cut to what it has room for.
-struct Texts {
-    summary: String,
-    body: String,
-    body_lines: usize,
-}
-
-impl Texts {
-    fn new(n: &Notification, width: f32, max_lines: usize) -> Self {
-        // The close button reaches into the summary's line.
-        let head = width - CLOSE + PAD - CLOSE_INSET;
-        let (summary, _) = widgets::fit_lines(&n.summary, metrics::FONT_MD, SEMIBOLD, head, 1);
-        let body = n.body.split_whitespace().collect::<Vec<_>>().join(" ");
-        let (body, body_lines) =
-            widgets::fit_lines(&body, metrics::FONT_SM, Font::DEFAULT, width, max_lines);
-        Texts {
-            summary,
-            body,
-            body_lines,
-        }
-    }
-
-    fn height(&self) -> f32 {
-        let mut h = widgets::line_height(metrics::FONT_XS);
-        if !self.summary.is_empty() {
-            h += TEXT_GAP + widgets::line_height(metrics::FONT_MD);
-        }
-        if self.body_lines > 0 {
-            h += TEXT_GAP + self.body_lines as f32 * widgets::line_height(metrics::FONT_SM);
-        }
-        h
-    }
-}
-
-/// A notification kept in the drawer.
+/// A notification and what its card shows.
 struct Entry {
     n: Notification,
-    texts: Texts,
+    picture: Option<Scalable>,
+    actions: ModelRc<SharedString>,
 }
 
-/// A popup on screen: a snapshot of the notification plus its animation.
-struct Toast {
-    n: Notification,
-    texts: Texts,
-    /// 0 = off-screen (slid out, collapsed), 1 = fully shown.
-    shown: Tween,
-    leaving: bool,
-}
-
-impl Toast {
-    fn new(n: Notification) -> Self {
-        let mut shown = Tween::spring(0.0, spring::SMOOTH);
-        shown.set(1.0);
-        Toast {
-            texts: Texts::new(&n, TOAST_TEXT, TOAST_LINES),
+impl Entry {
+    fn new(n: Notification) -> Rc<Self> {
+        let actions = n.buttons().map(|(_, label)| truncate(label, 40).into());
+        Rc::new(Self {
+            picture: n.drawn.as_ref().map(Scalable::new),
+            actions: ModelRc::new(VecModel::from_iter(actions)),
             n,
-            shown,
+        })
+    }
+
+    fn note(&self, scale: f32) -> Note {
+        let n = &self.n;
+        let app = if n.app_name.is_empty() {
+            strings::UNNAMED
+        } else {
+            &n.app_name
+        };
+        let body = truncate(&n.body, LONGEST);
+        let body: Vec<&str> = body.split_whitespace().collect();
+        Note {
+            id: n.id.cast_signed(),
+            key: n.id.cast_signed(),
+            origin: format!("{} · {}", truncate(app, 24), n.received.format("%H:%M")).into(),
+            summary: truncate(&n.summary, LONGEST).into(),
+            body: body.join(" ").into(),
+            picture: self
+                .picture
+                .as_ref()
+                .map_or_else(Image::default, |p| p.at(PICTURE_SIZE as f32, scale)),
+            actions: self.actions.clone(),
+            critical: n.urgency == Urgency::Critical,
+            opens: n.has_default_action(),
             leaving: false,
         }
     }
-
-    fn height(&self) -> f32 {
-        let actions = if self.n.buttons().next().is_some() {
-            ACTION_GAP + ACTION_H
-        } else {
-            0.0
-        };
-        PAD * 2.0 + self.texts.height().max(ICON) + actions
-    }
-
-    fn leave(&mut self) {
-        if !self.leaving {
-            self.leaving = true;
-            self.shown.respring(spring::EXIT);
-            self.shown.set(0.0);
-        }
-    }
 }
 
-struct App {
+/// A popup on screen.
+struct Toast {
+    entry: Rc<Entry>,
+    key: i32,
+    leaving: bool,
+}
+
+struct Center {
     config: NotifyConfig,
+    look: ShellLook,
     conn: Option<zbus::Connection>,
     /// We own `org.freedesktop.Notifications` (else we are queued for it).
     owns_standard_name: bool,
     /// Newest first.
-    history: Vec<Entry>,
+    history: Vec<Rc<Entry>>,
     /// Popups, newest first; leaving ones stay until they have slid out.
     toasts: Vec<Toast>,
+    next_key: i32,
     dnd: bool,
-    toast_surface: Option<Id>,
-    toast_size: (u32, u32),
-    /// The open drawer surface (`None` while it closes).
-    drawer: Option<Id>,
-    /// A drawer surface playing its closing animation.
-    drawer_closing: Option<Id>,
-    drawer_pop: Popover,
+    drawer: Popover,
 }
 
-impl App {
+impl Center {
     fn new() -> (Self, Task<Message>) {
-        let full = Config::load();
-        theme::apply(&full.appearance);
-        koon_core::accent::init();
-        let config = full.notify;
+        let config = Config::load().notify;
         // The last toggle wins over the configured default.
         let dnd = koon_core::state::load_dnd().unwrap_or(config.do_not_disturb);
         server::DND.store(dnd, Ordering::Relaxed);
-        let app = App {
+        let tasks = [
+            Task::run(server::stream(), Message::Server),
+            Task::run(look::stream(), |look| Message::Look(Box::new(look))),
+            Task::run(koon_core::dbus::shell::reload_stream(), |()| {
+                Message::ReloadConfig
+            }),
+        ];
+        (Center::with(config, dnd), Task::batch(tasks))
+    }
+
+    fn with(config: NotifyConfig, dnd: bool) -> Self {
+        Center {
             config,
+            look: ShellLook::load(),
             conn: None,
             owns_standard_name: false,
             history: Vec::new(),
             toasts: Vec::new(),
+            next_key: 0,
             dnd,
-            toast_surface: None,
-            toast_size: (0, 0),
-            drawer: None,
-            drawer_closing: None,
-            drawer_pop: Popover::new(),
-        };
-        (app, Task::none())
-    }
-
-    fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![
-            Subscription::run(server::stream).map(Message::Server),
-            Subscription::run(koon_core::accent::stream).map(Message::WallAccent),
-            Subscription::run(koon_core::dbus::shell::reload_stream)
-                .map(|()| Message::ReloadConfig),
-            Subscription::run(koon_core::perf::stream).map(Message::Light),
-            iced::window::close_events().map(Message::WindowClosed),
-            event::listen_with(|event, _status, id| match event {
-                Event::Keyboard(keyboard::Event::KeyPressed {
-                    key: Key::Named(Named::Escape),
-                    ..
-                }) => Some(Message::Escape(id)),
-                _ => None,
-            }),
-        ];
-        subs.push(anim::frames(
-            self.toasts.iter().any(|t| t.shown.is_animating()) || self.drawer_pop.is_animating(),
-            Message::Frame,
-        ));
-        Subscription::batch(subs)
+            drawer: Popover::Closed,
+        }
     }
 
     fn timeout_of(&self, n: &Notification) -> Option<Duration> {
@@ -281,7 +273,7 @@ impl App {
     /// dismissed meanwhile is simply not due yet, or gone.
     fn expire_later(&self, n: &Notification) -> Task<Message> {
         match self.timeout_of(n) {
-            Some(limit) => Task::perform(tokio::time::sleep(limit), |()| Message::Expire),
+            Some(limit) => Task::after(limit, Message::Expire),
             None => Task::none(),
         }
     }
@@ -291,11 +283,24 @@ impl App {
         self.toasts.iter().filter(|t| !t.leaving)
     }
 
-    /// Start the slide-out of toast `id`.
-    fn leave(&mut self, id: u32) {
-        for t in self.toasts.iter_mut().filter(|t| t.n.id == id) {
-            t.leave();
+    /// Start the slide-out of toasts. Their cards go when it has been seen.
+    fn leave(&mut self, which: impl Fn(&Notification) -> bool) -> Task<Message> {
+        let mut tasks = Vec::new();
+        for t in &mut self.toasts {
+            if !t.leaving && which(&t.entry.n) {
+                t.leaving = true;
+                let time = LEAVING.mul_f32(self.look.pace) + FRAME;
+                tasks.push(Task::after(time, Message::Gone(t.key)));
+            }
         }
+        Task::batch(tasks)
+    }
+
+    /// Older popups beyond the limit slide out.
+    fn leave_surplus(&mut self) -> Task<Message> {
+        let max = self.config.max_visible.max(1);
+        let old: Vec<u32> = self.visible().skip(max).map(|t| t.entry.n.id).collect();
+        self.leave(|n| old.contains(&n.id))
     }
 
     fn sync_count(&self) {
@@ -327,49 +332,29 @@ impl App {
 
     fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::WallAccent(rgb) => {
-                theme::set_wall_accent(rgb);
+            Message::Look(look) => {
+                self.look = *look;
                 Task::none()
             }
             Message::Server(event) => self.on_server(event),
-            Message::Frame(now) => {
-                for t in &mut self.toasts {
-                    t.shown.tick(now);
-                }
-                self.drawer_pop.tick(now);
-                let drawer_gone = match self.drawer_closing {
-                    Some(id) if self.drawer_pop.is_closed() => {
-                        self.drawer_closing = None;
-                        Task::done(Message::RemoveWindow(id))
-                    }
-                    _ => Task::none(),
-                };
-                let before = self.toasts.len();
-                // A leaving toast is dropped once it is out of sight.
-                self.toasts.retain(|t| {
-                    !(t.leaving && (!t.shown.is_animating() || t.shown.value() <= 0.01))
-                });
-                if self.toasts.len() == before {
-                    return drawer_gone;
-                }
-                Task::batch([drawer_gone, self.sync_toast_surface()])
+            Message::Gone(key) => {
+                self.toasts.retain(|t| t.key != key);
+                Task::none()
             }
             Message::Expire => {
                 let now = Instant::now();
                 let expired: Vec<u32> = self
                     .visible()
                     .filter(|t| {
-                        self.timeout_of(&t.n)
-                            .is_some_and(|limit| now.duration_since(t.n.shown_at) >= limit)
+                        self.timeout_of(&t.entry.n)
+                            .is_some_and(|limit| now.duration_since(t.entry.n.shown_at) >= limit)
                     })
-                    .map(|t| t.n.id)
+                    .map(|t| t.entry.n.id)
                     .collect();
                 if expired.is_empty() {
                     return Task::none();
                 }
-                for &id in &expired {
-                    self.leave(id);
-                }
+                let leave = self.leave(|n| expired.contains(&n.id));
                 // Transient notifications vanish entirely once their popup ends.
                 self.history
                     .retain(|e| !(e.n.transient && expired.contains(&e.n.id)));
@@ -378,39 +363,40 @@ impl App {
                     .into_iter()
                     .map(|id| self.emit_closed(id, CloseReason::Expired))
                     .collect();
-                tasks.push(self.sync_toast_surface());
+                tasks.push(leave);
                 Task::batch(tasks)
             }
             Message::Dismiss(id) => {
-                self.remove(id);
-                Task::batch([
-                    self.emit_closed(id, CloseReason::Dismissed),
-                    self.sync_toast_surface(),
-                ])
+                let leave = self.remove(id);
+                Task::batch([leave, self.emit_closed(id, CloseReason::Dismissed)])
             }
-            Message::Invoke(id, key) => {
-                self.remove(id);
-                let action = self.emit(|conn| {
-                    Task::perform(server::emit_action(conn, id, key), Message::Emitted)
-                });
-                Task::batch([
-                    action,
-                    self.emit_closed(id, CloseReason::Dismissed),
-                    self.sync_toast_surface(),
-                ])
+            Message::Click(id) => match self.find(id) {
+                Some(n) if n.has_default_action() => self.invoke(id, "default".into()),
+                Some(_) => self.handle(Message::Dismiss(id)),
+                None => Task::none(),
+            },
+            Message::Act(id, index) => {
+                let action = self.find(id).and_then(|n| n.buttons().nth(index));
+                match action.map(|(key, _)| key.clone()) {
+                    Some(key) => self.invoke(id, key),
+                    None => Task::none(),
+                }
             }
-            Message::ToggleDrawer => self.toggle_drawer(),
             Message::CloseDrawer => self.close_drawer(),
+            Message::DrawerGone => {
+                self.drawer.gone();
+                Task::none()
+            }
             Message::ClearAll => {
                 let ids: Vec<u32> = self.history.iter().map(|e| e.n.id).collect();
                 self.history.clear();
-                self.toasts.iter_mut().for_each(Toast::leave);
                 self.sync_count();
+                let leave = self.leave(|_| true);
                 let mut tasks: Vec<Task<Message>> = ids
                     .into_iter()
                     .map(|id| self.emit_closed(id, CloseReason::Dismissed))
                     .collect();
-                tasks.push(self.sync_toast_surface());
+                tasks.push(leave);
                 Task::batch(tasks)
             }
             Message::SetDnd(enabled) => {
@@ -420,13 +406,7 @@ impl App {
                 }
                 self.dnd = enabled;
                 log::info!("do not disturb {}", if enabled { "on" } else { "off" });
-                if enabled {
-                    for t in &mut self.toasts {
-                        if !shows_popup(true, t.n.urgency) {
-                            t.leave();
-                        }
-                    }
-                }
+                let leave = self.leave(|n| !shows_popup(enabled, n.urgency));
                 let save = Task::perform(
                     async move {
                         tokio::task::spawn_blocking(move || koon_core::state::save_dnd(enabled))
@@ -438,35 +418,14 @@ impl App {
                 );
                 let emit = self
                     .emit(|conn| Task::perform(server::emit_dnd(conn, enabled), Message::Emitted));
-                Task::batch([save, emit, self.sync_toast_surface()])
-            }
-            Message::Light(on) => {
-                anim::set_light(on);
-                Task::none()
+                Task::batch([save, emit, leave])
             }
             Message::ReloadConfig => {
                 log::info!("reloading config");
-                let full = Config::load();
-                theme::apply(&full.appearance);
-                let moved = full.notify.position != self.config.position;
-                self.config = full.notify;
+                self.config = Config::load().notify;
                 self.history.truncate(self.config.history_limit.max(1));
-                let max = self.config.max_visible.max(1);
-                for t in self.toasts.iter_mut().filter(|t| !t.leaving).skip(max) {
-                    t.leave();
-                }
                 self.sync_count();
-                // A new corner needs a new surface (anchors are fixed).
-                let old = if moved {
-                    self.toast_surface.take()
-                } else {
-                    None
-                };
-                let remove = match old {
-                    Some(id) => Task::done(Message::RemoveWindow(id)),
-                    None => Task::none(),
-                };
-                Task::batch([remove, self.sync_toast_surface()])
+                self.leave_surplus()
             }
             Message::Saved(result) => {
                 if let Err(err) = result {
@@ -477,28 +436,29 @@ impl App {
                 }
                 Task::none()
             }
-            Message::Escape(id) if Some(id) == self.drawer => self.close_drawer(),
-            Message::Escape(_) => Task::none(),
-            Message::WindowClosed(id) => {
-                if Some(id) == self.drawer {
-                    self.drawer = None;
-                }
-                if Some(id) == self.drawer_closing {
-                    self.drawer_closing = None;
-                }
-                if Some(id) == self.toast_surface {
-                    self.toast_surface = None;
-                }
-                Task::none()
-            }
             Message::Emitted(result) => {
                 if let Err(err) = result {
                     log::debug!("signal emission failed: {err}");
                 }
                 Task::none()
             }
-            _ => Task::none(),
         }
+    }
+
+    /// Notification `id`, which a popup may show longer than the history.
+    fn find(&self, id: u32) -> Option<&Notification> {
+        let mut history = self.history.iter();
+        let kept = history.find(|e| e.n.id == id);
+        let popup = || Some(&self.toasts.iter().find(|t| t.entry.n.id == id)?.entry);
+        kept.or_else(popup).map(|e| &e.n)
+    }
+
+    fn invoke(&mut self, id: u32, key: String) -> Task<Message> {
+        let leave = self.remove(id);
+        let action =
+            self.emit(|conn| Task::perform(server::emit_action(conn, id, key), Message::Emitted));
+        let closed = self.emit_closed(id, CloseReason::Dismissed);
+        Task::batch([leave, action, closed])
     }
 
     fn on_server(&mut self, event: ServerEvent) -> Task<Message> {
@@ -529,50 +489,47 @@ impl App {
                     "cannot start the notification centre ({err}); is koon-notify already running?"
                 );
                 // Exit cleanly so the session supervisor doesn't restart us.
-                iced::exit()
+                Task::exit()
             }
             ServerEvent::Notify(n) => {
                 let mut n = *n;
                 n.shown_at = Instant::now();
                 let id = n.id;
                 let popup = shows_popup(self.dnd, n.urgency);
+                let expire = self.expire_later(&n);
+                let entry = Entry::new(n);
                 // `replaces_id`: update in place.
                 self.history.retain(|old| old.n.id != id);
-                self.history.insert(
-                    0,
-                    Entry {
-                        texts: Texts::new(&n, DRAWER_TEXT, DRAWER_LINES),
-                        n: n.clone(),
-                    },
-                );
+                self.history.insert(0, entry.clone());
                 self.history.truncate(self.config.history_limit.max(1));
-                let mut expire = Task::none();
-                if let Some(i) = self.toasts.iter().position(|t| t.n.id == id && !t.leaving) {
-                    expire = self.expire_later(&n);
-                    self.toasts[i].texts = Texts::new(&n, TOAST_TEXT, TOAST_LINES);
-                    self.toasts[i].n = n;
-                } else if popup && self.drawer.is_none() {
-                    expire = self.expire_later(&n);
-                    self.toasts.insert(0, Toast::new(n));
-                    // Older popups beyond the limit slide out.
-                    let max = self.config.max_visible.max(1);
-                    for t in self.toasts.iter_mut().filter(|t| !t.leaving).skip(max) {
-                        t.leave();
-                    }
-                }
                 self.sync_count();
-                Task::batch([expire, self.sync_toast_surface()])
+                let old = |t: &&mut Toast| t.entry.n.id == id && !t.leaving;
+                if let Some(toast) = self.toasts.iter_mut().find(old) {
+                    toast.entry = entry;
+                } else if popup && !self.drawer.is_open() {
+                    self.next_key = self.next_key.wrapping_add(1);
+                    let key = self.next_key;
+                    let leaving = false;
+                    self.toasts.insert(
+                        0,
+                        Toast {
+                            entry,
+                            key,
+                            leaving,
+                        },
+                    );
+                } else {
+                    return Task::none();
+                }
+                Task::batch([expire, self.leave_surplus()])
             }
             ServerEvent::Close(id) => {
                 let known = self.history.iter().any(|e| e.n.id == id);
-                self.remove(id);
+                let leave = self.remove(id);
                 if !known {
-                    return Task::none();
+                    return leave;
                 }
-                Task::batch([
-                    self.emit_closed(id, CloseReason::Requested),
-                    self.sync_toast_surface(),
-                ])
+                Task::batch([leave, self.emit_closed(id, CloseReason::Requested)])
             }
             ServerEvent::ToggleDrawer => self.toggle_drawer(),
             ServerEvent::ClearAll => self.handle(Message::ClearAll),
@@ -580,388 +537,109 @@ impl App {
         }
     }
 
-    fn remove(&mut self, id: u32) {
+    fn remove(&mut self, id: u32) -> Task<Message> {
         self.history.retain(|e| e.n.id != id);
-        self.leave(id);
         self.sync_count();
-    }
-
-    /// Room for every card, leaving ones included, so the surface only
-    /// shrinks after a slide-out has finished.
-    fn wanted_toast_size(&self) -> (u32, u32) {
-        let cards: f32 = self.toasts.iter().map(Toast::height).sum();
-        let gaps = TOAST_SPACING * self.toasts.len().saturating_sub(1) as f32;
-        (metrics::TOAST_WIDTH, (cards + gaps).ceil() as u32)
-    }
-
-    /// Create, resize or remove the toast surface to match `self.toasts`.
-    fn sync_toast_surface(&mut self) -> Task<Message> {
-        if self.toasts.is_empty() {
-            return match self.toast_surface.take() {
-                Some(id) => Task::done(Message::RemoveWindow(id)),
-                None => Task::none(),
-            };
-        }
-        let size = self.wanted_toast_size();
-        match self.toast_surface {
-            Some(id) if size != self.toast_size => {
-                self.toast_size = size;
-                Task::done(Message::SizeChange { id, size })
-            }
-            Some(_) => Task::none(),
-            None => {
-                let id = Id::unique();
-                self.toast_surface = Some(id);
-                self.toast_size = size;
-                let m = metrics::TOAST_MARGIN;
-                let (anchor, margin) = match self.config.position {
-                    NotifyPosition::TopRight => (Anchor::Top | Anchor::Right, (m, m, 0, 0)),
-                    NotifyPosition::BottomRight => (Anchor::Bottom | Anchor::Right, (0, m, m, 0)),
-                };
-                Task::done(Message::NewLayerShell {
-                    settings: NewLayerShellSettings {
-                        size: Some(size),
-                        layer: Layer::Overlay,
-                        anchor,
-                        exclusive_zone: None,
-                        margin: Some(margin),
-                        keyboard_interactivity: KeyboardInteractivity::None,
-                        namespace: Some("koon-notify".into()),
-                        ..Default::default()
-                    },
-                    id,
-                })
-            }
-        }
+        self.leave(|n| n.id == id)
     }
 
     fn toggle_drawer(&mut self) -> Task<Message> {
-        if self.drawer.is_some() {
+        if self.drawer.is_open() {
             return self.close_drawer();
         }
         // The drawer shows everything; popups would only duplicate it.
         self.toasts.clear();
-        self.drawer_pop.open();
-        // Still fading out: bring it back instead of opening a new one.
-        if let Some(id) = self.drawer_closing.take() {
-            self.drawer = Some(id);
-            return self.sync_toast_surface();
-        }
-        let id = Id::unique();
-        self.drawer = Some(id);
-        Task::batch([
-            self.sync_toast_surface(),
-            Task::done(Message::NewLayerShell {
-                settings: NewLayerShellSettings {
-                    size: Some((metrics::POPOVER_WIDTH, 0)),
-                    layer: Layer::Overlay,
-                    anchor: Anchor::Top | Anchor::Right | Anchor::Bottom,
-                    exclusive_zone: None,
-                    margin: Some((
-                        metrics::POPOVER_MARGIN,
-                        metrics::POPOVER_MARGIN,
-                        metrics::POPOVER_MARGIN,
-                        0,
-                    )),
-                    keyboard_interactivity: KeyboardInteractivity::OnDemand,
-                    namespace: Some("koon-notify-drawer".into()),
-                    ..Default::default()
-                },
-                id,
-            }),
-        ])
+        self.drawer.open();
+        Task::none()
     }
 
-    /// Start the closing animation; the surface goes when it has played.
     fn close_drawer(&mut self) -> Task<Message> {
-        let Some(id) = self.drawer.take() else {
-            return Task::none();
-        };
-        self.drawer_pop.close();
-        match self.drawer_closing.replace(id) {
-            Some(old) => Task::done(Message::RemoveWindow(old)),
-            None => Task::none(),
-        }
+        self.drawer.close(self.look.pace, Message::DrawerGone)
     }
 
     // -----------------------------------------------------------------------
     // Views
     // -----------------------------------------------------------------------
 
-    fn view(&self, id: Id) -> Element<'_, Message> {
-        if Some(id) == self.drawer || Some(id) == self.drawer_closing {
-            self.drawer_view()
-        } else if Some(id) == self.toast_surface {
-            self.toasts_view()
-        } else {
-            Space::new().into()
+    fn sync_toasts(&self, ui: &ToastWindow) {
+        apply_look(ui, &self.look);
+        let bottom = self.config.position == NotifyPosition::BottomRight;
+        ui.set_bottom(bottom);
+        let scale = ui.window().scale_factor();
+        // The newest is nearest to the edge.
+        let notes = self.toasts.iter().map(|t| Note {
+            key: t.key,
+            leaving: t.leaving,
+            ..t.entry.note(scale)
+        });
+        let mut notes: Vec<Note> = notes.collect();
+        if bottom {
+            notes.reverse();
         }
+        show_notes(&ui.get_notes(), notes);
     }
 
-    fn toasts_view(&self) -> Element<'_, Message> {
-        // Every card has its full slot in the layout; what moves is drawn
-        // moved. A card is pulled towards the anchored edge by the part of
-        // each slot before it that isn't shown yet (or any more).
-        // Newest nearest the screen edge: top first in the top corner,
-        // bottom last in the bottom corner.
-        let top = self.config.position == NotifyPosition::TopRight;
-        let mut hidden = 0.0;
-        let mut cards = Vec::with_capacity(self.toasts.len());
-        for t in &self.toasts {
-            let shown = t.shown.value().clamp(0.0, 1.0);
-            let y = if top { -hidden } else { hidden };
-            cards.push(Element::from(
-                anim::transform(self.toast(t, shown)).translate((1.0 - shown) * SLIDE, y),
-            ));
-            hidden += (t.height() + TOAST_SPACING) * (1.0 - shown);
-        }
-        if !top {
-            cards.reverse();
-        }
-        let stack = container(column(cards).spacing(TOAST_SPACING).width(Length::Fill));
-        if top {
-            stack.align_top(Length::Fill).into()
-        } else {
-            stack.align_bottom(Length::Fill).into()
-        }
-    }
-
-    fn toast<'a>(&'a self, t: &'a Toast, opacity: f32) -> Element<'a, Message> {
-        let n = &t.n;
-        let mut content = column![
-            container(card_body(n, &t.texts, opacity))
-                .height(Length::Fixed(t.texts.height().max(ICON)))
-        ]
-        .spacing(ACTION_GAP);
-        if n.buttons().next().is_some() {
-            content = content.push(action_row(n));
-        }
-        let card = container(content)
-            .padding(PAD)
-            .width(Length::Fill)
-            .height(Length::Fixed(t.height()))
-            .clip(true)
-            .style(theme::toast(n.urgency == Urgency::Critical));
-
-        let click = if n.has_default_action() {
-            Message::Invoke(n.id, "default".into())
-        } else {
-            Message::Dismiss(n.id)
-        };
-        anim::opacity(
-            closable(mouse_area(card).on_press(click).into(), n.id),
-            opacity,
-        )
-        .into()
-    }
-
-    fn drawer_view(&self) -> Element<'_, Message> {
-        let header = row![
-            text(strings::TITLE).size(metrics::FONT_LG).font(SEMIBOLD),
-            text(self.history.len().to_string())
-                .size(metrics::FONT_SM)
-                .style(theme::text_color(palette::TEXT_MUTED)),
-            Space::new().width(Length::Fill),
-            button(
-                container(
-                    row![
-                        icons::symbolic(symbolic::TRASH, 14.0, palette::TEXT_SECONDARY),
-                        text(strings::CLEAR_ALL).size(metrics::FONT_SM)
-                    ]
-                    .spacing(metrics::SPACE_2)
-                    .align_y(Alignment::Center)
-                )
-                .center_y(Length::Fill)
-            )
-            .height(Length::Fixed(metrics::TARGET))
-            .padding([0.0, metrics::SPACE_3])
-            .style(theme::ghost_button)
-            .on_press_maybe((!self.history.is_empty()).then_some(Message::ClearAll)),
-            button(
-                container(icons::symbolic(symbolic::CLOSE, 14.0, palette::TEXT))
-                    .center(Length::Fill)
-            )
-            .width(Length::Fixed(metrics::TARGET))
-            .height(Length::Fixed(metrics::TARGET))
-            .padding(0)
-            .style(theme::round_button)
-            .on_press(Message::ToggleDrawer),
-        ]
-        .spacing(metrics::SPACE_2)
-        .align_y(Alignment::Center);
-
-        let dnd = widgets::section(
-            row![
-                icons::symbolic(
-                    symbolic::MOON,
-                    16.0,
-                    if self.dnd {
-                        palette::accent()
-                    } else {
-                        palette::TEXT_SECONDARY
-                    }
-                ),
-                widgets::switch_row(strings::DND, self.dnd, Message::SetDnd),
-            ]
-            .spacing(metrics::SPACE_3)
-            .align_y(Alignment::Center),
-        )
-        .width(Length::Fill);
-
-        let list: Element<'_, Message> = if self.history.is_empty() {
-            container(
-                column![
-                    icons::symbolic(symbolic::BELL, 24.0, palette::TEXT_MUTED),
-                    text(strings::EMPTY).style(theme::text_color(palette::TEXT_MUTED)),
-                ]
-                .spacing(metrics::SPACE_3)
-                .align_x(Alignment::Center),
-            )
-            .center_x(Length::Fill)
-            .padding([metrics::SPACE_6, 0.0])
-            .into()
-        } else {
-            let mut items = column![].spacing(metrics::SPACE_2);
-            for Entry { n, texts } in &self.history {
-                let mut card =
-                    column![card_body(n, texts, self.drawer_pop.opacity())].spacing(ACTION_GAP);
-                if n.buttons().next().is_some() {
-                    card = card.push(action_row(n));
-                }
-                let card = widgets::section(card).width(Length::Fill);
-                let card = if n.has_default_action() {
-                    mouse_area(card)
-                        .on_press(Message::Invoke(n.id, "default".into()))
-                        .into()
-                } else {
-                    card.into()
-                };
-                items = items.push(closable(card, n.id));
-            }
-            scrollable(items)
-                .direction(widgets::thin_scrollbar())
-                .style(theme::thin_scrollable)
-                .into()
-        };
-
-        // As tall as its content; a click below it closes it.
-        let card = self.drawer_pop.view(
-            widgets::popover_card(
-                column![header, dnd, list]
-                    .spacing(metrics::SPACE_3)
-                    .padding(metrics::SPACE_4),
-            )
-            .width(Length::Fill),
-        );
-        stack![
-            mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
-                .on_press(Message::CloseDrawer),
-            opaque(card),
-        ]
-        .into()
+    fn sync_drawer(&self, ui: &DrawerWindow) {
+        apply_look(ui, &self.look);
+        ui.set_open(self.drawer.is_open());
+        ui.set_do_not_disturb(self.dnd);
+        let scale = ui.window().scale_factor();
+        let notes = self.history.iter().map(|e| e.note(scale));
+        show_notes(&ui.get_notes(), notes.collect());
     }
 }
 
-/// Icon, app name and time, summary and body. `opacity` fades the picture
-/// (images can't follow an [`anim::opacity`] group).
-fn card_body<'a>(n: &'a Notification, texts: &'a Texts, opacity: f32) -> Element<'a, Message> {
-    let picture: Element<'_, Message> = match &n.picture {
-        Picture::Icon(handle) => handle.view_faded(ICON, opacity),
-        Picture::Image(handle) => iced::widget::image(handle.clone())
-            .width(Length::Fixed(ICON))
-            .height(Length::Fixed(ICON))
-            .content_fit(iced::ContentFit::Cover)
-            .border_radius(metrics::RADIUS_SM)
-            .opacity(opacity.clamp(0.0, 1.0))
-            .into(),
-        Picture::None => container(icons::symbolic(symbolic::BELL, 20.0, palette::accent()))
-            .center(Length::Fixed(ICON))
-            .style(theme::section)
-            .into(),
-    };
-    let line = |s: String, size: f32, color| {
-        text(s)
-            .size(size)
-            .line_height(iced::Pixels(widgets::line_height(size)))
-            .style(theme::text_color(color))
-    };
-
-    let app = if n.app_name.is_empty() {
-        strings::UNNAMED.to_string()
-    } else {
-        truncate(&n.app_name, 24)
-    };
-    let received = n.received.format("%H:%M");
-    let mut column = column![
-        line(
-            format!("{app} · {received}"),
-            metrics::FONT_XS,
-            palette::TEXT_SECONDARY
-        )
-        .wrapping(text::Wrapping::None)
-    ]
-    .spacing(TEXT_GAP);
-    if !texts.summary.is_empty() {
-        column = column.push(
-            line(texts.summary.clone(), metrics::FONT_MD, palette::TEXT)
-                .font(SEMIBOLD)
-                .wrapping(text::Wrapping::None),
-        );
+/// Changes only the cards that differ, so the others keep their place.
+fn show_notes(model: &ModelRc<Note>, notes: Vec<Note>) {
+    if let Some(model) = model.as_any().downcast_ref::<VecModel<Note>>() {
+        sync_keyed(model, notes, |n| n.key);
     }
-    if !texts.body.is_empty() {
-        column = column.push(
-            line(
-                texts.body.clone(),
-                metrics::FONT_SM,
-                palette::TEXT_SECONDARY,
-            )
-            .wrapping(text::Wrapping::WordOrGlyph),
-        );
-    }
-    row![picture, column.width(Length::Fill)]
-        .spacing(ICON_GAP)
-        .into()
 }
 
-fn action_row(n: &Notification) -> Element<'_, Message> {
-    let mut actions = row![].spacing(metrics::SPACE_2);
-    for (key, label) in n.buttons() {
-        actions = actions.push(
-            button(
-                container(text(truncate(label, 18)).size(metrics::FONT_SM)).center(Length::Fill),
-            )
-            .width(Length::Fill)
-            .height(Length::Fixed(ACTION_H))
-            .padding([0.0, metrics::SPACE_2])
-            .style(theme::neutral_button)
-            .on_press(Message::Invoke(n.id, key.clone())),
-        );
-    }
-    actions.into()
+fn texts<'a, W>(ui: &'a W)
+where
+    W: ComponentHandle,
+    Strings<'a>: slint::Global<'a, W>,
+{
+    let text = ui.global::<Strings>();
+    text.set_title(strings::TITLE.into());
+    text.set_empty(strings::EMPTY.into());
+    text.set_clear_all(strings::CLEAR_ALL.into());
+    text.set_do_not_disturb(strings::DND.into());
+    text.set_dismiss(strings::DISMISS.into());
+    text.set_close(strings::CLOSE.into());
 }
 
-/// `card` with a close button over its top right corner.
-fn closable(card: Element<'_, Message>, id: u32) -> Element<'_, Message> {
-    let close = button(
-        container(icons::symbolic(
-            symbolic::CLOSE,
-            12.0,
-            palette::TEXT_SECONDARY,
-        ))
-        .center(Length::Fill),
-    )
-    .width(Length::Fixed(CLOSE))
-    .height(Length::Fixed(CLOSE))
-    .padding(0)
-    .style(theme::ghost_button)
-    .on_press(Message::Dismiss(id));
-    stack![
-        card,
-        container(close)
-            .align_right(Length::Fill)
-            .padding(CLOSE_INSET),
-    ]
-    .into()
+fn toast_window(dispatch: &Dispatch<Message>) -> Result<ToastWindow, PlatformError> {
+    let ui = ToastWindow::new()?;
+    texts(&ui);
+    ui.set_notes(ModelRc::new(VecModel::default()));
+    let send = dispatch.clone();
+    ui.on_clicked(move |id| send.send(Message::Click(id.cast_unsigned())));
+    let send = dispatch.clone();
+    ui.on_act(move |id, i| send.send(Message::Act(id.cast_unsigned(), i as usize)));
+    let send = dispatch.clone();
+    ui.on_dismiss(move |id| send.send(Message::Dismiss(id.cast_unsigned())));
+    Ok(ui)
+}
+
+fn drawer_window(dispatch: &Dispatch<Message>) -> Result<DrawerWindow, PlatformError> {
+    let ui = DrawerWindow::new()?;
+    texts(&ui);
+    ui.set_notes(ModelRc::new(VecModel::default()));
+    let send = dispatch.clone();
+    ui.on_clicked(move |id| send.send(Message::Click(id.cast_unsigned())));
+    let send = dispatch.clone();
+    ui.on_act(move |id, i| send.send(Message::Act(id.cast_unsigned(), i as usize)));
+    let send = dispatch.clone();
+    ui.on_dismiss(move |id| send.send(Message::Dismiss(id.cast_unsigned())));
+    let send = dispatch.clone();
+    ui.on_clear_all(move || send.send(Message::ClearAll));
+    let send = dispatch.clone();
+    ui.on_set_do_not_disturb(move |on| send.send(Message::SetDnd(on)));
+    let send = dispatch.clone();
+    ui.on_leave(move || send.send(Message::CloseDrawer));
+    Ok(ui)
 }
 
 /// Whether a notification of `urgency` pops up as a toast: with Do Not
@@ -972,28 +650,131 @@ fn shows_popup(dnd: bool, urgency: Urgency) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use koon_core::pictures;
+    use koon_m3::App;
+    use koon_m3::testing::Ui;
+    use koon_theme::testing::settle;
+
     use super::*;
 
+    struct Toasts(Center);
+
+    impl App for Toasts {
+        type Message = Message;
+        type Window = ToastWindow;
+
+        fn update(&mut self, message: Message) -> Task<Message> {
+            self.0.update(message)
+        }
+
+        fn sync(&self, ui: &ToastWindow) {
+            self.0.sync_toasts(ui);
+        }
+    }
+
+    struct Drawer(Center);
+
+    impl App for Drawer {
+        type Message = Message;
+        type Window = DrawerWindow;
+
+        fn update(&mut self, message: Message) -> Task<Message> {
+            self.0.update(message)
+        }
+
+        fn sync(&self, ui: &DrawerWindow) {
+            self.0.sync_drawer(ui);
+        }
+    }
+
+    fn center() -> Center {
+        Center::with(NotifyConfig::default(), false)
+    }
+
+    fn toasts(center: Center) -> Ui<Toasts> {
+        Ui::new(Toasts(center), |_, dispatch| toast_window(&dispatch))
+    }
+
+    fn raw(id: u32, summary: &str) -> notification::RawNotification {
+        notification::RawNotification {
+            id,
+            app_name: "App".into(),
+            app_icon: String::new(),
+            summary: summary.into(),
+            body: String::new(),
+            actions: Vec::new(),
+            hints: Default::default(),
+            expire_timeout: -1,
+        }
+    }
+
+    fn notify(raw: notification::RawNotification) -> Message {
+        let n = Notification::from_raw(raw);
+        Message::Server(ServerEvent::Notify(Box::new(n)))
+    }
+
+    /// The height that the window asks for.
+    fn height(ui: &Ui<Toasts>) -> f32 {
+        settle();
+        ui.window.get_wanted_height()
+    }
+
     #[test]
-    fn toast_height_follows_its_texts() {
-        let toast = |body: &str, actions: &[&str]| {
-            Toast::new(Notification::from_raw(notification::RawNotification {
-                id: 1,
-                app_name: "App".into(),
-                app_icon: String::new(),
-                summary: "Summary".into(),
-                body: body.into(),
-                actions: actions.iter().map(ToString::to_string).collect(),
-                hints: Default::default(),
-                expire_timeout: -1,
-            }))
-            .height()
+    fn a_toast_is_as_high_as_its_texts() {
+        let mut ui = toasts(center());
+        let mut toast = |body: &str, actions: &[&str]| {
+            let actions = actions.iter().map(ToString::to_string).collect();
+            let body = body.into();
+            ui.send(notify(notification::RawNotification {
+                body,
+                actions,
+                ..raw(1, "Summary")
+            }));
+            height(&ui)
         };
-        assert_eq!(toast("", &[]), 60.0);
-        assert_eq!(toast("One line", &[]), 76.0);
+        let bare = toast("", &[]);
+        assert_eq!(bare, 60.0, "the picture and the padding");
+        let one = toast("One line", &[]);
+        assert!(one > bare);
         let long = "many words ".repeat(50);
-        assert_eq!(toast(&long, &[]), 92.0);
-        assert_eq!(toast(&long, &["open", "Open"]), 132.0);
+        let three = toast(&long, &[]);
+        assert!(three > one && three < one + 50.0, "{three}");
+        // One word that is too long for a line.
+        assert!(toast(&"word".repeat(200), &[]) <= three + 1.0);
+        assert_eq!(toast(&long, &["open", "Open"]), three + 40.0);
+        ui.shot("toast-long", 340.0, three + 40.0);
+    }
+
+    #[test]
+    fn popups_come_and_go() {
+        let mut ui = toasts(center());
+        for (id, summary) in [(1, "First"), (2, "Second"), (3, "Third")] {
+            ui.send(notify(raw(id, summary)));
+        }
+        let three = height(&ui);
+        ui.assert_shows("First");
+        // Updated in place.
+        ui.send(notify(raw(2, "Changed")));
+        assert!(ui.shows("Changed") && !ui.shows("Second"));
+        assert_eq!(height(&ui), three);
+        // Its card stays while it slides out.
+        ui.send(Message::Click(2));
+        assert_eq!(height(&ui), three);
+        let key = ui.app.0.toasts.iter().find(|t| t.leaving).unwrap().key;
+        ui.send(Message::Gone(key));
+        assert!(height(&ui) < three && !ui.shows("Changed"));
+        assert_eq!(ui.app.0.history.len(), 2);
+        // Only so many at a time; the rest is in the drawer.
+        ui.app.0.config.max_visible = 2;
+        ui.send(notify(raw(4, "Fourth")));
+        let leaving = |ui: &Ui<Toasts>| {
+            let toasts = ui.app.0.toasts.iter().filter(|t| t.leaving);
+            toasts.map(|t| t.entry.n.id).collect::<Vec<_>>()
+        };
+        assert_eq!(leaving(&ui), [1]);
+        ui.send(Message::ClearAll);
+        assert_eq!(leaving(&ui), [4, 3, 1]);
+        assert!(ui.app.0.history.is_empty());
     }
 
     #[test]
@@ -1003,5 +784,83 @@ mod tests {
         assert!(!shows_popup(true, Urgency::Low));
         assert!(!shows_popup(true, Urgency::Normal));
         assert!(shows_popup(true, Urgency::Critical));
+    }
+
+    #[test]
+    fn the_drawer_replaces_the_popups() {
+        let mut center = center();
+        let _ = center.update(notify(raw(1, "First")));
+        assert_eq!(center.toasts.len(), 1);
+        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
+        assert!(center.toasts.is_empty() && center.drawer.is_open());
+        let _ = center.update(notify(raw(2, "Second")));
+        assert!(center.toasts.is_empty() && center.history.len() == 2);
+        // It is seen until it has closed.
+        let _ = center.update(Message::CloseDrawer);
+        assert!(!center.drawer.is_open() && center.drawer.is_shown());
+        let _ = center.update(Message::DrawerGone);
+        assert!(!center.drawer.is_shown());
+        // Opened again before that, it stays.
+        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
+        let _ = center.update(Message::CloseDrawer);
+        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
+        let _ = center.update(Message::DrawerGone);
+        assert!(center.drawer.is_open());
+    }
+
+    #[test]
+    fn a_card_in_the_drawer_opens_or_goes() {
+        let mut center = center();
+        center.drawer.open();
+        let mut ui = Ui::new(Drawer(center), |_, dispatch| drawer_window(&dispatch));
+        ui.assert_shows(strings::EMPTY);
+        assert!(!ui.can_click(strings::CLEAR_ALL));
+        ui.shot("drawer-empty", 380.0, 500.0);
+        let actions = ["default", "Open", "reply", "Reply"];
+        ui.send(notify(notification::RawNotification {
+            body: "Shall we meet at noon, or is that too early for you?".into(),
+            actions: actions.map(String::from).into(),
+            ..raw(1, "A message")
+        }));
+        ui.send(notify(raw(2, "Another one")));
+        let mut critical = raw(3, "The battery is almost empty");
+        critical.hints.insert("urgency".into(), 2u8.into());
+        ui.send(notify(critical));
+        settle();
+        // Only one with a default action does something when it is clicked.
+        assert!(ui.press("Another one").is_empty());
+        assert!(matches!(ui.press("A message")[..], [Message::Click(1)]));
+        assert!(matches!(ui.press("Reply")[..], [Message::Act(1, 0)]));
+        ui.click(strings::DND);
+        assert!(ui.app.0.dnd);
+        ui.shot("drawer", 380.0, 700.0);
+        ui.click("Reply");
+        assert!(!ui.shows("A message"));
+        ui.click(strings::CLEAR_ALL);
+        ui.assert_shows(strings::EMPTY);
+    }
+
+    #[test]
+    fn pictures_of_the_popups() {
+        let mut center = center();
+        center.config.max_visible = 5;
+        let mut ui = toasts(center);
+        ui.send(notify(notification::RawNotification {
+            body: "Shall we meet at noon?".into(),
+            actions: ["reply", "Reply", "later", "Remind me later"]
+                .map(String::from)
+                .into(),
+            ..raw(1, "A message")
+        }));
+        let mut critical = raw(2, "The battery is almost empty");
+        critical.body = "Connect the computer to power now.".into();
+        critical.hints.insert("urgency".into(), 2u8.into());
+        ui.send(notify(critical));
+        let mut photo = Notification::from_raw(raw(3, "Screenshot saved"));
+        let red = pictures::from_rgba(1, 1, vec![200, 80, 40, 255]).unwrap();
+        photo.drawn = Some(pictures::rounded(&red, 72, 72, 16.0));
+        ui.send(Message::Server(ServerEvent::Notify(Box::new(photo))));
+        settle();
+        ui.shot("toasts", 340.0, height(&ui));
     }
 }

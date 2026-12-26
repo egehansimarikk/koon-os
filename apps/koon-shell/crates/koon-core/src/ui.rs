@@ -1,9 +1,11 @@
 //! Runs the Slint programs of the shell and connects them to `ui/shell.slint`,
 //! which their `.slint` files import as `@koon-shell/shell.slint`.
 
-use koon_m3::{App, Dispatch, Program, Task, run_program, sync_model};
+use std::time::Duration;
+
+use koon_m3::{App, Dispatch, Job, Program, Task, run_program, sync_model};
 use koon_wayland::{LayerOptions, LayerWindow, Shell};
-use slint::{Model, ModelRc, PlatformError, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
 
 use crate::config::Config;
 
@@ -51,21 +53,85 @@ impl<A: Overlay> Program for OverlayProgram<A> {
     }
 
     fn sync(&mut self) {
-        let (open, shown) = (self.app.is_open(), self.window.is_shown());
-        if open || shown {
-            // Also when it closes: nothing of what was on it stays behind.
-            self.app.sync(&self.window);
+        let (app, window) = (&self.app, &self.window);
+        present(window, app.is_open(), |ui| app.sync(ui), A::opening);
+    }
+}
+
+/// Brings the window of a surface up to date with `sync` and shows or hides it.
+/// `opening` is called when it is about to appear.
+pub fn present<W: ComponentHandle>(
+    window: &LayerWindow<W>,
+    open: bool,
+    sync: impl FnOnce(&W),
+    opening: impl FnOnce(&W),
+) {
+    let shown = window.is_shown();
+    if open || shown {
+        // Also when it closes: nothing of what was on it stays behind.
+        sync(window);
+    }
+    let result = match (open, shown) {
+        (true, false) => {
+            opening(window);
+            window.show()
         }
-        let result = match (open, shown) {
-            (true, false) => {
-                A::opening(&self.window);
-                self.window.show()
-            }
-            (false, true) => self.window.hide(),
-            _ => Ok(()),
+        (false, true) => window.hide(),
+        _ => Ok(()),
+    };
+    if let Err(err) = result {
+        log::error!("{err}");
+    }
+}
+
+/// Theme.fast, and the frame in which it ends.
+const CLOSING: Duration = Duration::from_millis(120);
+const FRAME: Duration = Duration::from_millis(20);
+
+/// A popover (`Slide` in `ui/shell.slint`), which is still seen while it
+/// closes.
+#[derive(Default)]
+pub enum Popover {
+    #[default]
+    Closed,
+    Open,
+    Closing(Job),
+}
+
+impl Popover {
+    pub fn is_open(&self) -> bool {
+        matches!(self, Self::Open)
+    }
+
+    /// Whether it needs its surface.
+    pub fn is_shown(&self) -> bool {
+        !matches!(self, Self::Closed)
+    }
+
+    /// Opens it, also while it closes.
+    pub fn open(&mut self) {
+        *self = Self::Open;
+    }
+
+    /// Starts to close it. When that has been seen, `gone` is sent, for which
+    /// [`Popover::gone`] is to be called. `pace` is that of the look.
+    pub fn close<M: Send + 'static>(&mut self, pace: f32, gone: M) -> Task<M> {
+        if !self.is_open() {
+            return Task::none();
+        }
+        let end = async move {
+            tokio::time::sleep(CLOSING.mul_f32(pace) + FRAME).await;
+            gone
         };
-        if let Err(err) = result {
-            log::error!("{err}");
+        let (task, job) = Task::job(futures::stream::once(end), |gone| gone);
+        *self = Self::Closing(job);
+        task
+    }
+
+    pub fn gone(&mut self) {
+        // It may have been opened again.
+        if !self.is_open() {
+            *self = Self::Closed;
         }
     }
 }

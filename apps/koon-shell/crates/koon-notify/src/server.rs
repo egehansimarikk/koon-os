@@ -8,7 +8,7 @@
 //! daemon and takes over notifications as soon as that daemon leaves.
 //!
 //! Method calls arrive on zbus' executor; they are turned into
-//! [`ServerEvent`]s and forwarded to the iced app through [`stream`]. Notify
+//! [`ServerEvent`]s and forwarded to the app through [`stream`]. Notify
 //! must answer with an id synchronously, so ids come from an atomic counter
 //! here. Do Not Disturb and the history count are mirrored in atomics so the
 //! control interface can report them without a round trip through the UI.
@@ -261,7 +261,8 @@ async fn start(
     Ok((conn, primary, acquired))
 }
 
-/// Own the bus names and yield server events (use with `Subscription::run`).
+/// Own the bus names and yield server events. A notification comes with its
+/// picture drawn, and nothing overtakes it.
 pub fn stream() -> impl Stream<Item = ServerEvent> {
     koon_core::stream::channel(64, async |mut output| {
         let (tx, rx) = unbounded();
@@ -275,7 +276,10 @@ pub fn stream() -> impl Stream<Item = ServerEvent> {
         let _ = output.send(ServerEvent::Ready(conn.clone(), primary)).await;
         let acquired = acquired.map(|_| ServerEvent::AcquiredStandardName);
         let mut events = futures::stream::select(rx, acquired);
-        while let Some(event) = events.next().await {
+        while let Some(mut event) = events.next().await {
+            if let ServerEvent::Notify(n) = &mut event {
+                n.load_picture().await;
+            }
             if output.send(event).await.is_err() {
                 break;
             }

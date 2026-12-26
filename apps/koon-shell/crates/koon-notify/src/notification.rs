@@ -2,12 +2,12 @@
 //! can render (plain text, resolved icon, actions, urgency, timeout).
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local};
-use iced::widget::image;
-use koon_core::icons::IconHandle;
+use koon_core::icons;
+use koon_core::pictures::{self, DynamicImage, Pixels};
 use zbus::zvariant::{OwnedValue, Value};
 
 /// Arguments of `org.freedesktop.Notifications.Notify`.
@@ -29,13 +29,35 @@ pub enum Urgency {
     Critical,
 }
 
-/// What to draw as the notification's picture.
+/// Where the notification's picture comes from.
 #[derive(Debug, Clone)]
 pub enum Picture {
-    None,
-    Icon(IconHandle),
-    Image(image::Handle),
+    /// The file of an icon.
+    Icon(PathBuf),
+    /// A photo, a cover, a screenshot…: it fills its place.
+    Image(PathBuf),
+    Data(DynamicImage),
 }
+
+impl Picture {
+    /// The picture in the size of a card, for twice as many pixels. Reads
+    /// files, so not on the thread of the windows.
+    fn draw(&self) -> Option<Pixels> {
+        const SIZE: u32 = 2 * PICTURE_SIZE;
+        let cut = |picture| pictures::rounded(picture, SIZE, SIZE, 16.0);
+        match self {
+            Self::Icon(path) => pictures::icon_file(path, SIZE),
+            Self::Image(path) => pictures::read(path).as_ref().map(cut),
+            Self::Data(picture) => Some(cut(picture)),
+        }
+    }
+}
+
+/// Of the picture on a card, in logical pixels.
+pub const PICTURE_SIZE: u32 = 36;
+/// A notification does not wait longer than this for its picture, which may
+/// be on a disk that does not answer.
+const PICTURE_TIME: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub struct Notification {
@@ -43,7 +65,9 @@ pub struct Notification {
     pub app_name: String,
     pub summary: String,
     pub body: String,
-    pub picture: Picture,
+    pub picture: Option<Picture>,
+    /// [`Notification::picture`] as it is shown.
+    pub drawn: Option<Pixels>,
     /// `(key, label)` pairs; the `default` action is triggered by clicking
     /// the card and not shown as a button.
     pub actions: Vec<(String, String)>,
@@ -71,7 +95,7 @@ impl Notification {
         let picture = ["image-data", "image_data"]
             .iter()
             .find_map(|k| hint(k).and_then(image_from_hint))
-            .map(Picture::Image)
+            .map(Picture::Data)
             .or_else(|| {
                 ["image-path", "image_path"]
                     .iter()
@@ -84,13 +108,12 @@ impl Notification {
             .or_else(|| {
                 hint("icon_data")
                     .and_then(image_from_hint)
-                    .map(Picture::Image)
+                    .map(Picture::Data)
             })
             .or_else(|| match hint("desktop-entry") {
                 Some(Value::Str(s)) => icon_from_name(s.as_str()),
                 _ => None,
-            })
-            .unwrap_or(Picture::None);
+            });
 
         let timeout = match raw.expire_timeout {
             _ if urgency == Urgency::Critical => None,
@@ -105,12 +128,22 @@ impl Notification {
             summary: strip_markup(&raw.summary),
             body: strip_markup(&raw.body),
             picture,
+            drawn: None,
             actions: parse_actions(&raw.actions),
             urgency,
             timeout,
             transient,
             received: Local::now(),
             shown_at: Instant::now(),
+        }
+    }
+
+    /// Draws the picture, unless that takes too long.
+    pub async fn load_picture(&mut self) {
+        if let Some(picture) = self.picture.take() {
+            let draw = tokio::task::spawn_blocking(move || picture.draw());
+            let drawn = tokio::time::timeout(PICTURE_TIME, draw).await;
+            self.drawn = drawn.ok().and_then(Result::ok).flatten();
         }
     }
 
@@ -138,16 +171,10 @@ fn icon_from_name(name: &str) -> Option<Picture> {
             return None;
         }
         let svg = path.extension().is_some_and(|e| e == "svg" || e == "svgz");
-        return Some(if svg {
-            Picture::Icon(IconHandle::from_icon_name(Some(&name), 48))
-        } else {
-            Picture::Image(image::Handle::from_path(path))
-        });
+        let picture = if svg { Picture::Icon } else { Picture::Image };
+        return Some(picture(path.to_path_buf()));
     }
-    match IconHandle::from_icon_name(Some(&name), 48) {
-        IconHandle::Fallback => None,
-        handle => Some(Picture::Icon(handle)),
-    }
+    icons::lookup(&name, 48).map(Picture::Icon)
 }
 
 /// `["default", "Open", "reply", "Reply"]` → pairs.
@@ -168,7 +195,7 @@ fn parse_actions(raw: &[String]) -> Vec<(String, String)> {
 
 /// Decode an `image-data` hint: `(iiibiiay)` = width, height, rowstride,
 /// has_alpha, bits_per_sample, channels, data.
-fn image_from_hint(value: &Value<'_>) -> Option<image::Handle> {
+fn image_from_hint(value: &Value<'_>) -> Option<DynamicImage> {
     let Value::Structure(s) = value else {
         return None;
     };
@@ -201,7 +228,7 @@ fn image_from_hint(value: &Value<'_>) -> Option<image::Handle> {
         channels as usize,
         &data,
     )?;
-    Some(image::Handle::from_rgba(width as u32, height as u32, rgba))
+    pictures::from_rgba(width as u32, height as u32, rgba)
 }
 
 /// Repack raw pixel rows (RGB or RGBA, with padding) into tight RGBA.
