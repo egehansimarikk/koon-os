@@ -29,7 +29,7 @@ crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
                       .desktop/session parsing + fuzzy search,
                       launcher history (frecency) + calc,
                       launching, config (+ `save_patch`, toml_edit), IPC,
-                      D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/
+                      D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/timedated/
                       MPRIS2/notify centre (`org.koon.Notify`)/koon-apps
                       services (`dbus::apps`)/SNI tray
                       watcher+host/`shell` reload signal), audio + sinks,
@@ -60,9 +60,9 @@ crates/koon-polkit-agent  bin (daemon, Background start): polkit authentication
                       agent (`agent` D-Bus, `helper` = polkit-agent-helper-1
                       conversation, `request` model); modal Overlay dialog.
                       `--demo` (password `koon`), `--process PID`
-crates/koon-settings  bin: Kōon Settings (sidebar, eleven pages, TR/EN
+crates/koon-settings  bin: Kōon Settings (sidebar, twelve pages, TR/EN
                       `strings::Text`; `--page <id>`; sound/power/night/
-                      startup state in `system.rs`;
+                      startup state in `system.rs`, the clock in `datetime.rs`;
                       single instance via IPC socket `settings`)
 assets/session/       start-koon-desktop (session script), koon-shell.desktop
 assets/applications/  koon-settings.desktop

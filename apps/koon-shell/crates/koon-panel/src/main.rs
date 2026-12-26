@@ -520,6 +520,9 @@ impl Panel {
             Message::ReloadConfig => {
                 log::info!("reloading config");
                 self.config = Config::load();
+                // Kōon Settings may have changed the time zone, which the clock
+                // would otherwise show only at the next minute.
+                self.clock = None;
                 // `[appearance].blur` may have changed; writes nothing if not.
                 let compositor = Task::perform(koon_core::perf::sync_compositor(), Message::Done);
                 Task::batch([self.follow_config(), compositor])

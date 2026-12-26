@@ -1,6 +1,7 @@
-//! What the pages show (Sound, Power and Startup in their own modules). Each
+//! What the pages show (Sound, Power, Date & time and Startup in their own modules). Each
 //! describes its cards with a [`Form`]; nothing is changed here.
 
+mod datetime;
 mod power;
 mod sound;
 mod startup;
@@ -34,6 +35,7 @@ pub fn form(app: &App, dark: bool, scale: f32) -> Form {
         Page::Display => display(app, page),
         Page::Sound => sound::form(app, page),
         Page::Power => power::form(app, page),
+        Page::DateTime => datetime::form(app, page),
         Page::Input => input(app, page),
         Page::Appearance => appearance(app, page, dark),
         Page::Panel => panel(app, page),

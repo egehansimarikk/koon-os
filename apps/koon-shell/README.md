@@ -235,7 +235,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `koon-lock` | binary | Session lock screen (`ext-session-lock-v1`) with PAM authentication, one surface per monitor: clock, glass login card, status capsules, media card and a power bar that asks for a second click |
 | `koon-greeter` | binary | greetd login screen with user picker, session picker, layout indicator and power menu |
 | `koon-polkit-agent` | binary (daemon) | polkit authentication agent: the administrator password dialog |
-| `koon-settings` | binary | Kōon Settings (a regular window): network & Bluetooth, display & night light, sound, power, mouse & keyboard, appearance, panel & notifications, dock, startup, shortcuts, about. English and Turkish; changes apply live |
+| `koon-settings` | binary | Kōon Settings (a regular window): network & Bluetooth, display & night light, sound, power, date & time, mouse & keyboard, appearance, panel & notifications, dock, startup, shortcuts, about. English and Turkish; changes apply live |
 
 ### System integration
 
@@ -257,6 +257,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Live config reload | `org.koon.Shell.ReloadConfig` signal on the session bus (sent by `koon-settings`), followed by the panel, dock, launcher and notification centre |
 | Wallpaper | `koon-settings` writes `KOON_WALLPAPER` to the session's `environment` file and restarts `swaybg` |
 | Monitors | `wlr-randr` (wlr-output-management) applies changes; `[output:NAME]` in `wayfire.ini` keeps them |
+| Time zone, automatic time, sync now, setting the clock, hardware clock in UTC or local time | `systemd-timedated` over D-Bus (`org.freedesktop.timedate1`); polkit may ask for a password. **Sync now** restarts the running time service (chrony), which then corrects a clock that is far off |
 | Pointer and touchpad speed, natural scrolling, tap-to-click | `koon-settings` edits `[input]` of `wayfire.ini` (Wayfire applies it at once) |
 | System tray | StatusNotifierItem: `koon-panel` owns `org.kde.StatusNotifierWatcher` on the session bus; menus come from `com.canonical.dbusmenu` |
 | Language, keyboard layout | `koon-settings` writes `LANG` / `XKB_DEFAULT_LAYOUT` to the session's `environment` file and the layout to `[input] xkb_layout` of `wayfire.ini` (live) |
@@ -644,7 +645,7 @@ koon-shell/
 │   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
 │   ├── koon-greeter/src/{main,greetd}.rs
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
-│   └── koon-settings/src/{main,pages,strings,system}.rs, pages/{sound,power,startup}.rs
+│   └── koon-settings/src/{main,pages,strings,system,datetime}.rs, pages/{sound,power,datetime,startup}.rs
 ├── assets/
 │   ├── session/{start-koon-desktop,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
