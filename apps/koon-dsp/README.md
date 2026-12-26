@@ -65,8 +65,8 @@
 - **JSON and CSV import** of filter lists with the usual names for type, frequency, gain and Q.
 - **Automatic preamp** that offsets the highest boost exactly.
 - **Seven filter types:** peaking, low and high shelf, low, high and band pass, and notch.
-- **Material 3 interface** in English and Turkish, with five themes and custom accent colors that
-  change without a restart.
+- **Material 3 interface** in English and Turkish. It takes its colors from the wallpaper like the
+  other Kōon apps, or from one of five themes and an accent color of its own, without a restart.
 
 ![Studio Modes page with the modes, four effect sliders and the speaker calibration switch](assets/screenshots/studio-modes.png)
 

@@ -20,6 +20,7 @@ mod update;
 #[allow(unsafe_code, clippy::all)]
 mod generated {
     slint::include_modules!();
+    koon_theme::theme_bindings!();
 }
 use generated::*;
 
@@ -81,6 +82,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     let set_up = set_up_autostart(Arc::clone(&autostart), &settings, ready);
 
+    koon_theme::fonts::init("");
     let ui = AppWindow::new()?;
     // Must match the .desktop file, so that Wayland compositors can find the icon.
     // Only possible once the first component has selected a platform.
@@ -90,6 +92,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         settings,
         Some(daemon::Link::start(koondsp_ipc::socket_path())),
     );
+    app.follow_shared_theme();
     app.attach_tray(tray::start(commands), received);
     let is_child = engine.as_ref().map(engine::Engine::status);
     app.attach_autostart(autostart, is_child, set_up);

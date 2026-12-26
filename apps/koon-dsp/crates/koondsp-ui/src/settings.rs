@@ -5,7 +5,9 @@ use std::{env, fs, io, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::{Accent, Preset};
+use koon_theme::Seed;
+
+use crate::theme::Preset;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
@@ -43,7 +45,7 @@ impl Language {
 pub struct Settings {
     pub theme: Preset,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub accent: Option<Accent>,
+    pub accent: Option<Seed>,
     pub language: Language,
     /// Whether closing the window leaves the application running in the system tray.
     pub close_to_tray: bool,
@@ -142,7 +144,7 @@ mod tests {
     fn preferences_round_trip() {
         let settings = Settings {
             theme: Preset::StudioAmber,
-            accent: Accent::parse("#12AB9f"),
+            accent: "#12AB9f".parse().ok(),
             language: Language::Turkish,
             close_to_tray: false,
             autostart_on_login: false,

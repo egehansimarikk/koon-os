@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Page of the sound modes and of the calibration of the built-in speakers.
 
-import { ScrollView } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend } from "backend.slint";
-import { Card, Chip, Label, SliderRow, Switch } from "widgets.slint";
+import { Card, Chip, Label, Page, SliderRow, Switch } from "widgets.slint";
 
 component AmountRow inherits SliderRow {
     label-width: 108px;
@@ -20,22 +19,22 @@ component Badge inherits Rectangle {
     in property <string> text;
 
     height: 22px;
-    border-radius: 11px;
-    background: Theme.scheme.secondary-container;
+    border-radius: self.height / 2;
+    background: Theme.secondary-container;
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
         Label {
             text: root.text;
-            color: Theme.scheme.on-secondary-container;
-            font-size: Theme.label;
+            color: Theme.on-secondary-container;
+            font-size: Theme.text-caption;
             font-weight: 500;
             vertical-alignment: center;
         }
     }
 }
 
-export component StudioPage inherits ScrollView {
+export component StudioPage inherits Page {
     // Modes in one row
     property <int> columns: 6;
     // An older service that still runs does not know any of this.
@@ -48,13 +47,13 @@ export component StudioPage inherits ScrollView {
             VerticalLayout {
                 padding: 16px;
                 spacing: 10px;
-                Label { text: @tr("Studio Modes"); font-size: Theme.title; font-weight: 600; }
+                Label { text: @tr("Studio Modes"); font-size: Theme.text-heading; font-weight: 600; }
                 Label {
                     text: Backend.studio-headphones
                         ? @tr("An equalizer curve and four effects for each use, tuned for headphones.")
                         : @tr("An equalizer curve and four effects for each use, tuned for speakers.");
-                    color: Theme.scheme.on-surface-variant;
-                    font-size: Theme.label;
+                    color: Theme.on-surface-variant;
+                    font-size: Theme.text-caption;
                 }
                 Rectangle { height: 2px; }
                 for row in ceil(Backend.studio-modes.length / root.columns): HorizontalLayout {
@@ -108,8 +107,8 @@ export component StudioPage inherits ScrollView {
                 }
                 Label {
                     text: @tr("Choosing the mode again brings back its own values.");
-                    color: Theme.scheme.on-surface-variant;
-                    font-size: Theme.label;
+                    color: Theme.on-surface-variant;
+                    font-size: Theme.text-caption;
                 }
             }
         }
@@ -124,7 +123,7 @@ export component StudioPage inherits ScrollView {
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: start;
-                        Label { text: @tr("Speaker FIR Calibration"); font-size: Theme.title; font-weight: 600; }
+                        Label { text: @tr("Speaker FIR Calibration"); font-size: Theme.text-heading; font-weight: 600; }
                         Badge { text: @tr("T7 V26.2 Tuning Detected"); }
                     }
                     Label {
@@ -135,8 +134,8 @@ export component StudioPage inherits ScrollView {
                             ? @tr("You have turned it on, but this output does not seem to be the built-in speakers.")
                             : @tr("Off, because the sound does not go to the built-in speakers.");
                         color: Backend.calibration-enabled && !Backend.calibration-suitable
-                            ? Theme.scheme.error : Theme.scheme.on-surface-variant;
-                        font-size: Theme.label;
+                            ? Theme.error : Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
                     }
                 }
                 VerticalLayout {

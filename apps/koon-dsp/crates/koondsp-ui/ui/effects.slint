@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pages of the effects: bass, tube and compressor, sound stage, reverb, and convolver with DDC.
 
-import { ScrollView } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend, Dialog } from "backend.slint";
-import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Segmented, SliderRow, Switch } from "widgets.slint";
+import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Page, Segmented, SliderRow, Switch } from "widgets.slint";
 
 component EffectCard inherits Card {
     in property <string> title;
@@ -23,7 +22,7 @@ component EffectCard inherits Card {
         alignment: start;
         HorizontalLayout {
             height: 36px;
-            Label { text: root.title; font-size: Theme.title; font-weight: 600; horizontal-stretch: 1; }
+            Label { text: root.title; font-size: Theme.text-heading; font-weight: 600; horizontal-stretch: 1; }
             VerticalLayout {
                 alignment: center;
                 Switch {
@@ -36,14 +35,14 @@ component EffectCard inherits Card {
         }
         Label {
             text: root.caption;
-            color: Theme.scheme.on-surface-variant;
-            font-size: Theme.label;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
         }
         @children
     }
 }
 
-export component BassPage inherits ScrollView {
+export component BassPage inherits Page {
     VerticalLayout {
         alignment: start;
         spacing: 16px;
@@ -132,7 +131,7 @@ export component BassPage inherits ScrollView {
                 toggled(on) => { Backend.set-compressor-enabled(on); }
                 HorizontalLayout {
                     spacing: 12px;
-                    Label { text: @tr("Measures"); color: Theme.scheme.on-surface-variant; width: 92px; }
+                    Label { text: @tr("Measures"); color: Theme.on-surface-variant; width: 92px; }
                     Segmented {
                         label: @tr("Measures");
                         options: [@tr("Mean level"), @tr("Peaks")];
@@ -220,7 +219,7 @@ export component BassPage inherits ScrollView {
     }
 }
 
-export component StagePage inherits ScrollView {
+export component StagePage inherits Page {
     VerticalLayout {
         alignment: start;
         HorizontalLayout {
@@ -232,7 +231,7 @@ export component StagePage inherits ScrollView {
                 toggled(on) => { Backend.set-crossfeed-enabled(on); }
                 HorizontalLayout {
                     spacing: 12px;
-                    Label { text: @tr("Preset"); color: Theme.scheme.on-surface-variant; width: 92px; }
+                    Label { text: @tr("Preset"); color: Theme.on-surface-variant; width: 92px; }
                     Segmented {
                         label: @tr("Preset");
                         options: [@tr("Default"), "Chu Moy", "Jan Meier"];
@@ -284,7 +283,7 @@ export component StagePage inherits ScrollView {
     }
 }
 
-export component ReverbPage inherits ScrollView {
+export component ReverbPage inherits Page {
     VerticalLayout {
         alignment: start;
         HorizontalLayout {
@@ -311,7 +310,7 @@ export component ReverbPage inherits ScrollView {
                     Rectangle { horizontal-stretch: 1; }
                     Label {
                         text: @tr("Decays in {} s", Backend.reverb-decay.to-fixed(1));
-                        color: Theme.scheme.on-surface-variant;
+                        color: Theme.on-surface-variant;
                         horizontal-alignment: right;
                     }
                 }
@@ -421,7 +420,7 @@ export component ReverbPage inherits ScrollView {
     }
 }
 
-export component ConvolverPage inherits ScrollView {
+export component ConvolverPage inherits Page {
     VerticalLayout {
         alignment: start;
         HorizontalLayout {
@@ -465,7 +464,7 @@ export component ConvolverPage inherits ScrollView {
                         : Backend.impulse-info.shortened
                             ? @tr("{} · {} kHz · {} s, end cut off", self.kind, Backend.impulse-info.sample-rate, Backend.impulse-info.seconds.to-fixed(2))
                         : @tr("{} · {} kHz · {} s", self.kind, Backend.impulse-info.sample-rate, Backend.impulse-info.seconds.to-fixed(2));
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                     font-size: 13px;
                 }
                 SliderRow {
@@ -489,7 +488,7 @@ export component ConvolverPage inherits ScrollView {
                     Label {
                         text: Backend.ddc-filter-count == 0 ? @tr("No file loaded")
                             : Backend.ddc-name != "" ? Backend.ddc-name : @tr("Without a name");
-                        color: Backend.ddc-filter-count == 0 ? Theme.scheme.on-surface-variant : Theme.scheme.on-surface;
+                        color: Backend.ddc-filter-count == 0 ? Theme.on-surface-variant : Theme.on-surface;
                         horizontal-stretch: 1;
                     }
                     Button {
@@ -508,7 +507,7 @@ export component ConvolverPage inherits ScrollView {
                     height: 24px;
                     text: Backend.ddc-filter-count == 0 ? @tr("For JamesDSP and ViPER4Android")
                         : @tr("{n} filter, converted to the sample rate in use" | "{n} filters, converted to the sample rate in use" % Backend.ddc-filter-count);
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                     font-size: 13px;
                 }
             }

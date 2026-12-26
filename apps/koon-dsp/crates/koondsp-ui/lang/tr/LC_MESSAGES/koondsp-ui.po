@@ -168,6 +168,9 @@ msgstr "Başlamak için bir ölçüm yükleyin."
 msgid "Theme"
 msgstr "Tema"
 
+msgid "Same as Kōon"
+msgstr "Kōon ile aynı"
+
 msgid "Accent color"
 msgstr "Vurgu rengi"
 

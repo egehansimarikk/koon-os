@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // All parts of the signal chain at a glance, each with its switch.
 
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend } from "backend.slint";
 import { Card, Label, Switch } from "widgets.slint";
 import { ResponsePlot } from "plot.slint";
@@ -22,11 +22,11 @@ component Module inherits Rectangle {
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: 16px;
-    background: touch.has-hover && root.can-open ? Theme.scheme.surface-container-high : Theme.scheme.surface-container;
-    animate background { duration: Theme.motion; }
+    border-radius: Theme.radius-item;
+    background: touch.has-hover && root.can-open ? Theme.surface-container-high : Theme.surface-container;
+    animate background { duration: Theme.medium; }
     border-width: focus.has-focus ? 2px : 0px;
-    border-color: Theme.scheme.primary;
+    border-color: Theme.primary;
     accessible-role: button;
     accessible-enabled: root.can-open;
     accessible-label: root.can-open ? @tr("Open {}", root.title) : root.title;
@@ -63,7 +63,7 @@ component Module inherits Rectangle {
                 source: root.icon;
                 width: 22px;
                 height: 22px;
-                colorize: root.checked ? Theme.scheme.primary : Theme.scheme.on-surface-variant;
+                colorize: root.checked ? Theme.primary : Theme.on-surface-variant;
             }
         }
         VerticalLayout {
@@ -71,7 +71,7 @@ component Module inherits Rectangle {
             spacing: 2px;
             horizontal-stretch: 1;
             Label { text: root.title; font-weight: 600; }
-            Label { text: root.status; color: Theme.scheme.on-surface-variant; font-size: Theme.label; }
+            Label { text: root.status; color: Theme.on-surface-variant; font-size: Theme.text-caption; }
         }
         if root.has-switch: VerticalLayout {
             alignment: center;

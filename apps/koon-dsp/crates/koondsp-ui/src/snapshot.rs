@@ -75,7 +75,7 @@ async fn shoot(ui: &AppWindow, app: &Rc<App>, dir: &Path) -> Result<(), Box<dyn 
     let backend = Backend::get(ui);
     backend.set_autostart(true);
     backend.set_autostart_ready(true);
-    for (theme, name) in ["dark", "light", "midnight", "amoled", "amber"]
+    for (theme, name) in ["system", "dark", "light", "midnight", "amoled", "amber"]
         .iter()
         .enumerate()
     {

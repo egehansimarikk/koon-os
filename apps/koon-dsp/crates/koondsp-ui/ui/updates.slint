@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Looking for and installing newer versions.
 
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend, InstallKind, UpdateProblem, UpdateStatus } from "backend.slint";
 import { Button, ButtonStyle, Card, Label } from "widgets.slint";
 
@@ -18,7 +18,7 @@ export component UpdateCard inherits Card {
     VerticalLayout {
         padding: 20px;
         spacing: 10px;
-        Label { text: @tr("Updates"); font-size: Theme.title; font-weight: 600; }
+        Label { text: @tr("Updates"); font-size: Theme.text-heading; font-weight: 600; }
         Label {
             text: Backend.install-kind == InstallKind.flatpak ? @tr("Your software center updates the Flatpak.")
                 : Backend.install-kind == InstallKind.deb ? @tr("Installed from the Debian package.")
@@ -27,7 +27,7 @@ export component UpdateCard inherits Card {
                 : Backend.install-kind == InstallKind.archive ? @tr("Installed from the archive.")
                 : Backend.install-kind == InstallKind.image ? @tr("Part of the operating system, which updates it.")
                 : @tr("Built or copied by hand.");
-            color: Theme.scheme.on-surface-variant;
+            color: Theme.on-surface-variant;
         }
         if !root.updated-elsewhere: Label {
             text: Backend.update-status == UpdateStatus.checking ? @tr("Looking for updates…")
@@ -45,7 +45,7 @@ export component UpdateCard inherits Card {
                 : Backend.update-problem == UpdateProblem.not-authorized ? @tr("Not authorized. Install the update in a terminal:")
                 : Backend.update-problem == UpdateProblem.no-file ? @tr("Version {} has no file for this installation yet.", Backend.update-version)
                 : @tr("The installation failed: {}", Backend.update-detail);
-            color: Backend.update-status == UpdateStatus.failed ? Theme.scheme.error : Theme.scheme.on-surface;
+            color: Backend.update-status == UpdateStatus.failed ? Theme.error : Theme.on-surface;
             wrap: word-wrap;
             accessible-live-region: polite;
         }
@@ -55,8 +55,8 @@ export component UpdateCard inherits Card {
             read-only: true;
             single-line: false;
             wrap: word-wrap;
-            color: Theme.scheme.on-surface;
-            font-family: "monospace";
+            color: Theme.on-surface;
+            font-family: Theme.mono;
             font-size: 13px;
             accessible-role: text-input;
             accessible-label: @tr("Command to install the update");

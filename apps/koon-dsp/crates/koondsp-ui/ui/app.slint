@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ScrollView, Palette } from "std-widgets.slint";
-import { Theme, Scheme } from "theme.slint";
-import { Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, TrayTexts, UpdateProblem, UpdateStatus } from "backend.slint";
+import { FocusRing, M3Input, Scheme, StateLayer, Theme } from "@koon-theme";
+import { Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, ThemePreview, TrayTexts, UpdateProblem, UpdateStatus } from "backend.slint";
 import { UpdateCard } from "updates.slint";
-import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Meter, NavItem, Segmented, SliderRow, Switch } from "widgets.slint";
+import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Meter, NavItem, Page, Segmented, SliderRow, Switch } from "widgets.slint";
 import { ResponsePlot } from "plot.slint";
 import { GraphicPage } from "graphic.slint";
 import { BassPage, ConvolverPage, ReverbPage, StagePage } from "effects.slint";
@@ -12,7 +11,7 @@ import { LiveprogPage } from "liveprog.slint";
 import { OverviewPage } from "overview.slint";
 import { StudioPage } from "studio.slint";
 
-export { Theme, Scheme, Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, TrayTexts, UpdateProblem, UpdateStatus }
+export { Theme, Scheme, Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, ThemePreview, TrayTexts, UpdateProblem, UpdateStatus }
 
 // Factory presets, each one click away. Scrolls sideways if there is not enough room.
 component PresetStrip inherits HorizontalLayout {
@@ -35,7 +34,7 @@ component PresetStrip inherits HorizontalLayout {
         // Keeps the end of the row at the edge when the room grows.
         changed width => { root.scroll(0px); }
         changed content-width => { root.scroll(0px); }
-        animate content-x { duration: Theme.motion; easing: ease-out; }
+        animate content-x { duration: Theme.medium; easing: ease-out; }
         pills := HorizontalLayout {
             // Leaves room for the focus rings.
             padding: 4px;
@@ -65,7 +64,7 @@ component PresetStrip inherits HorizontalLayout {
     Button {
         text: @tr("Reset to flat");
         icon: @image-url("icons/reset.svg");
-        style: ButtonStyle.text;
+        style: ButtonStyle.plain;
         enabled: Backend.daemon-connected && (!Backend.profile-is-flat || Backend.profile-modified);
         clicked => { Backend.reset-to-flat(); }
     }
@@ -75,7 +74,7 @@ component ProfileRow inherits HorizontalLayout {
     padding-left: 16px;
     padding-right: 16px;
     spacing: 8px;
-    Label { text: @tr("Profile"); color: Theme.scheme.on-surface-variant; }
+    Label { text: @tr("Profile"); color: Theme.on-surface-variant; }
     VerticalLayout {
         alignment: center;
         Dropdown {
@@ -137,8 +136,8 @@ component ProfileRow inherits HorizontalLayout {
             text: !Backend.auto-switch ? @tr("Automatic switching is off")
                 : Backend.active-device-assigned ? @tr("Always uses this profile")
                 : @tr("Use this profile for this device");
-            color: Theme.scheme.on-surface-variant;
-            font-size: Theme.label;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
             horizontal-alignment: right;
         }
     }
@@ -181,7 +180,7 @@ component DialogLayer inherits Rectangle {
         if root.valid { Backend.confirm-dialog(root.name); }
     }
 
-    background: #000000.with-alpha(0.5);
+    background: Theme.scrim;
     TouchArea { }
     keys := FocusScope {
         key-pressed(event) => {
@@ -198,8 +197,8 @@ component DialogLayer inherits Rectangle {
         Rectangle {
             width: 420px;
             height: content.preferred-height;
-            border-radius: 28px;
-            background: Theme.scheme.surface-container-high;
+            border-radius: Theme.radius-window;
+            background: Theme.surface-container-high;
             content := VerticalLayout {
                 padding: 24px;
                 spacing: 16px;
@@ -210,7 +209,7 @@ component DialogLayer inherits Rectangle {
                         : Backend.dialog == Dialog.delete-impulse ? @tr("Delete impulse response?")
                         : Backend.dialog == Dialog.delete-script ? @tr("Delete script?")
                         : @tr("Discard changes?");
-                    font-size: Theme.headline;
+                    font-size: Theme.text-title;
                 }
                 if !root.asks-name: Label {
                     text: Backend.dialog == Dialog.delete
@@ -220,47 +219,31 @@ component DialogLayer inherits Rectangle {
                         : Backend.dialog == Dialog.delete-script
                         ? @tr("“{}” is removed for good. Profiles that use it will play without it.", Backend.script-name)
                         : @tr("The current settings are not saved in a profile and would be lost.");
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                     wrap: word-wrap;
                 }
-                Rectangle {
+                input := M3Input {
                     visible: root.asks-name;
-                    height: root.asks-name ? 48px : 0px;
-                    border-radius: 8px;
-                    border-width: input.has-focus ? 2px : 1px;
-                    border-color: input.has-focus ? Theme.scheme.primary : Theme.scheme.outline;
-                    input := TextInput {
-                        x: 14px;
-                        width: parent.width - 28px;
-                        height: parent.height;
-                        enabled: root.asks-name;
-                        color: Theme.scheme.on-surface;
-                        selection-background-color: Theme.scheme.primary;
-                        selection-foreground-color: Theme.scheme.on-primary;
-                        font-size: 16px;
-                        single-line: true;
-                        vertical-alignment: center;
-                        accessible-role: text-input;
-                        accessible-label: @tr("Profile name");
-                        accessible-value: self.text;
-                        accessible-action-set-value(v) => { self.text = v; }
-                        accepted => { root.confirm(); }
-                    }
+                    height: root.asks-name ? 44px : 0px;
+                    enabled: root.asks-name;
+                    invalid: root.is-rename && root.taken;
+                    label: @tr("Profile name");
+                    accepted => { root.confirm(); }
                 }
                 if root.asks-name: Label {
                     height: 16px;
                     text: !root.taken ? ""
                         : root.is-rename ? @tr("This name is already taken.")
                         : @tr("This replaces the existing profile of that name.");
-                    color: Theme.scheme.error;
-                    font-size: Theme.label;
+                    color: Theme.error;
+                    font-size: Theme.text-caption;
                 }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
                     Button {
                         text: @tr("Cancel");
-                        style: ButtonStyle.text;
+                        style: ButtonStyle.plain;
                         clicked => { Backend.dialog = Dialog.none; }
                     }
                     Button {
@@ -269,7 +252,7 @@ component DialogLayer inherits Rectangle {
                             : Backend.dialog == Dialog.rename ? @tr("Rename")
                             : root.taken ? @tr("Replace")
                             : @tr("Save");
-                        style: ButtonStyle.filled;
+                        style: root.asks-name ? ButtonStyle.filled : ButtonStyle.danger;
                         enabled: root.valid;
                         clicked => { root.confirm(); }
                     }
@@ -303,7 +286,7 @@ component EqualizerPanel inherits HorizontalLayout {
                     text: Backend.selected >= 0
                         ? @tr("Band {} of {}", Backend.selected + 1, Backend.bands.length)
                         : @tr("No band selected");
-                    font-size: Theme.title;
+                    font-size: Theme.text-heading;
                     font-weight: 600;
                     horizontal-stretch: 1;
                 }
@@ -328,7 +311,7 @@ component EqualizerPanel inherits HorizontalLayout {
             }
             if Backend.selected < 0: Label {
                 text: @tr("Select a numbered point in the graph, or add a band.");
-                color: Theme.scheme.on-surface-variant;
+                color: Theme.on-surface-variant;
                 vertical-stretch: 1;
                 vertical-alignment: top;
             }
@@ -340,7 +323,7 @@ component EqualizerPanel inherits HorizontalLayout {
                     Label {
                         width: 92px;
                         text: @tr("Type");
-                        color: Theme.scheme.on-surface-variant;
+                        color: Theme.on-surface-variant;
                     }
                     Dropdown {
                         label: @tr("Filter type");
@@ -401,11 +384,11 @@ component EqualizerPanel inherits HorizontalLayout {
                 height: 40px;
                 Label {
                     text: @tr("Preamp");
-                    font-size: Theme.title;
+                    font-size: Theme.text-heading;
                     font-weight: 600;
                     horizontal-stretch: 1;
                 }
-                Label { text: @tr("Automatic"); color: Theme.scheme.on-surface-variant; }
+                Label { text: @tr("Automatic"); color: Theme.on-surface-variant; }
                 Rectangle { width: 12px; }
                 VerticalLayout {
                     alignment: center;
@@ -431,8 +414,8 @@ component EqualizerPanel inherits HorizontalLayout {
                 text: Backend.auto-preamp
                     ? @tr("Lowers the level just enough that boosts cannot clip.")
                     : @tr("Boosts above 0 dB in total may clip.");
-                color: Theme.scheme.on-surface-variant;
-                font-size: Theme.label;
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
                 wrap: word-wrap;
                 overflow: clip;
             }
@@ -454,7 +437,7 @@ component EqualizerPanel inherits HorizontalLayout {
             Button {
                 text: @tr("Reset bands");
                 icon: @image-url("icons/reset.svg");
-                style: ButtonStyle.text;
+                style: ButtonStyle.plain;
                 clicked => { Backend.reset-bands(); }
             }
         }
@@ -470,12 +453,12 @@ component AutoEqPanel inherits HorizontalLayout {
             padding: 16px;
             spacing: 8px;
             alignment: start;
-            Label { text: @tr("Curves"); font-size: Theme.title; font-weight: 600; }
+            Label { text: @tr("Curves"); font-size: Theme.text-heading; font-weight: 600; }
             Label {
                 text: !Backend.has-measurement ? @tr("No measurement loaded")
                     : Backend.measurement-name == "" ? @tr("Demo headphone (synthetic)")
                     : Backend.measurement-name;
-                color: Theme.scheme.on-surface-variant;
+                color: Theme.on-surface-variant;
                 font-size: 13px;
             }
             HorizontalLayout {
@@ -489,11 +472,11 @@ component AutoEqPanel inherits HorizontalLayout {
                 }
                 Button {
                     text: @tr("Demo");
-                    style: ButtonStyle.text;
+                    style: ButtonStyle.plain;
                     clicked => { Backend.load-demo(); }
                 }
             }
-            Label { text: @tr("Target"); color: Theme.scheme.on-surface-variant; font-size: 13px; }
+            Label { text: @tr("Target"); color: Theme.on-surface-variant; font-size: 13px; }
             HorizontalLayout {
                 spacing: 8px;
                 Dropdown {
@@ -569,7 +552,7 @@ component AutoEqPanel inherits HorizontalLayout {
             alignment: start;
             HorizontalLayout {
                 spacing: 8px;
-                Label { text: @tr("Align at"); color: Theme.scheme.on-surface-variant; horizontal-stretch: 1; }
+                Label { text: @tr("Align at"); color: Theme.on-surface-variant; horizontal-stretch: 1; }
                 Segmented {
                     label: @tr("Align at");
                     options: ["1 kHz", "100–1000 Hz"];
@@ -579,7 +562,7 @@ component AutoEqPanel inherits HorizontalLayout {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Label { text: @tr("Smoothing"); color: Theme.scheme.on-surface-variant; horizontal-stretch: 1; }
+                Label { text: @tr("Smoothing"); color: Theme.on-surface-variant; horizontal-stretch: 1; }
                 Segmented {
                     label: @tr("Smoothing");
                     options: [@tr("Off"), "1/12", "1/6", "1/3"];
@@ -591,7 +574,7 @@ component AutoEqPanel inherits HorizontalLayout {
                 spacing: 8px;
                 Label {
                     text: @tr("Fade out above 10 kHz");
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                     horizontal-stretch: 1;
                 }
                 Switch {
@@ -612,8 +595,8 @@ component AutoEqPanel inherits HorizontalLayout {
                 text: Backend.has-measurement
                     ? @tr("Deviation from target: {} → {} dB", Backend.deviation-before.to-fixed(1), Backend.deviation-after.to-fixed(1))
                     : @tr("Load a measurement to begin.");
-                color: Theme.scheme.on-surface-variant;
-                font-size: Theme.label;
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
             }
         }
     }
@@ -621,35 +604,47 @@ component AutoEqPanel inherits HorizontalLayout {
 
 component ThemeTile inherits Rectangle {
     in property <string> text;
-    in property <color> base;
-    in property <color> accent;
+    in property <ThemePreview> preview;
     in property <bool> active;
     callback clicked;
 
     height: 92px;
     min-width: 120px;
     horizontal-stretch: 1;
-    border-radius: 16px;
-    border-width: root.active ? 3px : 1px;
-    border-color: root.active || focus.has-focus ? Theme.scheme.primary : Theme.scheme.outline-variant;
-    background: touch.has-hover ? Theme.scheme.surface-container-highest : Theme.scheme.surface-container-high;
+    border-radius: Theme.radius-item;
+    background: root.active ? Theme.secondary-container : Theme.surface-container-high;
+    animate background { duration: Theme.medium; easing: ease-out; }
     accessible-role: radio-button;
     accessible-label: root.text;
     accessible-checkable: true;
     accessible-checked: root.active;
     accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; border-radius: parent.border-radius; }
+    FocusRing { shown: focus.has-focus; radius: Theme.radius-item + 4px; }
     VerticalLayout {
-        padding: 12px;
+        padding: 8px;
         spacing: 8px;
         Rectangle {
-            height: 34px;
-            border-radius: 10px;
-            background: root.base;
+            height: 40px;
+            border-radius: Theme.radius-small;
+            background: root.preview.surface;
             border-width: 1px;
-            border-color: Theme.scheme.outline-variant;
-            Rectangle { x: 10px; width: 40%; height: 10px; border-radius: 5px; background: root.accent; }
+            border-color: Theme.outline-variant;
+            Rectangle {
+                x: 12px;
+                width: 40%;
+                height: 12px;
+                border-radius: self.height / 2;
+                background: root.preview.accent;
+            }
         }
-        Label { text: root.text; font-size: 13px; horizontal-alignment: center; }
+        Label {
+            text: root.text;
+            color: root.active ? Theme.on-secondary-container : Theme.on-surface;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 400;
+            horizontal-alignment: center;
+        }
     }
     focus := FocusScope {
         key-pressed(event) => {
@@ -663,7 +658,7 @@ component ThemeTile inherits Rectangle {
     }
 }
 
-component SettingsPage inherits ScrollView {
+component SettingsPage inherits Page {
     VerticalLayout {
         alignment: start;
         spacing: 16px;
@@ -671,19 +666,19 @@ component SettingsPage inherits ScrollView {
             VerticalLayout {
                 padding: 20px;
                 spacing: 14px;
-                Label { text: @tr("Theme"); font-size: Theme.title; font-weight: 600; }
+                Label { text: @tr("Theme"); font-size: Theme.text-heading; font-weight: 600; }
                 HorizontalLayout {
                     spacing: 12px;
-                    for tile[i] in [
-                        { name: "Material You Dark", base: #141218, accent: #d0bcff },
-                        { name: "Material You Light", base: #fef7ff, accent: #6750a4 },
-                        { name: "Kōon Midnight", base: #0b0e24, accent: #a9b1ff },
-                        { name: "AMOLED Pure Black", base: #000000, accent: #d0bcff },
-                        { name: "Studio Amber", base: #18130b, accent: #ffba3d },
+                    for name[i] in [
+                        @tr("Same as Kōon"),
+                        "Material You Dark",
+                        "Material You Light",
+                        "Kōon Midnight",
+                        "AMOLED Black",
+                        "Studio Amber",
                     ]: ThemeTile {
-                        text: tile.name;
-                        base: tile.base;
-                        accent: tile.accent;
+                        text: name;
+                        preview: Backend.theme-previews[i];
                         active: i == Backend.theme-index;
                         clicked => { Backend.set-theme(i); }
                     }
@@ -691,7 +686,7 @@ component SettingsPage inherits ScrollView {
                 HorizontalLayout {
                     spacing: 10px;
                     height: 40px;
-                    Label { text: @tr("Accent color"); color: Theme.scheme.on-surface-variant; }
+                    Label { text: @tr("Accent color"); color: Theme.on-surface-variant; }
                     Rectangle { width: 6px; }
                     Chip {
                         y: 4px;
@@ -704,10 +699,10 @@ component SettingsPage inherits ScrollView {
                         Rectangle {
                             width: 32px;
                             height: 32px;
-                            border-radius: 16px;
+                            border-radius: self.height / 2;
                             background: swatch;
                             border-width: swatch-touch.has-hover ? 3px : 1px;
-                            border-color: Theme.scheme.outline;
+                            border-color: Theme.outline;
                             accessible-role: button;
                             accessible-label: @tr("Accent color");
                             accessible-action-default => { Backend.set-accent-color(swatch); }
@@ -719,30 +714,13 @@ component SettingsPage inherits ScrollView {
                     }
                     VerticalLayout {
                         alignment: center;
-                        Rectangle {
-                            width: 110px;
+                        M3Input {
+                            width: 128px;
                             height: 36px;
-                            border-radius: 8px;
-                            border-width: hex.has-focus ? 2px : 1px;
-                            border-color: hex.has-focus ? Theme.scheme.primary : Theme.scheme.outline-variant;
-                            if hex.text == "" && !hex.has-focus: Label {
-                                x: 10px;
-                                text: "#RRGGBB";
-                                color: Theme.scheme.outline;
-                            }
-                            hex := TextInput {
-                                x: 10px;
-                                width: parent.width - 20px;
-                                height: parent.height;
-                                text: Backend.accent;
-                                color: Theme.scheme.on-surface;
-                                font-size: Theme.body;
-                                single-line: true;
-                                vertical-alignment: center;
-                                accessible-role: text-input;
-                                accessible-label: @tr("Accent color");
-                                accepted => { Backend.set-accent(self.text); }
-                            }
+                            value: Backend.accent;
+                            placeholder: "#RRGGBB";
+                            label: @tr("Accent color");
+                            accepted(text) => { Backend.set-accent(text); }
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
@@ -752,7 +730,7 @@ component SettingsPage inherits ScrollView {
         Card {
             HorizontalLayout {
                 padding: 20px;
-                Label { text: @tr("Language"); font-size: Theme.title; font-weight: 600; horizontal-stretch: 1; }
+                Label { text: @tr("Language"); font-size: Theme.text-heading; font-weight: 600; horizontal-stretch: 1; }
                 Segmented {
                     label: @tr("Language");
                     options: ["English", "Türkçe"];
@@ -768,7 +746,7 @@ component SettingsPage inherits ScrollView {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 6px;
-                    Label { text: @tr("Keep running in the tray"); font-size: Theme.title; font-weight: 600; }
+                    Label { text: @tr("Keep running in the tray"); font-size: Theme.text-heading; font-weight: 600; }
                     Label {
                         text: Backend.engine-is-child
                             ? (Backend.tray-available
@@ -777,7 +755,7 @@ component SettingsPage inherits ScrollView {
                             : Backend.tray-available
                             ? @tr("Closing the window only hides it. The sound is processed either way.")
                             : @tr("This desktop shows no tray icons, so closing the window quits. The sound is processed either way.");
-                        color: Theme.scheme.on-surface-variant;
+                        color: Theme.on-surface-variant;
                     }
                 }
                 VerticalLayout {
@@ -798,10 +776,10 @@ component SettingsPage inherits ScrollView {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 6px;
-                    Label { text: @tr("Start background engine on login"); font-size: Theme.title; font-weight: 600; }
+                    Label { text: @tr("Start background engine on login"); font-size: Theme.text-heading; font-weight: 600; }
                     Label {
                         text: @tr("Your sound is then processed without opening this window first.");
-                        color: Theme.scheme.on-surface-variant;
+                        color: Theme.on-surface-variant;
                     }
                     HorizontalLayout {
                         spacing: 8px;
@@ -811,29 +789,29 @@ component SettingsPage inherits ScrollView {
                             Rectangle {
                                 width: 8px;
                                 height: 8px;
-                                border-radius: 4px;
-                                background: Backend.daemon-has-audio ? Theme.scheme.primary : Theme.scheme.error;
+                                border-radius: self.height / 2;
+                                background: Backend.daemon-has-audio ? Theme.primary : Theme.error;
                             }
                         }
                         Label {
                             text: !Backend.daemon-connected ? @tr("Not running. Changes are not saved.")
                                 : Backend.daemon-has-audio ? @tr("Running, version {}.", Backend.daemon-version)
                                 : @tr("Running, version {}, but PipeWire is not available.", Backend.daemon-version);
-                            color: Theme.scheme.on-surface-variant;
+                            color: Theme.on-surface-variant;
                             accessible-live-region: polite;
                         }
                     }
                     if Backend.daemon-has-audio && Backend.health-rate > 0: Label {
                         text: @tr("{} kHz · buffer of {} frames ({} ms)", Backend.health-rate.to-fixed(1), Backend.health-buffer, Backend.health-buffer-ms.to-fixed(1));
-                        color: Theme.scheme.on-surface-variant;
-                        font-size: Theme.label;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
                     }
                     if Backend.daemon-has-audio && Backend.health-rate > 0: Label {
                         text: Backend.health-active
                             ? @tr("DSP load {} % · dropped or late buffers: {}", Backend.health-load.to-fixed(1), Backend.health-dropouts)
                             : @tr("Idle · dropped or late buffers: {}", Backend.health-dropouts);
-                        color: Theme.scheme.on-surface-variant;
-                        font-size: Theme.label;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
                     }
                 }
                 VerticalLayout {
@@ -854,10 +832,10 @@ component SettingsPage inherits ScrollView {
                 spacing: 12px;
                 HorizontalLayout {
                     spacing: 16px;
-                    Label { text: @tr("Output devices"); font-size: Theme.title; font-weight: 600; horizontal-stretch: 1; }
+                    Label { text: @tr("Output devices"); font-size: Theme.text-heading; font-weight: 600; horizontal-stretch: 1; }
                     VerticalLayout {
                         alignment: center;
-                        Label { text: @tr("Switch automatically"); color: Theme.scheme.on-surface-variant; }
+                        Label { text: @tr("Switch automatically"); color: Theme.on-surface-variant; }
                     }
                     Switch {
                         label: @tr("Switch automatically");
@@ -870,7 +848,7 @@ component SettingsPage inherits ScrollView {
                     text: Backend.auto-switch
                         ? @tr("A device with its own profile switches to it as soon as it is used. All others share one sound.")
                         : @tr("All devices share one sound. The profiles chosen here are kept for later.");
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                     wrap: word-wrap;
                     overflow: clip;
                 }
@@ -883,7 +861,7 @@ component SettingsPage inherits ScrollView {
                             source: @image-url("icons/headphones.svg");
                             width: 24px;
                             height: 24px;
-                            colorize: device.active ? Theme.scheme.primary : Theme.scheme.on-surface-variant;
+                            colorize: device.active ? Theme.primary : Theme.on-surface-variant;
                         }
                     }
                     VerticalLayout {
@@ -894,8 +872,8 @@ component SettingsPage inherits ScrollView {
                             text: device.active ? @tr("In use")
                                 : device.connected ? @tr("Connected")
                                 : @tr("Not connected");
-                            color: device.active ? Theme.scheme.primary : Theme.scheme.on-surface-variant;
-                            font-size: Theme.label;
+                            color: device.active ? Theme.primary : Theme.on-surface-variant;
+                            font-size: Theme.text-caption;
                         }
                     }
                     VerticalLayout {
@@ -927,8 +905,8 @@ component SettingsPage inherits ScrollView {
         }
         Label {
             text: @tr("Kōon DSP {} · free software under GPL-3.0-or-later", Backend.version);
-            color: Theme.scheme.on-surface-variant;
-            font-size: Theme.label;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
         }
     }
 }
@@ -958,8 +936,8 @@ component Snackbar inherits Rectangle {
     visible: Backend.notice != Notice.none;
     width: min(root.available-width, content.preferred-width);
     height: 48px;
-    border-radius: 12px;
-    background: Theme.scheme.inverse-surface;
+    border-radius: self.height / 2;
+    background: Theme.inverse-surface;
     accessible-role: text;
     accessible-label: root.message;
     Timer {
@@ -971,13 +949,13 @@ component Snackbar inherits Rectangle {
         padding-left: 20px;
         padding-right: 4px;
         spacing: 12px;
-        Label { text: root.message; color: Theme.scheme.inverse-on-surface; }
+        Label { text: root.message; color: Theme.inverse-on-surface; }
         VerticalLayout {
             alignment: center;
             IconButton {
                 icon: @image-url("icons/close.svg");
                 label: @tr("Dismiss");
-                ink: Theme.scheme.inverse-on-surface;
+                ink: Theme.inverse-on-surface;
                 clicked => { Backend.notice = Notice.none; }
             }
         }
@@ -996,20 +974,20 @@ export component AppWindow inherits Window {
     preferred-height: 800px;
     min-width: 1020px;
     min-height: 684px;
-    background: Theme.scheme.surface;
+    background: Theme.surface;
 
-    property <bool> dark: Theme.dark;
-    function sync-palette() {
-        Palette.color-scheme = self.dark ? ColorScheme.dark : ColorScheme.light;
-    }
-    changed dark => { self.sync-palette(); }
-    init => { self.sync-palette(); }
+    // Leaves room for the title in a small window.
+    property <length> meter-width: root.width < 1120px ? 56px : 96px;
 
     HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
         Rectangle {
             width: 92px;
-            background: Theme.scheme.surface-container-low;
-            animate background { duration: Theme.motion; }
+            background: Theme.surface-container-low;
+            animate background { duration: Theme.medium; }
             VerticalLayout {
                 padding-top: 14px;
                 padding-bottom: 8px;
@@ -1064,7 +1042,7 @@ export component AppWindow inherits Window {
                             : root.page == 7 ? "Liveprog"
                             : root.page == 8 ? @tr("Studio Modes")
                             : @tr("Settings");
-                        font-size: Theme.headline;
+                        font-size: Theme.text-title;
                         font-weight: 600;
                     }
                     if root.page == 1: VerticalLayout {
@@ -1081,10 +1059,11 @@ export component AppWindow inherits Window {
                     visible: !Backend.daemon-has-audio;
                     width: Backend.daemon-has-audio ? 0px : self.preferred-width;
                     text: Backend.daemon-connected ? @tr("PipeWire is not available") : @tr("Background engine not running");
-                    color: Theme.scheme.error;
+                    color: Theme.error;
                     font-size: 13px;
                 }
                 if Backend.daemon-has-audio: Meter {
+                    bar-width: root.meter-width;
                     text: @tr("In");
                     label: @tr("Input level");
                     left: Backend.input-level.left;
@@ -1092,6 +1071,7 @@ export component AppWindow inherits Window {
                     peak: Backend.input-level.peak;
                 }
                 if Backend.daemon-has-audio: Meter {
+                    bar-width: root.meter-width;
                     text: @tr("Out");
                     label: @tr("Output level");
                     left: Backend.output-level.left;
@@ -1115,15 +1095,15 @@ export component AppWindow inherits Window {
                         text: !Backend.dsp-enabled ? @tr("Bypassed")
                             : Backend.compare ? @tr("Original")
                             : @tr("DSP on");
-                        color: Backend.dsp-enabled ? Theme.scheme.on-surface : Theme.scheme.on-surface-variant;
+                        color: Backend.dsp-enabled ? Theme.on-surface : Theme.on-surface-variant;
                         font-weight: 500;
                         horizontal-alignment: right;
                     }
                     // How much the original had to change to be as loud
                     if Backend.compare && Backend.dsp-enabled: Label {
                         text: @tr("{} dB", Backend.compare-gain.to-fixed(1));
-                        color: Theme.scheme.on-surface-variant;
-                        font-size: Theme.label;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
                         horizontal-alignment: right;
                     }
                 }

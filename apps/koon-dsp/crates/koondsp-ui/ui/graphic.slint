@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Graphic equalizer page. The geometry is computed in src/graphic.rs.
 
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend } from "backend.slint";
 import { Card, IconButton, Label, NumberField, Segmented, Switch } from "widgets.slint";
-import { Curve } from "plot.slint";
+import { Curve, Series } from "plot.slint";
 
 component Sliders inherits HorizontalLayout {
     property <bool> is-on: Backend.graphic-enabled;
@@ -17,7 +17,7 @@ component Sliders inherits HorizontalLayout {
             y: tick.position - self.height / 2;
             text: tick.label;
             font-size: 11px;
-            color: Theme.scheme.on-surface-variant;
+            color: Theme.on-surface-variant;
         }
     }
     VerticalLayout {
@@ -34,20 +34,20 @@ component Sliders inherits HorizontalLayout {
                 y: tick.position;
                 width: parent.width;
                 height: 1px;
-                background: tick.major ? Theme.scheme.outline : Theme.scheme.outline-variant.with-alpha(0.5);
+                background: tick.major ? Theme.outline : Theme.outline-variant.with-alpha(0.5);
             }
             for band[i] in Backend.graphic-bands: Rectangle {
                 property <length> zero: parent.height / 2;
                 x: band.x - self.width / 2;
                 width: 4px;
                 height: parent.height;
-                border-radius: 2px;
-                background: Theme.scheme.surface-container-highest;
+                border-radius: self.width / 2;
+                background: Theme.surface-container-highest;
                 Rectangle {
                     y: min(band.y, parent.zero);
                     height: abs(band.y - parent.zero);
-                    border-radius: 2px;
-                    background: Theme.scheme.primary.with-alpha(root.is-on ? 0.6 : 0.2);
+                    border-radius: self.width / 2;
+                    background: Theme.primary.with-alpha(root.is-on ? 0.6 : 0.2);
                 }
             }
             Rectangle {
@@ -55,12 +55,12 @@ component Sliders inherits HorizontalLayout {
                 opacity: root.is-on ? 1 : 0.35;
                 Curve {
                     commands: Backend.graphic-area;
-                    fill: Theme.series-eq.with-alpha(0.14);
+                    fill: Series.eq.with-alpha(0.14);
                     stroke-width: 0;
                 }
                 Curve {
                     commands: Backend.graphic-curve;
-                    stroke: Theme.series-eq;
+                    stroke: Series.eq;
                 }
             }
             for band[i] in Backend.graphic-bands: Rectangle {
@@ -70,11 +70,11 @@ component Sliders inherits HorizontalLayout {
                 y: band.y - 5px;
                 width: self.size;
                 height: 10px;
-                border-radius: 5px;
+                border-radius: self.height / 2;
                 border-width: 2px;
-                border-color: Theme.scheme.surface-container;
-                background: !root.is-on ? Theme.scheme.outline
-                    : self.active ? Theme.scheme.primary : Theme.scheme.on-surface-variant;
+                border-color: Theme.surface-container;
+                background: !root.is-on ? Theme.outline
+                    : self.active ? Theme.primary : Theme.on-surface-variant;
                 accessible-role: slider;
                 accessible-label: band.label + " Hz";
                 accessible-enabled: root.is-on;
@@ -120,9 +120,9 @@ component Sliders inherits HorizontalLayout {
                 }
             }
             Rectangle {
-                border-radius: 8px;
+                border-radius: Theme.radius-small;
                 border-width: keys.has-focus ? 2px : 0px;
-                border-color: Theme.scheme.primary.with-alpha(0.5);
+                border-color: Theme.primary.with-alpha(0.5);
             }
         }
         Rectangle {
@@ -132,7 +132,7 @@ component Sliders inherits HorizontalLayout {
                 text: band.label;
                 font-size: Backend.graphic-bands.length > 10 ? 9px : 11px;
                 font-weight: i == Backend.graphic-selected ? 700 : 400;
-                color: i == Backend.graphic-selected ? Theme.scheme.on-surface : Theme.scheme.on-surface-variant;
+                color: i == Backend.graphic-selected ? Theme.on-surface : Theme.on-surface-variant;
             }
         }
     }
@@ -178,7 +178,7 @@ export component GraphicPage inherits Card {
             Rectangle { horizontal-stretch: 1; }
             Label {
                 text: @tr("{} Hz", Backend.graphic-current.label);
-                color: Theme.scheme.on-surface-variant;
+                color: Theme.on-surface-variant;
                 horizontal-alignment: right;
             }
             VerticalLayout {
@@ -205,8 +205,8 @@ export component GraphicPage inherits Card {
             text: Backend.graphic-mode == 0 ? @tr("Drag a band to change it alone.")
                 : Backend.graphic-mode == 1 ? @tr("Drag a band, and its neighbours follow smoothly.")
                 : @tr("Draw the curve you want across the bands.");
-            color: Theme.scheme.on-surface-variant;
-            font-size: Theme.label;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
         }
     }
 }

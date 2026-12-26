@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Interactive frequency response plot. All geometry is computed in src/plot.rs.
 
-import { Theme } from "theme.slint";
+import { Theme } from "@koon-theme";
 import { Backend } from "backend.slint";
 import { Chip, Label } from "widgets.slint";
+
+// Curves keep fixed hues in every theme, so that an accent can never make two of them look alike.
+export global Series {
+    out property <color> measured: Theme.outline;
+    out property <color> target: Theme.series(2);
+    out property <color> predicted: Theme.series(1);
+    out property <color> eq: Theme.series(0);
+}
 
 export component Curve inherits Path {
     // A viewbox equal to the element size makes path units logical pixels.
@@ -23,7 +31,7 @@ component ReadoutValue inherits HorizontalLayout {
         alignment: center;
         Rectangle { width: 10px; height: 3px; background: root.sample; }
     }
-    Label { text: root.name; font-size: 12px; color: Theme.scheme.on-surface-variant; overflow: clip; }
+    Label { text: root.name; font-size: 12px; color: Theme.on-surface-variant; overflow: clip; }
     Label {
         text: @tr("{} dB", (root.value > 0 ? "+" : "") + root.value.to-fixed(1));
         font-size: 12px;
@@ -47,7 +55,7 @@ export component ResponsePlot inherits VerticalLayout {
         if Backend.has-measurement: Chip {
             text: @tr("Measured");
             has-sample: true;
-            sample: Theme.series-measured;
+            sample: Series.measured;
             selected: root.show-measured;
             clicked => { root.show-measured = !root.show-measured; }
         }
@@ -55,21 +63,21 @@ export component ResponsePlot inherits VerticalLayout {
             text: @tr("Target");
             has-sample: true;
             dashed: true;
-            sample: Theme.series-target;
+            sample: Series.target;
             selected: root.show-target;
             clicked => { root.show-target = !root.show-target; }
         }
         if Backend.has-measurement: Chip {
             text: @tr("Predicted");
             has-sample: true;
-            sample: Theme.series-predicted;
+            sample: Series.predicted;
             selected: root.show-predicted;
             clicked => { root.show-predicted = !root.show-predicted; }
         }
         Chip {
             text: @tr("Equalizer");
             has-sample: true;
-            sample: Theme.series-eq;
+            sample: Series.eq;
             selected: root.show-eq;
             clicked => { root.show-eq = !root.show-eq; }
         }
@@ -91,7 +99,7 @@ export component ResponsePlot inherits VerticalLayout {
                 y: tick.position - self.height / 2;
                 text: tick.label;
                 font-size: 11px;
-                color: Theme.scheme.on-surface-variant;
+                color: Theme.on-surface-variant;
             }
         }
         VerticalLayout {
@@ -100,7 +108,7 @@ export component ResponsePlot inherits VerticalLayout {
                 vertical-stretch: 1;
                 min-height: 120px;
                 clip: true;
-                border-radius: 8px;
+                border-radius: Theme.radius-small;
                 changed width => { Backend.plot-resized(self.width, self.height); }
                 changed height => { Backend.plot-resized(self.width, self.height); }
                 init => { Backend.plot-resized(self.width, self.height); }
@@ -109,43 +117,43 @@ export component ResponsePlot inherits VerticalLayout {
                     x: tick.position;
                     width: 1px;
                     height: parent.height;
-                    background: Theme.scheme.outline-variant.with-alpha(tick.major ? 0.6 : 0.25);
+                    background: Theme.outline-variant.with-alpha(tick.major ? 0.6 : 0.25);
                 }
                 for tick in Backend.y-ticks: Rectangle {
                     y: tick.position;
                     width: parent.width;
                     height: 1px;
-                    background: tick.major ? Theme.scheme.outline : Theme.scheme.outline-variant.with-alpha(0.6);
+                    background: tick.major ? Theme.outline : Theme.outline-variant.with-alpha(0.6);
                 }
 
                 if root.show-filters: Rectangle {
                     for band[i] in Backend.bands: Curve {
                         commands: band.curve;
-                        stroke: Theme.scheme.on-surface.with-alpha(i == Backend.selected ? 0.55 : 0.18);
+                        stroke: Theme.on-surface.with-alpha(i == Backend.selected ? 0.55 : 0.18);
                         stroke-width: i == Backend.selected ? 1.5px : 1px;
                     }
                 }
                 if root.show-eq: Curve {
                     commands: Backend.eq-area;
-                    fill: Theme.series-eq.with-alpha(0.14);
+                    fill: Series.eq.with-alpha(0.14);
                     stroke-width: 0;
                 }
                 if root.show-measured && Backend.has-measurement: Curve {
                     commands: Backend.measured-curve;
-                    stroke: Theme.series-measured;
+                    stroke: Series.measured;
                 }
                 if root.show-eq: Curve {
                     commands: Backend.eq-curve;
-                    stroke: Theme.series-eq;
+                    stroke: Series.eq;
                 }
                 if root.show-predicted && Backend.has-measurement: Curve {
                     commands: Backend.predicted-curve;
-                    stroke: Theme.series-predicted;
+                    stroke: Series.predicted;
                 }
                 // Last, because a good fit would otherwise hide it.
                 if root.show-target && Backend.has-measurement: Curve {
                     commands: Backend.target-curve;
-                    stroke: Theme.series-target;
+                    stroke: Series.target;
                     stroke-line-cap: butt;
                     stroke-dash-array: [7px, 5px];
                 }
@@ -154,7 +162,7 @@ export component ResponsePlot inherits VerticalLayout {
                     x: touch.mouse-x;
                     width: 1px;
                     height: parent.height;
-                    background: Theme.scheme.on-surface.with-alpha(0.35);
+                    background: Theme.on-surface.with-alpha(0.35);
                 }
 
                 for band[i] in Backend.bands: Rectangle {
@@ -166,14 +174,14 @@ export component ResponsePlot inherits VerticalLayout {
                     height: self.size;
                     border-radius: self.size / 2;
                     border-width: 2px;
-                    border-color: Theme.scheme.surface-container;
-                    background: self.active ? Theme.scheme.primary
-                        : band.enabled ? Theme.scheme.on-surface-variant : Theme.scheme.outline-variant;
+                    border-color: Theme.surface-container;
+                    background: self.active ? Theme.primary
+                        : band.enabled ? Theme.on-surface-variant : Theme.outline-variant;
                     Text {
                         text: i + 1;
                         font-size: parent.active ? 11px : 9px;
                         font-weight: 700;
-                        color: parent.active ? Theme.scheme.on-primary : Theme.scheme.surface-container;
+                        color: parent.active ? Theme.on-primary : Theme.surface-container;
                     }
                 }
 
@@ -201,8 +209,8 @@ export component ResponsePlot inherits VerticalLayout {
                     y: 8px;
                     width: values.min-width;
                     height: values.min-height;
-                    border-radius: 8px;
-                    background: Theme.scheme.surface-container-highest.with-alpha(0.94);
+                    border-radius: Theme.radius-small;
+                    background: Theme.surface-container-highest.with-alpha(0.94);
                     values := VerticalLayout {
                         padding: 10px;
                         spacing: 3px;
@@ -214,22 +222,22 @@ export component ResponsePlot inherits VerticalLayout {
                             font-weight: 700;
                         }
                         if Backend.has-measurement: ReadoutValue {
-                            sample: Theme.series-measured;
+                            sample: Series.measured;
                             name: @tr("Measured");
                             value: Backend.readout.measured;
                         }
                         if Backend.has-measurement: ReadoutValue {
-                            sample: Theme.series-target;
+                            sample: Series.target;
                             name: @tr("Target");
                             value: Backend.readout.target;
                         }
                         if Backend.has-measurement: ReadoutValue {
-                            sample: Theme.series-predicted;
+                            sample: Series.predicted;
                             name: @tr("Predicted");
                             value: Backend.readout.predicted;
                         }
                         ReadoutValue {
-                            sample: Theme.series-eq;
+                            sample: Series.eq;
                             name: @tr("Equalizer");
                             value: Backend.readout.eq;
                         }
@@ -242,7 +250,7 @@ export component ResponsePlot inherits VerticalLayout {
                     x: clamp(tick.position - self.width / 2, 0px, parent.width - self.width);
                     text: tick.label;
                     font-size: 11px;
-                    color: Theme.scheme.on-surface-variant;
+                    color: Theme.on-surface-variant;
                 }
             }
         }

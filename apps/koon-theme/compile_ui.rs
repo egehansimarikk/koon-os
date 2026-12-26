@@ -2,7 +2,16 @@
 
 /// `root` may import `@koon-theme`, the look of all Kōon apps, and `@koon`,
 /// the pages that koon-m3 adds to it.
+#[allow(dead_code)]
 fn compile_ui(root: &str) {
+    compile_ui_with(root, |config| config);
+}
+
+/// The same with settings that only one app needs.
+fn compile_ui_with(
+    root: &str,
+    adjust: impl FnOnce(slint_build::CompilerConfiguration) -> slint_build::CompilerConfiguration,
+) {
     let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .find(|folder| folder.join("koon-theme/ui").is_dir())
@@ -16,5 +25,5 @@ fn compile_ui(root: &str) {
         .with_style("fluent".into())
         // Tests find elements by their accessible labels.
         .with_debug_info(std::env::var("PROFILE").is_ok_and(|p| p == "debug"));
-    slint_build::compile_with_config(root, config).expect("the Slint UI compiles");
+    slint_build::compile_with_config(root, adjust(config)).expect("the Slint UI compiles");
 }

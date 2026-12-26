@@ -15,6 +15,12 @@ export struct Band {
     y: length,
 }
 
+// Two colours of a theme, for its tile.
+export struct ThemePreview {
+    surface: color,
+    accent: color,
+}
+
 export struct Tick {
     position: length,
     label: string,
@@ -406,6 +412,8 @@ export global Backend {
 
     // Settings
     in property <int> theme-index;
+    // One for each theme.
+    in property <[ThemePreview]> theme-previews;
     in property <string> accent;
     in property <[color]> accent-presets;
     in property <int> language-index;

@@ -14,6 +14,7 @@ use std::{
     },
 };
 
+use koon_theme::{Seed, ThemeFile};
 use koondsp_autoeq::{Alignment, Curve, Options, Target, aligned, deviation, solve};
 use koondsp_core::{
     Coefficients, DEFAULT_SAMPLE_RATE, Effects, Filter, FilterKind, Preset, bass, compressor,
@@ -38,14 +39,15 @@ use slint::{
 
 use crate::{
     AppWindow, Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Notice, Readout,
-    ScriptParam, ScriptProblem, Theme, Tick, TrayTexts, UpdateProblem, UpdateStatus,
+    ScriptParam, ScriptProblem, Theme, ThemePreview, Tick, TrayTexts, UpdateProblem, UpdateStatus,
+    apply_theme,
     autostart::Autostart,
     daemon::{Event, Link},
     graphic::{self, Drag, Mode},
     meter::Meter,
     plot::Axes,
     settings::{Language, Settings},
-    theme::{Accent, Preset as ThemePreset},
+    theme::{self, Preset as ThemePreset},
     tray::{self, Command},
     update::{self, InstallMethod, Installer, Release, UpdateError},
 };
@@ -390,6 +392,8 @@ pub struct App {
     update: RefCell<Option<(InstallMethod, Release)>>,
     /// Whether to start over once the event loop has ended.
     restart: Cell<bool>,
+    /// The look that the user has chosen for all Kōon apps.
+    shared_theme: RefCell<ThemeFile>,
 }
 
 struct Tray {
@@ -418,6 +422,7 @@ impl App {
             program: RefCell::default(),
             update: RefCell::default(),
             restart: Cell::default(),
+            shared_theme: RefCell::default(),
         });
 
         let backend = Backend::get(ui);
@@ -425,8 +430,7 @@ impl App {
         backend.set_graphic_bands(ModelRc::from(app.graphic_bands.clone()));
         backend.set_script_params(ModelRc::from(app.script_params.clone()));
         backend.set_version(env!("CARGO_PKG_VERSION").into());
-        let accents: Vec<_> = Accent::PRESETS.iter().map(|a| a.color()).collect();
-        backend.set_accent_presets(accents.as_slice().into());
+        backend.set_accent_presets(theme::accents().as_slice().into());
 
         app.connect_equalizer(&backend);
         app.connect_graphic(&backend);
@@ -476,6 +480,24 @@ impl App {
                 app.handle_command(command);
             }
         });
+    }
+
+    /// Takes the look of all Kōon apps, now and whenever it changes.
+    pub fn follow_shared_theme(self: &Rc<Self>) {
+        self.set_shared_theme(ThemeFile::load());
+        let (sender, themes) = async_channel::unbounded();
+        koon_theme::watch::watch(move |theme| sender.send_blocking(theme).is_ok());
+        let app = Rc::clone(self);
+        spawn(async move {
+            while let Ok(theme) = themes.recv().await {
+                app.set_shared_theme(theme);
+            }
+        });
+    }
+
+    fn set_shared_theme(&self, theme: ThemeFile) {
+        *self.shared_theme.borrow_mut() = theme;
+        self.show_theme();
     }
 
     /// Lets the user choose whether the engine starts on login. `is_child` tells whether it will
@@ -1443,13 +1465,12 @@ impl App {
         backend.on_set_accent(self.edit_settings(|s, hex: SharedString| {
             if hex.is_empty() {
                 s.accent = None;
-            } else if let Some(accent) = Accent::parse(&hex) {
+            } else if let Ok(accent) = hex.parse() {
                 s.accent = Some(accent);
             }
         }));
-        backend.on_set_accent_color(
-            self.edit_settings(|s, color| s.accent = Some(Accent::from_color(color))),
-        );
+        backend
+            .on_set_accent_color(self.edit_settings(|s, color| s.accent = Some(Seed::from(color))));
         backend.on_set_language(self.edit_settings(|s, i: i32| {
             if let Some(&language) = usize::try_from(i).ok().and_then(|i| Language::ALL.get(i)) {
                 s.language = language;
@@ -1816,20 +1837,36 @@ impl App {
         }
     }
 
-    fn apply_settings(&self) {
+    fn show_theme(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let settings = self.model.borrow().settings.clone();
-        let theme = Theme::get(&ui);
-        theme.set_dark(settings.theme.is_dark());
-        theme.set_scheme(settings.theme.scheme(settings.accent));
+        let m = self.model.borrow();
+        let (chosen, accent) = (m.settings.theme, m.settings.accent);
+        let shared = self.shared_theme.borrow();
+        apply_theme(&ui, &chosen.palette(accent, &shared), chosen.mode(&shared));
 
         let backend = Backend::get(&ui);
-        backend.set_theme_index(index_of(&ThemePreset::ALL, &settings.theme));
-        backend.set_accent(
-            settings
-                .accent
-                .map_or_else(SharedString::new, |a| SharedString::from(a.to_string())),
-        );
+        backend.set_theme_index(index_of(&ThemePreset::ALL, &chosen));
+        backend.set_accent(accent.map_or_else(SharedString::new, |a| a.to_string().into()));
+        let previews = ThemePreset::ALL.map(|preset| {
+            let palette = preset.palette(accent, &shared);
+            let is_dark = match preset.mode(&shared) {
+                koon_theme::Mode::System => Theme::get(&ui).get_dark(),
+                mode => mode == koon_theme::Mode::Dark,
+            };
+            let scheme = if is_dark { palette.dark } else { palette.light };
+            ThemePreview {
+                surface: scheme.surface,
+                accent: scheme.primary,
+            }
+        });
+        backend.set_theme_previews(ModelRc::from(previews));
+    }
+
+    fn apply_settings(&self) {
+        self.show_theme();
+        let Some(ui) = self.ui.upgrade() else { return };
+        let settings = self.model.borrow().settings.clone();
+        let backend = Backend::get(&ui);
         backend.set_language_index(index_of(&Language::ALL, &settings.language));
         if let Err(e) = slint::select_bundled_translation(settings.language.code()) {
             eprintln!("koondsp-ui: cannot switch language: {e}");
@@ -2555,17 +2592,47 @@ mod tests {
         assert!(count("Settings") == 0 && count("Ayarlar") > 0);
 
         let theme = Theme::get(&ui);
-        let dark = theme.get_scheme();
-        backend.invoke_set_theme(1);
+        assert!(theme.get_dark());
+        let dark = theme.get_surface();
+        backend.invoke_set_theme(2);
         assert!(!theme.get_dark());
-        assert_ne!(theme.get_scheme(), dark);
-        let before = theme.get_scheme().primary;
+        assert_ne!(theme.get_surface(), dark);
+        let before = theme.get_primary();
         backend.invoke_set_accent("#00a888".into());
-        assert_ne!(theme.get_scheme().primary, before);
+        assert_ne!(theme.get_primary(), before);
         backend.invoke_set_accent("nonsense".into());
         assert_eq!(backend.get_accent(), "#00a888");
         backend.invoke_set_accent("".into());
-        assert_eq!(theme.get_scheme().primary, before);
+        assert_eq!(theme.get_primary(), before);
+    }
+
+    #[test]
+    fn the_look_of_the_other_apps_is_followed() {
+        let (ui, app) = start(Language::English);
+        let backend = Backend::get(&ui);
+        let theme = Theme::get(&ui);
+        let green = ThemeFile {
+            seed: "#22c55e".parse().ok(),
+            mode: Some(koon_theme::Mode::Light),
+            ..ThemeFile::default()
+        };
+        app.set_shared_theme(green.clone());
+        assert!(!theme.get_dark());
+        assert_eq!(theme.get_primary(), green.palette().light.primary);
+        // A choice made here is kept.
+        backend.invoke_set_theme(1);
+        backend.invoke_set_accent("#b86a78".into());
+        let own = theme.get_primary();
+        app.set_shared_theme(ThemeFile::default());
+        assert!(theme.get_dark());
+        assert_eq!(theme.get_primary(), own);
+        let shown: Vec<_> = backend
+            .get_theme_previews()
+            .iter()
+            .map(|p| p.accent)
+            .collect();
+        assert_eq!(shown.len(), ThemePreset::ALL.len());
+        assert_eq!(shown[1], own);
     }
 
     struct Connected {
@@ -2592,6 +2659,7 @@ mod tests {
                 program: RefCell::default(),
                 update: RefCell::default(),
                 restart: Cell::default(),
+                shared_theme: RefCell::default(),
             });
             let backend = Backend::get(&ui);
             app.connect_equalizer(&backend);
