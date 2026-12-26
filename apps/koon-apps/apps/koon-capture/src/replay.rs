@@ -527,10 +527,18 @@ mod tests {
 
     #[tokio::test]
     async fn recorder_drop_kills_process_group() {
-        // Stand-in for a recorder pipeline: a shell with a sleeping child.
+        use tokio::io::AsyncReadExt;
+
+        // Stand-in for a recorder pipeline: a shell with a sleeping child. Both
+        // hold the pipe open, so it closes only when both are dead. A signal 0
+        // to the group would also find zombies, which stay in containers whose
+        // PID 1 does not reap them.
         let mut cmd = Command::new("sh");
-        cmd.args(["-c", "sleep 30 & wait"]).process_group(0).kill_on_drop(true);
-        let child = cmd.spawn().unwrap();
+        cmd.args(["-c", "sleep 30 & echo; wait"]).stdout(Stdio::piped()).process_group(0).kill_on_drop(true);
+        let mut child = cmd.spawn().unwrap();
+        let mut pipe = child.stdout.take().unwrap();
+        // The newline comes once the sleeping child exists.
+        assert_eq!(pipe.read_u8().await.unwrap(), b'\n');
         let pgid = child.id();
         let rec = Recorder {
             child: Some(child),
@@ -542,9 +550,7 @@ mod tests {
             log_path: PathBuf::new(),
         };
         drop(rec);
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        let alive =
-            run("kill", &["-0", "--", &format!("-{}", pgid.unwrap())], Duration::from_secs(2)).await.unwrap();
-        assert!(!alive.success(), "process group still alive");
+        let closed = tokio::time::timeout(Duration::from_secs(5), pipe.read_u8()).await;
+        assert!(closed.is_ok_and(|read| read.is_err()), "process group still alive");
     }
 }
