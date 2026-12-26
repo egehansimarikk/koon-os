@@ -1,0 +1,183 @@
+// Kōon Capture: screenshots, and the instant replay buffer.
+
+import {
+    AppearanceButton, Caption, Center, FloatingBanner, Icons, Kind, LogDrawer, LogRow, LogView, M3Card, M3StatusBadge,
+    Page, PillButton, PillTabs, Preferences, Scheme, Tab, Theme, Title, ToggleRow, Tr
+} from "@koon/koon.slint";
+
+export { Kind, LogRow, LogView, Preferences, Scheme, Tab, Theme, Tr }
+
+export struct Badge { text: string, kind: Kind }
+
+// One way to take a screenshot.
+export struct ShotButton { text: string, enabled: bool, busy: bool }
+
+export global Capture {
+    in property <Badge> daemon;
+    in property <string> notice;
+    in property <Kind> notice-kind;
+
+    in property <[Badge]> tools;
+    in property <[ShotButton]> shots;
+    in property <string> shot-folder;
+    in property <string> last-shot;
+
+    in property <Badge> recorder;
+    in property <string> recorder-note;
+    in property <bool> replay-active;
+    // The buffer can be switched on and off, and its length changed.
+    in property <bool> replay-ready;
+    in property <[Tab]> lengths;
+    in property <int> length;
+    in property <string> clip-folder;
+    in property <string> last-clip;
+    // What the replay buffer is doing right now.
+    in property <string> replay-busy;
+
+    in property <LogView> log;
+    in property <[LogRow]> log-lines;
+
+    callback shoot(index: int);
+    callback switch-replay(on: bool);
+    callback choose-length(index: int);
+    callback save-replay();
+    callback dismiss-notice();
+    callback toggle-log();
+    callback clear-log();
+
+    pure function shot-icon(index: int) -> image {
+        index == 0 ? Icons.screen : index == 1 ? Icons.crop : Icons.window
+    }
+}
+
+// Where the last picture or clip went.
+component LastFile inherits VerticalLayout {
+    in property <string> label;
+    in property <string> path;
+    spacing: 2px;
+    Caption { text: root.label; }
+    Text {
+        text: root.path;
+        color: Theme.on-surface;
+        font-family: Theme.mono;
+        font-size: 12px;
+        wrap: char-wrap;
+    }
+}
+
+component ShotCard inherits M3Card {
+    title: "Screenshot";
+    gap: 16px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        for tool in Capture.tools: M3StatusBadge { text: tool.text; kind: tool.kind; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        for shot[index] in Capture.shots: PillButton {
+            text: shot.text;
+            icon: Capture.shot-icon(index);
+            enabled: shot.enabled;
+            busy: shot.busy;
+            clicked => { Capture.shoot(index); }
+        }
+    }
+    Caption { text: "Saved to " + Capture.shot-folder + " and copied to the clipboard."; }
+    if Capture.last-shot != "": LastFile { label: "Last screenshot"; path: Capture.last-shot; }
+    Rectangle { vertical-stretch: 1; }
+    Caption { text: "Hotkeys: koon-capture --region | --fullscreen | --window"; }
+}
+
+component ReplayCard inherits M3Card {
+    title: "Instant replay";
+    badge: Capture.recorder.text;
+    badge-kind: Capture.recorder.kind;
+    gap: 16px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    ToggleRow {
+        text: "Replay buffer";
+        detail: Capture.recorder-note;
+        checked: Capture.replay-active;
+        enabled: Capture.replay-ready;
+        toggled(on) => { Capture.switch-replay(on); }
+    }
+    PillTabs {
+        tabs: Capture.lengths;
+        current: Capture.length;
+        enabled: Capture.replay-ready;
+        selected(index) => { Capture.choose-length(index); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Caption { text: "Clips go to " + Capture.clip-folder; vertical-alignment: center; horizontal-stretch: 1; }
+        PillButton {
+            text: Capture.replay-busy == "" ? "Save replay" : Capture.replay-busy;
+            icon: Icons.save;
+            busy: Capture.replay-busy != "";
+            enabled: Capture.replay-active;
+            clicked => { Capture.save-replay(); }
+        }
+    }
+    if Capture.last-clip != "": LastFile { label: "Last clip"; path: Capture.last-clip; }
+    Rectangle { vertical-stretch: 1; }
+    Caption { text: "Hotkey: koon-capture --save-replay"; }
+}
+
+export component CaptureWindow inherits Window {
+    title: "Kōon Capture";
+    preferred-width: 1040px;
+    preferred-height: 640px;
+    min-width: 760px;
+    min-height: 480px;
+    background: Theme.surface;
+    default-font-size: 14px;
+
+    // The two cards stand below each other.
+    property <bool> narrow: self.width < 1000px;
+
+    Page {
+        content-width: 1280px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Title { text: "Capture"; }
+                Caption { text: "Screenshots and instant replay"; }
+            }
+            Center { M3StatusBadge { text: Capture.daemon.text; kind: Capture.daemon.kind; } }
+            Center { AppearanceButton { } }
+        }
+        if !root.narrow: HorizontalLayout {
+            spacing: 16px;
+            ShotCard { }
+            ReplayCard { }
+        }
+        if root.narrow: ShotCard { }
+        if root.narrow: ReplayCard { }
+        M3Card {
+            title: "Activity";
+            LogDrawer {
+                summary: Capture.log.summary;
+                hidden-note: Capture.log.hidden-note;
+                last-line: Capture.log.last-line;
+                open: Capture.log.open;
+                lines: Capture.log-lines;
+                toggled => { Capture.toggle-log(); }
+                cleared => { Capture.clear-log(); }
+            }
+        }
+    }
+    FloatingBanner {
+        text: Capture.notice;
+        kind: Capture.notice-kind;
+        dismissed => { Capture.dismiss-notice(); }
+    }
+}

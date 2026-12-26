@@ -12,11 +12,17 @@ mod shot;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use app::App;
 use cli::Mode;
+use koon_i18n::Lang;
 use koon_ipc::{CaptureRequest, SaveReplayError};
+use koon_m3::appearance::Shared;
 use tracing_subscriber::EnvFilter;
 
+slint::include_modules!();
+koon_m3::ui_bindings!();
+
+/// Desktop file and Wayland app ID.
+const APP_ID: &str = "org.koon.Capture";
 const EXIT_FAILURE: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 const EXIT_CANCELLED: u8 = 130;
@@ -24,9 +30,7 @@ const EXIT_CANCELLED: u8 = 130;
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                EnvFilter::new("info,wgpu=error,wgpu_hal=error,wgpu_core=warn,naga=warn,iced_wgpu=warn,iced_winit=warn,cosmic_text=warn")
-            }),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,winit=warn,zbus=warn")),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -63,23 +67,9 @@ fn main() -> ExitCode {
 }
 
 fn run_gui() -> ExitCode {
-    let result = iced::application(App::new, App::update, App::view)
-        .title("Kōon Capture")
-        .theme(App::theme)
-        .style(|_, theme| koon_ui::app_style(theme))
-        .subscription(App::subscription)
-        .window(iced::window::Settings {
-            size: iced::Size::new(980.0, 640.0),
-            min_size: Some(iced::Size::new(760.0, 480.0)),
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "org.koon.Capture".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .antialiasing(true)
-        .run();
-    match result {
+    // The window has no translations.
+    let (app, boot) = app::App::new(Shared::load_in(Lang::En), app::System::detect());
+    match koon_m3::run(APP_ID, app, boot, app::window) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("koon-capture: {err}");

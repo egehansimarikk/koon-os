@@ -4,50 +4,70 @@
 //! client of `org.koon.Capture` and starts the daemon on demand.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Duration;
 
-use iced::widget::{column, container, row, scrollable, space};
-use iced::{Alignment, Element, Length, Subscription, Task, Theme, window};
 use koon_ipc::{CaptureRequest, ReplayStatus};
-use koon_ui::theme::{self, spacing};
-use koon_ui::typography::{caption, mono, title};
-use koon_ui::{
-    BadgeKind, LogBuffer, LogStream, accent_button, banner, ghost_button, glass_card_with, log_viewer,
-    segmented, status_badge, toggle_row,
-};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
+use koon_m3::task::WindowCommand;
+use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogStream, LogTexts, Task, sync_model};
+use slint::{ComponentHandle, SharedString, VecModel};
 
 use crate::cli::{DEFAULT_REPLAY_SECONDS, REPLAY_LENGTHS, ShotKind};
 use crate::replay::{self, Backend, clips_dir};
 use crate::shot::{self, Compositor, Shot, ShotError, Tools, screenshot_dir};
+use crate::{Badge, Capture, CaptureWindow, LogRow, LogView, ShotButton, Tab, bind_shared, sync_shared};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
-const SPINNER_INTERVAL: Duration = Duration::from_millis(90);
 /// Time for the minimised window to disappear before capturing.
 const HIDE_DELAY: Duration = Duration::from_millis(450);
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The Kōon accent palette changed (koon-wall).
-    Accent(koon_ui::ThemePalette),
-    Shoot(ShotKind),
+    Theme(ThemeFile),
+    NextAppearance,
+    /// The screenshot at this place in the list.
+    Shoot(usize),
     Shot(Result<Shot, ShotError>),
     Poll,
     Status(Option<ReplayStatus>),
-    SetSeconds(u32),
+    /// The buffer length at this place in the list.
+    SetLength(usize),
     ToggleReplay(bool),
     SaveReplay,
     ReplayDone(&'static str, Result<(), String>),
     ToggleLog,
     ClearLog,
     DismissNotice,
-    Spin,
+    Saved,
+}
+
+/// What this computer has, probed once.
+#[derive(Debug, Clone, Copy)]
+pub struct System {
+    pub tools: Tools,
+    pub compositor: Compositor,
+    pub backend: Option<Backend>,
+}
+
+impl System {
+    pub fn detect() -> Self {
+        Self { tools: Tools::detect(), compositor: Compositor::detect(), backend: Backend::detect() }
+    }
+}
+
+/// What the window's lists show.
+#[derive(Default)]
+struct Rows {
+    tools: Rc<VecModel<Badge>>,
+    shots: Rc<VecModel<ShotButton>>,
+    log: LogModel<LogRow>,
 }
 
 pub struct App {
-    accent: koon_ui::Accent,
-    tools: Tools,
-    compositor: Compositor,
-    backend: Option<Backend>,
+    shared: Shared,
+    system: System,
     shooting: Option<ShotKind>,
     last_shot: Option<PathBuf>,
     /// `None` = daemon not running.
@@ -56,17 +76,15 @@ pub struct App {
     replay_busy: Option<&'static str>,
     log: LogBuffer,
     log_open: bool,
-    notice: Option<(BadgeKind, String)>,
-    spin: usize,
+    notice: Option<(Kind, String)>,
+    rows: Rows,
 }
 
 impl App {
-    pub fn new() -> (Self, Task<Message>) {
+    pub fn new(shared: Shared, system: System) -> (Self, Task<Message>) {
         let app = Self {
-            accent: koon_ui::Accent::load(),
-            tools: Tools::detect(),
-            compositor: Compositor::detect(),
-            backend: Backend::detect(),
+            shared,
+            system,
             shooting: None,
             last_shot: None,
             replay: None,
@@ -75,44 +93,43 @@ impl App {
             log: LogBuffer::default(),
             log_open: false,
             notice: None,
-            spin: 0,
+            rows: Rows::default(),
         };
-        (app, Task::perform(replay::status(), Message::Status))
+        let boot = Task::batch([
+            Task::perform(replay::status(), Message::Status),
+            Task::every(POLL_INTERVAL, Message::Poll),
+            Task::run(theme_updates(), Message::Theme),
+        ]);
+        (app, boot)
     }
 
-    pub fn theme(&self) -> Theme {
-        self.accent.theme()
-    }
-
-    pub fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![iced::time::every(POLL_INTERVAL).map(|_| Message::Poll)];
-        if self.shooting.is_some() || self.replay_busy.is_some() {
-            subs.push(iced::time::every(SPINNER_INTERVAL).map(|_| Message::Spin));
-        }
-        subs.push(koon_ui::accent_subscription().map(Message::Accent));
-        Subscription::batch(subs)
+    fn can_shoot(&self, kind: ShotKind) -> bool {
+        let System { tools, compositor, .. } = self.system;
+        let supported = kind != ShotKind::Window || compositor.supports_window();
+        self.shooting.is_none() && supported && tools.missing_for(kind, compositor).is_none()
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Accent(palette) => {
-                self.accent.apply(palette);
+            Message::Theme(theme) => {
+                self.shared.palette = theme.palette();
                 Task::none()
             }
-            Message::Shoot(kind) => {
-                if self.shooting.is_some() {
-                    return Task::none();
-                }
+            Message::NextAppearance => {
+                self.shared.mode = self.shared.mode.next();
+                Task::perform(self.shared.mode.save(), |_| Message::Saved)
+            }
+            Message::Shoot(index) => {
+                let kind = ShotKind::ALL.get(index).copied().filter(|k| self.can_shoot(*k));
+                let Some(kind) = kind else { return Task::none() };
                 self.shooting = Some(kind);
-                let (tools, compositor) = (self.tools, self.compositor);
+                let System { tools, compositor, .. } = self.system;
+                let shoot = async move {
+                    tokio::time::sleep(HIDE_DELAY).await;
+                    shot::take(kind, true, tools, compositor).await
+                };
                 // Get our own window out of the picture first.
-                window::latest().and_then(|id| window::minimize(id, true)).chain(Task::perform(
-                    async move {
-                        tokio::time::sleep(HIDE_DELAY).await;
-                        shot::take(kind, true, tools, compositor).await
-                    },
-                    Message::Shot,
-                ))
+                Task::batch([Task::window(WindowCommand::Minimize), Task::perform(shoot, Message::Shot)])
             }
             Message::Shot(result) => {
                 self.shooting = None;
@@ -128,16 +145,16 @@ impl App {
                                 format!("Saved {path} (clipboard unavailable: {err})")
                             }
                         };
-                        self.notice = Some((BadgeKind::Ok, msg));
+                        self.notice = Some((Kind::Ok, msg));
                         self.last_shot = Some(shot.path);
                     }
                     Err(ShotError::Cancelled) => self.log.info("Selection cancelled"),
                     Err(err) => {
                         self.log.push(LogStream::Stderr, err.to_string());
-                        self.notice = Some((BadgeKind::Err, format!("Screenshot failed: {err}")));
+                        self.notice = Some((Kind::Err, format!("Screenshot failed: {err}")));
                     }
                 }
-                window::latest().and_then(|id| window::minimize(id, false))
+                Task::window(WindowCommand::Attention)
             }
             Message::Poll => Task::perform(replay::status(), Message::Status),
             Message::Status(status) => {
@@ -147,7 +164,7 @@ impl App {
                         && s.last_clip != old.last_clip
                     {
                         self.log.push(LogStream::Stdout, format!("Replay saved to {}", s.last_clip));
-                        self.notice = Some((BadgeKind::Ok, format!("Replay saved: {}", s.last_clip)));
+                        self.notice = Some((Kind::Ok, format!("Replay saved: {}", s.last_clip)));
                     }
                     if s.active && self.replay_busy.is_none() {
                         self.seconds = s.seconds;
@@ -156,8 +173,9 @@ impl App {
                 self.replay = status;
                 Task::none()
             }
-            Message::SetSeconds(s) => {
-                self.seconds = s;
+            Message::SetLength(index) => {
+                let Some(seconds) = REPLAY_LENGTHS.get(index) else { return Task::none() };
+                self.seconds = *seconds;
                 // Restart a running buffer with the new length.
                 if self.replay.as_ref().is_some_and(|r| r.active) {
                     return self.update(Message::ToggleReplay(true));
@@ -194,7 +212,7 @@ impl App {
                 self.replay_busy = None;
                 if let Err(err) = result {
                     self.log.push(LogStream::Stderr, &err);
-                    self.notice = Some((BadgeKind::Err, format!("Couldn't {what} the replay buffer: {err}")));
+                    self.notice = Some((Kind::Err, format!("Couldn't {what} the replay buffer: {err}")));
                 }
                 Task::perform(replay::status(), Message::Status)
             }
@@ -210,149 +228,207 @@ impl App {
                 self.notice = None;
                 Task::none()
             }
-            Message::Spin => {
-                self.spin = self.spin.wrapping_add(1);
-                Task::none()
+            Message::Saved => Task::none(),
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Window
+    // -----------------------------------------------------------------------
+
+    fn sync_shots(&self, capture: &Capture<'_>) {
+        let System { tools, compositor, .. } = self.system;
+        let mut badges: Vec<_> =
+            [(tools.grim, "grim"), (tools.slurp, "slurp"), (tools.wl_copy, "wl-copy")]
+                .into_iter()
+                .map(|(present, name)| {
+                    if present { badge(Kind::Ok, name) } else { badge(Kind::Warn, format!("{name} missing")) }
+                })
+                .collect();
+        if !compositor.supports_window() {
+            badges.push(badge(Kind::Idle, "No active window"));
+        }
+        sync_model(&self.rows.tools, badges);
+        let shots = ShotKind::ALL.map(|kind| ShotButton {
+            text: kind.label().into(),
+            enabled: self.can_shoot(kind),
+            busy: self.shooting == Some(kind),
+        });
+        sync_model(&self.rows.shots, shots.into());
+        let last = self.last_shot.as_ref().map(|p| p.display().to_string());
+        capture.set_last_shot(last.unwrap_or_default().into());
+    }
+
+    fn sync_replay(&self, capture: &Capture<'_>) {
+        capture.set_daemon(match &self.replay {
+            Some(r) if r.active => badge(Kind::Ok, "Replay running"),
+            Some(_) => badge(Kind::Info, "Daemon idle"),
+            None => badge(Kind::Idle, "Daemon off"),
+        });
+        capture.set_replay_active(self.replay.as_ref().is_some_and(|r| r.active));
+        capture.set_replay_ready(self.system.backend.is_some() && self.replay_busy.is_none());
+        capture.set_replay_busy(self.replay_busy.unwrap_or_default().into());
+        let length = REPLAY_LENGTHS.iter().position(|s| *s == self.seconds);
+        capture.set_length(length.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
+        let clip = self.replay.as_ref().map(|r| r.last_clip.as_str());
+        capture.set_last_clip(clip.unwrap_or_default().into());
+    }
+}
+
+fn badge(kind: Kind, text: impl Into<SharedString>) -> Badge {
+    Badge { text: text.into(), kind: kind.into() }
+}
+
+/// Makes the window and connects it to `dispatch`.
+pub fn window(app: &App, dispatch: Dispatch<Message>) -> Result<CaptureWindow, slint::PlatformError> {
+    let ui = CaptureWindow::new()?;
+    let send = |message: Message| {
+        let dispatch = dispatch.clone();
+        move || dispatch.send(message.clone())
+    };
+    let choose = |message: fn(usize) -> Message| {
+        let dispatch = dispatch.clone();
+        move |index: i32| {
+            if let Ok(index) = usize::try_from(index) {
+                dispatch.send(message(index));
             }
         }
+    };
+    bind_shared(&ui, &app.shared, |_| {}, send(Message::NextAppearance));
+
+    let capture = ui.global::<Capture>();
+    capture.set_tools(app.rows.tools.clone().into());
+    capture.set_shots(app.rows.shots.clone().into());
+    capture.set_log_lines(app.rows.log.model());
+    capture.set_shot_folder(screenshot_dir().display().to_string().into());
+    capture.set_clip_folder(clips_dir().display().to_string().into());
+    let lengths: Vec<_> =
+        REPLAY_LENGTHS.map(|s| Tab { text: format!("{s} s").into(), ..Tab::default() }).into();
+    capture.set_lengths(Rc::new(VecModel::from(lengths)).into());
+    let (recorder, note) = match app.system.backend {
+        Some(b @ Backend::GpuScreenRecorder) => {
+            (badge(Kind::Ok, b.name()), "60 FPS, hardware encoding (NVENC / VAAPI)")
+        }
+        Some(b @ Backend::WfRecorder) => {
+            (badge(Kind::Ok, b.name()), "60 FPS via wf-recorder segments (best effort)")
+        }
+        None => (badge(Kind::Warn, "No recorder"), "Install gpu-screen-recorder to enable instant replay"),
+    };
+    capture.set_recorder(recorder);
+    capture.set_recorder_note(note.into());
+
+    capture.on_shoot(choose(Message::Shoot));
+    capture.on_switch_replay({
+        let dispatch = dispatch.clone();
+        move |on| dispatch.send(Message::ToggleReplay(on))
+    });
+    capture.on_choose_length(choose(Message::SetLength));
+    capture.on_save_replay(send(Message::SaveReplay));
+    capture.on_dismiss_notice(send(Message::DismissNotice));
+    capture.on_toggle_log(send(Message::ToggleLog));
+    capture.on_clear_log(send(Message::ClearLog));
+    Ok(ui)
+}
+
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = CaptureWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        Self::update(self, message)
     }
 
-    // -----------------------------------------------------------------------
-    // View
-    // -----------------------------------------------------------------------
+    fn sync(&self, ui: &CaptureWindow) {
+        sync_shared(ui, &self.shared);
+        let capture = ui.global::<Capture>();
+        let (kind, notice) = self.notice.as_ref().map_or((Kind::Idle, ""), |(kind, text)| (*kind, text));
+        capture.set_notice(notice.into());
+        capture.set_notice_kind(kind.into());
+        self.sync_shots(&capture);
+        self.sync_replay(&capture);
 
-    pub fn view(&self) -> Element<'_, Message> {
-        let daemon_badge = match &self.replay {
-            Some(r) if r.active => status_badge(BadgeKind::Ok, "Replay running"),
-            Some(_) => status_badge(BadgeKind::Info, "Daemon idle"),
-            None => status_badge(BadgeKind::Idle, "Daemon off"),
-        };
-        let header = row![
-            column![title("Capture"), caption("Screenshots and instant replay")].spacing(2),
-            space::horizontal(),
-            daemon_badge,
-        ]
-        .align_y(Alignment::Center);
+        let texts = LogTexts::new(&self.log, self.log_open, self.shared.lang());
+        capture.set_log(LogView {
+            summary: texts.summary.into(),
+            hidden_note: texts.hidden.into(),
+            last_line: texts.last.into(),
+            open: self.log_open,
+            ..LogView::default()
+        });
+        let row = |text: &str, kind: Kind| LogRow { text: text.into(), kind: kind.into() };
+        self.rows.log.sync(&self.log, self.log_open, row);
+    }
+}
 
-        let mut page = column![header].spacing(spacing::LG);
-        if let Some((kind, msg)) = &self.notice {
-            page = page.push(banner(*kind, msg.as_str(), Some(Message::DismissNotice)));
-        }
-        page = page.push(row![self.screenshot_card(), self.replay_card()].spacing(spacing::LG)).push(
-            glass_card_with(
-                "Activity",
-                None::<Element<'_, Message>>,
-                log_viewer(&self.log, self.log_open, Message::ToggleLog, Some(Message::ClearLog)),
-            ),
-        );
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use koon_i18n::Lang;
+    use koon_m3::testing::Ui;
 
-        scrollable(container(page).padding(spacing::XL).width(Length::Fill))
-            .style(theme::scrollbar)
-            .height(Length::Fill)
-            .into()
+    fn ui(backend: Option<Backend>) -> Ui<App> {
+        let tools = Tools { grim: true, slurp: false, wl_copy: true, notify_send: true };
+        let system = System { tools, compositor: Compositor::Unknown, backend };
+        Ui::new(App::new(Shared::plain(Lang::En), system).0, window)
     }
 
-    fn tool_badges(&self) -> Element<'_, Message> {
-        let mut badges = row![].spacing(spacing::SM);
-        for (present, name) in
-            [(self.tools.grim, "grim"), (self.tools.slurp, "slurp"), (self.tools.wl_copy, "wl-copy")]
-        {
-            badges = badges.push(if present {
-                status_badge(BadgeKind::Ok, name)
-            } else {
-                status_badge(BadgeKind::Warn, format!("{name} missing"))
-            });
-        }
-        if !self.compositor.supports_window() {
-            badges = badges.push(status_badge(BadgeKind::Idle, "Active window unsupported"));
-        }
-        badges.into()
-    }
-
-    fn screenshot_card(&self) -> Element<'_, Message> {
-        let mut buttons = row![].spacing(spacing::SM);
-        for kind in ShotKind::ALL {
-            let missing = self.tools.missing_for(kind, self.compositor);
-            let unsupported = kind == ShotKind::Window && !self.compositor.supports_window();
-            let enabled = self.shooting.is_none() && missing.is_none() && !unsupported;
-            let button: Element<'_, Message> = if self.shooting == Some(kind) {
-                ghost_button(kind.label(), None, Some(self.spin)).into()
-            } else {
-                accent_button(kind.label(), enabled.then_some(Message::Shoot(kind))).into()
-            };
-            buttons = buttons.push(button);
-        }
-
-        let mut content = column![
-            self.tool_badges(),
-            buttons,
-            caption(format!("Saved to {} and copied to the clipboard.", screenshot_dir().display())),
-        ]
-        .spacing(spacing::MD);
-        if let Some(path) = &self.last_shot {
-            content =
-                content.push(row![caption("Last:"), mono(path.display().to_string())].spacing(spacing::SM));
-        }
-        content = content.push(caption("Hotkeys: koon-capture --region | --fullscreen | --window"));
-        glass_card_with("Screenshot", None::<Element<'_, Message>>, content)
-    }
-
-    fn replay_card(&self) -> Element<'_, Message> {
-        let backend_badge = match self.backend {
-            Some(b) => status_badge(BadgeKind::Ok, b.name()),
-            None => status_badge(BadgeKind::Warn, "No recorder"),
-        };
-        let active = self.replay.as_ref().is_some_and(|r| r.active);
-        let busy = self.replay_busy.is_some();
-        let can_control = self.backend.is_some() && !busy;
-
-        let lengths: Vec<(u32, &str)> = REPLAY_LENGTHS
-            .iter()
-            .map(|&s| {
-                (
-                    s,
-                    if s == 15 {
-                        "15 s"
-                    } else if s == 30 {
-                        "30 s"
-                    } else {
-                        "60 s"
-                    },
-                )
-            })
-            .collect();
-
-        let description = match self.backend {
-            Some(Backend::GpuScreenRecorder) => "60 FPS, hardware encoding (NVENC / VAAPI)",
-            Some(Backend::WfRecorder) => "60 FPS via wf-recorder segments (best effort)",
-            None => "Install gpu-screen-recorder to enable instant replay",
-        };
-        let toggle = toggle_row(
-            "Replay buffer",
-            description,
-            [],
+    fn status(active: bool, last_clip: &str) -> Message {
+        let status = ReplayStatus {
             active,
-            can_control.then_some(Message::ToggleReplay),
-        );
-
-        let save: Element<'_, Message> = match self.replay_busy {
-            Some(label) => ghost_button(label, None, Some(self.spin)).into(),
-            None => accent_button("Save Replay", (active).then_some(Message::SaveReplay)).into(),
+            seconds: 60,
+            backend: "gpu-screen-recorder".into(),
+            last_clip: last_clip.into(),
         };
-        let mut content = column![
-            toggle,
-            segmented(&lengths, Some(self.seconds), can_control, Message::SetSeconds),
-            row![caption(format!("Clips go to {}", clips_dir().display())), space::horizontal(), save]
-                .align_y(Alignment::Center),
-        ]
-        .spacing(spacing::MD);
-        if let Some(r) = &self.replay
-            && !r.last_clip.is_empty()
-        {
-            content =
-                content.push(row![caption("Last clip:"), mono(r.last_clip.as_str())].spacing(spacing::SM));
-        }
-        content = content.push(caption("Hotkey: koon-capture --save-replay"));
-        glass_card_with("Instant Replay", Some(backend_badge), content)
+        Message::Status(Some(status))
+    }
+
+    #[test]
+    fn only_possible_screenshots_are_offered() {
+        let mut ui = ui(None);
+        assert!(ui.can_click("Fullscreen"));
+        assert!(!ui.can_click("Region"), "slurp is missing");
+        assert!(!ui.can_click("Active Window"));
+        ui.assert_shows("slurp missing");
+        ui.assert_shows("No recorder");
+        let task = ui.app.update(Message::Shoot(1));
+        assert!(task.window_commands().is_empty() && ui.app.shooting.is_none());
+
+        // The window hides for the picture and asks for attention afterwards.
+        let task = ui.app.update(Message::Shoot(0));
+        assert_eq!(task.window_commands(), [WindowCommand::Minimize]);
+        ui.sync();
+        assert!(!ui.can_click("Fullscreen"));
+        let shot = Shot { path: "/tmp/a.png".into(), copied: true, clipboard_error: None };
+        let task = ui.app.update(Message::Shot(Ok(shot)));
+        assert_eq!(task.window_commands(), [WindowCommand::Attention]);
+        ui.sync();
+        ui.assert_shows("Saved and copied to clipboard: /tmp/a.png");
+        ui.assert_shows("Last screenshot");
+        ui.click("Close");
+        assert!(ui.app.notice.is_none());
+        ui.send(Message::Shot(Err(ShotError::Cancelled)));
+        assert!(ui.app.notice.is_none(), "a cancelled selection is no error");
+    }
+
+    #[test]
+    fn the_replay_buffer_is_controlled_through_the_daemon() {
+        let mut ui = ui(Some(Backend::GpuScreenRecorder));
+        ui.assert_shows("Daemon off");
+        assert!(!ui.can_click("Save replay"));
+        ui.click("Replay buffer");
+        ui.assert_shows("Starting");
+        ui.send(Message::ReplayDone("start", Ok(())));
+        ui.send(status(true, ""));
+        ui.assert_shows("Replay running");
+        assert_eq!(ui.window.global::<Capture>().get_length(), 2, "the daemon's length");
+        ui.click("Save replay");
+        ui.assert_shows("Saving");
+        ui.send(Message::ReplayDone("save", Err("no space".into())));
+        ui.assert_shows("Couldn't save the replay buffer: no space");
+        ui.send(status(true, "/tmp/clip.mp4"));
+        ui.assert_shows("Replay saved: /tmp/clip.mp4");
+        // Another length restarts the buffer.
+        ui.click("15 s");
+        assert_eq!((ui.app.seconds, ui.app.replay_busy), (15, Some("Starting")));
     }
 }
