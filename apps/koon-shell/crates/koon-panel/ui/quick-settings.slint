@@ -462,13 +462,13 @@ component Nothing inherits Text {
     vertical-alignment: center;
 }
 
+// NetworkManager and BlueZ explain failures in whole sentences.
 component Failure inherits Text {
-    height: 16px;
+    min-height: 16px;
     min-width: 0px;
     color: Theme.error;
     font-size: Theme.text-caption;
-    vertical-alignment: center;
-    overflow: elide;
+    wrap: word-wrap;
 }
 
 // A page comes from the side that it lies on.

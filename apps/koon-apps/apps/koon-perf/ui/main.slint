@@ -1,7 +1,7 @@
 // Kōon Performance: what the hardware does, and how hard it may work.
 
 import {
-    AppearanceButton, Banner, Body, Caption, Center, Kind, M3Card, M3History, M3Progress, M3Select,
+    AppearanceButton, Banner, Body, Caption, Center, Kind, KoonWindow, M3Card, M3History, M3Progress, M3Select,
     M3StatusBadge, Page, PillTabs, Preferences, Scheme, Tab, Theme, Title, Tr
 } from "@koon/koon.slint";
 
@@ -132,13 +132,12 @@ component ChoiceCard inherits M3Card {
     Rectangle { vertical-stretch: 1; }
 }
 
-export component PerfWindow inherits Window {
+export component PerfWindow inherits KoonWindow {
     title: "Kōon Performance";
     preferred-width: 1040px;
-    preferred-height: 620px;
+    preferred-height: 620px + root.frame-height;
     min-width: 820px;
-    min-height: 520px;
-    background: Theme.surface;
+    min-height: 520px + root.frame-height;
     default-font-size: 14px;
 
     Page {

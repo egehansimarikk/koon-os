@@ -9,6 +9,7 @@ All notable changes to Kōon Disk are documented here.
 - Kōon Disk has the look of the other Kōon apps: its colors come from the wallpaper and follow it while the window is open, and it is light or dark as chosen in any of them.
 - Filesystem colors are the same in light and dark and can also be told apart with color blindness.
 - Notices about missing tools and updates push the page down instead of covering it. Escape closes a dialog, and nothing behind an open dialog can be reached with the keyboard.
+- On the Kōon Desktop the window draws its own buttons, without a second title bar above its header.
 
 ## [0.1.3]
 

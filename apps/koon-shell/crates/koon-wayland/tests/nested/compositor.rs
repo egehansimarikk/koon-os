@@ -69,12 +69,31 @@ impl Compositor {
     }
 
     pub fn client(&self, name: &str) -> Client {
+        self.spawn(name, Stdio::inherit())
+    }
+
+    /// Runs a program until it ends and returns what it sent to the
+    /// compositor and got from it, one message per line.
+    pub fn trace(&self, name: &str) -> Vec<String> {
+        let path = self.folder.join("trace");
+        let file = std::fs::File::create(&path).unwrap();
+        self.spawn(name, file.into()).ends();
+        let trace = std::fs::read_to_string(path).unwrap();
+        trace.lines().map(String::from).collect()
+    }
+
+    fn spawn(&self, name: &str, stderr: Stdio) -> Client {
         let mut process = Command::new(std::env::current_exe().unwrap())
             .env("KOON_NESTED_CLIENT", name)
             .env("WAYLAND_DISPLAY", self.socket().unwrap())
             .env("XDG_RUNTIME_DIR", &self.folder)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
+            .env(
+                "WAYLAND_DEBUG",
+                if name == "resizing" { "client" } else { "" },
+            )
+            .stderr(stderr)
             .spawn()
             .unwrap();
         let (tx, lines) = channel();

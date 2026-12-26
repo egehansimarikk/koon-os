@@ -62,7 +62,7 @@ modules:
         # Fallbacks koon-shell uses without koon-apps (which is
         # installed, so its koon-capture and koon-clip come first): fuzzel for
         # the clipboard history picker, cliphist for the history (Super+V),
-        # and wlsunset, the night light its autostart starts (location from
+        # and wlsunset, the night light of Kōon Settings, off by default (location from
         # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/wayfire/environment).
         # satty, its screenshot editor, is not in Fedora; Print falls back to
         # koon-capture.

@@ -111,6 +111,7 @@ pub fn run(name: &str) {
         "content" => content(&shell),
         "hidden" => hidden(&shell),
         "lock" => lock(&shell),
+        "resizing" => resizing(&shell),
         other => panic!("no client {other}"),
     }
 }
@@ -235,6 +236,35 @@ fn hidden(shell: &Shell) {
         }
     });
     say("hidden");
+    shell.run().unwrap();
+}
+
+/// Changes its size again and again while something moves on it.
+fn resizing(shell: &Shell) {
+    let options = LayerOptions {
+        anchor: Anchor::BOTTOM,
+        width: Length::Px(200),
+        height: Length::Px(200),
+        ..LayerOptions::new("test-resizing")
+    };
+    let window = Rc::new(shell.layer(options, Moving::new).unwrap());
+    window.show().unwrap();
+    let step = Cell::new(0);
+    let timer = Timer::default();
+    let weak = Rc::downgrade(&window);
+    timer.start(
+        TimerMode::Repeated,
+        std::time::Duration::from_millis(23),
+        move || {
+            let window = weak.upgrade().unwrap();
+            step.set(step.get() + 1);
+            window.set_open(step.get() % 12 < 11);
+            window.update(|o| o.width = Length::Px(200 + 100 * (step.get() % 2)));
+            if step.get() == 40 {
+                quit();
+            }
+        },
+    );
     shell.run().unwrap();
 }
 

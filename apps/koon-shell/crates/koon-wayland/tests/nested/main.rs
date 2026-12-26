@@ -29,7 +29,7 @@ fn main() {
         println!("skipped: set KOON_NESTED_TEST=1 to run it (needs wayfire)");
         return;
     }
-    let tests: [Test; 6] = [
+    let tests: [Test; 7] = [
         ("a panel gets its size and reserves its space", panel),
         ("a prompt gets the keyboard", prompt),
         (
@@ -38,6 +38,7 @@ fn main() {
         ),
         ("a surface follows the size of its content", content),
         ("a hidden program sleeps and comes back", hidden),
+        ("a new size comes with its picture", resizing),
         ("the session stays locked until it is unlocked", lock),
     ];
     let only = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
@@ -145,6 +146,36 @@ fn hidden(compositor: &Compositor) {
         client.cpu_ticks() - before <= 1,
         "a still picture used the processor"
     );
+}
+
+/// `name(…)` of `object#id.name(…)` in a line of a trace, and the id.
+fn message<'a>(line: &'a str, object: &str) -> Option<(&'a str, &'a str)> {
+    let (_, rest) = line.split_once(&format!("{object}#"))?;
+    let (id, message) = rest.split_once('.')?;
+    id.bytes()
+        .all(|b| b.is_ascii_digit())
+        .then_some((id, message))
+}
+
+/// The compositor would stretch the old picture to the new size otherwise.
+fn resizing(compositor: &Compositor) {
+    let trace = compositor.trace("resizing");
+    let (mut attached, mut resized, mut sizes) = (false, false, 0);
+    for line in &trace {
+        if message(line, "wp_viewport").is_some_and(|(_, m)| m.starts_with("set_destination")) {
+            resized = true;
+            sizes += 1;
+        }
+        match message(line, "wl_surface") {
+            Some((_, m)) if m.starts_with("attach") => attached = true,
+            Some((_, m)) if m.starts_with("commit") => {
+                assert!(attached || !resized, "a size without a picture: {line}");
+                (attached, resized) = (false, false);
+            }
+            _ => {}
+        }
+    }
+    assert!(sizes > 10, "{sizes} sizes in {trace:#?}");
 }
 
 fn lock(compositor: &Compositor) {

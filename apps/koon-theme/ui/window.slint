@@ -1,0 +1,107 @@
+// The windows of the Kōon apps.
+
+import { Icon, StateLayer } from "controls.slint";
+import { Theme } from "theme.slint";
+
+component FrameButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> danger;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: self.height / 2;
+    background: Theme.error-container.with-alpha(root.danger && touch.has-hover ? 1 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
+    Icon {
+        source: root.icon;
+        size: 16px;
+        colorize: root.danger && touch.has-hover ? Theme.on-error-container : Theme.on-surface-variant;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A regular window. Desktops usually put their title bar on it. The Kōon
+// Desktop leaves that to the window (`Theme.own-frame`), which then has a
+// strip to move it by, with the buttons. The strip has no title: the pages have
+// theirs. Take the sizes `+ root.frame-height`, so that the page keeps its room.
+export component KoonWindow inherits Window {
+    // Only answers something: it cannot be minimized or maximized.
+    in property <bool> dialog;
+    // What the page lies on. `see-through` if its alpha is to show what is behind.
+    in property <brush> surface: Theme.surface;
+    in property <bool> see-through;
+    // A side bar on the left goes on beside the strip.
+    in property <length> side-width;
+    // The page has nothing but its surface in the corners; a side bar takes this
+    // as its `border-bottom-left-radius`.
+    out property <length> corner: Theme.own-frame && !root.maximized ? 12px : 0px;
+    out property <length> frame-height: Theme.own-frame ? 36px : 0px;
+    background: Theme.own-frame || root.see-through ? transparent : root.surface;
+    no-frame: Theme.own-frame;
+    // Wayland does not say when a window is back. If it still counted as
+    // minimized then, the button would work only once.
+    Timer {
+        interval: 200ms;
+        running: Theme.own-frame && root.minimized;
+        triggered => { root.minimized = false; }
+    }
+    resize-border-width: Theme.own-frame && !root.maximized ? 6px : 0px;
+
+    if Theme.own-frame || root.see-through: Rectangle {
+        background: root.surface;
+        border-radius: root.corner;
+    }
+    VerticalLayout {
+        if Theme.own-frame: Rectangle {
+            height: root.frame-height;
+            Rectangle {
+                x: 0;
+                width: root.side-width;
+                border-top-left-radius: root.corner;
+                background: Theme.surface-container-low;
+            }
+            WindowMoveArea {
+                TouchArea {
+                    double-clicked => { if (!root.dialog) { root.maximized = !root.maximized; } }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                padding: 4px;
+                padding-right: 8px;
+                spacing: 4px;
+                if !root.dialog: FrameButton {
+                    icon: @image-url("icons/minimize.svg");
+                    label: Theme.minimize-label;
+                    clicked => { root.minimized = true; }
+                }
+                if !root.dialog: FrameButton {
+                    icon: root.maximized ? @image-url("icons/restore.svg") : @image-url("icons/maximize.svg");
+                    label: root.maximized ? Theme.restore-label : Theme.maximize-label;
+                    clicked => { root.maximized = !root.maximized; }
+                }
+                FrameButton {
+                    icon: @image-url("icons/close.svg");
+                    label: Theme.close-label;
+                    danger: true;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            @children
+        }
+    }
+    // Tells it from a window of the same colour behind it.
+    if root.corner > 0px: Rectangle {
+        border-radius: root.corner;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+    }
+}

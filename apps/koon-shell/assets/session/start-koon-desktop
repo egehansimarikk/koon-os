@@ -206,6 +206,18 @@ seed_config() {
     return 0
 }
 
+# Kōon used to switch the night light on for every account, which tints the
+# screen yellow after sunset. Switch it off where that line was never
+# touched: Kōon Settings writes other ones (with `-t`), and those are kept.
+neutral_night_light() {
+    # shellcheck disable=SC2016  # wayfire.ini holds these variables unexpanded
+    local off=': wlsunset -l "${KOON_LATITUDE:-37.7}" -L "${KOON_LONGITUDE:-29.1}" -t 4000 -T 6500'
+    # shellcheck disable=SC2016  # wayfire.ini holds these variables unexpanded
+    sed -i --follow-symlinks \
+        's|^nightlight = command -v wlsunset >/dev/null 2>&1 \&\& exec wlsunset -l "${KOON_LATITUDE:-37\.7}" -L "${KOON_LONGITUDE:-29\.1}"$|nightlight = '"$off"'|' \
+        "$1" || log "warning: cannot update $1"
+}
+
 # KEY=value lines of the environment file, exported verbatim (no shell
 # evaluation, so values like `wayland;xcb` need no quoting).
 load_environment() {
@@ -233,6 +245,7 @@ else
         log "creating default Wayfire config in $config_dir"
         seed_config "$config_dir"
     fi
+    neutral_night_light "$config_dir/wayfire.ini"
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it

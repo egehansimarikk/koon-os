@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The navigation is a list of pill-shaped entries with names beside their icons; a narrow window shows only
   the icons.
 - The action of an app card is at its right edge.
+- On the Kōon Desktop the window draws its own buttons, without a second title bar above its header.
 
 ## [0.1.4] - 2026-12-22
 

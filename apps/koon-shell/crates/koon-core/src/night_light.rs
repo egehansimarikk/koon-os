@@ -114,16 +114,25 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_shipped_entry() {
+    fn ships_switched_off() {
         let ini = include_str!("../../../assets/wayfire/wayfire.ini");
         let shipped = wayfire::get(ini, "autostart", "nightlight").unwrap();
+        assert!(!NightLight::default().enabled);
+        assert_eq!(shipped, command(NightLight::default()));
+        assert!(!parse("").enabled);
+    }
+
+    /// Accounts from before that have it switched on, without options.
+    #[test]
+    fn reads_the_entry_shipped_before() {
+        let entry =
+            "command -v wlsunset >/dev/null 2>&1 && exec wlsunset -l \"${KOON_LATITUDE:-37.7}\"";
         assert_eq!(
-            parse(&shipped),
+            parse(entry),
             NightLight {
                 enabled: true,
                 ..NightLight::default()
             }
         );
-        assert!(!parse("").enabled);
     }
 }

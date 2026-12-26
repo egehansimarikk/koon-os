@@ -1,4 +1,4 @@
-import { Scheme, Theme } from "@koon-theme";
+import { KoonWindow, Scheme, Theme } from "@koon-theme";
 import { Cards } from "cards.slint";
 import { Label } from "controls.slint";
 import { Look } from "look.slint";
@@ -37,18 +37,19 @@ component StatusBar inherits HorizontalLayout {
     }
 }
 
-export component MainWindow inherits Window {
+export component MainWindow inherits KoonWindow {
     in property <string> folder-name;
 
     title: root.folder-name == "" ? "Kōon Files" : root.folder-name + " — Kōon Files";
     icon: @image-url("../../../assets/koon-files.svg");
-    // The surface is drawn below; with `blur` its alpha shows what is behind.
-    background: transparent;
+    // With `blur` its alpha shows what is behind.
+    see-through: true;
+    surface: Theme.surface-container-low.with-alpha(Look.glass);
     default-font-size: Theme.text-body;
     min-width: 760px;
-    min-height: 460px;
+    min-height: 460px + root.frame-height;
     preferred-width: 1080px;
-    preferred-height: 700px;
+    preferred-height: 700px + root.frame-height;
     forward-focus: keys;
 
     public function focus-view() { keys.focus(); }
@@ -59,10 +60,6 @@ export component MainWindow inherits Window {
         clipboard.text = text;
         clipboard.select-all();
         clipboard.copy();
-    }
-
-    Rectangle {
-        background: Theme.surface-container-low.with-alpha(Look.glass);
     }
 
     keys := FocusScope {
@@ -97,7 +94,7 @@ export component MainWindow inherits Window {
 
     if State.tip != "" && State.menu == Menu.none: Rectangle {
         x: clamp(State.tip-x - self.width / 2, 4px, root.width - self.width - 4px);
-        y: State.tip-y;
+        y: State.tip-y - root.frame-height;
         width: tip.preferred-width + 24px;
         height: 28px;
         border-radius: Look.radius-sm;

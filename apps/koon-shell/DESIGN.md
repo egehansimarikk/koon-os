@@ -52,7 +52,8 @@ All colors MUST come from semantic tokens: `Theme` (`@koon-theme`) and, for the 
   - Dock floating gap from bottom edge: `8px`.
 - **Component Heights & Exclusive Zones:**
   - `koon-panel`: height `34px`, Wayland layer-shell `exclusive-zone = 34` (plus top margin if floating).
-  - `koon-dock`: icon size `42px`, container padding `6px 8px` (`54px` visual height). `exclusive-zone` **MUST** equal `visual_height + bottom_margin` (or explicitly use auto-hide when windows maximize — never overlap maximized window text/scrollbars by default).
+  - `koon-dock`: icon size `48px`, `12px` between icons, container padding `8px 12px` (`64px` visual height). `exclusive-zone` **MUST** equal `top_gap + visual_height + bottom_margin` (`8 + 64 + 8 = 80px`, so windows never touch the card; or explicitly use auto-hide when windows maximize — never overlap maximized window text/scrollbars by default).
+  - A dock with more icons than its screen is wide makes them smaller, down to `24px`.
   - `koon-launcher`: width `600px`, max height `480px`, centered vertically at ~28% from top. Rows `48px` with `36px` icon tiles (`28px` icons), section headings `24px`, footer `32px`. The list sits `8px` inside the card.
   - `koon-notify`: card width `340px`, gap between cards `8px`, `12px` from the screen's edges and the panel; drawer `380px` wide, `8px` from the edges.
   - Popovers of `koon-panel`: Quick Settings `380px`, tray menu `260px`, `8px` from the edges; OSD `240px × 44px`, `16px` above the dock.

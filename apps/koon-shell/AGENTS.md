@@ -48,7 +48,7 @@ crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
 crates/koon-panel     bin (daemon): top bar (+ system tray strip) + Quick
                       Settings / tray-menu popovers + click catcher + OSD
                       surfaces; `--ctl <cmd>` IPC client
-crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself;
+crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself in steps of 8 icons;
                       oversized surface + input region for name/menu/hide)
 crates/koon-launcher  bin: Overlay launcher, exclusive keyboard, toggles via IPC
 crates/koon-notify    bin (daemon, Background start): org.freedesktop.Notifications
@@ -193,7 +193,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   surface). Its input region must cover
   only what is interactive: the card, the whole surface while the menu is
   open, the 2 px reveal strip while intelli-hidden. All its numbers (card
-  54 px, exclusive zone 62 px at the default 42 px icons) come from
+  64 px, exclusive zone 80 px at the default 48 px icons) come from
   `koon-dock/src/layout.rs`, which has tests; the view uses the same ones.
 - Window lists: a component that shows no titles uses
   `toplevel::states_stream`, one that shows only the focused window

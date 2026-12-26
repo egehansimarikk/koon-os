@@ -24,12 +24,14 @@ export struct Action {
 
 // The sizes are those of `src/layout.rs`.
 export global DockSizes {
-    in property <length> icon: 42px;
+    in property <length> icon: 48px;
+    // How far a cell reaches beyond its icon.
+    in property <length> cell-pad: 4px;
     in property <length> card-x;
     in property <length> card-width;
     in property <length> card-height;
     // Distance between two neighbours.
-    in property <length> pitch: 50px;
+    in property <length> pitch: 60px;
     // Below the card.
     in property <length> gap;
     in property <length> tip-height;
@@ -57,7 +59,7 @@ component Cell inherits Rectangle {
     // The place of the icon.
     out property <length> icon-size: root.pixels * 1phx;
     out property <length> icon-x: (root.width - root.icon-size) / 2;
-    out property <length> icon-y: root.height - 3px - root.icon-size - root.hop;
+    out property <length> icon-y: root.height - DockSizes.cell-pad - root.icon-size - root.hop;
     callback clicked();
     callback middle-clicked();
     callback menu();
@@ -71,7 +73,7 @@ component Cell inherits Rectangle {
     property <float> rest: Look.calm ? 0 : clamp(root.launches - root.started, 0, 1);
     property <length> hop: root.rest == 0 ? 0px : sin(root.rest * 180deg) * 6px;
 
-    width: DockSizes.icon + 6px;
+    width: DockSizes.icon + 2 * DockSizes.cell-pad;
     height: self.width;
     accessible-role: button;
     accessible-label: root.label;

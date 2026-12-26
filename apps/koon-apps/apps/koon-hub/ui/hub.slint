@@ -2,7 +2,7 @@
 
 import {
     Act, ActButton, AppearanceButton, Banner, Body, Caption, Center, Dialog, Icon, Icons, Item, ItemGrid,
-    ItemList, ItemRow, Kind, LanguageButton, Log, LogRow, LogView, M3Card, M3Input, M3Progress,
+    ItemList, ItemRow, Kind, LanguageButton, Log, LogRow, LogView, KoonWindow, M3Card, M3Input, M3Progress,
     M3StatusBadge, Page, PillRail, PreferenceButtons, Stat, Theme, Title, Tr
 } from "@koon/koon.slint";
 
@@ -352,14 +352,14 @@ component ToolsTab inherits VerticalLayout {
     }
 }
 
-export component HubWindow inherits Window {
+export component HubWindow inherits KoonWindow {
     property <bool> narrow: root.width < 900px;
+    side-width: root.narrow ? 72px : 224px;
     title: "Kōon Hub";
     preferred-width: 1040px;
-    preferred-height: 860px;
+    preferred-height: 860px + root.frame-height;
     min-width: 720px;
-    min-height: 560px;
-    background: Theme.surface;
+    min-height: 560px + root.frame-height;
     default-font-size: 14px;
 
     HorizontalLayout {
@@ -369,7 +369,8 @@ export component HubWindow inherits Window {
         width: 100%;
         height: 100%;
         Rectangle {
-            width: root.narrow ? 72px : 224px;
+            width: root.side-width;
+            border-bottom-left-radius: root.corner;
             background: Theme.surface-container-low;
             VerticalLayout {
                 padding: 16px;

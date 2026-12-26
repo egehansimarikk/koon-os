@@ -248,7 +248,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Suspend, restart, shut down | systemd-logind (polkit) |
 | Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
 | Sound buffer | `pw-metadata` sets PipeWire's quantum now; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` keeps it |
-| Night light | `wlsunset`, started from `nightlight` in `[autostart]` of `wayfire.ini` |
+| Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `wayfire.ini` |
 | Startup apps | a marked section at the end of `~/.config/koon/wayfire/autostart`; your own lines stay |
 | App style (dark / light) | `gsettings` (`org.gnome.desktop.interface`) |
 | Brightness | Read from `/sys/class/backlight`, written through logind `Session.SetBrightness`, with `brightnessctl` as fallback. The slider is hidden on machines without a backlight |
@@ -308,7 +308,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `nautilus` | file manager shortcut (`Super+E`; falls back to `xdg-open ~`) | optional |
 | `grim`, `slurp`, `satty` | `Print`: select a region, then annotate it in satty (without satty the region is saved to `~/Pictures/Screenshots`) | optional |
 | `cliphist`, `wl-clipboard`, and `fuzzel`, `wofi` or `bemenu` | clipboard history on `Super+V` when koon-clip is not installed (autostart runs `wl-paste --watch cliphist store`) | optional |
-| `wlsunset` | night light, set up in `koon-settings` (default location via `KOON_LATITUDE` / `KOON_LONGITUDE`, default 37.7 / 29.1) | optional |
+| `wlsunset` | night light, off by default, switched on in `koon-settings` (default location via `KOON_LATITUDE` / `KOON_LONGITUDE`, default 37.7 / 29.1) | optional |
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | screenshots, clipboard history, replay, panel badges, wallpaper accent ([details](#koon-apps-integration)) | optional |
 | `wl-clipboard` (`wl-copy`) | copying calculator results in the launcher | optional |
 | `brightnessctl` | brightness fallback if logind refuses | optional |
@@ -470,7 +470,7 @@ status_interval_secs = 3        # volume refresh, only used without pactl
 [dock]
 # "a|b": pin the first installed alternative (one browser, whichever exists)
 pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
-icon_size = 42
+icon_size = 48
 exclusive = true
 intelli_hide = false            # hide while a maximised/fullscreen window is focused
 magnification = true            # the pointer wave
@@ -662,7 +662,7 @@ koon-shell/
 
 - The panel and dock open only on the **active monitor** (pin with `koon-panel --output <name>`). Multi-monitor support is planned.
 - The lock screen and greeter draw the wallpaper under a dark scrim (session-lock and greeter surfaces get no compositor blur).
-- Wayfire 0.11 lacks `ext-workspace-v1`, so the panel's workspace pills are hidden in the Kōon session. The core `decoration` plugin has no rounded corners; install `pixdecor` for them.
+- Wayfire 0.11 lacks `ext-workspace-v1`, so the panel's workspace pills are hidden in the Kōon session. The core `decoration` plugin has no rounded corners; install `pixdecor` for them. The Kōon apps draw their own frame, with rounded corners.
 - Notification and album art only load from local files. Images from `http(s)` URLs show a placeholder.
 - The greeter shows the keyboard layout but can't switch it yet. Set the layout with `XKB_DEFAULT_LAYOUT` or `localectl`.
 - The tray menu opens in the top-right corner, not under its icon, and submenus are shown inline (indented). XEmbed tray icons (old X11 apps) aren't supported.

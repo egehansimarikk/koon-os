@@ -594,12 +594,11 @@ impl Panel {
                     return Task::none();
                 }
                 self.qs.wifi_error = None;
+                self.qs.password.clear();
+                self.qs.selected = Some(ssid);
                 if ap.secured && !ap.known {
-                    self.qs.selected = Some(ssid);
-                    self.qs.password.clear();
                     Task::none()
                 } else {
-                    self.qs.selected = None;
                     self.qs.connecting = true;
                     Task::perform(
                         async move { network::connect(&ap, None).await },
@@ -637,7 +636,7 @@ impl Panel {
                     }
                     Err(err) => {
                         log::warn!("Wi-Fi connection failed: {err}");
-                        self.qs.wifi_error = Some(short_error(&err));
+                        self.qs.wifi_error = Some(err);
                     }
                 }
                 Task::done(Message::QsRefresh)
@@ -1033,10 +1032,10 @@ impl Panel {
             picked: qs.selected.as_deref() == Some(ap.ssid.as_str()),
         });
         ui.set_networks(refreshed(ui.get_networks(), networks.collect()));
-        ui.set_asks_password(qs.selected.is_some());
+        ui.set_asks_password(qs.asks_password());
         ui.set_password(qs.password.as_str().into());
         ui.set_connecting(qs.connecting);
-        ui.set_wifi_error(text(qs.wifi_error.as_deref().unwrap_or_default()));
+        ui.set_wifi_error(reason(qs.wifi_error.as_deref()));
     }
 
     fn sync_bluetooth(&self, ui: &QuickSettingsWindow) {
@@ -1053,11 +1052,21 @@ impl Panel {
         ui.set_devices(refreshed(ui.get_devices(), paired.collect()));
         let available = bt.available.iter().map(|d| qs.device(d, false));
         ui.set_available(refreshed(ui.get_available(), available.collect()));
-        ui.set_bluetooth_error(text(qs.bt_error.as_deref().unwrap_or_default()));
+        ui.set_bluetooth_error(reason(qs.bt_error.as_deref()));
     }
 }
 
 impl QuickSettings {
+    /// The password of the picked network is needed: it is new here, or its
+    /// saved profile didn't connect.
+    fn asks_password(&self) -> bool {
+        self.access_points.iter().any(|ap| {
+            self.selected.as_ref() == Some(&ap.ssid)
+                && ap.secured
+                && (!ap.known || self.wifi_error.is_some())
+        })
+    }
+
     /// A paired device: click to connect / disconnect; its menu has Forget.
     /// A discovered one: click to pair, trust and connect it.
     fn device(&self, dev: &BluetoothDevice, paired: bool) -> Device {
@@ -1087,6 +1096,11 @@ impl QuickSettings {
 
 fn text(text: &str) -> SharedString {
     truncate(text, LONGEST).into()
+}
+
+/// Why something failed, on as many lines as it takes.
+fn reason(error: Option<&str>) -> SharedString {
+    truncate(error.unwrap_or_default(), 240).into()
 }
 
 fn action(action: SessionAction) -> Action {
@@ -1205,6 +1219,8 @@ mod tests {
 
     const PAD: f32 = 32.0;
     const GAP: f32 = 12.0;
+    const LONG_ERROR: &str = "Connection 'HomeNetwork_ABC' is not available on device wlp0s20f3 \
+         because profile is not compatible with device (mismatching interface name)";
 
     struct Card(Panel);
 
@@ -1393,6 +1409,7 @@ mod tests {
             sae_only: false,
             active,
             known,
+            saved: known,
             path: String::new(),
             device: String::new(),
         };
@@ -1417,6 +1434,12 @@ mod tests {
         ui.sync();
         let height_with_error = height(&ui);
         ui.shot("quick-settings-wifi", 380.0, height_with_error);
+        // A sentence from NetworkManager can be read to its end.
+        ui.send(Message::WifiResult(Err(LONG_ERROR.into())));
+        assert!(height(&ui) >= height_with_error + 14.0, "one line only");
+        ui.assert_shows(LONG_ERROR);
+        let height_with_error = height(&ui);
+        ui.shot("quick-settings-wifi-error", 380.0, height_with_error);
         // The password does not stay behind.
         ui.send(Message::ClosePopovers);
         ui.send(Message::QuickSettingsGone);
@@ -1425,6 +1448,36 @@ mod tests {
         let many = (0..20).map(|i| network(&i.to_string(), true, true, false));
         ui.send(Message::WifiList(many.collect()));
         assert_eq!(height(&ui), empty + 5.0 * 46.0);
+    }
+
+    /// A changed password can be typed without forgetting the network.
+    #[test]
+    fn a_known_network_that_fails_asks_for_its_password() {
+        let mut ui = card();
+        ui.send(snapshot(full()));
+        ui.app.0.qs.view = View::Wifi;
+        ui.send(Message::WifiList(vec![AccessPoint {
+            ssid: "Home".into(),
+            strength: 70,
+            secured: true,
+            sae_only: false,
+            active: false,
+            known: true,
+            saved: true,
+            path: String::new(),
+            device: String::new(),
+        }]));
+        ui.click("Home");
+        assert!(ui.app.0.qs.connecting && !ui.window.get_asks_password());
+        ui.send(Message::WifiResult(Err(
+            "could not connect (wrong password?)".into(),
+        )));
+        assert!(ui.window.get_asks_password());
+        ui.send(Message::WifiPassword("correct horse".into()));
+        ui.click("Connect");
+        ui.send(Message::WifiResult(Ok(())));
+        assert!(!ui.window.get_asks_password());
+        assert_eq!(ui.app.0.qs.wifi_error, None);
     }
 
     #[test]

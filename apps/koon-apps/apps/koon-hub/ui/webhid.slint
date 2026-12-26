@@ -1,7 +1,7 @@
 // `koon-hub --webhid-access`: may this session use a WebHID device?
 
 import {
-    Banner, Body, ButtonStyle, Caption, Kind, Page, PillButton, Theme, Title, Tr
+    Banner, Body, ButtonStyle, Caption, Kind, KoonWindow, Page, PillButton, Theme, Title, Tr
 } from "@koon/koon.slint";
 
 export global Access {
@@ -15,13 +15,13 @@ export global Access {
     callback close();
 }
 
-export component WebhidWindow inherits Window {
+export component WebhidWindow inherits KoonWindow {
+    dialog: true;
     title: "Kōon Hub — " + Tr.t("hub.webhid.device_access");
     preferred-width: 560px;
-    preferred-height: 420px;
+    preferred-height: 420px + root.frame-height;
     min-width: 460px;
-    min-height: 360px;
-    background: Theme.surface;
+    min-height: 360px + root.frame-height;
     default-font-size: 14px;
 
     Page {
