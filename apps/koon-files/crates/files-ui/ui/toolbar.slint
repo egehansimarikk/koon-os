@@ -1,7 +1,8 @@
-import { State, Menu } from "state.slint";
-import { Theme } from "theme.slint";
-import { Icon, Icons } from "icons.slint";
-import { IconButton, Input, Label } from "controls.slint";
+import { Icon, M3Input, StateLayer, Theme } from "@koon-theme";
+import { IconButton, Label } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Look } from "look.slint";
+import { Menu, State } from "state.slint";
 
 component Crumb inherits Rectangle {
     in property <string> text;
@@ -10,68 +11,59 @@ component Crumb inherits Rectangle {
 
     height: 28px;
     min-width: 28px;
-    border-radius: Theme.radius-sm;
-    background: touch.pressed ? Theme.surface-pressed
-        : touch.has-hover ? Theme.surface-hover
-        : Theme.surface-hover.with-alpha(0);
-    animate background { duration: Theme.micro; }
+    border-radius: Look.radius-sm;
 
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
 
+    StateLayer {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        border-radius: parent.border-radius;
+    }
     HorizontalLayout {
-        padding-left: Theme.space-2;
-        padding-right: Theme.space-2;
+        padding-left: 10px;
+        padding-right: 10px;
         alignment: center;
         Label {
             max-width: 200px;
             text: root.text;
-            color: root.last ? Theme.text-primary : Theme.text-glass;
-            font-weight: root.last ? Theme.weight-medium : Theme.weight-regular;
+            color: root.last ? Theme.on-surface : Theme.on-surface-variant;
+            font-weight: root.last ? 600 : 500;
         }
     }
 
     // The full height of the bar is clickable.
     touch := TouchArea {
         y: (parent.height - self.height) / 2;
-        height: Theme.control;
+        height: 36px;
         clicked => { root.clicked(); }
     }
 }
 
-component Field inherits Rectangle {
-    in property <bool> focused;
-    height: Theme.control;
-    border-radius: Theme.radius-md;
-    background: Theme.surface-interactive;
-    border-width: 1px;
-    border-color: root.focused ? Theme.border-strong : Theme.border-subtle;
-    animate border-color { duration: Theme.micro; }
-    clip: true;
-}
-
-component PathBar inherits Field {
-    focused: State.path-editing;
+component PathBar inherits Rectangle {
+    height: 36px;
 
     if !State.path-editing: Rectangle {
+        border-radius: self.height / 2;
+        background: Theme.surface-container-highest;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        clip: true;
         TouchArea {
             mouse-cursor: text;
             clicked => { State.path-editing = true; }
         }
         // Too long a path keeps its end in view.
-        crumbs := HorizontalLayout {
-            x: min(Theme.space-1, parent.width - self.width - Theme.space-6);
+        HorizontalLayout {
+            x: min(4px, parent.width - self.width - 24px);
             width: self.preferred-width;
             alignment: start;
             for crumb[index] in State.crumbs: HorizontalLayout {
                 if index > 0: VerticalLayout {
                     alignment: center;
-                    Icon {
-                        size: Theme.icon-sm;
-                        source: Icons.chevron;
-                        colorize: Theme.text-muted;
-                    }
+                    Icon { size: 16px; source: Icons.chevron; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -85,79 +77,31 @@ component PathBar inherits Field {
         }
     }
 
-    if State.path-editing: HorizontalLayout {
-        padding-left: Theme.space-3;
-        padding-right: Theme.space-3;
-        input := Input {
-            accessible-label: "Path";
-            text: State.path;
-            init => {
-                self.focus();
-                self.select-all();
-            }
-            accepted => { State.open-path(self.text); }
+    if State.path-editing: M3Input {
+        height: 36px;
+        label: "Path";
+        text: State.path;
+        init => {
+            self.focus();
+            self.select-all();
         }
-    }
-}
-
-component FilterField inherits Field {
-    focused: input.has-focus;
-    public function take-focus() {
-        input.focus();
-        input.select-all();
-    }
-
-    HorizontalLayout {
-        padding-left: Theme.space-3;
-        padding-right: State.filter != "" ? 0px : Theme.space-3;
-        spacing: Theme.space-2;
-        VerticalLayout {
-            alignment: center;
-            Icon {
-                size: Theme.icon-sm;
-                source: Icons.search;
-                colorize: Theme.text-glass;
-            }
-        }
-        Rectangle {
-            clip: true;
-            Label {
-                x: 0;
-                width: parent.width;
-                height: parent.height;
-                visible: input.text == "" && input.preedit-text == "";
-                text: "Filter";
-                color: Theme.text-glass;
-            }
-            input := Input {
-                width: parent.width;
-                height: parent.height;
-                accessible-label: "Filter";
-                text <=> State.filter;
-                edited => { State.filter-edited(self.text); }
-            }
-        }
-        if State.filter != "": IconButton {
-            icon: Icons.close;
-            label: "Clear filter";
-            clicked => {
-                State.filter = "";
-                State.filter-edited("");
-            }
-        }
+        accepted(text) => { State.open-path(text); }
     }
 }
 
 export component Toolbar inherits HorizontalLayout {
-    public function focus-filter() { filter.take-focus(); }
+    public function focus-filter() {
+        filter.focus();
+        filter.select-all();
+    }
 
-    height: Theme.control + 2 * Theme.space-2;
-    padding: Theme.space-2;
+    height: 52px;
+    padding: 8px;
     padding-left: 0px;
-    spacing: Theme.space-2;
+    spacing: 8px;
 
     HorizontalLayout {
-        spacing: Theme.space-1;
+        spacing: 4px;
         IconButton {
             icon: Icons.back;
             label: "Back";
@@ -177,25 +121,35 @@ export component Toolbar inherits HorizontalLayout {
             clicked => { State.go-up(); }
         }
     }
-    PathBar { min-width: 144px; horizontal-stretch: 1; }
+    PathBar { min-width: 120px; horizontal-stretch: 1; }
     // Gives way to the path in a narrow window.
-    filter := FilterField { min-width: 120px; preferred-width: 184px; max-width: 184px; }
+    filter := M3Input {
+        height: 36px;
+        min-width: 120px;
+        preferred-width: 184px;
+        max-width: 184px;
+        icon: Icons.search;
+        placeholder: "Filter";
+        clear-label: "Clear filter";
+        text <=> State.filter;
+        edited(text) => { State.filter-edited(text); }
+    }
     HorizontalLayout {
-        spacing: Theme.space-1;
+        spacing: 4px;
         IconButton {
             icon: State.show-hidden ? Icons.eye : Icons.eye-off;
             label: State.show-hidden ? "Hide hidden files" : "Show hidden files";
             toggle: true;
-            active: State.show-hidden;
+            checked: State.show-hidden;
             clicked => { State.toggle-hidden(); }
         }
-        sort := IconButton {
+        IconButton {
             icon: Icons.sort;
             label: "Sort";
-            active: State.menu == Menu.sort;
+            checked: State.menu == Menu.sort;
             clicked => {
                 State.menu-x = self.absolute-position.x;
-                State.menu-y = self.absolute-position.y + self.height + Theme.space-1;
+                State.menu-y = self.absolute-position.y + self.height + 4px;
                 State.menu = Menu.sort;
             }
         }
@@ -203,14 +157,14 @@ export component Toolbar inherits HorizontalLayout {
             icon: Icons.list;
             label: "List";
             toggle: true;
-            active: !State.grid;
+            checked: !State.grid;
             clicked => { State.set-grid(false); }
         }
         IconButton {
             icon: Icons.grid;
             label: "Grid";
             toggle: true;
-            active: State.grid;
+            checked: State.grid;
             clicked => { State.set-grid(true); }
         }
     }

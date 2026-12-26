@@ -12,10 +12,10 @@ path = "src/main.rs"
 
 [dependencies]
 files-core.workspace = true
-serde_json.workspace = true
+koon-theme.workspace = true
 # FemtoVG draws with OpenGL ES 2; where that fails, Slint falls back to the
 # software renderer. The UI uses only what both can draw.
-slint = { workspace = true, features = ["accessibility", "renderer-femtovg", "unstable-fontique-012"] }
+slint = { workspace = true, features = ["accessibility", "renderer-femtovg"] }
 toml.workspace = true
 
 [build-dependencies]
@@ -23,6 +23,7 @@ slint-build.workspace = true
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
+koon-theme = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
 
 [lints.rust]

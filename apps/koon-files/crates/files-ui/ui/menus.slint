@@ -1,7 +1,8 @@
-import { State, Action, Menu, SortKey } from "state.slint";
-import { Theme } from "theme.slint";
-import { Icon, Icons } from "icons.slint";
-import { GlassCard, Label } from "controls.slint";
+import { Icon, StateLayer, Theme } from "@koon-theme";
+import { FloatingCard, Label } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Look } from "look.slint";
+import { Action, Menu, SortKey, State } from "state.slint";
 
 component MenuRow inherits Rectangle {
     in property <image> icon;
@@ -10,41 +11,43 @@ component MenuRow inherits Rectangle {
     in property <string> shortcut;
     in property <bool> enabled: true;
     callback clicked();
+    property <color> off: Theme.on-surface.with-alpha(Theme.disabled-opacity);
 
-    height: Theme.control;
-    border-radius: Theme.radius-md;
-    background: !root.enabled ? Theme.surface-hover.with-alpha(0)
-        : touch.pressed ? Theme.surface-pressed
-        : touch.has-hover ? Theme.surface-hover
-        : Theme.surface-hover.with-alpha(0);
+    height: 36px;
+    border-radius: Look.radius-md;
 
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
 
+    StateLayer {
+        hovered: touch.has-hover && root.enabled;
+        pressed: touch.pressed;
+        border-radius: parent.border-radius;
+    }
     HorizontalLayout {
-        padding-left: Theme.space-3;
-        padding-right: Theme.space-3;
-        spacing: Theme.space-3;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
         VerticalLayout {
             alignment: center;
             Icon {
-                size: Theme.icon-sm;
+                size: 16px;
                 source: root.icon;
                 visible: root.icon-visible;
-                colorize: root.enabled ? Theme.text-secondary : Theme.text-muted;
+                colorize: root.enabled ? Theme.on-surface-variant : root.off;
             }
         }
         Label {
             horizontal-stretch: 1;
             text: root.text;
-            color: root.enabled ? Theme.text-primary : Theme.text-muted;
+            color: root.enabled ? Theme.on-surface : root.off;
         }
         Label {
             text: root.shortcut;
-            font-size: Theme.text-sm;
-            color: root.enabled ? Theme.text-secondary : Theme.text-muted;
+            font-size: Theme.text-caption;
+            color: root.enabled ? Theme.on-surface-variant : root.off;
         }
     }
 
@@ -61,16 +64,16 @@ component MenuDivider inherits Rectangle {
     height: 9px;
     Rectangle {
         height: 1px;
-        width: parent.width - 2 * Theme.space-2;
-        background: Theme.border-subtle;
+        width: parent.width - 16px;
+        background: Theme.outline-variant;
     }
 }
 
 // Fades in; closes at once.
-component Popup inherits GlassCard {
-    private property <bool> shown;
+component Popup inherits FloatingCard {
+    property <bool> shown;
     opacity: root.shown ? 1 : 0;
-    animate opacity { duration: Theme.popover; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+    animate opacity { duration: Theme.fast; easing: ease-out; }
     init => { root.shown = true; }
 }
 
@@ -78,7 +81,7 @@ component ContextMenu inherits Popup {
     width: 248px;
     height: rows.preferred-height;
     rows := VerticalLayout {
-        padding: Theme.space-1;
+        padding: 4px;
         MenuRow {
             icon: Icons.open;
             text: "Open";
@@ -143,7 +146,7 @@ component SortMenu inherits Popup {
     width: 192px;
     height: rows.preferred-height;
     rows := VerticalLayout {
-        padding: Theme.space-1;
+        padding: 4px;
         MenuRow {
             icon: Icons.check;
             icon-visible: State.sort-key == SortKey.name;
@@ -181,7 +184,7 @@ component SortMenu inherits Popup {
 // Covers the window while a menu is open; a click beside it closes it.
 export component MenuLayer inherits Rectangle {
     pure function fit(wanted: length, size: length, available: length) -> length {
-        return max(Theme.space-2, min(wanted, available - size - Theme.space-2));
+        return max(8px, min(wanted, available - size - 8px));
     }
 
     if State.menu != Menu.none: TouchArea {

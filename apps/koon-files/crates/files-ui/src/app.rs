@@ -134,10 +134,9 @@ pub struct App {
 }
 
 impl App {
-    /// Applies the config to the window, connects its callbacks and starts
-    /// loading `start`.
+    /// Connects the window's callbacks and starts loading `start`. The look
+    /// is not set here, see `ThemeConfig::follow`.
     pub fn new(ui: &MainWindow, config: &Config, start: PathBuf, post: Post) -> Rc<RefCell<Self>> {
-        config.theme.apply(ui);
         let entries = Rc::new(EntryModel::default());
         let job_rows = Rc::new(VecModel::default());
         let state = ui.global::<State>();

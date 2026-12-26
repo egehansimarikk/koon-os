@@ -97,6 +97,10 @@ wallpaper ─ koon-wall ─ ~/.config/koon/theme.toml ─ koon-theme in every op
 | `wallpaper` | the picture that the seed was taken from |
 | `mode` | `system` (used if left out), `light`, `dark` |
 
+`accent` in `files.toml` and `shell.toml` (`koon_theme::Accent`) replaces the
+seed of the wallpaper for the programs that read these files: a name (`sky`,
+`rose`, …) or a colour. The palette made from it has every role, as always.
+
 Light or dark is a choice for all apps at once: the button in one of them
 changes `mode`, and the others follow. Older versions kept it in
 `appearance.json`, which counts until `theme.toml` has a `mode`.

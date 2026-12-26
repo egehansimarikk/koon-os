@@ -1,32 +1,40 @@
 # Kōon Files design
 
-The design system is koon-shell's `DESIGN.md`. This file only records what a
-file manager adds to it or does differently.
+The design system is that of all Kōon apps: `../koon-theme`, explained in
+`../docs/slint-m3-migration.md`. This file only records what a file manager adds
+to it or does differently.
 
 ## Tokens
 
-`ThemeConfig` (`crates/files-ui/src/theme.rs`) is the only place with colours,
-radii and the font. `ThemeConfig::apply` sets them on the `Theme` global, and
-widgets use nothing else; `tests/theme_tokens.rs` fails on a colour, font or
-radius written into a widget.
+Colours, text sizes and the shared controls come from `koon-theme`'s `Theme`.
+What `files.toml` can change on top of them is in `Look` (`ui/look.slint`);
+`ThemeConfig` (`crates/files-ui/src/theme.rs`) sets both. Widgets use nothing
+else: `tests/theme_tokens.rs` fails on a colour, font or radius written into a
+widget.
 
-| Token | Default | Used for |
+| Role of `Theme` | Key in `[colors]` | Used for |
 |---|---|---|
-| `surface-base` | `#121216`, 5 % accent, alpha = `glass_opacity` (0.78) | Glass, with `blur = true`: sidebar, toolbar, status bar |
-| `surface-opaque` | `#141418` | The same without blur (the default) |
-| `surface-panel` | `#121216` at 55 % on the glass | Page with the files |
-| `surface-elevated` | `#1c1d24` at 98 % | Menus, cards, tooltips |
-| `surface-interactive` / `-hover` / `-pressed` | white at 6 / 11 / 16 % | Controls |
-| `border-subtle` / `-glass` / `-strong` | white at 9 / 13 / 18 % | Lines; focus |
-| `text-primary` / `-secondary` / `-glass` | `#f4f5f8` / `#b0b6c6` / 82 % primary | Text |
-| `text-muted` | `#747b8e` | Disabled items only |
-| radii | 6 / 8 / 10 / 14 px | Crumbs / tiles / controls / page, menus, cards |
+| `surface-container-low` | `surface-base` with blur, `surface-opaque` without | Sidebar, toolbar, status bar |
+| `surface` | `surface-panel` | Page with the files |
+| `surface-container-high` | `surface-elevated` | Menus, cards |
+| `surface-container-highest` | `surface-interactive` | Fields, tiles, tracks of bars |
+| `outline-variant` / `outline` | `border-subtle` / `border-strong` | Lines / the item with the keyboard |
+| `on-surface` / `on-surface-variant` | `text-primary` / `text-secondary` | Text |
+| `error` / `warning` | `accent-danger` / `accent-warning` | Icons of notices and conflicts |
+| `secondary-container` | | The current place and selected files |
+| `primary` | | Folders, progress, one filled button per card |
 
-The accent is resolved in this order: wallpaper palette (`theme.json`), then
-`files.toml` or `shell.toml`, then `#8ab4f8`. It marks the current place,
-folders, the selection, progress and one primary button per card. The bar under
-a device has it only while the device is the current place or busy, so that the
-sidebar keeps one accent.
+| Radius of `Look` | px | Used for |
+|---|---|---|
+| `radius-sm` | 14 | Crumbs, tooltips, the rename field |
+| `radius-tile` | 16 | Tiles behind file icons |
+| `radius-md` | 18 | Files, devices and menu rows: capsules in the list |
+| `radius-lg` | 20 | Page, menus, cards |
+
+`accent = "auto"` follows `theme.toml`, which `koon-wall` writes, while the
+window is open. Any other accent, from `files.toml` or `shell.toml`, is the seed
+of a palette of its own. Light or dark is always that of `theme.toml`. Colours
+in `[colors]` replace those of the dark palette only.
 
 ## Measures
 
@@ -36,28 +44,26 @@ sidebar keeps one accent.
 | Toolbar | 52 = 8 + 36 + 8 |
 | Controls, list rows, menu rows, places, devices | 36 |
 | List header / status bar | 32 / 28 |
-| Sidebar | 192 wide; the devices' heading 24 high, 16 above it |
-| Bar under a device | 3 high, 4 below its name |
+| Sidebar | 208 wide; the devices' heading 24 high, 16 above it |
+| Bar under a device | 3 high, 2 below its name |
 | Path crumb | 28 high, clickable over 36 |
 | Grid cell | 116 high, at least 116 wide; tile 56, icon 28 |
-| Menu inset | 4 (row radius 10 = card radius 14 − 4) |
-| Card | 360 wide, 12 from the page's edge |
-| Text | 11 / 12 / 13 / 15 |
+| Menu inset | 4 |
+| Card | 384 wide, 12 from the page's edge |
+| Text | 12 / 14 / 16 |
 
-Motion: 120 ms for hover, 160 ms for menus, colour and opacity only. Nothing
+Motion: 120 ms for hover and menus, colour and opacity only. Nothing
 animates while idle, and nothing polls. The moving bar of a device exists only
 while it is being mounted or unmounted.
 
 ## Differences from koon-shell
 
-- **`surface-elevated` is 98 % opaque.** In the shell these surfaces sit on a
-  wallpaper; here they sit on text, which shows through at 94 %.
 - **Solid unless blurred.** koon-shell's `wayfire.ini` blurs only the panel,
   dock and launcher, and glass without blur shows the text of the window
   behind. So glass needs `blur = true` in `files.toml`, next to the Wayfire rule
-  in `README.md`. `surface-opaque` has no alpha, unlike the shell's 94 %, for the
-  same reason as `surface-elevated`. The contrast tests cover both, with a white
-  window behind.
+  in `README.md`. Menus and cards are always opaque, as they lie on text. The
+  contrast tests cover glass with a white window behind the dark look and a
+  black one behind the light look.
 - **Blur is only a rule of the compositor.** The window does not detect or
   request it. `XDG_CURRENT_DESKTOP` says nothing about the rule, and Wayfire has
   no blur protocol. The one winit speaks, `org_kde_kwin_blur`, is KDE's own and

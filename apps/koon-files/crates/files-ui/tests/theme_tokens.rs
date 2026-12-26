@@ -1,4 +1,5 @@
-//! Widgets take every colour, radius and font from the `Theme` global.
+//! Widgets take every colour, radius and font from the `Theme` of all Kōon apps
+//! or, where files.toml can change it, from `Look`.
 
 // Helpers outside of #[test] functions may panic too.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -35,37 +36,32 @@ fn no_hardcoded_colours_radii_or_fonts() {
                 assert!(!line.contains(word), "{file}: {line}");
             }
             if let Some(value) = line.strip_prefix("border-radius:") {
-                // Tokens, or half the thickness of a bar.
-                let pill = value.contains("/ 2") || value.trim() == "2px;";
-                assert!(
-                    value.contains("Theme.") || value.contains("root.border-radius") || pill,
-                    "{file}: {line}"
-                );
+                let shared = ["Theme.", "Look.", "parent.border-radius", "/ 2"];
+                assert!(shared.iter().any(|s| value.contains(s)), "{file}: {line}");
             }
-            if file != "theme.slint" && line.starts_with("font-size:") {
+            if line.starts_with("font-size:") {
                 assert!(line.contains("Theme.text-"), "{file}: {line}");
             }
             if line.starts_with("default-font-family:") || line.starts_with("font-family:") {
-                assert!(line.contains("Theme.font-family"), "{file}: {line}");
+                assert!(line.contains("Theme.mono"), "{file}: {line}");
             }
         }
     }
 }
 
-/// Every token must be set from Rust, or it would silently be transparent.
+/// What files.toml can change must reach the window.
 #[test]
-fn every_token_is_set() {
-    let theme = sources().into_iter().find(|(f, _)| f == "theme.slint").unwrap().1;
+fn every_setting_of_the_look_is_applied() {
+    let look = sources().into_iter().find(|(f, _)| f == "look.slint").unwrap().1;
     let rust = include_str!("../src/theme.rs");
-    let tokens: Vec<&str> = theme
+    let settings: Vec<&str> = look
         .lines()
         .filter_map(|l| l.trim().strip_prefix("in property"))
-        .map(|l| l.split('>').nth(1).unwrap().trim().trim_end_matches(';'))
+        .map(|l| l.split(['>', ':']).nth(1).unwrap().trim())
         .collect();
-    assert!(tokens.len() > 25);
-    for token in tokens {
-        let setter = format!("theme.set_{}(", token.replace('-', "_"));
-        assert!(rust.contains(&setter), "{token} is never set");
-        assert!(!token.contains(':'), "{token} has a default in Slint");
+    assert_eq!(settings.len(), 7);
+    for setting in settings {
+        let setter = format!("look.set_{}(", setting.replace('-', "_"));
+        assert!(rust.contains(&setter), "{setting} is never set");
     }
 }

@@ -1660,7 +1660,7 @@ version = "0.1.1"
 dependencies = [
  "files-core",
  "i-slint-backend-testing",
- "serde_json",
+ "koon-theme",
  "slint",
  "slint-build",
  "tempfile",

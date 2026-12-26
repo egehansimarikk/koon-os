@@ -1,8 +1,8 @@
 # Kōon Files
 
 A fast file manager for Kōon OS, written in Rust with [Slint](https://slint.dev).
-It shares the dark look, optionally translucent, and the accent colour of
-koon-shell, and runs on any Wayland or X11 desktop.
+It takes its colours from the wallpaper like all Kōon apps, light or dark and
+optionally translucent, and runs on any Wayland or X11 desktop.
 
 ## Build and run
 
@@ -61,7 +61,8 @@ the `[devices]` settings show the last three.
 [assets/files.toml](assets/files.toml) for all of them with their defaults.
 Appearance settings that are missing there are taken from koon-shell's
 `shell.toml`. A value that can't be used is reported on stderr and replaced by
-its default.
+its default. Colours follow the wallpaper through `~/.config/koon/theme.toml`,
+also in an open window; `accent` and `[colors]` in `files.toml` override them.
 
 ### Translucent window
 

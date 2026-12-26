@@ -188,8 +188,11 @@ fn main() {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
     let (folder, out) = (args.next().expect("FOLDER"), args.next().expect("OUTPUT_DIR"));
     let config_dir = files_core::home_dir().join(".config/koon");
+    let config = load_config(&config_dir).0;
+    koon_theme::fonts::init(&config.theme.font);
     let ui = MainWindow::new().unwrap();
-    let app = App::new(&ui, &load_config(&config_dir).0, folder, Arc::new(post));
+    config.theme.clone().follow(&ui);
+    let app = App::new(&ui, &config, folder, Arc::new(post));
     app.borrow_mut().update(Message::Devices(DeviceEvent::Changed(devices())));
     APP.set(Some(app));
 

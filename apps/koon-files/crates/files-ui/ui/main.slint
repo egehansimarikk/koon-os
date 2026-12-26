@@ -1,38 +1,39 @@
-import { Theme } from "theme.slint";
-import { State, Menu } from "state.slint";
+import { Scheme, Theme } from "@koon-theme";
+import { Cards } from "cards.slint";
 import { Label } from "controls.slint";
+import { Look } from "look.slint";
+import { MenuLayer } from "menus.slint";
 import { Sidebar } from "sidebar.slint";
+import { Menu, State } from "state.slint";
 import { Toolbar } from "toolbar.slint";
 import { FilePane } from "views.slint";
-import { Cards } from "cards.slint";
-import { MenuLayer } from "menus.slint";
 
-export { Theme, State }
+export { Look, Scheme, State, Theme }
 
 component StatusBar inherits HorizontalLayout {
     height: 28px;
-    padding-left: Theme.space-3;
-    padding-right: Theme.space-3 + Theme.space-2;
-    spacing: Theme.space-4;
+    padding-left: 12px;
+    padding-right: 20px;
+    spacing: 16px;
     Label {
         text: State.status-items;
-        font-size: Theme.text-xs;
-        font-weight: Theme.weight-medium;
-        color: Theme.text-glass;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
     }
     Label {
         horizontal-stretch: 1;
         text: State.status-selection;
-        font-size: Theme.text-xs;
-        font-weight: Theme.weight-medium;
-        color: Theme.text-primary;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface;
     }
     Label {
         horizontal-alignment: right;
         text: State.status-space;
-        font-size: Theme.text-xs;
-        font-weight: Theme.weight-medium;
-        color: Theme.text-glass;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
     }
 }
 
@@ -43,8 +44,7 @@ export component MainWindow inherits Window {
     icon: @image-url("../../../assets/koon-files.svg");
     // The surface is drawn below; with `blur` its alpha shows what is behind.
     background: transparent;
-    default-font-family: Theme.font-family;
-    default-font-size: Theme.text-md;
+    default-font-size: Theme.text-body;
     min-width: 760px;
     min-height: 460px;
     preferred-width: 1080px;
@@ -62,7 +62,7 @@ export component MainWindow inherits Window {
     }
 
     Rectangle {
-        background: @linear-gradient(180deg, Theme.surface-glass-top 0%, Theme.surface-glass 100%);
+        background: Theme.surface-container-low.with-alpha(Look.glass);
     }
 
     keys := FocusScope {
@@ -79,7 +79,7 @@ export component MainWindow inherits Window {
                 toolbar := Toolbar { }
                 HorizontalLayout {
                     vertical-stretch: 1;
-                    padding-right: Theme.space-2;
+                    padding-right: 8px;
                     files := FilePane { }
                 }
                 StatusBar { }
@@ -87,8 +87,8 @@ export component MainWindow inherits Window {
         }
 
         Cards {
-            x: parent.width - self.width - Theme.space-2 - Theme.space-3;
-            y: parent.height - self.height - 28px - Theme.space-3;
+            x: parent.width - self.width - 20px;
+            y: parent.height - self.height - 28px - 12px;
             height: self.preferred-height;
         }
 
@@ -96,18 +96,17 @@ export component MainWindow inherits Window {
     }
 
     if State.tip != "" && State.menu == Menu.none: Rectangle {
-        x: clamp(State.tip-x - self.width / 2, Theme.space-1, root.width - self.width - Theme.space-1);
+        x: clamp(State.tip-x - self.width / 2, 4px, root.width - self.width - 4px);
         y: State.tip-y;
-        width: tip.preferred-width + 2 * Theme.space-2;
-        height: 24px;
-        border-radius: Theme.radius-sm;
-        background: Theme.surface-elevated;
-        border-width: 1px;
-        border-color: Theme.border-glass;
+        width: tip.preferred-width + 24px;
+        height: 28px;
+        border-radius: Look.radius-sm;
+        background: Theme.inverse-surface;
         tip := Label {
             text: State.tip;
-            font-size: Theme.text-xs;
-            font-weight: Theme.weight-medium;
+            color: Theme.inverse-on-surface;
+            font-size: Theme.text-caption;
+            font-weight: 500;
         }
     }
 

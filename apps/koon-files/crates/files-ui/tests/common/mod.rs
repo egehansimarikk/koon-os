@@ -25,7 +25,7 @@ impl Window {
     }
 
     pub fn with_config(folder: &Path, config: &Config) -> Self {
-        testing::init_no_event_loop();
+        koon_theme::testing::init();
         let ui = MainWindow::new().unwrap();
         ui.window().set_size(LogicalSize::new(1080.0, 700.0));
         let (tx, messages) = mpsc::channel();

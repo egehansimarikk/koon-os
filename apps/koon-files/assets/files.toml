@@ -11,41 +11,39 @@
 #blur = false
 # Opacity of the glass, 0.50–0.95. Only used with blur = true.
 #glass_opacity = 0.78
-# "auto" (from the wallpaper, set by koon-wall), "sky", "indigo", "emerald",
-# "rose", "amber" or a colour such as "#8ab4f8".
+# The colour that the palette is made from: "auto" (that of the wallpaper, set
+# by koon-wall), "sky", "indigo", "emerald", "rose", "amber" or a colour such as
+# "#9c7f63".
 #accent = "auto"
 # Folder icons. Leave it out to use the accent.
-#folder = "#8ab4f8"
+#folder = "#dbc2ac"
 # Font family. Empty = Inter, or the first installed fallback.
 #font = ""
 
-# "#rrggbb" or "#rrggbbaa". The names are those of koon-shell's DESIGN.md.
+# "#rrggbb" or "#rrggbbaa". All colours come from the palette, so they differ
+# with the wallpaper; these are the ones without a wallpaper. A colour set here
+# replaces its role while the window is dark. surface-base is for blur = true,
+# surface-opaque for blur = false.
 [colors]
-#surface-base = "#121216"
-#surface-opaque = "#141418"
-#surface-panel = "#1212168c"
-#surface-elevated = "#1c1d24fa"
-#surface-interactive = "#ffffff0f"
-#surface-hover = "#ffffff1c"
-#surface-pressed = "#ffffff29"
-#border-subtle = "#ffffff17"
-#border-glass = "#ffffff21"
-#border-strong = "#ffffff2e"
-#edge-light = "#ffffff66"
-#shadow = "#0000005c"
-#text-primary = "#f4f5f8"
-#text-secondary = "#b0b6c6"
-#text-glass = "#f4f5f8d1"
-#text-muted = "#747b8e"
-#accent-danger = "#f28b82"
-#accent-warning = "#fdd663"
+#surface-base = "#1e1b19"
+#surface-opaque = "#1e1b19"
+#surface-panel = "#151311"
+#surface-elevated = "#2c2927"
+#surface-interactive = "#373432"
+#border-subtle = "#4a4643"
+#border-strong = "#95908c"
+#text-primary = "#e8e1dd"
+#text-secondary = "#ccc5c2"
+#accent-danger = "#ffb4aa"
+#accent-warning = "#ffb95f"
 
-# Corner radii in pixels.
+# Corner radii in pixels: crumbs and tooltips; tiles behind file icons; files,
+# devices and menu rows; the page, menus and cards. Buttons are always capsules.
 [radius]
-#sm = 6
-#tile = 8
-#md = 10
-#lg = 14
+#sm = 14
+#tile = 16
+#md = 18
+#lg = 20
 
 # How a new window starts.
 [view]

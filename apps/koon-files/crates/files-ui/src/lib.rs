@@ -13,10 +13,11 @@ mod theme;
 #[allow(clippy::all, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod ui {
     slint::include_modules!();
+    koon_theme::theme_bindings!();
 }
 
 pub use app::{App, Message, Post};
 pub use config::{Config, ViewConfig, load_config};
 pub use devices::{DeviceBackend, SystemDevices};
-pub use theme::{Radii, ThemeConfig, Tokens};
+pub use theme::{Radii, ThemeConfig};
 pub use ui::*;

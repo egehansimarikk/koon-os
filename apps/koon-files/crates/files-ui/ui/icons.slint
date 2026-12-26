@@ -1,13 +1,4 @@
 import { FileIcon, PlaceIcon } from "state.slint";
-import { Theme } from "theme.slint";
-
-export component Icon inherits Image {
-    in property <length> size: Theme.icon-md;
-    width: self.size;
-    height: self.size;
-    image-fit: contain;
-    accessible-role: none;
-}
 
 export global Icons {
     out property <image> back: @image-url("icons/back.svg");

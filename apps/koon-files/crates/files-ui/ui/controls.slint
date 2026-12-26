@@ -1,139 +1,55 @@
+import { PillIconButton, Theme } from "@koon-theme";
+import { Look } from "look.slint";
 import { State } from "state.slint";
-import { Theme } from "theme.slint";
-import { Icon } from "icons.slint";
 
 export component Label inherits Text {
-    color: Theme.text-primary;
-    font-size: Theme.text-md;
+    color: Theme.on-surface;
+    font-size: Theme.text-body;
     vertical-alignment: center;
     overflow: elide;
 }
 
-// A mouse area with a tooltip below it.
-export component TipArea inherits TouchArea {
-    in property <string> tip;
+// Shows a tooltip below its element once the pointer has rested on it.
+export component Tip inherits Rectangle {
+    in property <string> text;
+    in property <bool> hovered;
 
-    changed pressed => {
-        if (self.pressed) {
-            State.tip = "";
-        }
-    }
-    changed has-hover => {
-        if (!self.has-hover && State.tip == root.tip) {
+    changed hovered => {
+        if (!self.hovered && State.tip == root.text) {
             State.tip = "";
         }
     }
 
     Timer {
         interval: 500ms;
-        running: root.has-hover && !root.pressed && State.tip != root.tip;
+        running: root.hovered && State.tip != root.text;
         triggered => {
             State.tip-x = root.absolute-position.x + root.width / 2;
-            State.tip-y = root.absolute-position.y + root.height + Theme.space-1;
-            State.tip = root.tip;
+            State.tip-y = root.absolute-position.y + root.height + 4px;
+            State.tip = root.text;
         }
     }
 }
 
-// A square button with an icon. `label` is its tooltip and accessible name.
-export component IconButton inherits Rectangle {
-    in property <image> icon;
-    in property <string> label;
-    in property <bool> enabled: true;
-    // A switch that is on.
-    in property <bool> active;
+// A round button with an icon. `label` is its tooltip and accessible name.
+export component IconButton inherits PillIconButton {
+    // A switch, on while `checked`.
     in property <bool> toggle;
-    callback clicked();
 
-    width: Theme.control;
-    height: Theme.control;
-    border-radius: Theme.radius-md;
-    background: touch.pressed ? Theme.surface-pressed
-        : touch.has-hover && root.enabled ? Theme.surface-hover
-        : root.active ? Theme.surface-pressed
-        : Theme.surface-hover.with-alpha(0);
-    animate background { duration: Theme.micro; }
-
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-enabled: root.enabled;
+    size: 36px;
+    icon-size: 18px;
     accessible-checkable: root.toggle;
-    accessible-checked: root.active;
-    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    accessible-checked: root.checked;
 
-    Icon {
-        source: root.icon;
-        colorize: !root.enabled ? Theme.text-muted
-            : root.active || touch.has-hover ? Theme.text-primary
-            : Theme.text-glass;
-    }
-
-    touch := TipArea {
-        tip: root.label;
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
+    Tip { text: root.label; hovered: root.has-hover; }
 }
 
-// A button with text, for cards and empty states.
-export component TextButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> primary;
-    callback clicked();
-
-    height: Theme.control;
-    border-radius: Theme.radius-md;
-    background: root.primary ? Theme.accent-primary
-        : touch.pressed ? Theme.surface-pressed
-        : touch.has-hover ? Theme.surface-hover
-        : Theme.surface-interactive;
-    animate background { duration: Theme.micro; }
-
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
-
-    // Hover and press on the accent, which keeps its own colour.
-    Rectangle {
-        border-radius: root.border-radius;
-        background: !root.primary ? Theme.surface-hover.with-alpha(0)
-            : touch.pressed ? Theme.surface-pressed
-            : touch.has-hover ? Theme.surface-hover
-            : Theme.surface-hover.with-alpha(0);
-        animate background { duration: Theme.micro; }
-    }
-
-    HorizontalLayout {
-        padding-left: Theme.space-3;
-        padding-right: Theme.space-3;
-        alignment: center;
-        Label {
-            text: root.text;
-            font-weight: Theme.weight-medium;
-            color: root.primary ? Theme.accent-on-primary : Theme.text-primary;
-        }
-    }
-
-    touch := TouchArea { clicked => { root.clicked(); } }
-}
-
-// Text input in the colours of the theme.
-export component Input inherits TextInput {
-    color: Theme.text-primary;
-    font-size: Theme.text-md;
-    vertical-alignment: center;
-    single-line: true;
-    selection-background-color: Theme.accent-primary;
-    selection-foreground-color: Theme.accent-on-primary;
-    accessible-role: text-input;
-}
-
-// A floating glass surface: menus, cards. Its shadow needs room around it.
-export component GlassCard inherits Rectangle {
-    border-radius: Theme.radius-lg;
-    background: Theme.surface-elevated;
+// Menus and cards, which float over the page. The shadow needs room.
+export component FloatingCard inherits Rectangle {
+    border-radius: Look.radius-lg;
+    background: Theme.surface-container-high;
     border-width: 1px;
-    border-color: Theme.border-glass;
+    border-color: Theme.outline-variant;
     drop-shadow-color: Theme.shadow;
     drop-shadow-blur: 16px;
     drop-shadow-offset-y: 4px;
@@ -141,58 +57,5 @@ export component GlassCard inherits Rectangle {
     // Clicks between the controls stay in the card.
     TouchArea { }
 
-    // The lit edge, fading out towards the corners.
-    Rectangle {
-        x: root.border-radius;
-        y: 0;
-        width: root.width - 2 * root.border-radius;
-        height: 1px;
-        background: @linear-gradient(90deg,
-            Theme.edge-light.with-alpha(0) 0%, Theme.edge-light 50%, Theme.edge-light.with-alpha(0) 100%);
-    }
-
     @children
-}
-
-// Scroll position of a list; replaces the scroll bar of the widget style.
-export component ScrollThumb inherits Rectangle {
-    in property <length> content-height;
-    in-out property <length> content-y;
-
-    private property <length> range: max(0px, root.content-height - root.height);
-    private property <length> thumb-height:
-        max(32px, root.height * (root.height / max(1px, root.content-height)));
-    private property <length> grab-y;
-    private property <length> grab-content-y;
-
-    width: Theme.space-3;
-    visible: root.range > 0px;
-
-    Rectangle {
-        x: parent.width - self.width - 3px;
-        y: root.range <= 0px ? 0px
-            : (root.height - self.height) * (-root.content-y / root.range);
-        width: touch.has-hover || touch.pressed ? 6px : 4px;
-        height: root.thumb-height;
-        border-radius: self.width / 2;
-        background: touch.has-hover || touch.pressed ? Theme.border-strong.with-alpha(0.4) : Theme.border-strong;
-        animate background { duration: Theme.micro; }
-    }
-
-    touch := TouchArea {
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.down) {
-                root.grab-y = self.mouse-y;
-                root.grab-content-y = root.content-y;
-            }
-        }
-        moved => {
-            if (self.pressed && root.height > root.thumb-height) {
-                root.content-y = clamp(
-                    root.grab-content-y
-                        - (self.mouse-y - root.grab-y) * (root.range / (root.height - root.thumb-height)),
-                    -root.range, 0px);
-            }
-        }
-    }
 }

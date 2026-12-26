@@ -438,3 +438,70 @@ fn notices_disappear() {
     assert_eq!(w.state().get_notice(), "");
     w.ui.hide().unwrap();
 }
+
+#[test]
+fn colours_come_from_the_shared_palette_and_the_settings() {
+    use files_ui::{Look, Theme};
+    use koon_theme::{Accent, Mode, Palette, ThemeFile};
+    let (_dir, root) = fixture();
+    let w = Window::open(&root);
+    let theme = w.ui.global::<Theme>();
+    // Without a call it is the look without a wallpaper.
+    assert_eq!(theme.get_primary(), Palette::default().dark.primary);
+
+    let green = ThemeFile { seed: "#22c55e".parse().ok(), ..ThemeFile::default() };
+    let mut look = Config::default().theme;
+    look.apply(&w.ui, &green);
+    assert_eq!(theme.get_primary(), green.palette().dark.primary);
+    assert_eq!(w.ui.global::<Look>().get_folder(), theme.get_primary());
+    let light = ThemeFile { mode: Some(Mode::Light), ..green.clone() };
+    look.apply(&w.ui, &light);
+    assert_eq!(theme.get_surface(), green.palette().light.surface);
+
+    look.accent = Accent::Rose;
+    let folder = slint::Color::from_rgb_u8(1, 2, 3);
+    look.folder = Some(folder);
+    look.apply(&w.ui, &green);
+    assert_eq!(theme.get_primary(), Accent::Rose.palette(&green).dark.primary);
+    assert_eq!(w.ui.global::<Look>().get_folder(), folder);
+}
+
+/// Every shared button can be reached with Tab; the files have the keys again
+/// after Escape.
+#[test]
+fn escape_returns_the_keyboard_to_the_files() {
+    let (_dir, root) = fixture();
+    let w = Window::open(&root);
+    w.click("a.txt");
+    w.press(Key::Tab);
+    // The keys of the files do nothing while a button has the keyboard.
+    w.press(Key::Delete);
+    assert!(root.join("a.txt").exists());
+    w.press(Key::Escape);
+    w.click("a.txt");
+    w.press(Key::DownArrow);
+    assert_eq!(w.selected(), ["b.png"]);
+}
+
+#[test]
+fn the_filter_can_be_emptied_with_its_button() {
+    let (_dir, root) = fixture();
+    let w = Window::open(&root);
+    assert!(w.find("Clear filter").is_none());
+    w.chord(&[Key::Control], 'f');
+    w.type_text("pi");
+    assert_eq!(w.names(), ["pics"]);
+    w.tick();
+    w.click("Clear filter");
+    assert_eq!((w.state().get_filter().as_str(), w.names().len()), ("", 4));
+}
+
+#[test]
+fn the_toolbar_fits_the_smallest_window() {
+    let (_dir, root) = fixture();
+    let w = Window::open(&root);
+    w.ui.window().set_size(slint::LogicalSize::new(760.0, 460.0));
+    w.tick();
+    let last = w.find("Grid").unwrap();
+    assert!(last.absolute_position().x + last.size().width <= 752.0);
+}

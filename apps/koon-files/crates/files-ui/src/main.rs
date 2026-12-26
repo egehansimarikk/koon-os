@@ -77,7 +77,11 @@ fn run(start: PathBuf) -> Result<(), PlatformError> {
         eprintln!("koon-files: {warning}");
     }
 
+    if !koon_theme::fonts::init(&config.theme.font) {
+        eprintln!("koon-files: the font “{}” is not installed", config.theme.font);
+    }
     let ui = MainWindow::new()?;
+    config.theme.clone().follow(&ui);
     // Wayland takes the icon and name from the desktop file with this name,
     // and the blur rule for Wayfire in README.md matches it.
     slint::set_xdg_app_id("koon-files")?;

@@ -1,9 +1,9 @@
-import { State, Conflict, JobRow } from "state.slint";
-import { Theme } from "theme.slint";
-import { Icon, Icons } from "icons.slint";
-import { GlassCard, IconButton, Label, TextButton } from "controls.slint";
+import { ButtonStyle, Icon, M3Progress, PillButton, Theme } from "@koon-theme";
+import { FloatingCard, IconButton, Label } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Conflict, JobRow, State } from "state.slint";
 
-component JobCard inherits GlassCard {
+component JobCard inherits FloatingCard {
     in property <JobRow> job;
     height: content.preferred-height;
 
@@ -12,23 +12,23 @@ component JobCard inherits GlassCard {
     accessible-value: root.job.percent;
 
     content := VerticalLayout {
-        padding: Theme.space-3;
-        padding-left: Theme.space-4;
-        spacing: Theme.space-2;
+        padding: 12px;
+        padding-left: 16px;
+        spacing: 8px;
         HorizontalLayout {
-            spacing: Theme.space-2;
+            spacing: 8px;
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 2px;
                 Label {
                     text: root.job.title;
-                    font-weight: Theme.weight-semibold;
+                    font-weight: 600;
                 }
                 Label {
                     text: root.job.detail;
-                    font-size: Theme.text-sm;
-                    color: Theme.text-secondary;
+                    font-size: Theme.text-caption;
+                    color: Theme.on-surface-variant;
                 }
             }
             // Fixed width and right aligned, so nothing jitters.
@@ -36,102 +36,103 @@ component JobCard inherits GlassCard {
                 width: 36px;
                 horizontal-alignment: right;
                 text: root.job.percent;
-                font-size: Theme.text-sm;
-                font-weight: Theme.weight-medium;
+                font-size: Theme.text-caption;
+                font-weight: 500;
             }
-            TextButton {
-                text: "Cancel";
-                clicked => { State.cancel-job(root.job.id); }
-            }
-        }
-        Rectangle {
-            height: 4px;
-            border-radius: 2px;
-            background: Theme.surface-hover;
-            Rectangle {
-                x: 0;
-                width: parent.width * root.job.fraction;
-                border-radius: 2px;
-                background: Theme.accent-primary;
+            VerticalLayout {
+                alignment: center;
+                PillButton {
+                    compact: true;
+                    style: ButtonStyle.tonal;
+                    text: "Cancel";
+                    clicked => { State.cancel-job(root.job.id); }
+                }
             }
         }
+        M3Progress { height: 4px; value: root.job.fraction; label: root.job.title; }
     }
 }
 
-component ConflictCard inherits GlassCard {
+component ConflictCard inherits FloatingCard {
     height: content.preferred-height;
     content := VerticalLayout {
-        padding: Theme.space-4;
-        spacing: Theme.space-3;
+        padding: 16px;
+        spacing: 12px;
         HorizontalLayout {
-            spacing: Theme.space-3;
+            spacing: 12px;
             VerticalLayout {
                 alignment: start;
                 Icon {
                     size: 20px;
                     source: Icons.alert;
-                    colorize: Theme.accent-warning;
+                    colorize: Theme.warning;
                 }
             }
             VerticalLayout {
                 horizontal-stretch: 1;
-                spacing: Theme.space-1;
+                spacing: 4px;
                 Label {
                     text: State.conflict-title;
-                    font-weight: Theme.weight-semibold;
+                    font-weight: 600;
                 }
                 Label {
                     text: State.conflict-detail;
-                    font-size: Theme.text-sm;
-                    color: Theme.text-secondary;
+                    font-size: Theme.text-caption;
+                    color: Theme.on-surface-variant;
                     wrap: word-wrap;
                 }
             }
         }
         HorizontalLayout {
-            spacing: Theme.space-2;
-            TextButton {
+            spacing: 8px;
+            PillButton {
+                compact: true;
+                style: ButtonStyle.plain;
                 text: "Cancel";
                 clicked => { State.cancel-conflict(); }
             }
             Rectangle { horizontal-stretch: 1; }
-            TextButton {
+            PillButton {
+                compact: true;
+                style: ButtonStyle.tonal;
                 text: "Skip";
                 clicked => { State.resolve-conflict(Conflict.skip); }
             }
-            TextButton {
+            PillButton {
+                compact: true;
+                style: ButtonStyle.tonal;
                 text: "Replace";
                 clicked => { State.resolve-conflict(Conflict.overwrite); }
             }
-            TextButton {
+            PillButton {
+                compact: true;
                 text: "Keep Both";
-                primary: true;
                 clicked => { State.resolve-conflict(Conflict.auto-rename); }
             }
         }
     }
 }
 
-component NoticeCard inherits GlassCard {
+component NoticeCard inherits FloatingCard {
     height: content.preferred-height;
     accessible-role: text;
     accessible-label: State.notice;
     content := HorizontalLayout {
-        padding: Theme.space-1;
-        padding-left: Theme.space-4;
-        spacing: Theme.space-3;
+        padding: 4px;
+        padding-left: 16px;
+        spacing: 12px;
         VerticalLayout {
             alignment: center;
             Icon {
                 size: 20px;
                 source: Icons.alert;
-                colorize: Theme.accent-danger;
+                colorize: Theme.error;
             }
         }
         VerticalLayout {
             horizontal-stretch: 1;
-            padding-top: Theme.space-2;
-            padding-bottom: Theme.space-2;
+            padding-top: 8px;
+            padding-bottom: 8px;
             alignment: center;
             Label {
                 text: State.notice;
@@ -151,14 +152,14 @@ component NoticeCard inherits GlassCard {
 
 // Bottom right, newest at the bottom.
 export component Cards inherits VerticalLayout {
-    width: 360px;
-    spacing: Theme.space-2;
+    width: 384px;
+    spacing: 8px;
     alignment: end;
 
     for job in State.jobs: JobCard { job: job; }
     if State.conflict: ConflictCard { }
     if State.notice != "": NoticeCard {
-        private property <int> serial: State.notice-serial;
+        property <int> serial: State.notice-serial;
         changed serial => { timer.restart(); }
         timer := Timer {
             interval: 8s;

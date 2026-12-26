@@ -9,10 +9,9 @@ use std::path::Path;
 
 use files_core::devices::DeviceFilter;
 use files_core::{SortBy, SortOrder};
-use slint::Color;
 use toml::{Table, Value};
 
-use crate::theme::{ACCENT_FALLBACK, Radii, ThemeConfig, legible_accent, parse_color};
+use crate::theme::{COLORS, FORMER_COLORS, Radii, ThemeConfig, parse_color};
 
 /// How a new window starts.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -30,8 +29,8 @@ pub struct Config {
     pub devices: DeviceFilter,
 }
 
-/// Reads `files.toml`, `shell.toml` and `theme.json` in `dir`
-/// (`~/.config/koon`). Returns warnings for the log too.
+/// Reads `files.toml` and `shell.toml` in `dir` (`~/.config/koon`). Returns
+/// warnings for the log too.
 pub fn load_config(dir: &Path) -> (Config, Vec<String>) {
     let mut reader = Reader { warnings: Vec::new() };
     let shell = reader.table(&dir.join("shell.toml"));
@@ -39,7 +38,6 @@ pub fn load_config(dir: &Path) -> (Config, Vec<String>) {
     let mut config = Config::default();
 
     // koon-shell's appearance first, then our own on top of it.
-    let mut accent = Accent::Auto;
     // With these, koon-shell stops Wayfire from blurring behind any window.
     // Its `blur = true` says nothing about ours.
     let (mut shell_blur, mut shell_performance) = (true, false);
@@ -55,7 +53,7 @@ pub fn load_config(dir: &Path) -> (Config, Vec<String>) {
                     reader.boolean(key, value, &mut shell_performance);
                 }
                 "font" => reader.string(key, value, &mut theme.font),
-                "accent" => reader.parsed(key, value, Accent::parse, &mut accent),
+                "accent" => reader.parsed(key, value, |t| t.parse().ok(), &mut theme.accent),
                 "folder" if own => {
                     reader.parsed(key, value, |t| parse_color(t).map(Some), &mut theme.folder);
                 }
@@ -65,16 +63,16 @@ pub fn load_config(dir: &Path) -> (Config, Vec<String>) {
         }
     }
     config.theme.blur &= shell_blur && !shell_performance;
-    // Wallpaper palette, then the user's colour, then the neutral fallback.
-    config.theme.accent = match accent {
-        Accent::Auto => wallpaper_accent(&dir.join("theme.json")).unwrap_or(ACCENT_FALLBACK),
-        Accent::Fixed(color) => legible_accent(color),
-    };
 
     for (key, value) in reader.section(&files, "colors").into_iter().flatten() {
-        match config.theme.tokens.get_mut(key) {
-            Some(token) => reader.parsed(key, value, parse_color, token),
-            None => reader.unknown("colors", key),
+        if FORMER_COLORS.contains(&key.as_str()) {
+            reader.warnings.push(format!("files.toml: “{key}” in [colors] has no effect any more"));
+        } else if COLORS.iter().any(|(known, _)| known == key) {
+            let mut color = None;
+            reader.parsed(key, value, |t| parse_color(t).map(Some), &mut color);
+            config.theme.colors.extend(color.map(|color| (key.clone(), color)));
+        } else {
+            reader.unknown("colors", key);
         }
     }
     for (key, value) in reader.section(&files, "radius").into_iter().flatten() {
@@ -141,35 +139,6 @@ pub fn load_config(dir: &Path) -> (Config, Vec<String>) {
     (config, reader.warnings)
 }
 
-#[derive(Debug, Clone, Copy)]
-enum Accent {
-    /// From the wallpaper.
-    Auto,
-    Fixed(Color),
-}
-
-impl Accent {
-    /// `auto`, a preset of koon-shell or a colour.
-    fn parse(text: &str) -> Option<Self> {
-        let hex = match text {
-            "auto" => return Some(Self::Auto),
-            "sky" => "#38bdf8",
-            "indigo" => "#818cf8",
-            "emerald" => "#34d399",
-            "rose" => "#fb7185",
-            "amber" => "#fbbf24",
-            other => other,
-        };
-        parse_color(hex).map(Self::Fixed)
-    }
-}
-
-/// The accent that `koon-wall` took from the wallpaper.
-fn wallpaper_accent(path: &Path) -> Option<Color> {
-    let json: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
-    parse_color(json.get("accent_hex")?.as_str()?).map(legible_accent)
-}
-
 struct Reader {
     warnings: Vec<String>,
 }
@@ -234,7 +203,7 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::Tokens;
+    use koon_theme::{Accent, Palette};
 
     fn load(files: &[(&str, &str)]) -> (Config, Vec<String>) {
         let dir = tempfile::tempdir().unwrap();
@@ -264,35 +233,33 @@ mod tests {
         let (config, warnings) = load(&[(
             "files.toml",
             "[appearance]\nglass_opacity = \"thick\"\nblur = true\naccent = \"mauve-ish\"\n\
-             [colors]\ntext-primary = \"#fff\"\nsurface-hover = \"nope\"\ntypo = \"#fff\"\n\
+             [colors]\ntext-primary = \"#fff\"\nborder-strong = \"nope\"\ntypo = \"#fff\"\n\
+             text-glass = \"#fff\"\n\
              [radius]\nmd = 4\nlg = 9000\n[view]\nlayout = \"grid\"\nsort_by = \"size\"\n\
              descending = true\n",
         )]);
         assert_eq!(config.theme.glass_opacity, 0.78);
         assert!(config.theme.blur);
-        assert_eq!(config.theme.accent, ACCENT_FALLBACK);
-        assert_eq!(config.theme.tokens.text_primary, parse_color("#fff").unwrap());
-        assert_eq!(config.theme.tokens.surface_hover, Tokens::default().surface_hover);
+        assert_eq!(config.theme.accent, Accent::Auto);
+        let white = parse_color("#fff").unwrap();
+        assert_eq!(config.theme.colors, [("text-primary".to_owned(), white)].into());
         assert_eq!((config.theme.radii.md, config.theme.radii.lg), (4.0, 32.0));
         assert!(config.view.grid);
         assert_eq!(config.view.sort_by, SortBy::Size);
         assert_eq!(config.view.order, SortOrder::Descending);
-        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert_eq!(warnings.len(), 5, "{warnings:?}");
     }
 
     #[test]
     fn the_accent_follows_the_shell() {
-        let wall = ("theme.json", r##"{"accent_hex": "#ffcc00"}"##);
         let accent = |files: &[(&str, &str)]| load(files).0.theme.accent;
-        let yellow = parse_color("#ffcc00").unwrap();
-        let sky = parse_color("#38bdf8").unwrap();
         let sky_shell = ("shell.toml", "[appearance]\naccent = \"sky\"\nglass_opacity = 0.6");
-        assert_eq!(accent(&[wall]), yellow);
-        assert_eq!(accent(&[wall, sky_shell]), sky);
-        assert_eq!(
-            accent(&[wall, sky_shell, ("files.toml", "[appearance]\naccent = \"auto\"")]),
-            yellow
-        );
+        assert_eq!(accent(&[]), Accent::Auto);
+        assert_eq!(accent(&[sky_shell]), Accent::Sky);
+        let own = |value| format!("[appearance]\naccent = \"{value}\"");
+        assert_eq!(accent(&[sky_shell, ("files.toml", &own("auto"))]), Accent::Auto);
+        let orange = Accent::Custom("#f97316".parse().unwrap());
+        assert_eq!(accent(&[sky_shell, ("files.toml", &own("#f97316"))]), orange);
         // The shell's opacity is used too, and ours wins over it.
         assert_eq!(load(&[sky_shell]).0.theme.glass_opacity, 0.6);
         let own = ("files.toml", "[appearance]\nglass_opacity = 0.9");
@@ -341,26 +308,14 @@ mod tests {
             })
             .map(|l| format!("{l}\n"))
             .collect();
-        let (config, warnings) = load(&[("files.toml", &active)]);
+        let (mut config, warnings) = load(&[("files.toml", &active)]);
         assert!(warnings.is_empty(), "{warnings:?}");
-        let folder = config.theme.folder.take_accent(ACCENT_FALLBACK);
-        assert_eq!(
-            Config { theme: ThemeConfig { folder, ..config.theme }, ..config },
-            Config::default()
-        );
-        let table: Table = active.parse().unwrap();
-        for key in Tokens::KEYS {
-            assert!(table["colors"].get(key).is_some(), "{key} is not documented");
+        // The colours it shows are those of the look without a wallpaper.
+        let mut dark = Palette::default().dark;
+        assert_eq!(config.theme.folder.take(), Some(dark.primary));
+        for (key, role) in COLORS {
+            assert_eq!(config.theme.colors.remove(key), Some(*role(&mut dark)), "{key}");
         }
-    }
-
-    trait TakeAccent {
-        fn take_accent(self, accent: Color) -> Self;
-    }
-    impl TakeAccent for Option<Color> {
-        /// The example shows the accent as the folder colour.
-        fn take_accent(self, accent: Color) -> Self {
-            self.filter(|c| *c != accent)
-        }
+        assert_eq!(config, Config::default());
     }
 }
