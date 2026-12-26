@@ -1709,6 +1709,7 @@ mod tests {
             sae_only: false,
             active,
             known,
+            saved: known,
             path: String::new(),
             device: String::new(),
         }
@@ -1855,6 +1856,28 @@ mod tests {
         assert_eq!(ui.app.password, "secret", "kept, to be corrected");
         ui.send(Message::WifiResult(Ok(())));
         assert!(ui.app.password.is_empty() && !ui.shows(strings::SHOW_PASSWORD.get()));
+
+        // A known one asks only after its saved profile failed. A profile
+        // that is of no use here can still be forgotten.
+        let stale = AccessPoint {
+            saved: true,
+            ..access_point("Stale", true, false, false)
+        };
+        ui.send(Message::AccessPoints(vec![
+            access_point("Cabin", true, true, false),
+            access_point("Café", false, false, false),
+        ]));
+        ui.click("Cabin");
+        ui.send(Message::WifiConnect);
+        assert!(ui.app.wifi_busy && !ui.shows(strings::SHOW_PASSWORD.get()));
+        ui.send(Message::WifiResult(Err("the connection timed out".into())));
+        ui.assert_shows(strings::SHOW_PASSWORD.get());
+        ui.send(Message::WifiResult(Ok(())));
+        ui.send(Message::AccessPoints(vec![
+            stale,
+            access_point("Café", false, false, false),
+        ]));
+        assert!(ui.can_click(strings::FORGET.get()));
 
         // An open network is joined at once.
         ui.click("Café");

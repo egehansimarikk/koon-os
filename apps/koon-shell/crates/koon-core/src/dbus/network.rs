@@ -3,7 +3,7 @@
 //! forgetting networks, and the addresses of each adapter, used by Quick
 //! Settings and Kōon Settings. Privileged calls are authorised by polkit.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::Duration;
 
 use futures::Stream;
@@ -156,8 +156,12 @@ pub struct AccessPoint {
     pub sae_only: bool,
     /// Currently connected.
     pub active: bool,
-    /// A saved connection profile exists (no password needed).
+    /// A saved connection profile can be used here (no password needed).
     pub known: bool,
+    /// There are saved profiles, which [`forget`] deletes. They may be of no
+    /// use here: bound to another adapter or to the adapter's former name,
+    /// or made for another kind of security.
+    pub saved: bool,
     /// NetworkManager object path of the access point.
     pub path: String,
     /// Object path of the wireless device that sees it.
@@ -291,15 +295,16 @@ pub async fn request_scan() {
 
 /// Visible networks, connected first, then by signal strength.
 pub async fn access_points() -> Vec<AccessPoint> {
-    let known = saved_wifi_ssids().await;
     let mut by_ssid: HashMap<String, AccessPoint> = HashMap::new();
     let Ok(conn) = system_bus().await else {
         return Vec::new();
     };
+    let profiles = saved_wifi_profiles(conn).await;
     for dev in wifi_devices().await {
         let Ok(p) = proxy(conn, NM, dev.as_ref(), NM_WIRELESS).await else {
             continue;
         };
+        let available = available_profiles(conn, dev.as_ref()).await;
         let active: OwnedObjectPath = p
             .get_property("ActiveAccessPoint")
             .await
@@ -310,7 +315,8 @@ pub async fn access_points() -> Vec<AccessPoint> {
                 continue;
             };
             info.active = ap == active;
-            info.known = known.contains(&info.ssid);
+            info.saved = profiles.iter().any(|p| p.ssid == info.ssid);
+            info.known = !usable(&profiles, &info.ssid, available.as_deref()).is_empty();
             match by_ssid.get(&info.ssid) {
                 Some(prev) if prev.active || (prev.strength >= info.strength && !info.active) => {}
                 _ => {
@@ -354,6 +360,7 @@ async fn access_point(path: ObjectPath<'_>, device: &str) -> Option<AccessPoint>
         sae_only: rsn & 0x400 != 0 && (rsn | wpa) & 0x100 == 0,
         active: false,
         known: false,
+        saved: false,
         path: path.to_string(),
         device: device.to_string(),
     })
@@ -361,13 +368,17 @@ async fn access_point(path: ObjectPath<'_>, device: &str) -> Option<AccessPoint>
 
 type ConnectionSettings = HashMap<String, HashMap<String, OwnedValue>>;
 
-/// Saved Wi-Fi profiles: SSID and connection object path. An SSID may have
-/// several.
-async fn saved_wifi_profiles() -> Vec<(String, OwnedObjectPath)> {
+/// A saved Wi-Fi profile. An SSID may have several.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Profile {
+    ssid: String,
+    path: OwnedObjectPath,
+    /// When it last connected (Unix time), 0 for never.
+    last_used: u64,
+}
+
+async fn saved_wifi_profiles(conn: &zbus::Connection) -> Vec<Profile> {
     let mut out = Vec::new();
-    let Ok(conn) = system_bus().await else {
-        return out;
-    };
     let Ok(settings) = proxy(conn, NM, static_path(NM_SETTINGS_PATH), NM_SETTINGS).await else {
         return out;
     };
@@ -375,43 +386,73 @@ async fn saved_wifi_profiles() -> Vec<(String, OwnedObjectPath)> {
         .call("ListConnections", &())
         .await
         .unwrap_or_default();
-    for profile in profiles {
-        let Ok(p) = proxy(conn, NM, profile.as_ref(), NM_CONNECTION).await else {
+    for path in profiles {
+        let Ok(p) = proxy(conn, NM, path.as_ref(), NM_CONNECTION).await else {
             continue;
         };
         let Ok(cfg) = p.call::<_, _, ConnectionSettings>("GetSettings", &()).await else {
             continue;
         };
         if let Some(ssid) = wifi_ssid_of(&cfg) {
-            out.push((ssid, profile));
+            let last_used = match cfg["connection"].get("timestamp").map(|v| &**v) {
+                Some(Value::U64(time)) => *time,
+                _ => 0,
+            };
+            out.push(Profile {
+                ssid,
+                path,
+                last_used,
+            });
         }
     }
     out
 }
 
-async fn saved_wifi_ssids() -> HashSet<String> {
-    saved_wifi_profiles()
+/// The profiles that NetworkManager would activate on `device` right now. It
+/// checks the interface name, the MAC address and the security of the access
+/// points in range. `None` if it doesn't say.
+async fn available_profiles(
+    conn: &zbus::Connection,
+    device: ObjectPath<'_>,
+) -> Option<Vec<OwnedObjectPath>> {
+    proxy(conn, NM, device, NM_DEVICE)
         .await
-        .into_iter()
-        .map(|(ssid, _)| ssid)
-        .collect()
+        .ok()?
+        .get_property("AvailableConnections")
+        .await
+        .ok()
+}
+
+/// The profiles of `ssid` worth trying on a device with these `available`
+/// ones, the last used first.
+fn usable<'a>(
+    profiles: &'a [Profile],
+    ssid: &str,
+    available: Option<&[OwnedObjectPath]>,
+) -> Vec<&'a Profile> {
+    let mut out: Vec<&Profile> = profiles
+        .iter()
+        .filter(|p| p.ssid == ssid && available.is_none_or(|a| a.contains(&p.path)))
+        .collect();
+    out.sort_by_key(|p| std::cmp::Reverse(p.last_used));
+    out
 }
 
 /// Forget a network: delete every saved profile of `ssid` (this disconnects
 /// it too).
 pub async fn forget(ssid: &str) -> Result<(), String> {
-    for (_, profile) in saved_wifi_profiles()
-        .await
-        .into_iter()
-        .filter(|(s, _)| s == ssid)
-    {
-        delete_profile(&profile).await.map_err(|e| e.to_string())?;
+    let conn = patient_system_bus().await.map_err(readable)?;
+    for profile in saved_wifi_profiles(conn).await {
+        if profile.ssid == ssid {
+            delete_profile(conn, &profile.path)
+                .await
+                .map_err(readable)?;
+        }
     }
     Ok(())
 }
 
-async fn delete_profile(profile: &OwnedObjectPath) -> zbus::Result<()> {
-    let conn = patient_system_bus().await?;
+async fn delete_profile(conn: &zbus::Connection, profile: &OwnedObjectPath) -> zbus::Result<()> {
     proxy(conn, NM, profile.as_ref(), NM_CONNECTION)
         .await?
         .call_method("Delete", &())
@@ -420,11 +461,14 @@ async fn delete_profile(profile: &OwnedObjectPath) -> zbus::Result<()> {
 }
 
 /// Wait until an activation succeeds or fails.
-async fn wait_active(active: &OwnedObjectPath) -> Result<(), String> {
+async fn wait_active(conn: &zbus::Connection, active: &OwnedObjectPath) -> Result<(), String> {
+    let p = proxy(conn, NM, active.as_ref(), NM_ACTIVE)
+        .await
+        .map_err(readable)?;
     let attempt = async {
         loop {
             // NetworkManager removes the object of a failed attempt.
-            match property::<u32>(NM, active.as_ref(), NM_ACTIVE, "State").await {
+            match p.get_property::<u32>("State").await {
                 Ok(ACTIVE_ACTIVATED) => return Ok(()),
                 Ok(state) if state < ACTIVE_DEACTIVATING => {}
                 _ => return Err("could not connect (wrong password?)".to_string()),
@@ -458,33 +502,64 @@ fn wifi_ssid_of(cfg: &ConnectionSettings) -> Option<String> {
     }
 }
 
-/// Connect to `ap` and wait for the result. Known networks reuse their saved
-/// profile; new secured networks need `password` (WPA-PSK, or SAE on
-/// WPA3-only networks); open networks need nothing. The profile of a new
-/// network that fails to connect is deleted, so the next try asks for the
-/// password again.
+/// The part of a D-Bus error that is written for people.
+fn readable(err: zbus::Error) -> String {
+    match err {
+        zbus::Error::MethodError(_, Some(detail), _) if !detail.is_empty() => detail,
+        err => err.to_string(),
+    }
+}
+
+/// Connect to `ap` and wait for the result. Without a `password`, the saved
+/// profiles that fit the device are tried, the last used first; saved ones
+/// that don't fit are left alone. New networks, and known ones whose
+/// profiles are of no use, get a new profile: secured ones need `password`
+/// for it (WPA-PSK, or SAE on WPA3-only networks). A new profile that fails
+/// to connect is deleted.
 pub async fn connect(ap: &AccessPoint, password: Option<&str>) -> Result<(), String> {
-    let conn = patient_system_bus().await.map_err(|e| e.to_string())?;
+    let conn = patient_system_bus().await.map_err(readable)?;
+    connect_on(conn, ap, password.filter(|p| !p.is_empty())).await
+}
+
+async fn connect_on(
+    conn: &zbus::Connection,
+    ap: &AccessPoint,
+    password: Option<&str>,
+) -> Result<(), String> {
     let nm = proxy(conn, NM, static_path(NM_PATH), NM)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(readable)?;
     let device = ObjectPath::try_from(ap.device.as_str()).map_err(|e| e.to_string())?;
     let specific = ObjectPath::try_from(ap.path.as_str()).map_err(|e| e.to_string())?;
 
-    let saved = saved_wifi_profiles().await;
-    if let Some((_, profile)) = saved.into_iter().find(|(ssid, _)| *ssid == ap.ssid) {
-        let active: OwnedObjectPath = nm
-            .call("ActivateConnection", &(profile, device, specific))
-            .await
-            .map_err(|e| e.to_string())?;
-        return wait_active(&active).await;
+    // A password is only typed when the saved profiles didn't do.
+    if password.is_none() {
+        let profiles = saved_wifi_profiles(conn).await;
+        let available = available_profiles(conn, device.as_ref()).await;
+        let mut failure = None;
+        for profile in usable(&profiles, &ap.ssid, available.as_deref()) {
+            let result = match nm
+                .call("ActivateConnection", &(&profile.path, &device, &specific))
+                .await
+            {
+                Ok(active) => wait_active(conn, &active).await,
+                Err(err) => Err(readable(err)),
+            };
+            let Err(err) = result else {
+                return Ok(());
+            };
+            log::info!("saved profile {} failed: {err}", profile.path);
+            // The one used last says most about what is wrong.
+            failure.get_or_insert(err);
+        }
+        if let Some(err) = failure {
+            return Err(err);
+        }
     }
 
     let mut settings: HashMap<&str, HashMap<&str, Value<'_>>> = HashMap::new();
     if ap.secured {
-        let psk = password
-            .filter(|p| !p.is_empty())
-            .ok_or_else(|| "a password is required".to_string())?;
+        let psk = password.ok_or_else(|| "a password is required".to_string())?;
         let mut security: HashMap<&str, Value<'_>> = HashMap::new();
         let key_mgmt = if ap.sae_only { "sae" } else { "wpa-psk" };
         security.insert("key-mgmt", Value::from(key_mgmt));
@@ -494,10 +569,10 @@ pub async fn connect(ap: &AccessPoint, password: Option<&str>) -> Result<(), Str
     let (profile, active): (OwnedObjectPath, OwnedObjectPath) = nm
         .call("AddAndActivateConnection", &(settings, device, specific))
         .await
-        .map_err(|e| e.to_string())?;
-    let result = wait_active(&active).await;
+        .map_err(readable)?;
+    let result = wait_active(conn, &active).await;
     if result.is_err()
-        && let Err(err) = delete_profile(&profile).await
+        && let Err(err) = delete_profile(conn, &profile).await
     {
         log::debug!("cannot delete the failed profile: {err}");
     }
@@ -516,6 +591,7 @@ mod tests {
             sae_only: false,
             active,
             known: false,
+            saved: false,
             path: "/".into(),
             device: "/".into(),
         }
@@ -555,5 +631,237 @@ mod tests {
         cfg.insert("connection".into(), connection);
         cfg.insert("802-11-wireless".into(), wifi);
         assert_eq!(wifi_ssid_of(&cfg), Some("Home".into()));
+    }
+
+    const DEV: &str = "/dev/1";
+    const HOME: &str = "/ap/1";
+
+    /// NetworkManager with one device, and what it was asked to do.
+    #[derive(Default)]
+    struct Fake {
+        /// Profiles: path, SSID, last used, and whether they fit the device.
+        profiles: Vec<(&'static str, &'static str, u64, bool)>,
+        /// Paths whose activation fails later, as with a wrong password.
+        broken: Vec<&'static str>,
+        log: std::sync::Mutex<Vec<String>>,
+    }
+    type Shared = std::sync::Arc<Fake>;
+
+    impl Fake {
+        fn note(&self, what: String) {
+            self.log.lock().unwrap().push(what);
+        }
+    }
+
+    fn path(path: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(path).unwrap()
+    }
+
+    struct Manager(Shared);
+    #[zbus::interface(name = "org.freedesktop.NetworkManager")]
+    impl Manager {
+        fn activate_connection(
+            &self,
+            profile: OwnedObjectPath,
+            device: OwnedObjectPath,
+            ap: OwnedObjectPath,
+        ) -> zbus::fdo::Result<OwnedObjectPath> {
+            assert_eq!((device.as_str(), ap.as_str()), (DEV, HOME));
+            self.0.note(format!("activate {profile}"));
+            let fits = self
+                .0
+                .profiles
+                .iter()
+                .any(|p| p.0 == profile.as_str() && p.3);
+            if !fits {
+                return Err(zbus::fdo::Error::Failed("not available on device".into()));
+            }
+            let broken = self.0.broken.contains(&profile.as_str());
+            Ok(path(if broken {
+                "/active/failed"
+            } else {
+                "/active/ok"
+            }))
+        }
+
+        fn add_and_activate_connection(
+            &self,
+            settings: ConnectionSettings,
+            _device: OwnedObjectPath,
+            _ap: OwnedObjectPath,
+        ) -> (OwnedObjectPath, OwnedObjectPath) {
+            let security = settings.get("802-11-wireless-security");
+            let psk = security.map(|s| String::try_from(s["psk"].clone()).unwrap());
+            self.0
+                .note(format!("add {}", psk.as_deref().unwrap_or("open")));
+            let wrong = psk.as_deref() == Some("wrong-password");
+            let active = if wrong {
+                "/active/failed"
+            } else {
+                "/active/ok"
+            };
+            (path("/new"), path(active))
+        }
+    }
+
+    struct Settings(Shared);
+    #[zbus::interface(name = "org.freedesktop.NetworkManager.Settings")]
+    impl Settings {
+        fn list_connections(&self) -> Vec<OwnedObjectPath> {
+            self.0.profiles.iter().map(|p| path(p.0)).collect()
+        }
+    }
+
+    struct Saved(Shared, &'static str);
+    #[zbus::interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+    impl Saved {
+        fn get_settings(&self) -> ConnectionSettings {
+            let profile = self.0.profiles.iter().find(|p| p.0 == self.1).unwrap();
+            let value = |v: Value<'static>| OwnedValue::try_from(v).unwrap();
+            let connection = HashMap::from([
+                ("type".to_string(), value("802-11-wireless".into())),
+                ("timestamp".to_string(), value(profile.2.into())),
+            ]);
+            let ssid = value(profile.1.as_bytes().to_vec().into());
+            HashMap::from([
+                ("connection".to_string(), connection),
+                (
+                    "802-11-wireless".to_string(),
+                    HashMap::from([("ssid".to_string(), ssid)]),
+                ),
+            ])
+        }
+
+        fn delete(&self) {
+            self.0.note(format!("delete {}", self.1));
+        }
+    }
+
+    struct Device(Shared);
+    #[zbus::interface(name = "org.freedesktop.NetworkManager.Device")]
+    impl Device {
+        #[zbus(property)]
+        fn available_connections(&self) -> Vec<OwnedObjectPath> {
+            let fitting = self.0.profiles.iter().filter(|p| p.3);
+            fitting.map(|p| path(p.0)).collect()
+        }
+    }
+
+    struct Active(u32);
+    #[zbus::interface(name = "org.freedesktop.NetworkManager.Connection.Active")]
+    impl Active {
+        #[zbus(property)]
+        fn state(&self) -> u32 {
+            self.0
+        }
+    }
+
+    /// Connect to "Home" and return the result and what was done for it.
+    async fn try_connect(
+        fake: Fake,
+        secured: bool,
+        password: Option<&str>,
+    ) -> (Result<(), String>, Vec<String>) {
+        let fake = Shared::new(fake);
+        let (ours, theirs) = tokio::net::UnixStream::pair().unwrap();
+        let mut service = zbus::connection::Builder::unix_stream(theirs)
+            .server(zbus::Guid::generate())
+            .unwrap()
+            .p2p()
+            .serve_at(NM_PATH, Manager(fake.clone()))
+            .unwrap()
+            .serve_at(NM_SETTINGS_PATH, Settings(fake.clone()))
+            .unwrap()
+            .serve_at(DEV, Device(fake.clone()))
+            .unwrap()
+            .serve_at("/active/ok", Active(ACTIVE_ACTIVATED))
+            .unwrap()
+            .serve_at("/active/failed", Active(4))
+            .unwrap()
+            .serve_at("/new", Saved(fake.clone(), "/new"))
+            .unwrap();
+        for profile in &fake.profiles {
+            service = service
+                .serve_at(profile.0, Saved(fake.clone(), profile.0))
+                .unwrap();
+        }
+        let client = zbus::connection::Builder::unix_stream(ours).p2p();
+        let (_service, client) = tokio::try_join!(service.build(), client.build()).unwrap();
+        let home = AccessPoint {
+            secured,
+            path: HOME.into(),
+            device: DEV.into(),
+            ..ap("Home", 80, false)
+        };
+        let result = connect_on(&client, &home, password).await;
+        let log = fake.log.lock().unwrap().clone();
+        (result, log)
+    }
+
+    /// The first saved profile used to be activated, whether it fitted the
+    /// adapter or not.
+    #[tokio::test]
+    async fn a_profile_for_another_interface_is_passed_over() {
+        let fake = Fake {
+            profiles: vec![
+                ("/stale", "Home", 90, false),
+                ("/other", "Office", 80, true),
+                ("/old", "Home", 10, true),
+                ("/recent", "Home", 50, true),
+            ],
+            ..Fake::default()
+        };
+        let (result, log) = try_connect(fake, true, None).await;
+        assert_eq!(result, Ok(()));
+        assert_eq!(log, ["activate /recent"]);
+    }
+
+    #[tokio::test]
+    async fn the_next_profile_is_tried_when_one_fails() {
+        let fake = Fake {
+            profiles: vec![("/a", "Home", 9, true), ("/b", "Home", 5, true)],
+            broken: vec!["/a"],
+            ..Fake::default()
+        };
+        let (result, log) = try_connect(fake, true, None).await;
+        assert_eq!(result, Ok(()));
+        assert_eq!(log, ["activate /a", "activate /b"]);
+    }
+
+    #[tokio::test]
+    async fn without_a_fitting_profile_a_new_one_is_made() {
+        let stale = || Fake {
+            profiles: vec![("/stale", "Home", 90, false)],
+            ..Fake::default()
+        };
+        let (result, log) = try_connect(stale(), true, None).await;
+        assert_eq!(result, Err("a password is required".into()));
+        assert!(log.is_empty(), "{log:?}");
+
+        let (result, log) = try_connect(stale(), true, Some("right-password")).await;
+        assert_eq!((result, log), (Ok(()), vec!["add right-password".into()]));
+
+        let (result, log) = try_connect(stale(), false, None).await;
+        assert_eq!((result, log), (Ok(()), vec!["add open".into()]));
+    }
+
+    /// Without this, a changed password could only be entered after
+    /// forgetting the network.
+    #[tokio::test]
+    async fn a_typed_password_is_used_despite_a_saved_profile() {
+        let fake = || Fake {
+            profiles: vec![("/a", "Home", 9, true)],
+            broken: vec!["/a"],
+            ..Fake::default()
+        };
+        let (result, log) = try_connect(fake(), true, None).await;
+        assert!(result.is_err());
+        assert_eq!(log, ["activate /a"]);
+        let (result, log) = try_connect(fake(), true, Some("right-password")).await;
+        assert_eq!((result, log), (Ok(()), vec!["add right-password".into()]));
+        // A failed new profile goes, the saved one stays.
+        let (result, log) = try_connect(fake(), true, Some("wrong-password")).await;
+        assert!(result.is_err());
+        assert_eq!(log, ["add wrong-password", "delete /new"]);
     }
 }

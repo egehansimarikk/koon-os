@@ -617,7 +617,7 @@ fn wifi(app: &App, page: &mut Form) {
     for ap in app.access_points.iter().take(MAX_NETWORKS) {
         let selected = app.selected_ap.as_deref() == Some(ap.ssid.as_str());
         let mut buttons = Vec::new();
-        if ap.known {
+        if ap.saved {
             let forget = (!app.wifi_busy).then(|| Message::WifiForget(ap.ssid.clone()));
             buttons.push(Button::outlined(strings::FORGET.get(), forget));
         }
@@ -636,7 +636,8 @@ fn wifi(app: &App, page: &mut Form) {
         if !selected {
             continue;
         }
-        if ap.secured && !ap.known {
+        // New here, or its saved profile didn't connect.
+        if ap.secured && (!ap.known || app.wifi_error.is_some()) {
             let connect = (!app.wifi_busy).then_some(Message::WifiConnect);
             let label = if app.wifi_busy {
                 strings::CONNECTING
