@@ -237,11 +237,7 @@ export component M3Select inherits Rectangle {
             function mark(index: int) {
                 if (index < 0 || index >= root.count) { return; }
                 root.marked = index;
-                if (index * 40px < -scroll.offset) {
-                    scroll.offset = -index * 40px;
-                } else if ((index + 1) * 40px + scroll.offset > root.rows * 40px) {
-                    scroll.offset = (root.rows - index - 1) * 40px;
-                }
+                scroll.reveal(index * 40px, 40px);
             }
             init => { self.mark(root.marked); }
             key-pressed(event) => {
@@ -319,6 +315,8 @@ export component M3TextArea inherits Rectangle {
     init => { if (root.value != "") { input.text = root.value; } }
     in property <string> placeholder;
     in property <string> label;
+    // To be read and copied only.
+    in property <bool> read-only: false;
     callback edited(text: string);
     forward-focus: input;
     min-height: 80px;
@@ -344,6 +342,7 @@ export component M3TextArea inherits Rectangle {
             color: Theme.on-surface;
             font-size: Theme.text-body;
             single-line: false;
+            read-only: root.read-only;
             wrap: word-wrap;
             selection-background-color: Theme.primary;
             selection-foreground-color: Theme.on-primary;

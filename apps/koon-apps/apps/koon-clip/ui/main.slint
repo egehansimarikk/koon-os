@@ -176,11 +176,7 @@ component HistoryPage inherits VerticalLayout {
                     selected: index == Clip.selected;
                     // Keeps the selected entry in view.
                     changed selected => {
-                        if (self.selected && self.y + list.offset < 4px) {
-                            list.offset = 4px - self.y;
-                        } else if (self.selected && self.y + self.height + list.offset > list.height - 4px) {
-                            list.offset = list.height - 4px - self.y - self.height;
-                        }
+                        if (self.selected) { list.reveal(self.y - 4px, self.height + 8px); }
                     }
                 }
             }

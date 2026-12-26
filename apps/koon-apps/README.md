@@ -99,7 +99,7 @@ Five entries are installed to `/etc/xdg/autostart` by a system-wide install:
 | `~/Pictures/Screenshots` | Screenshots |
 | `~/Videos/Clips` | Replay clips |
 | `~/.local/share/koon-clip/` | Clipboard history and quick notes |
-| `~/.config/koon/theme.toml` | Wallpaper, and the colour that the palette of all Kōon apps is made from |
+| `~/.config/koon/theme.toml` | Wallpaper, the colour that the palette of all Kōon apps is made from, and light or dark |
 | `~/.config/koon/theme.json` | The same colours for programs of other projects |
 | `~/.config/koon/locale.json` | Language override |
 

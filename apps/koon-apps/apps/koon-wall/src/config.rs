@@ -112,7 +112,7 @@ pub async fn broadcast(theme: &ThemeFile) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use koon_theme::Style;
+    use koon_theme::{Mode, Style};
 
     fn picture(folder: &Path, name: &str, color: [u8; 3]) -> PathBuf {
         let path = folder.join(name);
@@ -143,6 +143,7 @@ mod tests {
             seed: Some(Seed::new(0xf9_7316)),
             style: Some(Style::Vibrant),
             wallpaper: Some("/w/ember.png".into()),
+            mode: Some(Mode::Light),
         };
         assert_eq!(without_seed(&theme), ThemeFile { seed: None, ..theme.clone() });
     }

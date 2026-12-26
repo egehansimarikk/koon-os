@@ -1,78 +1,21 @@
 //! The choice of light or dark, the colours and the language.
 //!
-//! The colours come from `koon_theme`: the wallpaper's, as saved in
-//! `~/.config/koon/theme.toml`. The choice between light, dark and the
-//! system's setting is kept in `~/.config/koon/appearance.json`.
+//! The first two are in `~/.config/koon/theme.toml` (`koon_theme::ThemeFile`),
+//! which every open app follows.
 
 use std::cell::Cell;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use futures::Stream;
 use futures::channel::mpsc::unbounded;
 use koon_i18n::Lang;
-use koon_theme::{Palette, ThemeFile};
+use koon_theme::{Mode, Palette, ThemeFile};
 
-/// The saved colours whenever they change.
+/// The saved look whenever it changes.
 pub fn theme_updates() -> impl Stream<Item = ThemeFile> + Send + 'static {
     let (tx, themes) = unbounded();
     koon_theme::watch::watch(move |theme| tx.unbounded_send(theme).is_ok());
     themes
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Mode {
-    #[default]
-    System,
-    Light,
-    Dark,
-}
-
-impl Mode {
-    /// The value of `Theme.appearance`.
-    pub fn index(self) -> i32 {
-        match self {
-            Self::System => 0,
-            Self::Light => 1,
-            Self::Dark => 2,
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::System => Self::Light,
-            Self::Light => Self::Dark,
-            Self::Dark => Self::System,
-        }
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::System => "system",
-            Self::Light => "light",
-            Self::Dark => "dark",
-        }
-    }
-
-    fn parse(json: &str) -> Option<Self> {
-        let value: serde_json::Value = serde_json::from_str(json).ok()?;
-        let name = value["mode"].as_str()?;
-        [Self::System, Self::Light, Self::Dark].into_iter().find(|m| m.name() == name)
-    }
-
-    pub fn load() -> Self {
-        std::fs::read_to_string(appearance_file()).ok().and_then(|t| Self::parse(&t)).unwrap_or_default()
-    }
-
-    pub async fn save(self) -> Result<(), String> {
-        let json = serde_json::json!({ "mode": self.name() });
-        koon_sys::write_file(&appearance_file(), &format!("{json}\n")).await
-    }
-}
-
-/// `~/.config/koon/appearance.json`.
-fn appearance_file() -> PathBuf {
-    koon_sys::config_dir().join("koon/appearance.json")
 }
 
 /// What the windows of an app have in common. `lang` is shared with the
@@ -92,7 +35,8 @@ impl Shared {
     /// For apps without translations: the texts of the shared controls are in
     /// their language too.
     pub fn load_in(lang: Lang) -> Self {
-        Self { lang: Rc::new(Cell::new(lang)), mode: Mode::load(), palette: ThemeFile::load().palette() }
+        let theme = ThemeFile::load();
+        Self { lang: Rc::new(Cell::new(lang)), mode: theme.mode(), palette: theme.palette() }
     }
 
     /// Fixed values, for tests.
@@ -103,16 +47,23 @@ impl Shared {
     pub fn lang(&self) -> Lang {
         self.lang.get()
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    /// Takes over what [`theme_updates`] reports.
+    pub fn adopt(&mut self, theme: &ThemeFile) {
+        self.palette = theme.palette();
+        self.mode = theme.mode();
+    }
 
-    #[test]
-    fn modes() {
-        assert_eq!(Mode::parse(r#"{"mode":"light"}"#), Some(Mode::Light));
-        assert_eq!(Mode::parse(r#"{"mode":"blue"}"#), None);
-        assert_eq!(Mode::System.next().next().next(), Mode::System);
+    /// Goes on to the next of system, light and dark. The task saves it, for
+    /// the other apps.
+    pub fn next_mode(&mut self) -> impl Future<Output = Result<(), String>> + Send + use<> {
+        let mode = self.mode.next();
+        self.mode = mode;
+        async move {
+            tokio::task::spawn_blocking(move || ThemeFile::update(|theme| theme.mode = Some(mode)))
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| format!("{}: {e}", koon_theme::file::FILE))
+        }
     }
 }

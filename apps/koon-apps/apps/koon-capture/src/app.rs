@@ -112,13 +112,10 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Theme(theme) => {
-                self.shared.palette = theme.palette();
+                self.shared.adopt(&theme);
                 Task::none()
             }
-            Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                Task::perform(self.shared.mode.save(), |_| Message::Saved)
-            }
+            Message::NextAppearance => Task::perform(self.shared.next_mode(), |_| Message::Saved),
             Message::Shoot(index) => {
                 let kind = ShotKind::ALL.get(index).copied().filter(|k| self.can_shoot(*k));
                 let Some(kind) = kind else { return Task::none() };

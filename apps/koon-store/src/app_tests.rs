@@ -4,7 +4,7 @@
 //! (the tasks the app returns are dropped, not run).
 
 use koon_i18n::Lang;
-use koon_m3::koon_theme::{Palette, Seed, ThemeFile};
+use koon_m3::koon_theme::{Mode, Palette, Seed, ThemeFile};
 use koon_m3::testing::Ui;
 use slint::{ComponentHandle, Model};
 
@@ -662,6 +662,14 @@ fn the_store_follows_the_wallpaper_only_while_system_is_chosen() {
     assert_eq!(rig.colors(), blue, "a preset ignores the wallpaper");
     rig.send(Message::SetAccent(0));
     assert_eq!(rig.colors(), theme(0x22_aa55).palette().dark.into(), "but the store remembers it");
+
+    // Light or dark as in the other Kōon apps, until one is chosen here.
+    let appearance = |rig: &Rig| rig.ui.window.global::<Theme>().get_appearance();
+    assert_eq!(appearance(&rig), 0);
+    rig.send(Message::Theme(ThemeFile { mode: Some(Mode::Light), ..ThemeFile::default() }));
+    assert_eq!(appearance(&rig), 1);
+    rig.send(Message::SetTheme(2));
+    assert_eq!(appearance(&rig), 2);
 }
 
 #[test]

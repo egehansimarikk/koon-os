@@ -93,8 +93,7 @@ macro_rules! ui_bindings {
             for<'a> Preferences<'a>: slint::Global<'a, W>,
             for<'a> Theme<'a>: slint::Global<'a, W>,
         {
-            apply_theme(ui, &shared.palette);
-            ui.global::<Theme>().set_appearance(shared.mode.index());
+            apply_theme(ui, &shared.palette, shared.mode);
             let index = koon_i18n::Lang::ALL.iter().position(|l| *l == shared.lang.get()).unwrap_or(0);
             let index = i32::try_from(index).unwrap_or(0);
             let preferences = ui.global::<Preferences>();

@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot, init_no_event_loop};
-use koon_theme::{Palette, Seed, Style};
+use koon_theme::{Mode, Palette, Seed, Style, contrast};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, SharedString};
 
@@ -20,6 +20,7 @@ slint::slint! {
         in-out property <bool> on;
         in-out property <bool> busy;
         out property <string> typed <=> input.text;
+        in property <string> wanted <=> input.value;
         out property <color> background-now: Theme.surface;
         callback pressed();
         callback accepted(text: string);
@@ -28,7 +29,8 @@ slint::slint! {
         VerticalLayout {
             alignment: start;
             PillRail {
-                tabs: [{ text: "One" }, { text: "Two" }, { text: "Three" }];
+                tabs: [{ text: "One", detail: "The first" }, { text: "Two" }, { text: "Three" }];
+                tab-height: 56px;
                 current: root.page;
                 selected(index) => { root.page = index; }
             }
@@ -135,11 +137,32 @@ fn colours_change_while_it_is_open() {
     init_no_event_loop();
     let ui = Controls::new().unwrap();
     let orange = Palette::new(Seed::new(0xf9_7316), Style::Tonal);
-    apply_theme(&ui, &orange);
-    ui.global::<Theme>().set_appearance(2);
+    apply_theme(&ui, &orange, Mode::Dark);
     assert_eq!(ui.get_background_now(), orange.dark.surface);
-    ui.global::<Theme>().set_appearance(1);
+    apply_theme(&ui, &orange, Mode::Light);
     assert_eq!(ui.get_background_now(), orange.light.surface);
+}
+
+/// How far apart they are from each other was checked when they were chosen: at
+/// least 10 (OKLab x 100) between any two, also with protanopia or deuteranopia.
+#[test]
+fn colours_of_data_stand_out_and_can_be_written_on() {
+    init_no_event_loop();
+    let ui = Controls::new().unwrap();
+    let theme = ui.global::<Theme>();
+    for (mode, scheme) in [(Mode::Dark, Palette::default().dark), (Mode::Light, Palette::default().light)] {
+        apply_theme(&ui, &Palette::default(), mode);
+        let colors: Vec<_> = (0..6).map(|i| theme.invoke_series(i)).collect();
+        for (i, color) in colors.iter().enumerate() {
+            assert!(contrast(*color, scheme.surface_container) >= 3.0, "{mode:?} {i} on a card");
+            let ink = theme.invoke_on_series(i32::try_from(i).unwrap());
+            assert!(contrast(*color, ink) >= 4.5, "text on {mode:?} {i}");
+            assert!(!colors[..i].contains(color));
+        }
+        for none in [-1, 6] {
+            assert_eq!(theme.invoke_series(none), scheme.outline);
+        }
+    }
 }
 
 #[test]
@@ -150,6 +173,7 @@ fn navigation_answers_to_clicks_and_arrow_keys() {
     assert_eq!(ui.get_page(), 2);
     assert_eq!(element(&ui, "Three").accessible_item_selected(), Some(true));
     assert_eq!(element(&ui, "One").accessible_item_selected(), Some(false));
+    assert_eq!(element(&ui, "One").accessible_description().as_deref(), Some("The first"));
     // Tab reaches the rail as a whole; the arrow keys stop at its ends.
     key(&ui, Key::Tab);
     key(&ui, Key::DownArrow);
@@ -201,6 +225,10 @@ fn switches_buttons_and_fields_work_with_the_keyboard() {
     assert_eq!(ui.get_typed(), "ağ");
     key(&ui, Key::Return);
     assert!(accepted.get());
+    // What the program wants still arrives after something was typed.
+    ui.set_wanted("Ege".into());
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+    assert_eq!(ui.get_typed(), "Ege");
 }
 
 #[test]
@@ -286,7 +314,7 @@ fn a_setting_can_be_pressed_anywhere() {
 fn numbers_have_a_font_of_their_own() {
     init_no_event_loop();
     let ui = Controls::new().unwrap();
-    apply_theme(&ui, &Palette::default());
+    apply_theme(&ui, &Palette::default(), Mode::System);
     let name = ui.global::<Theme>().get_mono();
     let mut fonts = slint::fontique_012::shared_collection();
     // A build machine may have no fonts at all.

@@ -109,7 +109,7 @@ async fn restore() -> u8 {
         };
     }
     let theme = ThemeFile::load();
-    if theme == ThemeFile::default() {
+    if theme.seed.is_none() && theme.wallpaper.is_none() {
         println!("Nothing to restore (no wallpaper in ~/.config/koon/theme.toml)");
         return 0;
     }

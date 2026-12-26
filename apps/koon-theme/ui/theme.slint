@@ -182,6 +182,18 @@ export global Theme {
     out property <color> inverse-surface: scheme.inverse-surface;
     out property <color> inverse-on-surface: scheme.inverse-on-surface;
     out property <color> inverse-primary: scheme.inverse-primary;
+    // Data of six kinds, such as the file systems of a disk. A kind keeps its
+    // colour whatever the wallpaper, and each of these can be told from all the
+    // others, also by people who are colour-blind.
+    property <[color]> dark-series: [#47b298, #a58cdd, #d48950, #72780a, #0c7aad, #a75173];
+    property <[color]> light-series: [#149a83, #927bc9, #bc7538, #5c5d01, #07609a, #893862];
+    public pure function series(index: int) -> color {
+        index < 0 || index > 5 ? root.outline : root.dark ? root.dark-series[index] : root.light-series[index]
+    }
+    // What is written on it.
+    public pure function on-series(index: int) -> color {
+        root.series(index).to-oklch().lightness > 0.58 ? #1a1614 : #ffffff
+    }
     // Behind dialogs that cover a window.
     out property <color> scrim: #000000a0;
     // Under what floats over a window; light surfaces need less of it.

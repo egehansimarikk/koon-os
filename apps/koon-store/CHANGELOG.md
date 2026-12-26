@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The colours are a full Material You 3 palette made from the wallpaper (or from the accent chosen in
   Settings), the same as in the other Kōon apps. Without a wallpaper it is warm charcoal, no longer blue.
+- The theme "System" follows the choice of light or dark made in the other Kōon apps, which is the desktop's
+  setting unless you changed it there.
 - The navigation is a list of pill-shaped entries with names beside their icons; a narrow window shows only
   the icons.
 - The action of an app card is at its right edge.

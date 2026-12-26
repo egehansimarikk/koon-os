@@ -77,6 +77,9 @@ wallpaper ─ koon-wall ─ ~/.config/koon/theme.toml ─ koon-theme in every op
 - **Roles:** Material's names, for a dark and a light theme. `success` and
   `warning` are added in the same pattern. A test checks that all text has at
   least 4.5:1 contrast, for several seeds in every style.
+- **Data:** `Theme.series(0..5)` are six fixed colours for things that are
+  kinds, not states, such as the file systems of a disk. They do not follow the
+  wallpaper, and any two can be told apart, with colour blindness too.
 - **Without a wallpaper:** warm charcoal and muted sand. Sky blue, the accent
   of older versions, counts as "no choice" where it is still in `theme.json`.
 - **Live:** each app watches the folder with inotify and changes its colours
@@ -92,6 +95,11 @@ wallpaper ─ koon-wall ─ ~/.config/koon/theme.toml ─ koon-theme in every op
 | `seed` | `#rrggbb`; without it, the look without a wallpaper |
 | `style` | `tonal` (used if left out), `neutral`, `vibrant`, `expressive` |
 | `wallpaper` | the picture that the seed was taken from |
+| `mode` | `system` (used if left out), `light`, `dark` |
+
+Light or dark is a choice for all apps at once: the button in one of them
+changes `mode`, and the others follow. Older versions kept it in
+`appearance.json`, which counts until `theme.toml` has a `mode`.
 
 ## 4. One set of controls
 

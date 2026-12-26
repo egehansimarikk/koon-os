@@ -2,8 +2,9 @@
 //!
 //! * [`Palette`] holds the Material You 3 colour roles for a dark and a light
 //!   theme, made from one [`Seed`] colour.
-//! * [`ThemeFile`] is `~/.config/koon/theme.toml`. `koon-wall` writes the seed
-//!   of the wallpaper there; [`watch::start`] keeps an open window up to date.
+//! * [`ThemeFile`] is `~/.config/koon/theme.toml`, with the seed and the choice
+//!   of light or dark. `koon-wall` writes the seed of the wallpaper there;
+//!   [`watch::start`] keeps an open window up to date.
 //! * [`fonts`] picks the fonts among the installed ones.
 //! * `ui/koon-theme.slint` has the `Theme` global with the same roles and the
 //!   shared controls. An app imports it as `@koon-theme`; its `build.rs` maps
@@ -14,7 +15,7 @@ pub mod fonts;
 pub mod scheme;
 pub mod watch;
 
-pub use file::ThemeFile;
+pub use file::{Mode, ThemeFile};
 pub use scheme::{Palette, Scheme, Seed, Style, contrast};
 
 /// Connects a window to its colours. Use it once, next to
@@ -70,7 +71,7 @@ macro_rules! theme_bindings {
         }
 
         /// Gives the window its colours, for [`koon_theme::watch::start`].
-        pub fn apply_theme<W>(ui: &W, palette: &$crate::Palette)
+        pub fn apply_theme<W>(ui: &W, palette: &$crate::Palette, mode: $crate::Mode)
         where
             W: slint::ComponentHandle,
             for<'a> Theme<'a>: slint::Global<'a, W>,
@@ -78,6 +79,7 @@ macro_rules! theme_bindings {
             let theme = ui.global::<Theme>();
             theme.set_dark_scheme(palette.dark.into());
             theme.set_light_scheme(palette.light.into());
+            theme.set_appearance(mode.index());
             theme.set_mono($crate::fonts::mono());
         }
     };

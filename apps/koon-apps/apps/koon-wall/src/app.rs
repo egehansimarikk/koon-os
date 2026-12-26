@@ -123,7 +123,7 @@ impl App {
 
     /// Uses `theme` and tells other programs.
     fn adopt(&mut self, theme: ThemeFile) -> Task<Message> {
-        self.shared.palette = theme.palette();
+        self.shared.adopt(&theme);
         self.theme = theme;
         let (ipc, palette) = (self.ipc.clone(), config::shared_palette(&self.theme));
         Task::perform(async move { ipc.publish_palette(palette).await }, |()| Message::Saved)
@@ -142,8 +142,7 @@ impl App {
                 }
             }
             Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                return Task::perform(self.shared.mode.save(), |_| Message::Saved);
+                return Task::perform(self.shared.next_mode(), |_| Message::Saved);
             }
             Message::Saved => {}
             Message::IpcReady(handle) => self.ipc = handle,

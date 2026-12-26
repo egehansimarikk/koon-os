@@ -523,7 +523,7 @@ impl App {
         let lang = self.lang();
         match message {
             Message::Theme(theme) => {
-                self.shared.palette = theme.palette();
+                self.shared.adopt(&theme);
                 Task::none()
             }
             Message::SetLang(new) => {
@@ -533,10 +533,7 @@ impl App {
                     Message::Saved,
                 )
             }
-            Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                Task::perform(self.shared.mode.save(), Message::Saved)
-            }
+            Message::NextAppearance => Task::perform(self.shared.next_mode(), Message::Saved),
             Message::Saved(result) => {
                 if let Err(err) = result {
                     tracing::warn!("cannot save the setting: {err}");

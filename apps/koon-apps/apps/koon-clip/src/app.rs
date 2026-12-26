@@ -210,7 +210,7 @@ impl App {
 
     fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Theme(theme) => self.shared.palette = theme.palette(),
+            Message::Theme(theme) => self.shared.adopt(&theme),
             Message::Page(index) => {
                 if let Some(page) = Page::ALL.get(index) {
                     self.page = *page;

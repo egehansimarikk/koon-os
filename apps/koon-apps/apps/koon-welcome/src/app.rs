@@ -154,11 +154,10 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Theme(theme) => self.shared.palette = theme.palette(),
+            Message::Theme(theme) => self.shared.adopt(&theme),
             Message::SetLang(lang) => self.shared.lang.set(lang),
             Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                return Task::perform(self.shared.mode.save(), |_| Message::Saved);
+                return Task::perform(self.shared.next_mode(), |_| Message::Saved);
             }
             Message::Saved => {}
             Message::FactsLoaded(facts) => self.facts = Some(facts),

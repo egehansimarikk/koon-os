@@ -98,3 +98,25 @@ impl<M: Send + 'static> Task<M> {
         Self(vec![Effect::Stream(stream.map(map).boxed())])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `update` runs on the thread of the window, where no runtime is entered.
+    #[test]
+    fn timers_can_be_made_outside_the_runtime() {
+        let start = std::time::Instant::now();
+        let period = Duration::from_millis(20);
+        let after = Task::after(period, "after").0.pop();
+        let every = Task::every(period, "tick").0.pop();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        runtime.block_on(async {
+            let Some(Effect::Future(after)) = after else { panic!("a delay is one message") };
+            assert_eq!(after.await, "after");
+            let Some(Effect::Stream(every)) = every else { panic!("a period is a stream") };
+            assert_eq!(every.take(2).collect::<Vec<_>>().await, ["tick"; 2]);
+        });
+        assert!(start.elapsed() >= 3 * period, "the first tick comes after one period");
+    }
+}

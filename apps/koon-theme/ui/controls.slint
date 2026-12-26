@@ -235,6 +235,8 @@ export struct Tab {
     icon: image,
     // A small number or word at the end; empty for none.
     badge: string,
+    // A second line, in a `PillRail` with taller tabs.
+    detail: string,
 }
 
 // One tab or navigation item. On its own it draws its own pill; several with
@@ -243,6 +245,7 @@ export component PillTab inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <string> badge;
+    in property <string> detail;
     in property <bool> active;
     in property <bool> centered: false;
     // Only the icon; the text is still what a screen reader says.
@@ -260,6 +263,7 @@ export component PillTab inherits Rectangle {
     animate background { duration: Theme.medium; easing: Curve.decelerate; }
     accessible-role: tab;
     accessible-label: root.text;
+    accessible-description: root.detail;
     accessible-item-selected: root.active;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
@@ -273,15 +277,26 @@ export component PillTab inherits Rectangle {
             alignment: center;
             Icon { source: root.icon; colorize: root.ink; }
         }
-        if !root.compact: Text {
-            text: root.text;
-            color: root.ink;
-            font-size: Theme.text-body;
-            font-weight: root.active ? 600 : 500;
-            vertical-alignment: center;
-            overflow: elide;
+        if !root.compact: VerticalLayout {
+            alignment: center;
             horizontal-stretch: 1;
-            accessible-role: none;
+            Text {
+                text: root.text;
+                color: root.ink;
+                font-size: Theme.text-body;
+                font-weight: root.active ? 600 : 500;
+                overflow: elide;
+                horizontal-alignment: root.centered ? center : left;
+                accessible-role: none;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                color: root.ink;
+                opacity: 0.8;
+                font-size: Theme.text-caption;
+                overflow: elide;
+                accessible-role: none;
+            }
         }
         if root.badge != "" && !root.compact: Text {
             text: root.badge;
@@ -305,18 +320,23 @@ export component PillRail inherits Rectangle {
     in property <int> current;
     // Only icons, for narrow windows.
     in property <bool> compact: false;
+    // 56px for tabs with a second line.
+    in property <length> tab-height: 40px;
+    in property <bool> enabled: true;
     callback selected(index: int);
-    property <length> step: 44px;
+    property <length> step: root.tab-height + 4px;
     function move-to(index: int) {
-        if (index >= 0 && index < root.tabs.length && index != root.current) { root.selected(index); }
+        if (root.enabled && index >= 0 && index < root.tabs.length && index != root.current) {
+            root.selected(index);
+        }
     }
     vertical-stretch: 0;
     min-width: root.compact ? 40px : 160px;
-    height: root.tabs.length * root.step - 4px;
+    height: max(0px, root.tabs.length * root.step - 4px);
     accessible-role: tab-list;
     Rectangle {
         y: root.current * root.step;
-        height: 40px;
+        height: root.tab-height;
         visible: root.current >= 0 && root.current < root.tabs.length;
         border-radius: self.height / 2;
         background: Theme.secondary-container;
@@ -324,6 +344,7 @@ export component PillRail inherits Rectangle {
         FocusRing { shown: scope.has-focus; }
     }
     scope := FocusScope {
+        enabled: root.enabled;
         focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.DownArrow) { root.move-to(root.current + 1); }
@@ -337,10 +358,13 @@ export component PillRail inherits Rectangle {
     for tab[index] in root.tabs: PillTab {
         y: index * root.step;
         width: root.width;
+        height: root.tab-height;
         text: tab.text;
         icon: tab.icon;
         badge: tab.badge;
+        detail: tab.detail;
         active: index == root.current;
+        enabled: root.enabled;
         bare: true;
         compact: root.compact;
         clicked => { root.move-to(index); }
@@ -697,6 +721,14 @@ export component PillScroll inherits Rectangle {
     // 0px at the top, negative below.
     in-out property <length> offset <=> flick.content-y;
     out property <length> content-height: flick.content-height;
+    // Brings a part of the content into view.
+    public function reveal(y: length, height: length) {
+        if (y + root.offset < 0px) {
+            root.offset = -y;
+        } else if (y + height + root.offset > root.height) {
+            root.offset = root.height - y - height;
+        }
+    }
     flick := Flickable {
         x: 0;
         y: 0;

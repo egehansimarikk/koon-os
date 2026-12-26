@@ -7,14 +7,16 @@
 //! task on the runtime, and the window is brought up to date from the state
 //! by `view.rs` after each batch of messages.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Duration;
 
 use futures::stream::{AbortHandle, abortable};
 use koon_i18n::Lang;
 use koon_m3::appearance::{Shared, theme_updates};
-use koon_m3::koon_theme::{Palette, ThemeFile};
+use koon_m3::koon_theme::{Mode, Palette, ThemeFile};
 use koon_m3::{Kind, Task};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
@@ -341,6 +343,8 @@ pub struct App {
     pub(crate) shared: Shared,
     /// The colours of the other Kōon apps.
     pub(crate) wallpaper: Palette,
+    /// Light or dark in the other Kōon apps.
+    shared_mode: Mode,
 
     pub(crate) page: Page,
     pub(crate) search_text: String,
@@ -381,9 +385,14 @@ impl App {
     pub fn new(launch: Launch) -> (Self, Task<Message>) {
         let Launch { env, settings, settings_problem, open } = launch;
         let arch = env.arch;
-        let wallpaper = ThemeFile::load().palette();
+        let theme = ThemeFile::load();
+        let (wallpaper, shared_mode) = (theme.palette(), theme.mode());
         let lang = Lang::detect();
-        let shared = shared_for(&settings, &wallpaper, lang);
+        let shared = Shared {
+            lang: Rc::new(Cell::new(lang)),
+            mode: settings.mode.mode(shared_mode),
+            palette: settings.accent.palette(&wallpaper),
+        };
         let registry = Registry::load(&env.dirs.registry_file());
         // A few file checks, done at once so that no card ever offers to install
         // what the system already has.
@@ -394,6 +403,7 @@ impl App {
             settings,
             shared,
             wallpaper,
+            shared_mode,
             page: Page::Discover,
             search_text: String::new(),
             search_gen: 0,
@@ -1226,6 +1236,7 @@ impl App {
             }
             Message::Theme(theme) => {
                 self.wallpaper = theme.palette();
+                self.shared_mode = theme.mode();
                 self.recolor();
                 Task::none()
             }
@@ -1580,7 +1591,7 @@ impl App {
 
     /// Applies the theme mode and the accent.
     fn recolor(&mut self) {
-        self.shared.mode = self.settings.mode.mode();
+        self.shared.mode = self.settings.mode.mode(self.shared_mode);
         self.shared.palette = self.settings.accent.palette(&self.wallpaper);
     }
 
@@ -1664,15 +1675,6 @@ impl App {
             }
             install::Event::Failed(why) => self.finish(id, TaskPhase::Failed, why),
         }
-    }
-}
-
-/// The colours and language koon-m3 draws with, from the settings.
-pub fn shared_for(settings: &Settings, wallpaper: &Palette, lang: Lang) -> Shared {
-    Shared {
-        lang: std::rc::Rc::new(std::cell::Cell::new(lang)),
-        mode: settings.mode.mode(),
-        palette: settings.accent.palette(wallpaper),
     }
 }
 

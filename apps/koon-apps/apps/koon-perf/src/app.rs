@@ -140,13 +140,10 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Theme(theme) => {
-                self.shared.palette = theme.palette();
+                self.shared.adopt(&theme);
                 Task::none()
             }
-            Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                Task::perform(self.shared.mode.save(), |_| Message::Saved)
-            }
+            Message::NextAppearance => Task::perform(self.shared.next_mode(), |_| Message::Saved),
             Message::IpcReady(handle) => {
                 self.ipc = handle;
                 Task::batch([self.publish_profile(), self.publish_gpu()])

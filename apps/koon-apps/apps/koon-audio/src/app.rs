@@ -158,13 +158,10 @@ impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Theme(theme) => {
-                self.shared.palette = theme.palette();
+                self.shared.adopt(&theme);
                 Task::none()
             }
-            Message::NextAppearance => {
-                self.shared.mode = self.shared.mode.next();
-                Task::perform(self.shared.mode.save(), |_| Message::Saved)
-            }
+            Message::NextAppearance => Task::perform(self.shared.next_mode(), |_| Message::Saved),
             Message::Ipc(ServiceEvent::Ready(handle)) => {
                 self.ipc = handle;
                 self.publish()

@@ -8,8 +8,8 @@ use std::thread;
 
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 
-use crate::Palette;
 use crate::file::{FILE, LEGACY_FILE, ThemeFile, folder};
+use crate::{Mode, Palette};
 
 /// Calls `changed` with the new theme whenever it changes, from a thread of its
 /// own that sleeps in between. `false` ends it.
@@ -75,12 +75,13 @@ fn wait(events: &OwnedFd) -> io::Result<()> {
 /// `apply_theme` of [`theme_bindings!`](crate::theme_bindings).
 ///
 /// Call it before the window is shown, or it opens in the fallback colours.
-pub fn start<W: slint::ComponentHandle + 'static>(ui: &W, apply: fn(&W, &Palette)) {
-    apply(ui, &ThemeFile::load().palette());
+pub fn start<W: slint::ComponentHandle + 'static>(ui: &W, apply: fn(&W, &Palette, Mode)) {
+    let theme = ThemeFile::load();
+    apply(ui, &theme.palette(), theme.mode());
     let ui = ui.as_weak();
     watch(move |theme| {
         let palette = theme.palette();
-        ui.upgrade_in_event_loop(move |ui| apply(&ui, &palette)).is_ok()
+        ui.upgrade_in_event_loop(move |ui| apply(&ui, &palette, theme.mode())).is_ok()
     });
 }
 

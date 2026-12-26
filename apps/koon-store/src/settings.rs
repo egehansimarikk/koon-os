@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use koon_m3::appearance::Mode;
+use koon_m3::koon_theme::Mode;
 use koon_m3::koon_theme::{Palette, Seed, Style};
 use serde_json::{Value, json};
 
@@ -39,17 +39,18 @@ impl ThemeMode {
         Self::ALL.into_iter().find(|m| m.id() == text)
     }
 
-    /// The mode koon-m3 draws with.
-    pub const fn mode(self) -> Mode {
+    /// The mode koon-m3 draws with. `shared` is that of the other Kōon apps,
+    /// where the desktop's own setting is one of the choices.
+    pub const fn mode(self, shared: Mode) -> Mode {
         match self {
-            Self::System => Mode::System,
+            Self::System => shared,
             Self::Light => Mode::Light,
             Self::Dark => Mode::Dark,
         }
     }
 
     pub fn index(self) -> i32 {
-        self.mode().index()
+        self.mode(Mode::System).index()
     }
 
     pub fn from_index(index: i32) -> Option<Self> {
@@ -383,8 +384,9 @@ mod tests {
 
     #[test]
     fn the_theme_mode_maps_to_koon_m3() {
-        assert_eq!(ThemeMode::System.mode(), Mode::System);
-        assert_eq!(ThemeMode::Light.mode(), Mode::Light);
-        assert_eq!(ThemeMode::Dark.mode(), Mode::Dark);
+        assert_eq!(ThemeMode::System.mode(Mode::System), Mode::System);
+        assert_eq!(ThemeMode::System.mode(Mode::Light), Mode::Light);
+        assert_eq!(ThemeMode::Light.mode(Mode::Dark), Mode::Light);
+        assert_eq!(ThemeMode::Dark.mode(Mode::Light), Mode::Dark);
     }
 }
