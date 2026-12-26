@@ -248,7 +248,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Askıya alma / yeniden başlatma / kapatma | systemd-logind (yetkiyi polkit verir) |
 | Ses seviyesi, sessize alma, çıkış cihazları | PipeWire `wpctl`, yoksa PulseAudio `pactl`. PipeWire'ın standart bir D-Bus ses API'si olmadığı için bu kısım D-Bus kullanmaz. Panel değişiklikleri `pactl subscribe` ile izler |
 | Ses tamponu | `pw-metadata` PipeWire quantum değerini hemen ayarlar; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` kalıcı kılar |
-| Gece ışığı | `wlsunset`; `wayfire.ini` `[autostart]` bölümündeki `nightlight` ile başlar |
+| Gece ışığı | `wlsunset`; Kōon Ayarları'nda açılana kadar kapalıdır, `wayfire.ini` `[autostart]` bölümündeki `nightlight` ile başlar |
 | Başlangıç uygulamaları | `~/.config/koon/wayfire/autostart` sonunda işaretli bir bölüm; kendi satırlarınız korunur |
 | Uygulama stili (koyu / açık) | `gsettings` (`org.gnome.desktop.interface`) |
 | Parlaklık | `/sys/class/backlight`'tan okunur, logind `Session.SetBrightness` ile yazılır (yedek: `brightnessctl`). Arka ışığı olmayan makinelerde kaydırıcı gizlenir |
@@ -308,7 +308,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | `nautilus` | dosya yöneticisi kısayolu (`Super+E`; yoksa `xdg-open ~`) | isteğe bağlı |
 | `grim`, `slurp`, `satty` | `Print`: alan seçilir, satty'de düzenlenir (satty yoksa alan `~/Pictures/Screenshots` içine kaydedilir) | isteğe bağlı |
 | `cliphist`, `wl-clipboard` ve `fuzzel`, `wofi` ya da `bemenu` | koon-clip kurulu değilken `Super+V` pano geçmişi (autostart `wl-paste --watch cliphist store` çalıştırır) | isteğe bağlı |
-| `wlsunset` | gece ışığı, `koon-settings` içinden ayarlanır (varsayılan konum `KOON_LATITUDE` / `KOON_LONGITUDE`, varsayılan 37.7 / 29.1) | isteğe bağlı |
+| `wlsunset` | gece ışığı, varsayılan olarak kapalıdır, `koon-settings` içinden açılır (varsayılan konum `KOON_LATITUDE` / `KOON_LONGITUDE`, varsayılan 37.7 / 29.1) | isteğe bağlı |
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | ekran görüntüsü, pano geçmişi, tekrar kaydı, panel rozetleri, duvar kâğıdı vurgu rengi ([ayrıntılar](#koon-apps-entegrasyonu)) | isteğe bağlı |
 | `wl-clipboard` (`wl-copy`) | başlatıcıda hesap sonucunu kopyalama | isteğe bağlı |
 | `brightnessctl` | logind izin vermezse parlaklık için yedek | isteğe bağlı |

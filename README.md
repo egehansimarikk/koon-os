@@ -273,7 +273,7 @@ If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still
 | Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/wayfire/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
 | Screenshots | **Print** selects a region, **Shift+Print** takes the whole screen (Kōon Capture, with grim and slurp); saved to `~/Pictures/Screenshots` |
 | Clipboard history | **Super+V** (Kōon Clipboard) |
-| Night light | wlsunset warms the screen from sunset to sunrise. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/wayfire/environment` |
+| Night light | Off by default. Switch it on in **Kōon Settings > Display & Night light**: wlsunset then warms the screen from sunset to sunrise, or all day. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/wayfire/environment` |
 | Windows and workspaces | **Alt+Tab** 3D window switcher, **Super+Tab** all workspaces, **Super+W** all windows of this workspace, **Super+1…4** switch workspace (**Super+Shift+1…4** takes the window along), **Super+arrows** snap to halves or maximize, **Super+Q** close |
 
 Bluetooth uses BlueZ and the power profile uses tuned (through tuned-ppd); both run by default. GTK apps start with the dark theme (`adw-gtk3-dark`, dark colour scheme, `Papirus-Dark` icons; system defaults in `/etc/dconf/db/local.d/00-koon-shell`); change them for your account with `gsettings set org.gnome.desktop.interface …`.

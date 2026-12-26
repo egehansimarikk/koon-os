@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const TOOLS: [&str; 8] = [
-    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true",
+const TOOLS: [&str; 11] = [
+    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp",
 ];
 
 /// A directory with a compositor socket and a `PATH` of its own.
@@ -223,6 +223,37 @@ fn an_unknown_option_starts_no_session() {
         session.run(command);
         assert_eq!(session.starts("wayfire").len(), starts, "{option}");
     }
+}
+
+/// Accounts from before the night light shipped switched off have it on
+/// without having asked for it.
+#[test]
+fn an_untouched_night_light_is_switched_off_at_login() {
+    let mut session = Session::new("nightlight");
+    session.program("wayfire", "");
+    // Outside a checkout the script uses the config in the home directory.
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let ini = config.join("wayfire.ini");
+
+    let place = r#"wlsunset -l "${KOON_LATITUDE:-37.7}" -L "${KOON_LONGITUDE:-29.1}""#;
+    let on = format!("command -v wlsunset >/dev/null 2>&1 && exec {place}");
+    let off = autostart("wayfire/wayfire.ini", "nightlight");
+    let chosen = format!("{on} -t 4000 -T 6500");
+    let own = "wlsunset -l 41 -L 29".to_string();
+    for (before, after) in [(&on, &off), (&off, &off), (&chosen, &chosen), (&own, &own)] {
+        let text = |line: &str| format!("[autostart]\nnightlight = {line}\nmine = true\n");
+        std::fs::write(&ini, text(before)).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), text(after));
+    }
+    assert_eq!(session.starts("wayfire").len(), 4);
 }
 
 #[test]

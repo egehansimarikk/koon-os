@@ -248,7 +248,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Suspend, restart, shut down | systemd-logind (polkit) |
 | Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
 | Sound buffer | `pw-metadata` sets PipeWire's quantum now; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` keeps it |
-| Night light | `wlsunset`, started from `nightlight` in `[autostart]` of `wayfire.ini` |
+| Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `wayfire.ini` |
 | Startup apps | a marked section at the end of `~/.config/koon/wayfire/autostart`; your own lines stay |
 | App style (dark / light) | `gsettings` (`org.gnome.desktop.interface`) |
 | Brightness | Read from `/sys/class/backlight`, written through logind `Session.SetBrightness`, with `brightnessctl` as fallback. The slider is hidden on machines without a backlight |
@@ -308,7 +308,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `nautilus` | file manager shortcut (`Super+E`; falls back to `xdg-open ~`) | optional |
 | `grim`, `slurp`, `satty` | `Print`: select a region, then annotate it in satty (without satty the region is saved to `~/Pictures/Screenshots`) | optional |
 | `cliphist`, `wl-clipboard`, and `fuzzel`, `wofi` or `bemenu` | clipboard history on `Super+V` when koon-clip is not installed (autostart runs `wl-paste --watch cliphist store`) | optional |
-| `wlsunset` | night light, set up in `koon-settings` (default location via `KOON_LATITUDE` / `KOON_LONGITUDE`, default 37.7 / 29.1) | optional |
+| `wlsunset` | night light, off by default, switched on in `koon-settings` (default location via `KOON_LATITUDE` / `KOON_LONGITUDE`, default 37.7 / 29.1) | optional |
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | screenshots, clipboard history, replay, panel badges, wallpaper accent ([details](#koon-apps-integration)) | optional |
 | `wl-clipboard` (`wl-copy`) | copying calculator results in the launcher | optional |
 | `brightnessctl` | brightness fallback if logind refuses | optional |
