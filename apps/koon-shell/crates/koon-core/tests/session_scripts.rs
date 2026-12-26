@@ -260,7 +260,11 @@ fn an_untouched_night_light_is_switched_off_at_login() {
 /// gets the new one, and nothing that was changed is touched.
 #[test]
 fn untouched_defaults_are_updated_at_login() {
-    const OLD: [(&str, &str); 1] = [("animate", "squeezimize_duration = 240ms circle")];
+    const OLD: [(&str, &str); 3] = [
+        ("animate", "squeezimize_duration = 240ms circle"),
+        ("decoration", "title_height = 30"),
+        ("decoration", "font = sans bold 10"),
+    ];
 
     let mut session = Session::new("defaults");
     session.program("wayfire", "");

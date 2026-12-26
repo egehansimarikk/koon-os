@@ -268,6 +268,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Launcher history | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
 | Log out | SIGTERM to Wayfire (`$KOON_WAYFIRE_PID`) |
 | Light mode | software rendering or the `power-saver` profile: faster shell animations, no dock wave, Wayfire blur and window animations off |
+| Title bars | `koon-panel` writes the palette's colours to `[decoration]` in `wayfire.ini`, dark or light; colours you set there yourself are kept |
 
 ## Requirements
 

@@ -266,7 +266,10 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Light mode (`perf::stream`) is part of `look::stream`. The panel and koon-settings call
   `perf::sync_compositor` (`wayfire::set_effects`), which saves the user's
   blur/animate values in the state dir and restores them;
-  `[appearance].blur = false` switches only the blur off.
+  `[appearance].blur = false` switches only the blur off. It also paints the
+  title bars in the palette (`wayfire::set_title_bars`), unless one of their three
+  colours is neither shipped nor written by Kōon: after a change of the shipped ones,
+  add the old ones to `SHIPPED_TITLE_BARS`.
 - The launcher never fades: it opens with an opaque slide and closes in the same
   update, so nothing translucent ghosts and focus is released.
 - Slint knows neither layer-shell nor session-lock; that is what `koon-wayland` is

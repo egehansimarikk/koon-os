@@ -258,6 +258,11 @@ else
     # Minimising squeezed the window in one frame.
     update_default "$config_dir/wayfire.ini" animate \
         'squeezimize_duration = 240ms circle' 'squeezimize_duration = 240ms linear'
+    # Slimmer title bars with a lighter font. koon-panel does the colours.
+    update_default "$config_dir/wayfire.ini" decoration \
+        'title_height = 30' 'title_height = 24'
+    update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
+        'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it

@@ -374,6 +374,8 @@ pub(crate) struct Panel {
     workspace: usize,
     /// Streams that depend on the config, and on what in it.
     clock: Option<(Precision, Job)>,
+    /// The compositor's title bars were compared with the palette once.
+    title_bars_checked: bool,
     volume_poll: Option<(Duration, Job)>,
 }
 
@@ -424,6 +426,7 @@ impl Panel {
             workspace_control: None,
             workspace: 0,
             clock: None,
+            title_bars_checked: false,
             volume_poll: None,
         }
     }
@@ -456,8 +459,14 @@ impl Panel {
             }
             Message::Finished => Task::none(),
             Message::Look(look) => {
+                let repaint = self.look.palette != look.palette || self.look.mode != look.mode;
                 self.look = *look;
-                Task::none()
+                // Wayfire paints the title bars; writes nothing if they fit.
+                if repaint || !std::mem::replace(&mut self.title_bars_checked, true) {
+                    Task::perform(koon_core::perf::sync_compositor(), Message::Done)
+                } else {
+                    Task::none()
+                }
             }
             Message::Workspace(WorkspaceEvent::Ready(control)) => {
                 self.workspace_control = Some(control);

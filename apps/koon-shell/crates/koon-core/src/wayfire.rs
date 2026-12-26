@@ -13,6 +13,8 @@
 //! * The compositor effects switch ([`set_effects`]): blur
 //!   (`[appearance].blur`) and, under software rendering, the power-saver
 //!   profile and the performance mode, every animation.
+//! * The colours of the title bars ([`set_title_bars`]), which follow the
+//!   palette of the shell.
 //!
 //! Several processes write the file (Kōon Settings, koon-panel), so every write
 //! goes through [`edit`], which locks it.
@@ -352,6 +354,119 @@ pub fn effects_patch(ini: &str, saved: Option<&str>, effects: Effects) -> (Strin
     (out, state)
 }
 
+// ---------------------------------------------------------------------------
+// Title bars
+// ---------------------------------------------------------------------------
+
+/// The colours of the title bars that Wayfire's `decoration` plugin draws, as
+/// they are written in `wayfire.ini`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleBars {
+    pub active: String,
+    pub inactive: String,
+    pub text: String,
+}
+
+/// What Kōon shipped so far.
+const SHIPPED_TITLE_BARS: [(&str, &str, &str); 2] = [
+    (
+        "0.133 0.122 0.114 1.0",
+        "0.082 0.075 0.067 1.0",
+        "0.910 0.882 0.867 1.0",
+    ),
+    (
+        "0.173 0.161 0.153 1.0",
+        "0.118 0.106 0.098 1.0",
+        "0.910 0.882 0.867 1.0",
+    ),
+];
+
+impl TitleBars {
+    pub fn new(scheme: &koon_theme::Scheme) -> Self {
+        let rgba = |color: slint::Color| {
+            let part = |v: u8| f32::from(v) / 255.0;
+            let (r, g, b) = (color.red(), color.green(), color.blue());
+            format!("{:.3} {:.3} {:.3} 1.0", part(r), part(g), part(b))
+        };
+        Self {
+            active: rgba(scheme.surface_container_high),
+            inactive: rgba(scheme.surface_container_low),
+            text: rgba(scheme.on_surface),
+        }
+    }
+
+    fn options(&self) -> [(&str, &str); 3] {
+        [
+            ("active_color", &self.active),
+            ("inactive_color", &self.inactive),
+            ("font_color", &self.text),
+        ]
+    }
+
+    /// Are these the colours in `ini`?
+    fn in_use(&self, ini: &str) -> bool {
+        self.options()
+            .iter()
+            .all(|(key, value)| get(ini, "decoration", key).as_deref() == Some(value))
+    }
+}
+
+/// Where the colours are kept that [`set_title_bars`] wrote last.
+fn title_bars_state_path() -> PathBuf {
+    crate::history::state_home().join("koon-shell/wayfire-title-bars.ini")
+}
+
+/// Paint the title bars in the shell's palette. Colours that someone chose in
+/// `wayfire.ini` are kept: only the ones Kōon shipped or wrote are replaced.
+/// Does not touch the file when nothing changes. Blocking.
+pub fn set_title_bars(new: &TitleBars) -> io::Result<()> {
+    let state_path = title_bars_state_path();
+    let result = edit(|ini| {
+        let written = std::fs::read_to_string(&state_path).unwrap_or_default();
+        let patched = title_bars_patch(ini, &written, new);
+        if patched != ini {
+            if let Some(dir) = state_path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let state = (new.options().iter()).fold(String::new(), |state, (key, value)| {
+                set(&state, "decoration", key, value)
+            });
+            std::fs::write(&state_path, state)?;
+        }
+        Ok(patched)
+    });
+    match result {
+        // No wayfire.ini: not a Kōon session.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
+/// Pure part of [`set_title_bars`]. `written` is an ini with the colours
+/// written last.
+fn title_bars_patch(ini: &str, written: &str, new: &TitleBars) -> String {
+    let shipped = SHIPPED_TITLE_BARS.map(|(active, inactive, text)| TitleBars {
+        active: active.into(),
+        inactive: inactive.into(),
+        text: text.into(),
+    });
+    let last = |key| get(written, "decoration", key).unwrap_or_default();
+    let last = TitleBars {
+        active: last("active_color"),
+        inactive: last("inactive_color"),
+        text: last("font_color"),
+    };
+    if !shipped.iter().chain([&last]).any(|own| own.in_use(ini)) {
+        return ini.to_string();
+    }
+    new.options()
+        .iter()
+        .filter(|(key, value)| get(ini, "decoration", key).as_deref() != Some(value))
+        .fold(ini.to_string(), |ini, (key, value)| {
+            set(&ini, "decoration", key, value)
+        })
+}
+
 /// `ini` without any `key` line in `[section]`, and without the section if
 /// nothing is left in it.
 fn remove(ini: &str, section: &str, key: &str) -> String {
@@ -531,5 +646,39 @@ mod tests {
             Some("app_id is \"kitty\"")
         );
         assert_eq!(get(&back, "animate", "open_animation"), None);
+    }
+
+    #[test]
+    fn title_bars_follow_the_palette_unless_they_were_changed() {
+        let shipped = include_str!("../../../assets/wayfire/wayfire.ini");
+        let palette = koon_theme::Palette::default();
+        let (dark, light) = (
+            TitleBars::new(&palette.dark),
+            TitleBars::new(&palette.light),
+        );
+        assert_ne!(dark, light);
+        // The file ships with the look without a wallpaper.
+        assert!(dark.in_use(shipped), "should be {dark:?}");
+        assert_eq!(title_bars_patch(shipped, "", &dark), shipped);
+
+        let written = |bars: &TitleBars| {
+            (bars.options().iter()).fold(String::new(), |ini, (k, v)| set(&ini, "decoration", k, v))
+        };
+        let day = title_bars_patch(shipped, "", &light);
+        assert!(light.in_use(&day));
+        // Back again, by what was written.
+        assert_eq!(title_bars_patch(&day, &written(&light), &dark), shipped);
+        // The defaults of before.
+        let (active, inactive, text) = SHIPPED_TITLE_BARS[0];
+        let old = ["active_color", "inactive_color", "font_color"]
+            .iter()
+            .zip([active, inactive, text])
+            .fold(shipped.to_string(), |ini, (k, v)| {
+                set(&ini, "decoration", k, v)
+            });
+        assert!(light.in_use(&title_bars_patch(&old, "", &light)));
+        // One colour of the user's own: hands off.
+        let own = set(&day, "decoration", "active_color", "0.5 0.0 0.0 1.0");
+        assert_eq!(title_bars_patch(&own, &written(&light), &dark), own);
     }
 }

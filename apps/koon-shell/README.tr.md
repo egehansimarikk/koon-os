@@ -268,6 +268,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Başlatıcı geçmişi | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
 | Oturumu kapatma | Wayfire'a SIGTERM (`$KOON_WAYFIRE_PID`) |
 | Hafif mod | yazılımsal çizim veya `power-saver` profili: daha hızlı kabuk animasyonları, dock dalgası yok, Wayfire blur'u ve pencere animasyonları kapalı |
+| Başlık çubukları | `koon-panel` paletin koyu ya da açık renklerini `wayfire.ini` dosyasının `[decoration]` bölümüne yazar; oraya kendi yazdığınız renkler korunur |
 
 ## Gereksinimler
 

@@ -20,12 +20,14 @@ use std::time::Duration;
 
 use futures::stream::BoxStream;
 use futures::{Stream, StreamExt};
+use koon_theme::{Mode, ThemeFile};
 use zbus::{MatchRule, MessageStream};
 
 use crate::config::Config;
 use crate::dbus::follow;
 use crate::dbus::power_profiles::{self, PowerProfile};
-use crate::wayfire::Effects;
+use crate::look::Look;
+use crate::wayfire::{Effects, TitleBars};
 
 /// Give large buffers (decoded full-size images) back to the system as soon
 /// as they are freed. By default glibc raises its `mmap` threshold after the
@@ -89,17 +91,28 @@ pub async fn light() -> bool {
 }
 
 /// Bring the compositor's effects in line with [`light`] and
-/// `[appearance].blur`. Writes `wayfire.ini` only if something changes.
+/// `[appearance].blur`, and its title bars with the palette. Writes
+/// `wayfire.ini` only if something changes.
 pub async fn sync_compositor() -> Result<(), String> {
     let light = light().await;
+    let config = Config::load();
     let effects = Effects {
-        blur: !light && Config::load().appearance.blur,
+        blur: !light && config.appearance.blur,
         animations: !light,
     };
-    tokio::task::spawn_blocking(move || crate::wayfire::set_effects(effects))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    tokio::task::spawn_blocking(move || {
+        let look = Look::new(&config, &ThemeFile::load(), light);
+        let scheme = match look.mode {
+            // The shell's own surfaces are dark then, too.
+            Mode::System | Mode::Dark => look.palette.dark,
+            Mode::Light => look.palette.light,
+        };
+        crate::wayfire::set_title_bars(&TitleBars::new(&scheme))?;
+        crate::wayfire::set_effects(effects)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 async fn profile_changes() -> zbus::Result<BoxStream<'static, ()>> {
