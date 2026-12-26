@@ -1,0 +1,162 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the packages and publishes a GitHub Release.
+# Running the workflow by hand only builds them (artifacts of the run).
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NFPM_VERSION: "2.49.2"
+
+jobs:
+  build:
+    name: build (x86_64 linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version and check it against the tag
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(awk -F'"' '/^\[package\]/ {p=1; next} /^\[/ {p=0} p && /^version[[:space:]]*=/ {print $2; exit}' Cargo.toml)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::cannot read a X.Y.Z version from Cargo.toml (got '$version')"
+            exit 1
+          fi
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::tag $REF_NAME does not match the Cargo.toml version $version (expected v$version)"
+            exit 1
+          fi
+          # Fail early when the changelog has no entry for this version.
+          packaging/changelog-notes.sh "$version" > /dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config curl \
+            libxcb1-dev libx11-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libfontconfig-dev libwayland-dev libegl-dev libgl-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Check that the binary reports the version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          [ "$(target/release/koon-store --version)" = "koon-store $VERSION" ]
+
+      - name: Install nfpm
+        run: |
+          set -euo pipefail
+          base="https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}"
+          tarball="nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/nfpm"
+          cd "$RUNNER_TEMP/nfpm"
+          curl --proto '=https' --tlsv1.2 -fsSLO "$base/$tarball"
+          curl --proto '=https' --tlsv1.2 -fsSLO "$base/checksums.txt"
+          grep -F " $tarball" checksums.txt | sha256sum -c --ignore-missing -
+          tar xzf "$tarball" nfpm
+          echo "$RUNNER_TEMP/nfpm" >> "$GITHUB_PATH"
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          # a) portable tarball
+          name="koon-store-${VERSION}-x86_64-linux"
+          mkdir -p "stage/$name/assets"
+          install -m755 target/release/koon-store "stage/$name/koon-store"
+          install -m644 assets/koon-store.desktop assets/koon-store.svg "stage/$name/assets/"
+          install -m644 README.md LICENSE "stage/$name/"
+          tar --owner=0 --group=0 --numeric-owner -C stage -czf "dist/$name.tar.gz" "$name"
+
+          # b) Debian/Ubuntu package (no revision in the file name)
+          RELEASE='' nfpm package --config packaging/nfpm.yaml --packager deb \
+            --target "dist/koon-store_${VERSION}_amd64.deb"
+
+          # c) Fedora/RPM package
+          RELEASE=1 nfpm package --config packaging/nfpm.yaml --packager rpm \
+            --target "dist/koon-store-${VERSION}-1.x86_64.rpm"
+
+          # Checksums of everything above, with bare file names.
+          cd dist
+          sha256sum -- *.tar.gz *.deb *.rpm > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Inspect the packages
+        run: |
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+          tar tzf dist/*.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: koon-store-${{ steps.meta.outputs.version }}
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    name: publish GitHub Release
+    needs: build
+    # Only for a pushed tag; a manual run just builds the artifacts.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: koon-store-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: packaging/changelog-notes.sh "$VERSION" > release-notes.md
+
+      - name: Publish
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Kōon Store ${{ needs.build.outputs.version }}
+          body_path: release-notes.md
+          # The changelog notes come first, GitHub's generated notes follow.
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS.txt

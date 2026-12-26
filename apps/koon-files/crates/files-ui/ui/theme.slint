@@ -1,0 +1,68 @@
+// The design tokens. The names follow koon-shell's DESIGN.md.
+//
+// Colours, radii and fonts have no values here: `ThemeConfig` in
+// `src/theme.rs` is their only source and sets all of them before the window
+// is shown. Widgets use these tokens and nothing else; a test makes sure of it.
+export global Theme {
+    // Glass: the window behind sidebar, toolbar and status bar.
+    in property <color> surface-glass-top;
+    in property <color> surface-glass;
+    // The denser page on the glass that holds the files.
+    in property <color> surface-panel;
+    // Menus and floating cards.
+    in property <color> surface-elevated;
+    in property <color> surface-interactive;
+    in property <color> surface-hover;
+    in property <color> surface-pressed;
+
+    in property <color> border-subtle;
+    in property <color> border-glass;
+    in property <color> border-strong;
+    in property <color> edge-light;
+    in property <color> shadow;
+
+    in property <color> text-primary;
+    in property <color> text-secondary;
+    // Secondary text right on the glass or on a tinted selection.
+    in property <color> text-glass;
+    // Disabled items only: too faint for anything that has to be read.
+    in property <color> text-muted;
+
+    in property <color> accent-primary;
+    in property <color> accent-soft;
+    in property <color> accent-on-primary;
+    in property <color> accent-danger;
+    in property <color> accent-warning;
+    in property <color> icon-folder;
+
+    in property <length> radius-sm;
+    in property <length> radius-tile;
+    in property <length> radius-md;
+    in property <length> radius-lg;
+
+    in property <string> font-family;
+
+    // Type scale.
+    out property <length> text-xs: 11px;
+    out property <length> text-sm: 12px;
+    out property <length> text-md: 13px;
+    out property <length> text-lg: 15px;
+    out property <int> weight-regular: 400;
+    out property <int> weight-medium: 500;
+    out property <int> weight-semibold: 600;
+
+    // 4 px grid.
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-6: 24px;
+
+    // Every control is at least this large, and list rows share its height.
+    out property <length> control: 36px;
+    out property <length> icon-sm: 16px;
+    out property <length> icon-md: 18px;
+
+    out property <duration> micro: 120ms;
+    out property <duration> popover: 160ms;
+}

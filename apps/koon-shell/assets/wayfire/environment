@@ -1,0 +1,30 @@
+# Kōon Desktop — environment for the Wayfire session and everything it starts.
+# Format: KEY=value (no quotes, no `export`). start-koon-desktop reads it
+# before starting Wayfire, so changes apply at the next login. The keyboard
+# layout lives in wayfire.ini ([input] xkb_layout) and applies at once;
+# Kōon Settings and koon-welcome write it to both files.
+
+XDG_CURRENT_DESKTOP=Koon
+XDG_SESSION_DESKTOP=koon
+XDG_SESSION_TYPE=wayland
+
+# Prefer native Wayland in common toolkits
+MOZ_ENABLE_WAYLAND=1
+QT_QPA_PLATFORM=wayland;xcb
+QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+GDK_BACKEND=wayland,x11
+SDL_VIDEODRIVER=wayland,x11
+CLUTTER_BACKEND=wayland
+ELECTRON_OZONE_PLATFORM_HINT=auto
+_JAVA_AWT_WM_NONREPARENTING=1
+
+# Kōon shell
+# KOON_ICON_THEME=Papirus-Dark
+# KOON_WALLPAPER=/usr/share/backgrounds/koon/default.png
+# TERMINAL=kitty
+
+# Keyboard layout (uncomment and adjust)
+# XKB_DEFAULT_LAYOUT=tr
+# XKB_DEFAULT_OPTIONS=caps:escape
+
+XCURSOR_SIZE=24

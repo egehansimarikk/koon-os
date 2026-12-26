@@ -1,0 +1,22 @@
+[package]
+name = "koon-lock"
+description = "ext-session-lock-v1 lock screen with PAM authentication for the Kōon desktop"
+version = "0.1.12"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Egehan Şımarık <egehansimarikk@users.noreply.github.com>"]
+repository = "https://github.com/egehansimarikk/koon-shell"
+
+[dependencies]
+koon-core.workspace = true
+iced.workspace = true
+iced_sessionlock.workspace = true
+log.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+sessionlockev = "=0.19.1"
+rustix = { workspace = true, features = ["fs", "stdio"] }
+
+# Checked with the default lints, not the workspace's stricter ones.
+[lints]

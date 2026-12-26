@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <vendor>Kōon Disk</vendor>
+  <action id="io.github.egehansimarikk.KoonDisk.helper">
+    <description>Run the Kōon Disk helper</description>
+    <description xml:lang="tr">Kōon Disk yardımcısını çalıştır</description>
+    <message>Authentication is required to read SMART data and modify partitions</message>
+    <message xml:lang="tr">SMART verilerini okumak ve bölümleri değiştirmek için kimlik doğrulaması gerekiyor</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/koon-disk</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--helper</annotate>
+  </action>
+</policyconfig>

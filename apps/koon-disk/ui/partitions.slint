@@ -1,0 +1,330 @@
+import { Slider, ListView, ComboBox, LineEdit } from "std-widgets.slint";
+
+export struct LegendItem { fs: string, tint: color }
+
+export struct Segment {
+    pending: bool,
+    offset: float, fraction: float, row: int, gap-index: int, tint: color, title: string,
+}
+
+export struct Preview {
+    mb: string, gb: string, ratio: float, default-gb: bool, feedback: string,
+}
+
+export struct Partition {
+    pending: bool, created: bool,
+    tint: color, usage: string, fraction: float,
+    name: string, size: string, fs: string, label: string, mounts: string,
+    resize-hint: string, mounted: bool, can-mount: bool, can-format: bool, can-delete: bool,
+}
+
+component Caption inherits Text {
+    color: #e8eef7;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Button inherits Rectangle {
+    in property <string> title;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    in property <bool> primary;
+    height: 36px; border-radius: 12px;
+    opacity: enabled ? 1 : 0.4;
+    background: primary ? #83e6d1 : danger ? #ff978e23 : #83e6d120;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: title;
+    accessible-action-default => { if (enabled) { clicked(); } }
+    if hit.has-hover && enabled: Rectangle { border-radius: 12px; background: #ffffff10; }
+    Caption { text: root.title; color: root.primary ? #0a302e : root.danger ? #ffaaa0 : #92ebd8; horizontal-alignment: center; font-weight: 600; }
+    hit := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component PendingBar inherits Rectangle {
+    in property <[string]> items;
+    in property <bool> busy;
+    in property <bool> authorized;
+    callback undo();
+    callback clear();
+    callback apply();
+    private property <bool> expanded: true;
+    height: expanded ? 62px + min(items.length, 3) * 48px : 62px;
+    background: @linear-gradient(110deg, #83e6d11a, #b6c3ff0d);
+    border-radius: 16px; border-color: #83e6d139; border-width: 1px;
+    VerticalLayout {
+        padding: 10px; spacing: 6px;
+        HorizontalLayout {
+            height: 42px; spacing: 8px;
+            Rectangle {
+                accessible-role: button;
+                accessible-label: "Bekleyen İşlemler";
+                accessible-action-default => {root.expanded = !root.expanded;}
+                VerticalLayout {
+                    padding-left: 6px;
+                    Caption { text: (root.expanded ? "▾  " : "▸  ") + "Bekleyen İşlemler"; font-weight: 700; }
+                    Caption { text: root.items.length + " bekleyen işlem"; color: #92ebd8; font-size: 13px; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => {root.expanded = !root.expanded;} }
+            }
+            Button { width: 160px; title: "Son işlemi geri al"; enabled: !root.busy; clicked => {root.undo();} }
+            Button { width: 150px; title: "Tümünü temizle"; enabled: !root.busy; clicked => {root.clear();} }
+            Button { width: 100px; title: "Uygula"; primary: true; enabled: !root.busy && root.authorized; clicked => {root.apply();} }
+        }
+        if root.expanded: ListView {
+            for line in root.items: Caption { height: 48px; text: line; wrap: word-wrap; }
+        }
+    }
+}
+
+export component Partitions inherits Rectangle {
+    in property <[Partition]> parts;
+    in property <bool> busy;
+    in property <bool> authorized;
+    in property <bool> usb;
+    in property <bool> can-create;
+    in property <bool> can-eject;
+    in property <string> disk-name;
+    in property <string> info;
+    in property <string> feedback;
+    callback operate(string,string,string,string,string,string);
+    in property <[Segment]> segments;
+    in property <string> free-label;
+    in property <string> disk-total;
+    in property <bool> previewing;
+    in property <[LegendItem]> legend;
+    in property <int> largest;
+    private property <int> chosen: -1;
+    changed parts => { chosen = -1; }
+    callback ask(string,string,string,int);
+    vertical-stretch: 1;
+    VerticalLayout {
+        spacing: 8px;
+        if root.previewing: Caption {
+            height: 18px; font-size: 13px; color: #92ebd8;
+            text: "Önizleme — Uygula'ya basılmadan diske yazılmaz";
+        }
+        if root.segments.length > 0: Rectangle {
+            height: 34px; border-radius: 10px; clip: true; background: #0c1420;
+            for s in root.segments: Rectangle {
+                x: parent.width * s.offset; width: parent.width * s.fraction;
+                height: parent.height; clip: true;
+                animate x, width { duration: 280ms; easing: ease-out; }
+                animate background { duration: 180ms; easing: ease-out; }
+                background: pick.has-hover ? s.tint.brighter(0.15) : s.tint;
+                border-width: s.row >= 0 && root.chosen == s.row ? 2px : 0.5px;
+                border-color: s.row >= 0 && root.chosen == s.row ? #ffffff : #121e31;
+                if s.pending: Rectangle {
+                    y: parent.height - 4px; height: 3px; background: #ffda89;
+                }
+                if self.width > 74px: Caption {
+                    x: 6px; width: parent.width - 12px;
+                    text: s.title; font-size: 12px; font-weight: 600;
+                    color: s.row < 0 ? #dae5f6 : #122338; horizontal-alignment: center;
+                }
+                pick := TouchArea {
+                    enabled: !root.busy && (s.row >= 0 || root.can-create);
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (s.row < 0) {
+                            root.ask("create",root.disk-name,"",s.gap-index);
+                        } else {
+                            root.chosen = s.row;
+                            cards.ensure-row-visible(s.row, ScrollBehavior.instant);
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            height: 18px; spacing: 8px;
+            Caption { text: root.disk-total; font-size: 13px; horizontal-stretch: 0; }
+            Rectangle { width: 12px; height: 12px; border-radius: 4px; background: #3e4c60; }
+            Caption { text: root.free-label; color: #bdcce0; font-size: 13px; }
+            if root.legend.length <= 3: HorizontalLayout {
+              spacing: 8px;
+              for item in root.legend: HorizontalLayout {
+                spacing: 4px;
+                Rectangle { width: 10px; height: 10px; border-radius: 3px; background: item.tint; }
+                Caption { text: item.fs; font-size: 12px; width: 54px; }
+              }
+            }
+        }
+        HorizontalLayout {
+            height: 36px; spacing: 8px;
+            Caption { text: root.info; color: #ffd087; wrap: word-wrap; }
+            if root.usb: Button { width: 124px; title: "Güvenli çıkar"; enabled: root.can-eject && !root.busy;
+                clicked => { root.operate("eject",root.disk-name,"","","",""); } }
+            Button { width: 148px; title: "+ Bölüm Oluştur"; enabled: root.can-create && !root.busy;
+                clicked => { root.ask("create",root.disk-name,"",root.largest); } }
+        }
+        if root.feedback != "": Caption { text: root.feedback; wrap: word-wrap; height: 54px; color: #bdd8ef; }
+        if root.parts.length == 0: Caption { text: "Bu diskte bölüm bulunamadı."; horizontal-alignment: center; }
+        cards := ListView {
+            for p[i] in root.parts: Rectangle {
+                height: p.pending ? 74px : 146px;
+                Rectangle {
+                    height: parent.height - 8px; border-radius: 16px;
+                    background: root.chosen == i ? p.tint.with-alpha(0.10) : #c3daff0c;
+                    border-width: 1px; border-color: root.chosen == i ? p.tint : #cde2ff16;
+                    TouchArea { clicked => { root.chosen = i; } }
+                    if !p.pending: Caption {
+                        x: 16px; y: 104px; height: 22px; width: parent.width - 32px;
+                        text: p.resize-hint != "" ? p.resize-hint : !root.authorized ? "Boyutlandırmak için yetki alın." : "Yalnızca bölümün sonu değiştirilebilir.";
+                        color: #a5b5c8; font-size: 12px;
+                    }
+                    HorizontalLayout {
+                        y: 0; height: p.pending ? 66px : 112px; padding: p.pending ? 8px : 16px; padding-left: 16px; spacing: 8px;
+                        VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Caption { text: p.created ? p.name : "/dev/" + p.name; font-weight: 600; }
+                                Rectangle {
+                                    width: 76px; height: 24px; border-radius: 8px; background: p.tint.with-alpha(0.14);
+                                    Caption { text: p.fs; horizontal-alignment: center; color: p.tint; font-size: 12px; }
+                                }
+                                Caption { width: p.pending ? 260px : 94px; text: p.pending ? p.size + "  ·  Bekliyor" : p.size; color: p.pending ? #ffda89 : #e8eef7; }
+                            }
+                            Caption { text: p.label + "   ·   " + p.mounts; color: #a5b5c8; }
+                            if p.usage != "": HorizontalLayout {
+                                spacing: 10px; height: 18px;
+                                Caption { text: p.usage; font-size: 12px; horizontal-stretch: 0; }
+                                Rectangle {
+                                    height: 5px; border-radius: 3px; background: #ffffff1a;
+                                    Rectangle { x: 0; width: parent.width * p.fraction; border-radius: 3px; background: p.tint; }
+                                }
+                            }
+                        }
+                        if !p.pending: Button { y: 38px; width: 108px; title: "Boyutlandır"; enabled: root.authorized && p.resize-hint == "" && !root.busy;
+                            clicked => { root.ask("resize",p.name,p.size,-1); } }
+                        if !p.pending: Button { y: 38px; width: 68px; title: p.mounted ? "Ayır" : "Bağla"; enabled: p.can-mount && !root.busy;
+                            clicked => { root.operate("mount",p.name,"","","",""); } }
+                        if !p.pending: Button { y: 38px; width: 100px; title: "Biçimlendir"; enabled: root.authorized && p.can-format && !root.busy;
+                            clicked => { root.ask("format",p.name,p.size,-1); } }
+                        if !p.pending: Button { y: 38px; width: 48px; title: "Sil"; danger: true; enabled: root.authorized && p.can-delete && !root.busy;
+                            clicked => { root.ask("delete",p.name,p.size,-1); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component PartitionDialog inherits Rectangle {
+    in property <bool> opened;
+    private property <bool> entered;
+    opacity: opened && entered ? 1 : 0;
+    animate opacity { duration: 150ms; easing: ease-out; }
+    Timer { interval: 16ms; running: !root.entered; triggered => { root.entered = true; } }
+    in property <string> action;
+    in property <string> target;
+    in property <string> size;
+    callback close();
+    callback submit(string,string,string,string);
+    private property <bool> creating: action == "create";
+    private property <bool> resizing: action == "resize";
+    private property <bool> sizing: creating || resizing;
+    private property <bool> deleting: action == "delete";
+    private property <string> title: resizing ? "Yeniden Boyutlandır" : creating ? "Bölüm Oluştur" : deleting ? "Bölüm Sil" : "Biçimlendir";
+    pure callback preview(string,bool,float) -> Preview;
+    in property <[string]> gap-choices;
+    in-out property <int> region;
+    private property <int> unit-index;
+    private property <bool> use-gb: unit-index == 0;
+    private property <Preview> full;
+    private property <string> maximum: use-gb ? full.gb + " GB" : full.mb + " MB";
+    private property <Preview> plan;
+    private property <float> position;
+    private property <string> input;
+    function choose(ratio: float) {
+        plan = ratio == 1 ? full : preview("",use-gb,ratio);
+        position = plan.ratio;
+        input = use-gb ? plan.gb : plan.mb;
+    }
+    function select-gap() {
+        full = preview("",false,1);
+        unit-index = full.default-gb ? 0 : 1;
+        choose(1);
+    }
+    init => {
+        if (creating) { select-gap(); }
+        if (resizing) {
+            full = preview("",false,1);
+            unit-index = preview("",false,-2).default-gb ? 0 : 1;
+            choose(-2);
+        }
+    }
+    private property <string> label;
+    private property <string> fs: "ext4";
+    background: #060912ba;
+    TouchArea {}
+    Rectangle {
+        width: root.resizing ? 570px : root.creating ? 528px : 484px; height: root.sizing ? 600px : root.deleting ? 308px : 428px;
+        background: #1c293b; border-radius: 22px; border-width: 1px; border-color: #ffffff32;
+        VerticalLayout {
+            padding: 26px; spacing: root.sizing ? 8px : 10px;
+            Caption { text: root.title; font-size: 22px; font-weight: 700; }
+            Caption { text: "/dev/" + root.target + (root.creating ? "   ·   Seçilen alan: " + root.maximum : "   ·   " + root.size); color: #92ebd8; font-size: 17px; }
+            if root.creating && root.gap-choices.length > 1: ComboBox {
+                model: root.gap-choices;
+                current-index <=> root.region;
+                selected(_) => { root.select-gap(); confirm.text = ""; }
+            }
+            Caption { text: root.resizing ? "Sadece bölümün sonundan büyütme/küçültme desteklenir. Sol taraftan taşıma henüz desteklenmiyor." :
+                root.creating ? "Seçilen alanda yeni bölüm oluşturulup biçimlendirilecek. Boyut tam MiB’ye aşağı yuvarlanır." :
+                root.deleting ? "Bu bölüm silinecek. Verilere erişim kaybolacak. Bu işlem geri alınamaz." :
+                "Bu bölümdeki tüm veriler silinecek. Bu işlem geri alınamaz.";
+                wrap: word-wrap; color: root.sizing ? #bdd8ef : #ffaaa0; }
+            if root.sizing: HorizontalLayout {
+                spacing: 10px;
+                Caption { text: "Boyut"; width: 52px; }
+                LineEdit {
+                    text <=> root.input;
+                    edited(text) => {
+                        root.plan = root.preview(text,root.use-gb,-1);
+                        root.position = root.plan.ratio;
+                    }
+                }
+                ComboBox {
+                    width: 90px; model: ["GB","MB"];
+                    current-index <=> root.unit-index;
+                    selected(_) => {
+                        root.input = root.use-gb ? root.plan.gb : root.plan.mb;
+                    }
+                }
+            }
+            if root.sizing: Slider {
+                minimum: 0; maximum: 1; step: 0.001;
+                value <=> root.position;
+                changed(v) => { root.choose(v); }
+            }
+            if root.sizing: HorizontalLayout {
+                height: 36px; spacing: 8px;
+                Button { title: root.resizing ? "En küçük" : "%25"; clicked => { root.choose(root.resizing ? 0 : 0.25); } }
+                Button { title: root.resizing ? "Mevcut" : "%50"; clicked => { root.choose(root.resizing ? -2 : 0.5); } }
+                Button { title: root.resizing ? "En büyük" : "Tümü"; clicked => { root.choose(1); } }
+            }
+            if root.sizing: Caption {
+                text: root.plan.feedback; wrap: word-wrap;
+                color: root.plan.mb == "" ? #ffaaa0 : #92ebd8;
+            }
+            if root.creating: HorizontalLayout {
+                spacing: 10px;
+                Caption { text: "Dosya sistemi"; width: 112px; }
+                ComboBox { model: ["ext4","exFAT","FAT32","NTFS","Btrfs"]; selected(value) => {root.fs = value;} }
+            }
+            if root.creating: LineEdit { text <=> root.label; placeholder-text: "Etiket (isteğe bağlı)"; }
+            if root.resizing: Caption { text: "Boyut tam MiB’ye aşağı yuvarlanır. Önce verilerinizi yedekleyin."; color: #ffd087; }
+            Caption { text: "Onaylamak için “" + root.target + "” yazın"; }
+            confirm := LineEdit { placeholder-text: "Aygıt adı"; }
+            HorizontalLayout {
+                height: 36px; spacing: 12px;
+                Button { title: "Vazgeç"; clicked => {root.close();} }
+                Button { title: "Sıraya ekle"; primary: true; enabled: root.opened && confirm.text == root.target && (!root.sizing || root.plan.mb != "") && (!root.resizing || root.plan.mb != root.preview("",false,-2).mb);
+                    clicked => { root.submit(confirm.text,root.fs,root.label,root.plan.mb); } }
+            }
+        }
+    }
+}

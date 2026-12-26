@@ -1,0 +1,121 @@
+import { Theme } from "theme.slint";
+import { State, Menu } from "state.slint";
+import { Label } from "controls.slint";
+import { Sidebar } from "sidebar.slint";
+import { Toolbar } from "toolbar.slint";
+import { FilePane } from "views.slint";
+import { Cards } from "cards.slint";
+import { MenuLayer } from "menus.slint";
+
+export { Theme, State }
+
+component StatusBar inherits HorizontalLayout {
+    height: 28px;
+    padding-left: Theme.space-3;
+    padding-right: Theme.space-3 + Theme.space-2;
+    spacing: Theme.space-4;
+    Label {
+        text: State.status-items;
+        font-size: Theme.text-xs;
+        font-weight: Theme.weight-medium;
+        color: Theme.text-glass;
+    }
+    Label {
+        horizontal-stretch: 1;
+        text: State.status-selection;
+        font-size: Theme.text-xs;
+        font-weight: Theme.weight-medium;
+        color: Theme.text-primary;
+    }
+    Label {
+        horizontal-alignment: right;
+        text: State.status-space;
+        font-size: Theme.text-xs;
+        font-weight: Theme.weight-medium;
+        color: Theme.text-glass;
+    }
+}
+
+export component MainWindow inherits Window {
+    in property <string> folder-name;
+
+    title: root.folder-name == "" ? "Kōon Files" : root.folder-name + " — Kōon Files";
+    icon: @image-url("../../../assets/koon-files.svg");
+    // The surface is drawn below; with `blur` its alpha shows what is behind.
+    background: transparent;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.text-md;
+    min-width: 760px;
+    min-height: 460px;
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    forward-focus: keys;
+
+    public function focus-view() { keys.focus(); }
+    public function focus-filter() { toolbar.focus-filter(); }
+    public function show-row(index: int) { files.show-row(index); }
+    // Slint has no clipboard API of its own, but its text fields do.
+    public function copy-text(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+    }
+
+    Rectangle {
+        background: @linear-gradient(180deg, Theme.surface-glass-top 0%, Theme.surface-glass 100%);
+    }
+
+    keys := FocusScope {
+        // Also gets the keys that a focused text field has no use for.
+        key-pressed(event) => {
+            State.key(event.text, event.modifiers.control, event.modifiers.shift,
+                event.modifiers.alt, !self.has-focus) ? accept : reject
+        }
+
+        HorizontalLayout {
+            Sidebar { }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                toolbar := Toolbar { }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding-right: Theme.space-2;
+                    files := FilePane { }
+                }
+                StatusBar { }
+            }
+        }
+
+        Cards {
+            x: parent.width - self.width - Theme.space-2 - Theme.space-3;
+            y: parent.height - self.height - 28px - Theme.space-3;
+            height: self.preferred-height;
+        }
+
+        MenuLayer { }
+    }
+
+    if State.tip != "" && State.menu == Menu.none: Rectangle {
+        x: clamp(State.tip-x - self.width / 2, Theme.space-1, root.width - self.width - Theme.space-1);
+        y: State.tip-y;
+        width: tip.preferred-width + 2 * Theme.space-2;
+        height: 24px;
+        border-radius: Theme.radius-sm;
+        background: Theme.surface-elevated;
+        border-width: 1px;
+        border-color: Theme.border-glass;
+        tip := Label {
+            text: State.tip;
+            font-size: Theme.text-xs;
+            font-weight: Theme.weight-medium;
+        }
+    }
+
+    clipboard := TextInput {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        accessible-role: none;
+        enabled: true;
+    }
+}

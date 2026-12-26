@@ -1,0 +1,155 @@
+// What the Rust side shows and what it hears back. Views read `State` and call
+// it; `src/app.rs` is on the other end.
+
+export enum FileIcon {
+    folder, image, video, audio, document, text, code, archive, font, application, broken, other,
+}
+
+export enum PlaceIcon { home, desktop, documents, downloads, music, pictures, videos, trash }
+
+export enum Pane { items, loading, empty, no-match, trash-empty, denied, missing, failed }
+
+export enum Action { open, cut, copy, paste, rename, trash, new-folder, copy-path }
+
+export enum Conflict { skip, overwrite, auto-rename }
+
+export enum SortKey { name, size, modified }
+
+export enum Menu { none, context, sort }
+
+export struct EntryRow {
+    name: string,
+    modified: string,
+    size: string,
+    kind: string,
+    icon: FileIcon,
+    link: bool,
+    selected: bool,
+    // Has the keyboard cursor.
+    current: bool,
+    // Cut, or a hidden file.
+    dimmed: bool,
+    renaming: bool,
+}
+
+export struct PlaceRow {
+    label: string,
+    icon: PlaceIcon,
+    current: bool,
+}
+
+export struct DeviceRow {
+    // Rows come and go by themselves, so an index could mean another one by
+    // the time it is clicked.
+    id: string,
+    label: string,
+    // The label with the space or the state, for the tooltip.
+    detail: string,
+    removable: bool,
+    locked: bool,
+    mounted: bool,
+    current: bool,
+    // Being mounted or unmounted.
+    busy: bool,
+    can-unmount: bool,
+    // Whether `used` (0–1) is known.
+    measured: bool,
+    used: float,
+}
+
+export struct JobRow {
+    id: int,
+    title: string,
+    detail: string,
+    percent: string,
+    fraction: float,
+}
+
+export global State {
+    // --- navigation ---
+    in property <[PlaceRow]> places;
+    in property <[DeviceRow]> devices;
+    in property <[string]> crumbs;
+    in property <string> path;
+    in property <bool> can-go-back;
+    in property <bool> can-go-forward;
+    in property <bool> can-go-up;
+    in-out property <bool> path-editing;
+    callback open-place(int);
+    // Mounts it first if needed.
+    callback open-device(string);
+    callback unmount-device(string);
+    callback open-crumb(int);
+    callback open-path(string);
+    callback go-back();
+    callback go-forward();
+    callback go-up();
+
+    // --- view ---
+    in property <[EntryRow]> entries;
+    in property <Pane> pane: Pane.loading;
+    in property <string> pane-detail;
+    in property <bool> grid;
+    in property <bool> show-hidden;
+    in property <SortKey> sort-key;
+    in property <bool> descending;
+    in-out property <string> filter;
+    out property <int> grid-columns: 1;
+    callback set-grid(bool);
+    callback toggle-hidden();
+    callback set-sort(SortKey);
+    callback set-descending(bool);
+    callback filter-edited(string);
+    // Columns of the grid, reported when the width changes.
+    callback columns-changed(int);
+
+    // --- items ---
+    callback press-item(int, bool, bool);
+    callback open-item(int);
+    callback press-background();
+    // Right click on an item, or -1 for the background.
+    callback request-menu(int);
+    in property <string> rename-text;
+    // Length of the name without its extension, in bytes.
+    in property <int> rename-stem;
+    callback rename(string);
+
+    // --- menus ---
+    in-out property <Menu> menu;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in property <bool> can-open;
+    in property <bool> can-cut;
+    in property <bool> can-copy;
+    in property <bool> can-paste;
+    in property <bool> can-rename;
+    in property <bool> can-trash;
+    in property <bool> can-create;
+    callback run(Action);
+
+    // --- cards ---
+    in property <[JobRow]> jobs;
+    callback cancel-job(int);
+    in property <bool> conflict;
+    in property <string> conflict-title;
+    in property <string> conflict-detail;
+    callback resolve-conflict(Conflict);
+    callback cancel-conflict();
+    in-out property <string> notice;
+    // Counts up, so that the same message shown twice restarts the timer.
+    in property <int> notice-serial;
+
+    // --- status bar ---
+    in property <string> status-items;
+    in property <string> status-selection;
+    in property <string> status-space;
+
+    // --- keyboard: text, control, shift, alt, whether a text field has the
+    // focus; returns whether the key was used ---
+    callback key(string, bool, bool, bool, bool) -> bool;
+
+    // --- tooltip, drawn above everything by the window ---
+    in-out property <string> tip;
+    in-out property <length> tip-x;
+    in-out property <length> tip-y;
+}

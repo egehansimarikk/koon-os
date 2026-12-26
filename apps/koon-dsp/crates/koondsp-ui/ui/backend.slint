@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Interface between the Slint pages and the controller in src/app.rs.
+
+export struct Band {
+    enabled: bool,
+    // Index into FilterKind::ALL
+    kind: int,
+    uses-gain: bool,
+    freq: float,
+    gain: float,
+    q: float,
+    // Plot geometry
+    curve: string,
+    x: length,
+    y: length,
+}
+
+export struct Tick {
+    position: length,
+    label: string,
+    major: bool,
+}
+
+export struct Readout {
+    freq: float,
+    measured: float,
+    target: float,
+    predicted: float,
+    eq: float,
+}
+
+// Band of the graphic equalizer
+export struct GraphicBand {
+    label: string,
+    gain: float,
+    x: length,
+    y: length,
+}
+
+// Impulse response in use. `channels` is 0 if there is none or it cannot be read.
+export struct Impulse {
+    channels: int,
+    // In kHz
+    sample-rate: float,
+    seconds: float,
+    shortened: bool,
+}
+
+// Parameter of the script in use
+export struct ScriptParam {
+    label: string,
+    unit: string,
+    value: float,
+    minimum: float,
+    maximum: float,
+    step: float,
+    decimals: int,
+    // Names of the values from the minimum on, if there is only a choice between these
+    options: [string],
+}
+
+// Why the script in use does not play
+export enum ScriptProblem {
+    none,
+    missing,
+    syntax,
+    unknown-function,
+    arguments,
+    unsupported,
+    recursion,
+    too-large,
+    no-sample,
+    too-slow,
+    not-a-number,
+}
+
+export enum Notice {
+    none,
+    imported,
+    imported-partially,
+    exported,
+    no-filters-found,
+    is-response,
+    invalid-impulse,
+    invalid-script,
+    invalid-curve,
+    cannot-read,
+    cannot-write,
+    band-limit,
+    profile-saved,
+    name-taken,
+    invalid-name,
+    profile-missing,
+    service-error,
+    autostart-failed,
+}
+
+export enum Dialog { none, save-as, rename, delete, discard, delete-impulse, delete-script }
+
+// Input or output level in dBFS, left and right.
+export struct Level {
+    left: float,
+    right: float,
+    // Highest value of the last moments
+    peak: float,
+}
+
+// Output that a profile can be assigned to
+export struct Device {
+    label: string,
+    connected: bool,
+    active: bool,
+    // Index into Backend.profiles, or -1
+    profile: int,
+}
+
+export enum InstallKind { unknown, deb, rpm, app-image, archive, image, flatpak }
+
+export enum UpdateStatus { idle, checking, latest, available, downloading, installing, installed, failed }
+
+export enum UpdateProblem { none, network, checksum, file, no-pkexec, cancelled, not-authorized, install, no-file }
+
+export global Backend {
+    // Equalizer
+    in property <bool> dsp-enabled: true;
+    in property <[Band]> bands;
+    in property <int> selected: -1;
+    in property <Band> current;
+    in property <float> preamp;
+    in property <bool> auto-preamp: true;
+    callback set-dsp-enabled(enabled: bool);
+    // Whether the original plays at the loudness of the processed sound, and the gain for that
+    in property <bool> compare;
+    in property <float> compare-gain;
+    callback set-compare(enabled: bool);
+    callback select-band(index: int);
+    callback add-band();
+    callback remove-band();
+    callback reset-bands();
+    callback set-band-enabled(enabled: bool);
+    callback set-band-kind(kind: int);
+    callback set-band-freq(freq: float);
+    callback set-band-gain(gain: float);
+    callback set-band-q(q: float);
+    callback set-preamp(gain: float);
+    callback set-auto-preamp(enabled: bool);
+    callback import-preset();
+    callback export-preset();
+
+    // Graphic equalizer
+    in property <bool> graphic-enabled;
+    // 0 for 10 bands, 1 for 31
+    in property <int> graphic-layout;
+    // Single, linked, draw
+    in property <int> graphic-mode;
+    in property <[GraphicBand]> graphic-bands;
+    in property <int> graphic-selected;
+    in property <GraphicBand> graphic-current;
+    in property <string> graphic-curve;
+    in property <string> graphic-area;
+    in property <[Tick]> graphic-ticks;
+    callback set-graphic-enabled(enabled: bool);
+    callback set-graphic-layout(index: int);
+    callback set-graphic-mode(index: int);
+    callback select-graphic-band(index: int);
+    callback set-graphic-gain(index: int, gain: float);
+    callback reset-graphic();
+    callback graphic-resized(width: length, height: length);
+    callback graphic-pressed(x: length, y: length);
+    callback graphic-dragged(x: length, y: length);
+    callback graphic-released();
+
+    // Effects
+    in property <bool> bass-enabled;
+    in property <float> bass-freq: 80;
+    in property <float> bass-gain;
+    in property <float> bass-q: 0.71;
+    callback set-bass-enabled(enabled: bool);
+    callback set-bass-freq(freq: float);
+    callback set-bass-gain(gain: float);
+    callback set-bass-q(q: float);
+
+    in property <bool> tube-enabled;
+    // Both in percent
+    in property <float> tube-drive;
+    in property <float> tube-warmth;
+    in property <float> tube-trim;
+    callback set-tube-enabled(enabled: bool);
+    callback set-tube-drive(drive: float);
+    callback set-tube-warmth(warmth: float);
+    callback set-tube-trim(gain: float);
+
+    in property <bool> compressor-enabled;
+    // Mean level, peaks
+    in property <int> compressor-detector;
+    in property <float> compressor-threshold;
+    in property <float> compressor-ratio: 1;
+    in property <float> compressor-attack: 1;
+    in property <float> compressor-release: 100;
+    in property <float> compressor-knee;
+    in property <float> compressor-makeup;
+    callback set-compressor-enabled(enabled: bool);
+    callback set-compressor-detector(index: int);
+    callback set-compressor-threshold(level: float);
+    callback set-compressor-ratio(ratio: float);
+    callback set-compressor-attack(time: float);
+    callback set-compressor-release(time: float);
+    callback set-compressor-knee(width: float);
+    callback set-compressor-makeup(gain: float);
+
+    in property <bool> reverb-enabled;
+    // Index of the preset, or -1 for other values
+    in property <int> reverb-preset;
+    // In seconds
+    in property <float> reverb-decay;
+    // Size, damping, spread and mix in percent
+    in property <float> reverb-size;
+    in property <float> reverb-pre-delay;
+    in property <float> reverb-damping;
+    in property <float> reverb-spread;
+    in property <float> reverb-low-cut: 20;
+    in property <float> reverb-high-cut: 20000;
+    in property <float> reverb-mix;
+    callback set-reverb-enabled(enabled: bool);
+    callback set-reverb-preset(index: int);
+    callback set-reverb-size(size: float);
+    callback set-reverb-pre-delay(time: float);
+    callback set-reverb-damping(damping: float);
+    callback set-reverb-spread(spread: float);
+    callback set-reverb-low-cut(freq: float);
+    callback set-reverb-high-cut(freq: float);
+    callback set-reverb-mix(mix: float);
+
+    in property <bool> ddc-enabled;
+    in property <string> ddc-name;
+    // 0 if no file is loaded
+    in property <int> ddc-filter-count;
+    callback set-ddc-enabled(enabled: bool);
+    callback import-ddc();
+    callback remove-ddc();
+
+    in property <bool> liveprog-enabled;
+    // The user's own scripts, followed by those that come with the application
+    in property <[string]> scripts;
+    in property <int> own-script-count;
+    // Index into `scripts`, or -1
+    in property <int> script: -1;
+    in property <string> script-name;
+    in property <string> script-description;
+    in property <[ScriptParam]> script-params;
+    // Whether any parameter differs from its default
+    in property <bool> script-is-changed;
+    in property <ScriptProblem> script-problem;
+    in property <string> script-problem-detail;
+    // 0 if it is not at a certain place
+    in property <int> script-problem-line;
+    callback set-liveprog-enabled(enabled: bool);
+    callback select-script(index: int);
+    callback import-script();
+    callback reload-script();
+    callback reset-script();
+    callback set-script-param(index: int, value: float);
+
+    in property <bool> convolver-enabled;
+    in property <[string]> impulses;
+    // Index into `impulses`, or -1
+    in property <int> impulse: -1;
+    in property <string> impulse-name;
+    in property <Impulse> impulse-info;
+    in property <float> convolver-gain;
+    callback set-convolver-enabled(enabled: bool);
+    callback select-impulse(index: int);
+    callback import-impulse();
+    callback set-convolver-gain(gain: float);
+
+    in property <bool> stereo-enabled;
+    // In percent
+    in property <float> stereo-width: 100;
+    callback set-stereo-enabled(enabled: bool);
+    callback set-stereo-width(width: float);
+
+    in property <bool> crossfeed-enabled;
+    // Default, Chu Moy, Jan Meier, or -1 for other values
+    in property <int> crossfeed-preset;
+    in property <float> crossfeed-freq: 700;
+    in property <float> crossfeed-feed: 4.5;
+    callback set-crossfeed-enabled(enabled: bool);
+    callback set-crossfeed-preset(index: int);
+    callback set-crossfeed-freq(freq: float);
+    callback set-crossfeed-feed(feed: float);
+
+    // Sound modes
+    in property <[string]> studio-modes;
+    // Index into `studio-modes`, or -1
+    in property <int> studio-mode;
+    in property <string> studio-mode-name;
+    // Whether the values for headphones apply, not those for speakers
+    in property <bool> studio-headphones;
+    // All in percent
+    in property <float> studio-surround;
+    in property <float> studio-crystalizer;
+    in property <float> studio-bass;
+    in property <float> studio-smart-volume;
+    callback select-studio-mode(index: int);
+    callback set-studio-surround(amount: float);
+    callback set-studio-crystalizer(amount: float);
+    callback set-studio-bass(amount: float);
+    callback set-studio-smart-volume(amount: float);
+
+    // Calibration of the built-in speakers
+    // Whether this computer has the speakers it was made for
+    in property <bool> calibration-available;
+    in property <bool> calibration-enabled;
+    // Whether the output in use is what it was made for
+    in property <bool> calibration-suitable;
+    callback set-calibration(enabled: bool);
+
+    // Profiles
+    // The user's own profiles, followed by the factory presets
+    in property <[string]> profiles;
+    in property <int> own-profile-count;
+    in property <[string]> factory-presets;
+    // Index into `profiles`, or -1
+    in property <int> profile: -1;
+    in property <string> profile-name;
+    in property <bool> profile-modified;
+    in property <bool> profile-is-factory;
+    in property <bool> profile-is-flat;
+    // For a copy of the factory preset in use
+    in property <string> suggested-profile-name;
+    in property <[Device]> devices;
+    in property <string> active-device;
+    // Whether the active device has its own profile
+    in property <bool> active-device-assigned;
+    in-out property <Dialog> dialog: Dialog.none;
+    callback select-profile(index: int);
+    callback save-profile();
+    // Selects the factory preset without effect.
+    callback reset-to-flat();
+    // The dialog was confirmed. The text is used by those that ask for a name.
+    callback confirm-dialog(text: string);
+    pure callback profile-exists(name: string) -> bool;
+    callback set-active-device-assigned(assigned: bool);
+    // A profile index of -1 removes the assignment.
+    callback assign-profile(device: int, profile: int);
+    // Whether devices with a profile switch to it
+    in property <bool> auto-switch: true;
+    callback set-auto-switch(enabled: bool);
+
+    // Health of the engine. A rate of 0 means that it has processed nothing yet.
+    in property <float> health-rate;
+    in property <int> health-buffer;
+    in property <float> health-buffer-ms;
+    // Percent of each cycle
+    in property <float> health-load;
+    in property <int> health-dropouts;
+    in property <bool> health-active;
+
+    // Meters
+    in property <Level> input-level: { left: -100, right: -100, peak: -100 };
+    in property <Level> output-level: { left: -100, right: -100, peak: -100 };
+
+    // Plot
+    in property <[Tick]> x-ticks;
+    in property <[Tick]> y-ticks;
+    in property <string> measured-curve;
+    in property <string> target-curve;
+    in property <string> predicted-curve;
+    in property <string> eq-curve;
+    in property <string> eq-area;
+    in property <Readout> readout;
+    callback plot-resized(width: length, height: length);
+    callback plot-pressed(x: length, y: length);
+    callback plot-dragged(x: length, y: length);
+    callback plot-released();
+    callback plot-scrolled(amount: length);
+    callback plot-hovered(x: length);
+
+    // AutoEQ
+    in property <string> measurement-name;
+    in property <bool> has-measurement;
+    in property <[string]> target-names;
+    in property <int> target-index;
+    in property <int> band-count: 10;
+    in property <float> max-gain: 6;
+    in property <float> min-q: 0.5;
+    in property <float> max-q: 10;
+    in property <int> alignment;
+    in property <int> smoothing: 1;
+    in property <bool> treble-damping: true;
+    in property <bool> solving;
+    in property <float> deviation-before;
+    in property <float> deviation-after;
+    callback load-measurement();
+    callback load-demo();
+    callback load-target();
+    callback set-target(index: int);
+    callback set-band-count(count: int);
+    callback set-max-gain(gain: float);
+    callback set-min-q(q: float);
+    callback set-max-q(q: float);
+    callback set-alignment(index: int);
+    callback set-smoothing(index: int);
+    callback set-treble-damping(enabled: bool);
+    callback generate();
+
+    // Settings
+    in property <int> theme-index;
+    in property <string> accent;
+    in property <[color]> accent-presets;
+    in property <int> language-index;
+    in property <bool> daemon-connected;
+    in property <bool> daemon-has-audio;
+    in property <string> daemon-version;
+    in property <string> version;
+    callback set-theme(index: int);
+    // An empty string returns to the theme's own accent.
+    callback set-accent(hex: string);
+    callback set-accent-color(color: color);
+    callback set-language(index: int);
+    in property <bool> close-to-tray;
+    // Whether the desktop shows tray icons
+    in property <bool> tray-available;
+    callback set-close-to-tray(enabled: bool);
+    // Whether the engine ends together with this application
+    in property <bool> engine-is-child;
+    // Whether the engine starts on login
+    in property <bool> autostart;
+    // Whether that is known and can be changed now
+    in property <bool> autostart-ready;
+    callback set-autostart(enabled: bool);
+
+    // Updates
+    in property <InstallKind> install-kind;
+    in property <UpdateStatus> update-status;
+    in property <UpdateProblem> update-problem;
+    // What a failed program said
+    in property <string> update-detail;
+    // Of the latest release
+    in property <string> update-version;
+    // Whether it can be installed from here
+    in property <bool> update-can-install;
+    // What the user can type instead
+    in property <string> update-command;
+    callback check-update();
+    callback install-update();
+    callback open-release-page();
+    callback restart-app();
+
+    // Snackbar
+    in-out property <Notice> notice: Notice.none;
+    in property <string> notice-detail;
+    in property <int> notice-count;
+}
+
+// Read by src/tray.rs, which cannot translate by itself.
+export global TrayTexts {
+    out property <string> show: @tr("Show window");
+    out property <string> hide: @tr("Hide window");
+    out property <string> enabled: @tr("DSP on");
+    out property <string> bypassed: @tr("Bypassed");
+    out property <string> profile: @tr("Profile");
+    out property <string> factory: @tr("Factory presets");
+    out property <string> quit: @tr("Quit");
+}

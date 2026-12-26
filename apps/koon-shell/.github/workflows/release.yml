@@ -1,0 +1,86 @@
+name: Release
+
+# Pushing a tag like v0.1.1 builds the shell for x86_64 Linux and attaches
+# koon-shell-linux-x86_64.tar.gz to a GitHub Release. The tarball contains a
+# usr/ tree (nine binaries: koon-panel, koon-dock, koon-launcher, koon-notify,
+# koon-lock, koon-greeter, koon-polkit-agent, koon-welcome, koon-settings, plus
+# data files such as usr/share/koon/wayfire-greeter.ini) and
+# etc/pam.d/koon-lock, so Kōon
+# OS's recipe.yml can install it with:
+#   curl -fsSL <release-url>/koon-shell-linux-x86_64.tar.gz | tar -xz -C /
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  ARCHIVE: koon-shell-linux-x86_64.tar.gz
+  # Every binary scripts/install.sh ships; keep in sync with it.
+  BINARIES: koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-polkit-agent koon-welcome koon-settings
+
+jobs:
+  release:
+    name: Build and publish (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release binaries
+        run: cargo build --workspace --release --locked
+
+      - name: Stage files
+        run: |
+          rm -rf dist "$ARCHIVE" "$ARCHIVE.sha256"
+          scripts/install.sh --prefix /usr --destdir dist/root --bin-dir target/release
+
+      - name: Verify staged binaries
+        run: |
+          for b in $BINARIES; do
+            test -x "dist/root/usr/bin/$b" || { echo "missing $b"; exit 1; }
+          done
+          test -f dist/root/etc/pam.d/koon-lock
+          test -f dist/root/usr/share/koon/wayfire-greeter.ini
+          test -f dist/root/usr/share/koon-shell/wayfire/wayfire.ini
+
+      - name: Create archive
+        # --owner/--group only set ownership inside the tarball; the files on
+        # disk stay owned by the runner user.
+        run: |
+          tar -C dist/root --owner=0 --group=0 -czf "$ARCHIVE" usr etc
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          tar -tzf "$ARCHIVE"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koon-shell-linux-x86_64
+          path: |
+            ${{ env.ARCHIVE }}
+            ${{ env.ARCHIVE }}.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.ARCHIVE }}
+            ${{ env.ARCHIVE }}.sha256
+          # Hand-written notes first; GitHub appends the generated changelog.
+          body_path: .github/release-notes.md
+          generate_release_notes: true

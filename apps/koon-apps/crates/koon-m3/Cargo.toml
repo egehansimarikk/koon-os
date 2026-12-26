@@ -1,0 +1,29 @@
+[package]
+name = "koon-m3"
+description = "Material You 3 components and the runtime shared by the Slint-based Kōon OS apps"
+version = "0.2.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+koon-sys.workspace = true
+koon-ipc.workspace = true
+koon-i18n.workspace = true
+# FemtoVG draws with OpenGL ES 2; where that fails, Slint falls back to the
+# software renderer. The UI uses only what both draw.
+slint = { workspace = true, features = ["accessibility", "renderer-femtovg", "unstable-winit-030"] }
+# Not used directly: makes Slint load fontconfig at run time (see the workspace's Cargo.toml).
+fontique.workspace = true
+tokio.workspace = true
+futures.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+i-slint-backend-testing = { workspace = true, optional = true }
+
+[features]
+# `testing::Ui`, for the apps' tests.
+testing = ["dep:i-slint-backend-testing"]
+
+[lints]
+workspace = true

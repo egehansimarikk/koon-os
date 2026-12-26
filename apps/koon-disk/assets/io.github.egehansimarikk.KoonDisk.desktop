@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon Disk
+Comment=Modern Linux disk health monitor and partition manager
+Exec=koon-disk
+Icon=io.github.egehansimarikk.KoonDisk
+Categories=System;
+Terminal=false
+StartupWMClass=koon-disk

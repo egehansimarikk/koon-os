@@ -1,0 +1,64 @@
+# Kōon Files settings: copy to ~/.config/koon/files.toml.
+#
+# Every key is optional and shown with its default. [appearance] falls back to
+# koon-shell's shell.toml in the same folder. A value that can't be used is
+# reported on stderr and the default is used instead.
+
+[appearance]
+# Set this to true if the compositor blurs behind this window; README.md has
+# the rule for Wayfire. The window is then translucent. false = solid, as it
+# also is while koon-shell has `blur = false` or `performance_mode = true`.
+#blur = false
+# Opacity of the glass, 0.50–0.95. Only used with blur = true.
+#glass_opacity = 0.78
+# "auto" (from the wallpaper, set by koon-wall), "sky", "indigo", "emerald",
+# "rose", "amber" or a colour such as "#8ab4f8".
+#accent = "auto"
+# Folder icons. Leave it out to use the accent.
+#folder = "#8ab4f8"
+# Font family. Empty = Inter, or the first installed fallback.
+#font = ""
+
+# "#rrggbb" or "#rrggbbaa". The names are those of koon-shell's DESIGN.md.
+[colors]
+#surface-base = "#121216"
+#surface-opaque = "#141418"
+#surface-panel = "#1212168c"
+#surface-elevated = "#1c1d24fa"
+#surface-interactive = "#ffffff0f"
+#surface-hover = "#ffffff1c"
+#surface-pressed = "#ffffff29"
+#border-subtle = "#ffffff17"
+#border-glass = "#ffffff21"
+#border-strong = "#ffffff2e"
+#edge-light = "#ffffff66"
+#shadow = "#0000005c"
+#text-primary = "#f4f5f8"
+#text-secondary = "#b0b6c6"
+#text-glass = "#f4f5f8d1"
+#text-muted = "#747b8e"
+#accent-danger = "#f28b82"
+#accent-warning = "#fdd663"
+
+# Corner radii in pixels.
+[radius]
+#sm = 6
+#tile = 8
+#md = 10
+#lg = 14
+
+# How a new window starts.
+[view]
+# "list" or "grid"
+#layout = "list"
+#show_hidden = false
+# "name", "size" or "modified"
+#sort_by = "name"
+#descending = false
+
+# What the sidebar lists besides ordinary drives.
+[devices]
+# EFI system partitions and /boot
+#show_boot = false
+# Mounted image files
+#show_loop = false

@@ -1,0 +1,36 @@
+[package]
+name = "files-core"
+description = "UI-free backend of koon-files: listing, sorting, file operations, trash, devices"
+version = "0.1.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crc32fast.workspace = true
+dirs.workspace = true
+jiff.workspace = true
+mime_guess.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+thiserror.workspace = true
+trash.workspace = true
+# For UDisks2. Slint's accessibility already brings in this version. Where a
+# program also enables `tokio`, as koon-shell does, zbus uses that instead.
+zbus = { workspace = true, features = ["async-io", "blocking-api"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+# `p2p`: the tests talk to a stand-in for UDisks2, never to the real one.
+zbus = { workspace = true, features = ["p2p"] }
+
+[lints.rust]
+unused = { level = "warn", priority = -1 }
+# `deny`, not `forbid`: Slint's generated code allows it locally.
+unsafe_code = "deny"
+
+# The workspace's, and no panics.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

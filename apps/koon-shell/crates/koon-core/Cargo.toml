@@ -1,0 +1,42 @@
+[package]
+name = "koon-core"
+description = "Shared theme, widgets, desktop-entry, IPC, D-Bus, audio and PAM helpers for the Kōon shell"
+version = "0.1.12"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Egehan Şımarık <egehansimarikk@users.noreply.github.com>"]
+repository = "https://github.com/egehansimarikk/koon-shell"
+
+# All other crates of the shell depend on this one and get its features.
+[dependencies]
+# X11, theme detection and unused codecs stay out of the build. `advanced`
+# (from the workspace) is for koon_core::anim::Transform.
+iced = { workspace = true, features = ["crisp", "image-without-codecs", "svg"] }
+# PNG for icons, JPEG for avatars (~/.face) and wallpapers.
+image.workspace = true
+zbus = { workspace = true, features = ["tokio"] }
+tokio.workspace = true
+futures.workspace = true
+wayland-client.workspace = true
+wayland-protocols-wlr.workspace = true
+wayland-protocols.workspace = true
+serde.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+# Launcher history (~/.local/state/koon-shell/launcher-history.json).
+serde_json.workspace = true
+chrono = { workspace = true, features = ["unstable-locales"] }
+libc.workspace = true
+libloading.workspace = true
+log.workspace = true
+env_logger.workspace = true
+# Version pins only (see workspace Cargo.toml); not used directly.
+winit-core.workspace = true
+winit-common.workspace = true
+
+[dev-dependencies]
+zbus = { workspace = true, features = ["p2p"] }
+
+# Checked with the default lints, not the workspace's stricter ones.
+[lints]

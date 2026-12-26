@@ -1,0 +1,642 @@
+// Kōon Store components: cards, badges, pills, search and empty states, on top
+// of the shared Material You 3 library of koon-m3.
+//
+// Colour rule: the accent (`Theme.primary`) is used strongly only for the
+// primary actions (Install, Update), the active navigation item and focus.
+// Everything else is tonal surfaces and text, so that app icons and
+// screenshots are what the eye finds first.
+
+import {
+    Body, Button, ButtonStyle, Caption, Center, Heading, Icon, IconButton, Icons, Kind, ProgressBar, Theme, Tr
+} from "@koon/koon.slint";
+
+export { Icons, Kind, Theme, Tr }
+
+// --- text ---
+
+// Every sentence comes from src/strings.rs, per language: `Strings.t("key")`.
+export global Strings {
+    in property <int> revision: 0;
+    pure callback lookup(key: string, revision: int) -> string;
+    public pure function t(key: string) -> string { return root.lookup(key, root.revision); }
+}
+
+// --- icons of the store ---
+
+export global StoreIcons {
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> back: @image-url("icons/back.svg");
+    out property <image> explore: @image-url("icons/explore.svg");
+    out property <image> grid: @image-url("icons/grid.svg");
+    out property <image> delete: @image-url("icons/delete.svg");
+    out property <image> open: @image-url("icons/open.svg");
+    out property <image> cloud-off: @image-url("icons/cloud-off.svg");
+    out property <image> store: @image-url("icons/store.svg");
+}
+
+// --- data the Rust side fills in ---
+
+// `source`: 0 Kōon, 1 Flathub. `action`: 0 get, 1 installed, 2 update, 3 working,
+// 4 not available, 5 open.
+export struct AppRow {
+    key: string,
+    name: string,
+    initial: string,
+    summary: string,
+    meta: string,
+    source: int,
+    icon: image,
+    action: int,
+    label: string,
+    progress: float,
+    indeterminate: bool,
+}
+
+export struct InstalledRow {
+    key: string,
+    name: string,
+    initial: string,
+    meta: string,
+    source: int,
+    icon: image,
+    can-update: bool,
+    can-open: bool,
+    can-uninstall: bool,
+    busy: bool,
+    progress: float,
+    indeterminate: bool,
+    status: string,
+}
+
+// `state`: 0 queued, 1 running, 2 done, 3 failed, 4 cancelled.
+export struct TaskRow {
+    id: int,
+    name: string,
+    detail: string,
+    state: int,
+    progress: float,
+    indeterminate: bool,
+    icon: image,
+}
+
+export struct CategoryRow {
+    id: string,
+    name: string,
+    selected: bool,
+}
+
+export struct AccentRow {
+    name: string,
+    color: color,
+    selected: bool,
+}
+
+// --- small pieces ---
+
+// The icon of an app, or its first letter while there is none.
+export component AppIcon inherits Rectangle {
+    in property <image> source;
+    // Shown while there is no icon.
+    in property <string> initial;
+    in property <length> size: 56px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.24;
+    background: Theme.surface-highest;
+    accessible-role: none;
+    if root.source.width > 0: Image {
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        x: 4px;
+        y: 4px;
+        source: root.source;
+        image-fit: contain;
+    }
+    if root.source.width == 0: Text {
+        text: root.initial == "" ? "?" : root.initial;
+        color: Theme.text-muted;
+        font-size: root.size * 0.42;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Kōon apps carry a solid badge, Flathub apps an outlined one; neither uses the accent.
+export component SourceBadge inherits Rectangle {
+    in property <int> source;
+    height: 22px;
+    horizontal-stretch: 0;
+    border-radius: 11px;
+    background: root.source == 0 ? Theme.text : transparent;
+    border-width: root.source == 0 ? 0px : 1px;
+    border-color: Theme.outline;
+    accessible-role: none;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.source == 0 ? Strings.t("source.koon") : Strings.t("source.flathub");
+            color: root.source == 0 ? Theme.background : Theme.text-muted;
+            font-size: 11.5px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A fact about an app: version, licence.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    height: 28px;
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    background: Theme.surface-high;
+    accessible-role: none;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 12.5px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// The quick action of a card. Install and Update are the accent; the rest is tonal.
+// `action`: 0 get, 1 installed, 2 update, 3 working, 4 not available, 5 open.
+export component StatusPill inherits Rectangle {
+    in property <int> action;
+    in property <string> text;
+    callback clicked();
+    property <bool> strong: root.action == 0 || root.action == 2;
+    property <bool> live: root.action == 0 || root.action == 2 || root.action == 5;
+    height: 32px;
+    min-width: 84px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 16px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: root.strong ? Theme.primary : Theme.surface-highest;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.clicked(); } }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: root.strong ? Theme.on-primary : Theme.text;
+        opacity: !root.live ? 0 : touch.pressed ? 0.16 : touch.has-hover ? 0.08 : 0;
+        animate opacity { duration: Theme.fast; }
+    }
+    HorizontalLayout {
+        padding-left: root.action == 1 ? 10px : 16px;
+        padding-right: 16px;
+        spacing: 6px;
+        alignment: center;
+        if root.action == 1: Center {
+            Icon { source: Icons.check; size: 16px; colorize: Theme.text-muted; }
+        }
+        Text {
+            text: root.text;
+            color: root.strong ? Theme.on-primary : root.action == 1 ? Theme.text-muted : Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.live;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.live;
+        mouse-cursor: root.live ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// --- search ---
+
+// A single-line input that can be focused from outside (the shortcuts need it).
+export component SearchBar inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <string> label;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+    callback cleared();
+    public function focus-input() { input.focus(); }
+    public function clear() { input.text = ""; }
+
+    height: 44px;
+    border-radius: 22px;
+    background: Theme.surface-high;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline;
+    accessible-role: none;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 6px;
+        spacing: 10px;
+        Center { Icon { source: StoreIcons.search; size: 20px; } }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                visible: input.text == "";
+                text: root.placeholder;
+                color: Theme.text-muted;
+                font-size: 14px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                color: Theme.text;
+                font-size: 14px;
+                single-line: true;
+                vertical-alignment: center;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                accessible-role: text-input;
+                accessible-label: root.label;
+                edited => { root.edited(self.text); }
+            }
+        }
+        if input.text != "": Center {
+            IconButton {
+                icon: Icons.close;
+                label: Strings.t("search.clear");
+                clicked => {
+                    input.text = "";
+                    root.cleared();
+                    root.edited("");
+                }
+            }
+        }
+    }
+}
+
+// --- cards ---
+
+export component AppCard inherits Rectangle {
+    in property <AppRow> data;
+    callback clicked();
+    callback act();
+    background: touch.has-hover ? Theme.surface-high : Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.primary;
+    animate background { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: root.data.name + ", " + root.data.summary;
+    accessible-action-default => { root.clicked(); }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return) {
+                root.clicked();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            AppIcon { source: root.data.icon; initial: root.data.initial; size: 60px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 4px;
+            Text {
+                text: root.data.name;
+                color: Theme.text;
+                font-size: 15px;
+                font-weight: 600;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: root.data.summary;
+                color: Theme.text-muted;
+                font-size: 12.5px;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Rectangle { vertical-stretch: 1; }
+            if root.data.action == 3: VerticalLayout {
+                spacing: 4px;
+                ProgressBar { value: root.data.progress; indeterminate: root.data.indeterminate; height: 6px; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Center { SourceBadge { source: root.data.source; } }
+                // The version or developer takes what the badge and the pill leave
+                // and is cut with an ellipsis, so a long name never presses on either.
+                if root.data.meta != "": Center {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    Text {
+                        text: root.data.meta;
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+                if root.data.meta == "": Rectangle { horizontal-stretch: 1; }
+                StatusPill {
+                    action: root.data.action;
+                    text: root.data.label;
+                    clicked => { root.act(); }
+                }
+            }
+        }
+    }
+}
+
+// The cards in as many columns as fit.
+export component AppGrid inherits Rectangle {
+    in property <[AppRow]> rows;
+    callback open(key: string);
+    callback act(key: string);
+    property <length> gap: 12px;
+    property <length> card-height: 124px;
+    property <int> columns: max(1, floor((root.width + root.gap) / (320px + root.gap)));
+    property <length> card-width: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <int> lines: ceil(root.rows.length / root.columns);
+    min-height: root.lines > 0 ? root.lines * (root.card-height + root.gap) - root.gap : 0px;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    for row[index] in root.rows: AppCard {
+        x: mod(index, root.columns) * (root.card-width + root.gap);
+        y: floor(index / root.columns) * (root.card-height + root.gap);
+        width: root.card-width;
+        height: root.card-height;
+        data: row;
+        clicked => { root.open(row.key); }
+        act => { root.act(row.key); }
+    }
+}
+
+// A choice among categories.
+export component CategoryGrid inherits Rectangle {
+    in property <[CategoryRow]> rows;
+    callback chosen(id: string);
+    property <length> gap: 10px;
+    property <int> columns: max(1, floor((root.width + root.gap) / (190px + root.gap)));
+    property <length> item-width: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <int> lines: ceil(root.rows.length / root.columns);
+    min-height: root.lines > 0 ? root.lines * (52px + root.gap) - root.gap : 0px;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    for row[index] in root.rows: Rectangle {
+        x: mod(index, root.columns) * (root.item-width + root.gap);
+        y: floor(index / root.columns) * (52px + root.gap);
+        width: root.item-width;
+        height: 52px;
+        border-radius: Theme.radius-item;
+        background: row.selected ? Theme.primary-container : touch.has-hover ? Theme.surface-highest : Theme.surface-high;
+        // The selected category is an active indicator: the accent may show.
+        border-width: row.selected || focus.has-focus ? 2px : 0px;
+        border-color: Theme.primary;
+        animate background { duration: Theme.fast; }
+        accessible-role: tab;
+        accessible-label: row.name;
+        accessible-item-selected: row.selected;
+        accessible-action-default => { root.chosen(row.id); }
+        Text {
+            text: row.name;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: row.selected ? 600 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        focus := FocusScope {
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.chosen(row.id);
+                    return EventResult.accept;
+                }
+                return EventResult.reject;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.chosen(row.id); }
+        }
+    }
+}
+
+// --- states ---
+
+export component EmptyState inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> message;
+    in property <string> action;
+    in property <bool> busy: false;
+    callback activated();
+    alignment: center;
+    spacing: 10px;
+    padding-top: 28px;
+    padding-bottom: 28px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            border-radius: 36px;
+            background: Theme.surface-high;
+            Icon { source: root.icon; size: 32px; }
+        }
+    }
+    Heading { text: root.title; horizontal-alignment: center; }
+    HorizontalLayout {
+        alignment: center;
+        Body {
+            text: root.message;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            max-width: 460px;
+        }
+    }
+    if root.action != "": HorizontalLayout {
+        alignment: center;
+        padding-top: 6px;
+        Button {
+            text: root.action;
+            style: ButtonStyle.tonal;
+            busy: root.busy;
+            clicked => { root.activated(); }
+        }
+    }
+}
+
+// A heading above a group of cards.
+export component SectionHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 12px;
+    VerticalLayout {
+        spacing: 2px;
+        horizontal-stretch: 1;
+        Heading { text: root.title; font-size: 18px; }
+        if root.subtitle != "": Caption { text: root.subtitle; }
+    }
+    @children
+}
+
+// A choice of one among a few, as joined buttons.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(index: int);
+    height: 40px;
+    min-width: root.options.length * 96px;
+    horizontal-stretch: 0;
+    border-radius: 20px;
+    border-width: 1px;
+    border-color: Theme.outline;
+    HorizontalLayout {
+        for option[index] in root.options: Rectangle {
+            border-radius: 20px;
+            background: index == root.selected ? Theme.primary-container : touch.has-hover ? Theme.surface-high : transparent;
+            // The active choice is an active indicator, so the accent may frame it.
+            border-width: focus.has-focus ? 2px : 0px;
+            border-color: Theme.primary;
+            animate background { duration: Theme.fast; }
+            accessible-role: button;
+            accessible-label: option;
+            accessible-checkable: true;
+            accessible-checked: index == root.selected;
+            accessible-action-default => { root.chosen(index); }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 6px;
+                alignment: center;
+                if index == root.selected: Center {
+                    Icon { source: Icons.check; size: 16px; colorize: Theme.text; }
+                }
+                Text {
+                    text: option;
+                    color: Theme.text;
+                    font-size: 13.5px;
+                    font-weight: index == root.selected ? 600 : 500;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.chosen(index);
+                        return EventResult.accept;
+                    }
+                    return EventResult.reject;
+                }
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.chosen(index); }
+            }
+        }
+    }
+}
+
+// A row of the installed list.
+export component InstalledItem inherits Rectangle {
+    in property <InstalledRow> data;
+    callback opened();
+    callback update();
+    callback launch();
+    callback uninstall();
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.opened(); }
+    }
+    VerticalLayout {
+        padding: 14px;
+        padding-left: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 14px;
+            Center { AppIcon { source: root.data.icon; initial: root.data.initial; size: 48px; } }
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                Text {
+                    text: root.data.name;
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Center { SourceBadge { source: root.data.source; } }
+                    if root.data.meta != "": Center {
+                        min-width: 0px;
+                        Text { text: root.data.meta; color: Theme.text-muted; font-size: 12px; overflow: elide; }
+                    }
+                }
+            }
+            if root.data.busy: Center {
+                Text { text: root.data.status; color: Theme.text-muted; font-size: 12.5px; }
+            }
+            if !root.data.busy && root.data.can-update: Center {
+                Button {
+                    text: Strings.t("action.update");
+                    clicked => { root.update(); }
+                }
+            }
+            if !root.data.busy && root.data.can-open: Center {
+                Button {
+                    text: Strings.t("action.open");
+                    style: ButtonStyle.outlined;
+                    icon: StoreIcons.open;
+                    clicked => { root.launch(); }
+                }
+            }
+            if !root.data.busy && root.data.can-uninstall: Center {
+                IconButton {
+                    icon: StoreIcons.delete;
+                    label: Strings.t("action.uninstall") + " " + root.data.name;
+                    clicked => { root.uninstall(); }
+                }
+            }
+        }
+        if root.data.busy: ProgressBar { value: root.data.progress; indeterminate: root.data.indeterminate; height: 6px; }
+    }
+}

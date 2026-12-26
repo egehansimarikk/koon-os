@@ -1,0 +1,15 @@
+[package]
+name = "koon-ui"
+description = "Shared glassmorphic theme and widgets for Kōon OS apps"
+version = "0.2.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+koon-sys.workspace = true
+koon-ipc.workspace = true
+iced = { workspace = true, features = ["canvas", "x11"] }
+
+[lints]
+workspace = true

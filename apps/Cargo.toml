@@ -1,0 +1,172 @@
+# The Kōon apps that Kōon OS builds itself, with one Cargo.lock and one target
+# folder. Each folder is an app with its own layout, version and guide; see
+# AGENTS.md. `./build.sh` builds the apps for the image.
+#
+# Cargo reads [profile] and [patch] only from this file.
+[workspace]
+resolver = "2"
+members = [
+    "koon-apps/apps/*",
+    "koon-apps/crates/*",
+    "koon-disk",
+    "koon-dsp/crates/*",
+    "koon-files/crates/*",
+    "koon-shell/crates/*",
+    "koon-store",
+]
+# Changed copies of other people's crates, see [patch.crates-io].
+exclude = ["koon-shell/vendor"]
+
+# The version is not here: every app has its own, in the manifest of each of
+# its crates.
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-or-later"
+# The most that any app needs (Kōon DSP): one toolchain builds them all.
+rust-version = "1.97"
+
+[workspace.dependencies]
+# Crates of the apps
+files-core = { path = "koon-files/crates/files-core" }
+koon-core = { path = "koon-shell/crates/koon-core" }
+koon-i18n = { path = "koon-apps/crates/koon-i18n" }
+koon-ipc = { path = "koon-apps/crates/koon-ipc" }
+koon-m3 = { path = "koon-apps/crates/koon-m3" }
+koon-sys = { path = "koon-apps/crates/koon-sys" }
+koon-ui = { path = "koon-apps/crates/koon-ui" }
+koondsp-autoeq = { path = "koon-dsp/crates/koondsp-autoeq" }
+koondsp-core = { path = "koon-dsp/crates/koondsp-core" }
+koondsp-ipc = { path = "koon-dsp/crates/koondsp-ipc" }
+koondsp-liveprog = { path = "koon-dsp/crates/koondsp-liveprog" }
+
+# Used by more than one app, with the features they all want. A feature that
+# only some want (a Slint renderer, the runtime of zbus, an iced backend…) is
+# turned on in the crate that all other crates of the app depend on: koon-core,
+# koondsp-core, files-core, koon-sys, koon-ipc, koon-ui or koon-m3.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures = "0.3"
+iced = { version = "0.14", default-features = false, features = [
+    "advanced",
+    "tiny-skia",
+    "tokio",
+    "wayland",
+    "web-colors",
+    "wgpu",
+] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+libc = "0.2"
+rustix = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Only the software renderer here: Kōon Disk uses no other.
+slint = { version = "1.19", default-features = false, features = [
+    "backend-winit",
+    "compat-1-2",
+    "renderer-software",
+    "std",
+] }
+slint-build = "1.19"
+# Tied to the exact Slint version.
+i-slint-backend-testing = "=1.19.1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1.54", features = [
+    "fs",
+    "io-util",
+    "macros",
+    "net",
+    "process",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+zbus = { version = "5.19", default-features = false }
+
+# koon-apps
+# Slint's font database. It links fontconfig by default, which needs the
+# fontconfig development files at build time; with `fontconfig-dlopen` it
+# loads libfontconfig.so.1 when the app starts instead. Same version as Slint's.
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+# Kōon DSP uses 0.18.
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+
+# koon-dsp
+triple_buffer = "9"
+
+# koon-files
+crc32fast = "1.5"
+dirs = "6"
+jiff = "1"
+mime_guess = "2"
+# 5.4.2 is the crate's final release: upstream declared it unmaintained in
+# December 2026. Everything that touches it is in `files-core/src/trash.rs`.
+trash = { version = "5.4.2", default-features = false, features = ["freedesktop", "jiff"] }
+
+# koon-shell
+# iced + wlr-layer-shell binding.
+iced_layershell = { version = "0.19", default-features = false }
+# ext-session-lock-v1 binding (koon-lock). Same waycrate release train as
+# iced_layershell, so both share one iced/winit tree.
+iced_sessionlock = { version = "0.19", default-features = false }
+# WORKAROUND: iced_exdevtools 0.19.1 (pulled in by iced_layershell) does not
+# compile against winit-core 0.31.0-beta.4 (non-exhaustive `NativeKeyCode`).
+# Pin the prerelease until iced_layershell ships a fix; drop these afterwards.
+winit-core = "=0.31.0-beta.2"
+winit-common = "=0.31.0-beta.2"
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# ext-workspace-v1 (staging) for the panel's workspace indicator.
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+# libpam.so.0 is loaded at runtime (koon_core::pam): no PAM headers, no
+# bindgen, and binaries keep linking only libc.
+libloading = "0.8"
+# greetd IPC (koon-greeter only). GPL-3.0-only, which is compatible with our
+# GPL-3.0-or-later code; keep it out of koon-core so other binaries stay
+# "or later".
+greetd_ipc = { version = "0.10", features = ["sync-codec"] }
+# Comment-preserving edits of shell.toml (koon-settings writes it).
+toml_edit = "0.25"
+log = "0.4"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color"] }
+
+# koon-apps, koon-dsp and koon-store. koon-files has stricter ones of its own;
+# koon-shell needs unsafe code.
+[workspace.lints.rust]
+unused = { level = "warn", priority = -1 }
+# `deny`, not `forbid`: Slint's generated code allows it locally.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+# Enough for backtraces. Full debug information for all apps fills tens of
+# gigabytes; CARGO_PROFILE_DEV_DEBUG=2 brings it back for a debugger.
+debug = "line-tables-only"
+
+# Kōon DSP's numeric crates are unusably slow without optimisation, including
+# in tests.
+[profile.dev.package.koondsp-core]
+opt-level = 2
+[profile.dev.package.koondsp-autoeq]
+opt-level = 2
+[profile.dev.package.koondsp-liveprog]
+opt-level = 2
+[profile.dev.package.realfft]
+opt-level = 2
+[profile.dev.package.rustfft]
+opt-level = 2
+
+# koon-lock: upstream 0.19.1 ignores ext_session_lock_v1.locked and finished.
+[patch.crates-io]
+sessionlockev = { path = "koon-shell/vendor/sessionlockev" }

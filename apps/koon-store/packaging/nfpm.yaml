@@ -1,0 +1,51 @@
+# nfpm configuration for the .deb and .rpm packages (see .github/workflows/release.yml).
+#   VERSION=0.1.0 RELEASE= nfpm package --config packaging/nfpm.yaml --packager deb --target out/koon-store_0.1.0_amd64.deb
+#   VERSION=0.1.0 RELEASE=1 nfpm package --config packaging/nfpm.yaml --packager rpm --target out/koon-store-0.1.0-1.x86_64.rpm
+# Paths are relative to the app's folder; the release binary must exist at
+# ../target/release/koon-store.
+name: koon-store
+arch: amd64
+platform: linux
+version: ${VERSION}
+version_schema: none
+release: ${RELEASE}
+section: utils
+priority: optional
+maintainer: egehansimarikk <egehansimarikk@users.noreply.github.com>
+vendor: Kōon
+homepage: https://github.com/egehansimarikk/Koon-Store
+license: GPL-3.0-or-later
+description: |-
+  Kōon Store, a software center for Kōon OS.
+  Browse, install and update Kōon apps and Flathub apps. Written in Rust
+  with Slint and Material You 3.
+
+# All network access goes through curl; Flathub apps need the flatpak command.
+depends:
+  - curl
+recommends:
+  - flatpak
+
+contents:
+  - src: ../target/release/koon-store
+    dst: /usr/bin/koon-store
+    file_info:
+      mode: 0755
+  - src: assets/koon-store.desktop
+    dst: /usr/share/applications/koon-store.desktop
+    file_info:
+      mode: 0644
+  - src: assets/koon-store.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/koon-store.svg
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/koon-store/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/licenses/koon-store/LICENSE
+    packager: rpm
+    file_info:
+      mode: 0644

@@ -1,0 +1,174 @@
+import { State, DeviceRow, PlaceRow, PlaceIcon } from "state.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { IconButton, Label, ScrollThumb, TipArea } from "controls.slint";
+
+component PlaceItem inherits Rectangle {
+    in property <PlaceRow> place;
+    callback clicked();
+
+    height: Theme.control;
+    border-radius: Theme.radius-md;
+    background: touch.pressed ? Theme.surface-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : root.place.current ? Theme.surface-pressed
+        : Theme.surface-hover.with-alpha(0);
+    animate background { duration: Theme.micro; }
+
+    accessible-role: list-item;
+    accessible-label: root.place.label;
+    accessible-item-selected: root.place.current;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.place(root.place.icon);
+                // The one accent in the sidebar.
+                colorize: root.place.current ? Theme.accent-primary : Theme.text-glass;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.place.label;
+            color: root.place.current ? Theme.text-primary : Theme.text-glass;
+            font-weight: root.place.current ? Theme.weight-medium : Theme.weight-regular;
+        }
+    }
+
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// How full a device is, or that something is happening to it.
+component DeviceBar inherits Rectangle {
+    in property <DeviceRow> device;
+
+    height: 3px;
+    border-radius: self.height / 2;
+    background: Theme.surface-hover;
+    clip: true;
+
+    if !root.device.busy: Rectangle {
+        x: 0;
+        width: parent.width * root.device.used;
+        border-radius: root.border-radius;
+        background: root.device.current ? Theme.accent-primary : Theme.border-strong.with-alpha(0.4);
+    }
+    // Exists only while busy, so that nothing is redrawn when idle.
+    if root.device.busy: Rectangle {
+        width: parent.width * 0.4;
+        x: (parent.width + self.width) * mod(animation-tick(), 1200ms) / 1200ms - self.width;
+        border-radius: root.border-radius;
+        background: Theme.accent-primary;
+    }
+}
+
+component DeviceItem inherits Rectangle {
+    in property <DeviceRow> device;
+    private property <bool> ejectable: root.device.can-unmount && !root.device.busy;
+
+    height: Theme.control;
+    border-radius: Theme.radius-md;
+    background: touch.pressed ? Theme.surface-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : root.device.current ? Theme.surface-pressed
+        : Theme.surface-hover.with-alpha(0);
+    animate background { duration: Theme.micro; }
+
+    accessible-role: list-item;
+    accessible-label: root.device.label;
+    accessible-description: root.device.detail;
+    accessible-item-selected: root.device.current;
+    accessible-action-default => { State.open-device(root.device.id); }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        // Beside the button, which has space around its icon.
+        padding-right: root.ejectable ? Theme.control : Theme.space-3;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.device.locked ? Icons.lock
+                    : Icons.device(root.device.removable, root.device.mounted);
+                colorize: root.device.current ? Theme.accent-primary : Theme.text-glass;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-1;
+            Label {
+                text: root.device.label;
+                color: root.device.current ? Theme.text-primary : Theme.text-glass;
+                font-weight: root.device.current ? Theme.weight-medium : Theme.weight-regular;
+            }
+            if root.device.busy || root.device.measured: DeviceBar { device: root.device; }
+        }
+    }
+
+    touch := TipArea {
+        tip: root.device.detail;
+        clicked => { State.open-device(root.device.id); }
+    }
+
+    if root.ejectable: IconButton {
+        x: parent.width - self.width;
+        icon: Icons.eject;
+        label: "Unmount " + root.device.label;
+        clicked => { State.unmount-device(root.device.id); }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    width: 192px;
+
+    // Many devices need more room than a small window has.
+    scroll := Flickable {
+        interactive: false;
+        VerticalLayout {
+            padding: Theme.space-2;
+            alignment: start;
+
+            VerticalLayout {
+                accessible-role: list;
+                accessible-label: "Places";
+                for place[index] in State.places: VerticalLayout {
+                    // The trash is not a folder like the others: set it apart.
+                    padding-top: place.icon == PlaceIcon.trash ? Theme.space-4 : 0px;
+                    PlaceItem {
+                        place: place;
+                        clicked => { State.open-place(index); }
+                    }
+                }
+            }
+
+            if State.devices.length > 0: VerticalLayout {
+                padding-top: Theme.space-4;
+                accessible-role: list;
+                accessible-label: "Devices";
+                HorizontalLayout {
+                    padding-left: Theme.space-3;
+                    height: Theme.space-6;
+                    Label {
+                        text: "Devices";
+                        font-size: Theme.text-xs;
+                        font-weight: Theme.weight-medium;
+                        color: Theme.text-glass;
+                    }
+                }
+                for device in State.devices: DeviceItem { device: device; }
+            }
+        }
+    }
+    ScrollThumb {
+        x: parent.width - self.width;
+        height: scroll.height;
+        content-height: scroll.content-height;
+        content-y <=> scroll.content-y;
+    }
+}

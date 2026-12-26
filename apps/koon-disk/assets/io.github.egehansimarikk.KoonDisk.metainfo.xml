@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.egehansimarikk.KoonDisk</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Kōon Disk</name>
+  <summary>Inspect drive health and manage disk partitions</summary>
+  <summary xml:lang="tr">Disk sağlığını inceleyin ve bölümleri yönetin</summary>
+  <description>
+    <p>Read ATA SMART attributes, NVMe endurance and temperature in a Turkish interface. View mounted storage and free space on a graphical partition map.</p>
+    <p>Mount and unmount volumes, power off USB drives, and create, format or delete partitions with administrator authentication and typed confirmation for writes.</p>
+  </description>
+  <launchable type="desktop-id">io.github.egehansimarikk.KoonDisk.desktop</launchable>
+  <provides><binary>koon-disk</binary></provides>
+  <categories><category>System</category></categories>
+  <url type="homepage">https://github.com/egehansimarikk/koon-disk</url>
+  <url type="bugtracker">https://github.com/egehansimarikk/koon-disk/issues</url>
+  <developer id="io.github.egehansimarikk"><name>egehansimarikk</name></developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.3" type="development" date="2026-12-25">
+      <description><p>Grow and shrink unmounted ext4, Btrfs, NTFS and FAT32 partitions from the right edge.</p></description>
+    </release>
+    <release version="0.1.2" type="development" date="2026-12-24">
+      <description><p>Manage partitions, check runtime tools and find updates for your installation.</p></description>
+    </release>
+  </releases>
+</component>

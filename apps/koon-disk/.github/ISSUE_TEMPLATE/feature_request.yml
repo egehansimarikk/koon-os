@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a change to Kōon Disk
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed behavior
+      description: Include any alternatives and how the change should protect user data.
+    validations:
+      required: true
