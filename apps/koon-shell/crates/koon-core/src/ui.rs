@@ -1,9 +1,9 @@
 //! Runs the Slint programs of the shell and connects them to `ui/shell.slint`,
 //! which their `.slint` files import as `@koon-shell/shell.slint`.
 
-use koon_m3::{App, Dispatch, Program, Task, run_program};
+use koon_m3::{App, Dispatch, Program, Task, run_program, sync_model};
 use koon_wayland::{LayerOptions, LayerWindow, Shell};
-use slint::PlatformError;
+use slint::{Model, ModelRc, PlatformError, VecModel};
 
 use crate::config::Config;
 
@@ -83,6 +83,27 @@ pub fn run_overlay<A: Overlay>(
         window.on_closed(move || dispatch.send(A::closed()));
         Ok((OverlayProgram { app, window }, task))
     })
+}
+
+/// At most `max` characters of `text`, with `…` for the rest.
+pub fn truncate(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let kept = text.chars().take(max.saturating_sub(1));
+    kept.chain(['…']).collect()
+}
+
+/// `model` with other `rows`, or a new one the first time. What a window shows
+/// of rows that stay the same is not drawn again.
+pub fn refreshed<T: Clone + PartialEq + 'static>(model: ModelRc<T>, rows: Vec<T>) -> ModelRc<T> {
+    match model.as_any().downcast_ref::<VecModel<T>>() {
+        Some(own) => {
+            sync_model(own, rows);
+            model
+        }
+        None => ModelRc::new(VecModel::from(rows)),
+    }
 }
 
 /// Connects a window to its look. Use it once, next to

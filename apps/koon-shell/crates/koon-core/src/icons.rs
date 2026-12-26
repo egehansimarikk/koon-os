@@ -134,6 +134,7 @@ pub mod symbolic {
     pub const PACKAGE: &[u8] = icon!("package");
     /// A command run in a shell.
     pub const TERMINAL: &[u8] = icon!("terminal");
+    pub const EQUALS: &[u8] = icon!("equals");
     /// Disks and storage.
     pub const DISK: &[u8] = icon!("disk");
     /// "More" (three dots, vertical).

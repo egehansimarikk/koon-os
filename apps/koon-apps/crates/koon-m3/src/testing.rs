@@ -41,9 +41,10 @@ where
         commands
     }
 
-    /// The enabled buttons, switches and tabs labelled `label`.
+    /// The buttons, switches, tabs and rows labelled `label`.
     fn targets(&self, label: &str) -> Vec<ElementHandle> {
-        let clickable = [AccessibleRole::Button, AccessibleRole::Switch, AccessibleRole::Tab];
+        let clickable =
+            [AccessibleRole::Button, AccessibleRole::Switch, AccessibleRole::Tab, AccessibleRole::ListItem];
         ElementHandle::find_by_accessible_label(&self.window, label)
             .filter(|e| e.accessible_role().is_some_and(|r| clickable.contains(&r)))
             .collect()

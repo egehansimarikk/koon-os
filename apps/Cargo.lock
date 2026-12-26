@@ -3683,11 +3683,16 @@ dependencies = [
 name = "koon-launcher"
 version = "0.1.12"
 dependencies = [
- "iced",
- "iced_layershell",
+ "futures",
+ "i-slint-backend-testing",
  "koon-core",
+ "koon-m3",
+ "koon-theme",
+ "koon-wayland",
  "libc",
  "log",
+ "slint",
+ "slint-build",
  "tokio",
 ]
 

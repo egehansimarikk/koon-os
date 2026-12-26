@@ -5,15 +5,15 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local, Locale};
 use futures::{Stream, StreamExt, stream};
-use koon_m3::sync_model;
 use koon_theme::Seed;
-use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use slint::{Image, SharedString};
 
 use crate::clock::{self, Precision};
 use crate::dbus::battery::{self, Battery};
 use crate::dbus::network::{self, NetworkStatus};
 use crate::icons::symbolic;
 use crate::pictures::{self, Opaque};
+use crate::ui::truncate;
 use crate::{config, keyboard, locale};
 
 /// Longest name of a network that is shown.
@@ -175,30 +175,9 @@ impl Wallpaper {
     }
 }
 
-/// At most `max` characters of `text`, with `…` for the rest.
-pub fn truncate(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let kept = text.chars().take(max.saturating_sub(1));
-    kept.chain(['…']).collect()
-}
-
 /// The characters of a text for `Digits`.
 pub fn characters(text: &str) -> Vec<SharedString> {
     text.chars().map(SharedString::from).collect()
-}
-
-/// `model` with other `rows`, or a new one the first time. What a window shows
-/// of rows that stay the same is not drawn again.
-pub fn refreshed<T: Clone + PartialEq + 'static>(model: ModelRc<T>, rows: Vec<T>) -> ModelRc<T> {
-    match model.as_any().downcast_ref::<VecModel<T>>() {
-        Some(own) => {
-            sync_model(own, rows);
-            model
-        }
-        None => ModelRc::new(VecModel::from(rows)),
-    }
 }
 
 /// Connects a window to a [`Screen`]. Use it once, next to `ui_bindings!`; the
@@ -212,7 +191,8 @@ macro_rules! session_bindings {
             W: slint::ComponentHandle,
             for<'a> Session<'a>: slint::Global<'a, W>,
         {
-            use $crate::session_screen::{Tone, characters, refreshed};
+            use $crate::session_screen::{Tone, characters};
+            use $crate::ui::refreshed;
             let session = ui.global::<Session>();
             let size = ui.window().size();
             session.set_wallpaper(screen.picture((size.width, size.height)));
@@ -238,7 +218,10 @@ macro_rules! session_bindings {
 
 #[cfg(test)]
 mod tests {
+    use slint::{Model, ModelRc};
+
     use super::*;
+    use crate::ui::refreshed;
 
     #[test]
     fn a_low_battery_is_red_unless_it_charges() {

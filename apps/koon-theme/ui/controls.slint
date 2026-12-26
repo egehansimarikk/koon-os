@@ -252,11 +252,12 @@ export component PillTab inherits Rectangle {
     in property <bool> compact: false;
     // Something else draws the pill behind this tab.
     in property <bool> bare: false;
+    in property <bool> small: false;
     in property <bool> enabled: true;
     callback clicked();
     property <color> ink: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
     animate ink { duration: Theme.fast; easing: ease-out; }
-    height: 40px;
+    height: root.small ? 32px : 40px;
     min-width: layout.min-width;
     border-radius: self.height / 2;
     background: Theme.secondary-container.with-alpha(root.active && !root.bare ? 1 : 0);
@@ -283,7 +284,7 @@ export component PillTab inherits Rectangle {
             Text {
                 text: root.text;
                 color: root.ink;
-                font-size: Theme.text-body;
+                font-size: root.small ? Theme.text-caption : Theme.text-body;
                 font-weight: root.active ? 600 : 500;
                 overflow: elide;
                 horizontal-alignment: root.centered ? center : left;
@@ -378,8 +379,11 @@ export component PillTabs inherits Rectangle {
     // How wide the tabs would like to be; they share what there is.
     in property <length> tab-width: 128px;
     in property <bool> enabled: true;
+    // Lower, and without a groove of their own.
+    in property <bool> compact: false;
     callback selected(index: int);
-    property <length> share: (root.width - 8px) / max(1, root.tabs.length);
+    property <length> inset: root.compact ? 0px : 4px;
+    property <length> share: (root.width - 2 * root.inset) / max(1, root.tabs.length);
     function move-to(index: int) {
         if (root.enabled && index >= 0 && index < root.tabs.length && index != root.current) {
             root.selected(index);
@@ -387,15 +391,15 @@ export component PillTabs inherits Rectangle {
     }
     opacity: root.enabled ? 1 : 0.5;
     vertical-stretch: 0;
-    height: 48px;
-    preferred-width: root.tabs.length * root.tab-width + 8px;
+    height: root.compact ? 32px : 48px;
+    preferred-width: root.tabs.length * root.tab-width + 2 * root.inset;
     border-radius: self.height / 2;
-    background: Theme.surface-container-high;
+    background: root.compact ? transparent : Theme.surface-container-high;
     accessible-role: tab-list;
     Rectangle {
-        x: 4px + root.current * root.share;
+        x: root.inset + root.current * root.share;
         width: root.share;
-        height: 40px;
+        height: root.height - 2 * root.inset;
         visible: root.current >= 0 && root.current < root.tabs.length;
         border-radius: self.height / 2;
         background: Theme.secondary-container;
@@ -413,8 +417,9 @@ export component PillTabs inherits Rectangle {
         }
     }
     for tab[index] in root.tabs: PillTab {
-        x: 4px + index * root.share;
+        x: root.inset + index * root.share;
         width: root.share;
+        small: root.compact;
         text: tab.text;
         icon: tab.icon;
         badge: tab.badge;
@@ -504,6 +509,9 @@ export component M3Input inherits Rectangle {
     in property <bool> invalid: false;
     // For a few letters, as in a table.
     in property <bool> compact: false;
+    // For the one field a window is about. What is put in the field comes
+    // after the text.
+    in property <bool> large: false;
     // The name of a button that empties the field; without one there is none.
     in property <string> clear-label;
     // The names of a button that shows a password and hides it again; without
@@ -520,7 +528,7 @@ export component M3Input inherits Rectangle {
     callback key-pressed(event: KeyEvent) -> EventResult;
     forward-focus: input;
     public function select-all() { input.select-all(); }
-    height: root.compact ? 32px : 44px;
+    height: root.compact ? 32px : root.large ? 52px : 44px;
     min-width: root.compact ? 44px : 120px;
     vertical-stretch: 0;
     border-radius: self.height / 2;
@@ -530,8 +538,8 @@ export component M3Input inherits Rectangle {
     opacity: root.enabled ? 1 : 0.5;
     animate border-color { duration: Theme.fast; easing: ease-out; }
     HorizontalLayout {
-        padding-left: root.compact ? 8px : root.icon.width > 0 ? 14px : 18px;
-        padding-right: root.compact ? 8px : clear.visible || eye.visible ? 4px : 18px;
+        padding-left: root.compact ? 8px : root.icon.width > 0 && !root.large ? 14px : 18px;
+        padding-right: root.compact ? 8px : clear.visible || eye.visible ? (root.large ? 10px : 4px) : 18px;
         spacing: 10px;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
@@ -548,7 +556,7 @@ export component M3Input inherits Rectangle {
                 visible: input.text == "" && input.preedit-text == "";
                 text: root.placeholder;
                 color: Theme.on-surface-variant;
-                font-size: Theme.text-body;
+                font-size: root.large ? Theme.text-heading : Theme.text-body;
                 vertical-alignment: center;
                 overflow: elide;
                 accessible-role: none;
@@ -560,7 +568,7 @@ export component M3Input inherits Rectangle {
                 enabled: root.enabled;
                 read-only: root.read-only;
                 color: Theme.on-surface;
-                font-size: root.compact ? 13px : Theme.text-body;
+                font-size: root.compact ? 13px : root.large ? Theme.text-heading : Theme.text-body;
                 input-type: root.password && !root.revealed ? InputType.password : InputType.text;
                 single-line: true;
                 horizontal-alignment: root.compact ? center : left;
@@ -582,6 +590,7 @@ export component M3Input inherits Rectangle {
                 }
             }
         }
+        @children
         eye := VerticalLayout {
             visible: root.password && root.reveal-label != "";
             width: self.visible ? 36px : 0px;
@@ -764,9 +773,10 @@ export component PillScroll inherits Rectangle {
     // 0px at the top, negative below.
     in-out property <length> offset <=> flick.content-y;
     out property <length> content-height: flick.content-height;
-    // Brings a part of the content into view.
+    // Brings a part of the content into view; its start, if it is too high for
+    // that or the window has no size yet.
     public function reveal(y: length, height: length) {
-        if (y + root.offset < 0px) {
+        if (y + root.offset < 0px || height > root.height) {
             root.offset = -y;
         } else if (y + height + root.offset > root.height) {
             root.offset = root.height - y - height;
