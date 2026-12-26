@@ -14,7 +14,7 @@
 //! [`PerfProxy`] / [`HubProxy`] or the one-shot [`query_perf_state`] /
 //! [`query_system_status`] helpers.
 //!
-//! [`palette`] reads the saved accent palette and follows its changes.
+//! [`palette`] has the file that goes with `org.koon.Wall`.
 //!
 //! [`notify`], [`systemd`] and [`udisks`] are small clients for standard
 //! (non-Kōon) services that work on every desktop environment.

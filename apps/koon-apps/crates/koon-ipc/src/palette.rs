@@ -1,15 +1,10 @@
-//! The accent palette shared by every Kōon app, without a GUI dependency.
-//!
-//! `koon-wall` writes it to `~/.config/koon/theme.json` and broadcasts it as
-//! the `ThemeUpdated` signal of `org.koon.Wall`.
+//! The accent palette that `koon-wall` shares with programs of other projects,
+//! such as Kōon Notes: as `~/.config/koon/theme.json` and as the `ThemeUpdated`
+//! signal of `org.koon.Wall`. The apps here follow `theme.toml` (`koon-theme`).
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
 
 use crate::ThemePalette;
-
-/// How often `theme.json` is checked when D-Bus signals are unavailable.
-const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// `~/.config/koon/theme.json`.
 pub fn theme_file() -> PathBuf {
@@ -37,45 +32,14 @@ pub fn parse_palette(json: &str) -> Option<ThemePalette> {
         .then_some(palette)
 }
 
-/// Reads the saved palette, if any.
-pub fn load_palette() -> Option<ThemePalette> {
-    parse_palette(&std::fs::read_to_string(theme_file()).ok()?)
-}
-
-fn modified() -> Option<SystemTime> {
-    std::fs::metadata(theme_file()).and_then(|m| m.modified()).ok()
-}
-
-/// Palettes from `theme.json` whenever its modification time changes.
-fn file_updates() -> impl futures::Stream<Item = ThemePalette> + Send + 'static {
-    futures::stream::unfold(modified(), |mut last| async move {
-        loop {
-            tokio::time::sleep(POLL_INTERVAL).await;
-            let now = modified();
-            if now != last {
-                last = now;
-                if let Some(palette) = load_palette() {
-                    return Some((palette, last));
-                }
-            }
-        }
-    })
-}
-
-/// Palette changes from `org.koon.Wall` signals and `theme.json` edits.
-/// Duplicates are possible.
-pub fn updates() -> impl futures::Stream<Item = ThemePalette> + Send + 'static {
-    futures::stream::select(crate::theme_updates(), file_updates())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn rgb_parsing() {
-        assert_eq!(parse_rgb("#38bdf8"), Some([0x38, 0xbd, 0xf8]));
-        assert_eq!(parse_rgb("38BDF8"), Some([0x38, 0xbd, 0xf8]));
+        assert_eq!(parse_rgb("#dbc2ac"), Some([0xdb, 0xc2, 0xac]));
+        assert_eq!(parse_rgb("DBC2AC"), Some([0xdb, 0xc2, 0xac]));
         assert_eq!(parse_rgb("#fff"), Some([255; 3]));
         assert_eq!(parse_rgb("#12345"), None);
         assert_eq!(parse_rgb("#zzzzzz"), None);

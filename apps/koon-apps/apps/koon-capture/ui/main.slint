@@ -45,7 +45,7 @@ export global Capture {
     callback toggle-log();
     callback clear-log();
 
-    pure function shot-icon(index: int) -> image {
+    public pure function shot-icon(index: int) -> image {
         index == 0 ? Icons.screen : index == 1 ? Icons.crop : Icons.window
     }
 }

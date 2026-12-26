@@ -241,7 +241,7 @@ mod tests {
             let manifest = read(&format!("apps/{}/Cargo.toml", app.binary));
             assert!(manifest.contains(&format!("name = \"{}\"", app.binary)), "{}: package name", app.binary);
             let main = read(&format!("apps/{}/src/main.rs", app.binary));
-            // Iced apps set it in their window settings, Slint apps in `APP_ID`.
+            // The app ID that the program gives its window (`APP_ID`).
             assert!(
                 main.contains(&format!("application_id: \"{}\"", app.app_id))
                     || main.contains(&format!("APP_ID: &str = \"{}\"", app.app_id)),

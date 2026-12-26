@@ -79,7 +79,7 @@ export global Audio {
     callback toggle-log();
     callback clear-log();
 
-    pure function signed(db: float) -> string { (db >= 0 ? "+" : "") + db.to-fixed(1) }
+    public pure function signed(db: float) -> string { (db >= 0 ? "+" : "") + db.to-fixed(1) }
 }
 
 // For numbers that change: every digit is as wide as the others.

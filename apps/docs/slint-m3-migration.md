@@ -103,8 +103,14 @@ several lies on a soft `secondary-container` pill that slides to it.
 |---|---|
 | `PillRail`, `PillTabs`, `PillTab` | navigation down a side, a few views of one page, one tab alone |
 | `PillButton`, `PillIconButton` | actions: filled, tonal, outlined, plain, danger |
-| `M3Toggle`, `M3Input` | settings and text |
-| `M3Card`, `M3StatusBadge`, `M3Progress`, `PillScroll`, `PillScrollBar` | content |
+| `M3Toggle`, `M3Slider`, `M3Select`, `M3Input`, `M3TextArea` | settings and text |
+| `SettingRow`, `ToggleRow` | a setting with its name, and the control at the right |
+| `M3Card`, `M3StatusBadge`, `M3Progress`, `M3History` | content |
+| `PillScroll`, `PillScrollBar` | scrolling, with a thin capsule as the bar |
+
+Text is set in the system's font, or in Inter where it is installed; numbers
+that change, paths and logs use JetBrains Mono or the system's monospace font
+(`koon_theme::fonts`).
 
 Hover and press put a layer of the text's colour over a control (8 % and 14 %);
 the keyboard's focus is a ring around it. Motion takes 120 to 280 ms and stops:

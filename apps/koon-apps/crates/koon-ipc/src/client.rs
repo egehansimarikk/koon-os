@@ -171,7 +171,7 @@ impl HubHandle {
         (Self { conn }, rx)
     }
 
-    /// [`serve`](Self::serve) as a stream, convenient for `iced::Task::run`.
+    /// [`serve`](Self::serve) as a stream, convenient for `koon-m3`'s `Task::run`.
     pub fn serve_stream() -> impl Stream<Item = ServiceEvent<Self, HubRequest>> + Send + 'static {
         service_stream(Self::serve())
     }
@@ -248,7 +248,7 @@ impl AudioHandle {
         (Self { conn }, rx)
     }
 
-    /// [`serve`](Self::serve) as a stream, convenient for `iced::Task::run`.
+    /// [`serve`](Self::serve) as a stream, convenient for `koon-m3`'s `Task::run`.
     pub fn serve_stream(
         initial: AudioState,
     ) -> impl Stream<Item = ServiceEvent<Self, AudioRequest>> + Send + 'static {
@@ -317,7 +317,7 @@ impl CaptureHandle {
         (Self { conn }, rx)
     }
 
-    /// [`serve`](Self::serve) as a stream, convenient for `iced::Task::run`.
+    /// [`serve`](Self::serve) as a stream, convenient for `koon-m3`'s `Task::run`.
     pub fn serve_stream(
         initial: ReplayStatus,
     ) -> impl Stream<Item = ServiceEvent<Self, CaptureRequest>> + Send + 'static {
@@ -407,7 +407,7 @@ impl ClipHandle {
         (Self { conn }, rx)
     }
 
-    /// [`serve_named`](Self::serve_named) as a stream, convenient for `iced::Task::run`.
+    /// [`serve_named`](Self::serve_named) as a stream, convenient for `koon-m3`'s `Task::run`.
     pub fn serve_stream(
         name: &'static str,
         entries: u32,

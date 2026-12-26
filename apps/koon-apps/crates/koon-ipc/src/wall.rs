@@ -41,7 +41,7 @@ impl WallService {
     pub async fn theme_updated(emitter: &SignalEmitter<'_>, palette: ThemePalette) -> zbus::Result<()>;
 }
 
-/// Client proxy for `koon-shell` and `koon-ui` apps.
+/// Client proxy.
 #[proxy(interface = "org.koon.Wall", default_service = "org.koon.Wall", default_path = "/org/koon/Wall")]
 pub trait Wall {
     fn get_palette(&self) -> zbus::Result<ThemePalette>;

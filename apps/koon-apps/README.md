@@ -1,6 +1,6 @@
 # koon-apps
 
-Native desktop utilities for **Kōon OS**, written in Rust. Kōon Hub and Kōon Welcome use [Slint](https://slint.dev) 1.19 and a shared Material You 3 library (`crates/koon-m3`: tonal surfaces on `#0b0e17`, Kōon Sky `#38bdf8` accent, light and dark modes, no shadows or blur, so they draw the same with OpenGL or Slint's software renderer). The other apps use [Iced](https://iced.rs) 0.14. All of them take their accent colour from the current wallpaper and expose state to the rest of the desktop over D-Bus.
+Native desktop utilities for **Kōon OS**, written in Rust with [Slint](https://slint.dev) 1.19. They share a Material You 3 library: the palette and the pill-shaped controls of [`koon-theme`](../koon-theme), and the pages, lists and runtime of `crates/koon-m3`. All colours are made from the current wallpaper, for a light and a dark mode, and change while the apps are open. The windows look the same with OpenGL and with Slint's software renderer. The apps expose state to the rest of the desktop over D-Bus.
 
 ## Applications
 
@@ -111,8 +111,7 @@ Opening a device from a browser needs read and write access to its `/dev/hidraw*
 
 | Crate | Role |
 | --- | --- |
-| `crates/koon-m3` | Material You 3 components for Slint (`ui/`), and the runtime the Slint apps share: messages, background tasks and window sync |
-| `crates/koon-ui` | Shared theme, typography, widgets and live accent updates for the Iced apps |
+| `crates/koon-m3` | Pages, lists and dialogs for Slint (`ui/`) on top of `koon-theme`, and the runtime the apps share: messages, background tasks and window sync |
 | `crates/koon-i18n` | Message catalogs and language selection for `koon-hub` and `koon-welcome` |
 | `crates/koon-ipc` | D-Bus services, client proxies and shared types (`org.koon.*`) |
 | `crates/koon-sys` | Process execution, XDG paths, atomic writes, `pkexec` elevation (no GUI dependency) |

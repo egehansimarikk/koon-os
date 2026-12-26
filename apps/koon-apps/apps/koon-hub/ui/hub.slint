@@ -363,6 +363,11 @@ export component HubWindow inherits Window {
     default-font-size: 14px;
 
     HorizontalLayout {
+        // Placed by hand: `narrow` may not depend on what it changes.
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
         Rectangle {
             width: root.narrow ? 72px : 224px;
             background: Theme.surface-container-low;

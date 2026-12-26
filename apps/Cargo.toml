@@ -35,7 +35,6 @@ koon-ipc = { path = "koon-apps/crates/koon-ipc" }
 koon-m3 = { path = "koon-apps/crates/koon-m3" }
 koon-sys = { path = "koon-apps/crates/koon-sys" }
 koon-theme = { path = "koon-theme" }
-koon-ui = { path = "koon-apps/crates/koon-ui" }
 koon-wayland = { path = "koon-shell/crates/koon-wayland" }
 koondsp-autoeq = { path = "koon-dsp/crates/koondsp-autoeq" }
 koondsp-core = { path = "koon-dsp/crates/koondsp-core" }
