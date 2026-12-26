@@ -1,0 +1,1053 @@
+// The control centre that opens from the bar: a page with toggles, levels and
+// what plays, and one each for the networks and the Bluetooth devices.
+
+import { ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Input, M3Slider, M3Toggle, PillButton, PillIconButton, PillScroll, StateLayer, Theme } from "@koon-theme";
+import { Avatar, Look, MenuRow, Slide } from "@koon-shell/shell.slint";
+import { Media, MediaCard } from "@koon-shell/media.slint";
+
+export enum Page { main, wifi, bluetooth }
+
+export struct Tile {
+    icon: image,
+    title: string,
+    status: string,
+    on: bool,
+    enabled: bool,
+    // Has a page of its own.
+    more: bool,
+}
+
+// An output device.
+export struct Output {
+    key: string,
+    name: string,
+    chosen: bool,
+}
+
+// A Wi-Fi network.
+export struct Access {
+    ssid: string,
+    icon: image,
+    strength: string,
+    secured: bool,
+    active: bool,
+    // Its password is being asked for.
+    picked: bool,
+}
+
+// A Bluetooth device.
+export struct Device {
+    path: string,
+    icon: image,
+    name: string,
+    status: string,
+    highlighted: bool,
+    enabled: bool,
+    connected: bool,
+    battery: string,
+    battery-low: bool,
+    // The button that forgets it is shown.
+    menu: bool,
+    busy: bool,
+}
+
+export struct Action {
+    icon: image,
+    label: string,
+    danger: bool,
+}
+
+export global Strings {
+    in property <string> settings;
+    in property <string> details;
+    in property <string> graphics;
+    in property <string> volume;
+    in property <string> mute;
+    in property <string> brightness;
+    in property <string> output;
+    in property <string> advanced-audio;
+    in property <string> equalizer-on;
+    in property <string> lock;
+    in property <string> power;
+    in property <string> back;
+    in property <string> wifi;
+    in property <string> no-networks;
+    in property <string> password;
+    in property <string> show-password;
+    in property <string> hide-password;
+    in property <string> connect;
+    in property <string> connecting;
+    in property <string> rescan;
+    in property <string> bluetooth;
+    in property <string> my-devices;
+    in property <string> no-devices;
+    in property <string> available-devices;
+    in property <string> options;
+    in property <string> forget;
+    in property <string> close;
+}
+
+component QuickTile inherits Rectangle {
+    in property <Tile> tile;
+    callback toggled();
+    callback opened();
+    property <color> ink: root.tile.on ? Theme.on-secondary-container : Theme.on-surface;
+    height: 56px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: self.height / 2;
+    background: root.tile.on ? Theme.secondary-container : Theme.surface-container-high;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: switch;
+    accessible-label: root.tile.title;
+    accessible-description: root.tile.status;
+    accessible-checkable: true;
+    accessible-checked: root.tile.on;
+    accessible-enabled: root.tile.enabled;
+    accessible-action-default => { if (root.tile.enabled) { root.toggled(); } }
+
+    StateLayer {
+        hovered: touch.has-hover && !more.has-hover;
+        pressed: touch.pressed;
+        ink: root.ink;
+    }
+    touch := TouchArea {
+        enabled: root.tile.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    scope := FocusScope {
+        enabled: root.tile.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.toggled(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    chip := Rectangle {
+        x: 12px;
+        width: 32px;
+        height: 32px;
+        border-radius: self.height / 2;
+        background: root.tile.on ? Theme.primary : Theme.surface-container-highest;
+        animate background { duration: Theme.fast; easing: ease-out; }
+        Icon {
+            source: root.tile.icon;
+            size: 16px;
+            colorize: root.tile.on ? Theme.on-primary
+                : root.tile.enabled ? Theme.on-surface : Theme.on-surface-variant;
+        }
+    }
+    VerticalLayout {
+        x: 52px;
+        width: root.width - self.x - (root.tile.more ? 44px : 16px);
+        height: 100%;
+        alignment: center;
+        Text {
+            text: root.tile.title;
+            color: root.tile.enabled ? root.ink : Theme.on-surface-variant;
+            font-size: Theme.text-body;
+            font-weight: 600;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            text: root.tile.status;
+            color: root.tile.on ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    more := PillIconButton {
+        x: root.width - self.width - 8px;
+        visible: root.tile.more;
+        enabled: root.tile.more;
+        icon: @image-url("../../koon-core/ui/icons/chevron-right.svg");
+        label: root.tile.title + " · " + Strings.details;
+        ink: root.ink;
+        size: 32px;
+        icon-size: 16px;
+        clicked => { root.opened(); }
+    }
+}
+
+// A group of rows on a surface of its own.
+component Section inherits Rectangle {
+    border-radius: Theme.radius-item;
+    background: Theme.surface-container-high;
+    VerticalLayout {
+        padding: 4px;
+        @children
+    }
+}
+
+// A row that opens something: what it is, how it stands, and a chevron.
+component Line inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> value;
+    in property <string> note;
+    in property <color> note-color: Theme.primary;
+    in property <image> chevron: @image-url("../../koon-core/ui/icons/chevron-right.svg");
+    callback clicked();
+    height: 36px;
+    border-radius: self.height / 2;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 16px; }
+        }
+        Text {
+            horizontal-stretch: root.value == "" ? 1 : 0;
+            text: root.label;
+            color: root.value == "" ? Theme.on-surface : Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.value != "": Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.value;
+            color: Theme.on-surface;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.note != "": Text {
+            text: root.note;
+            color: root.note-color;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.chevron; size: 16px; }
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A level, with the wheel over all of its section.
+component Level inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> icon-label;
+    // Its icon can be clicked.
+    in property <bool> has-switch;
+    in property <bool> dimmed;
+    in property <int> value;
+    callback switched();
+    callback moved(value: int);
+    callback released();
+    property <float> glide: root.value;
+    animate glide { duration: slider.pressed ? 0ms : Theme.medium; easing: Curve.decelerate; }
+    height: 40px;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 12px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            if root.has-switch: PillIconButton {
+                icon: root.icon;
+                label: root.icon-label;
+                size: 32px;
+                icon-size: 16px;
+                ink: root.dimmed ? Theme.on-surface-variant : Theme.on-surface;
+                clicked => { root.switched(); }
+            }
+            if !root.has-switch: Rectangle {
+                width: 32px;
+                height: 32px;
+                Icon { source: root.icon; size: 16px; colorize: Theme.on-surface; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            slider := M3Slider {
+                label: root.label;
+                value: root.glide;
+                tint: root.dimmed ? Theme.outline : Theme.primary;
+                changed(value) => { root.moved(value); }
+                released => { root.released(); }
+            }
+        }
+        Text {
+            width: 40px;
+            text: root.value + "%";
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+component Wheel inherits TouchArea {
+    callback scrolled(up: bool);
+    scroll-event(event) => {
+        if (event.delta-y == 0px) { return EventResult.reject; }
+        root.scrolled(event.delta-y > 0px);
+        return EventResult.accept;
+    }
+}
+
+// Rows that unfold below another.
+component Fold inherits Rectangle {
+    in property <bool> open;
+    in property <length> content-height;
+    // How much higher it is when it has settled.
+    out property <length> missing: (root.open ? root.content-height : 0px) - root.height;
+    property <float> progress: root.open ? 1 : 0;
+    animate progress { duration: Theme.medium; easing: Curve.decelerate; }
+    height: root.progress * root.content-height;
+    visible: root.progress > 0;
+    clip: true;
+    @children
+}
+
+// The top of a page that is not the first.
+component PageHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> on;
+    callback back();
+    callback toggled();
+    height: 36px;
+    spacing: 8px;
+    PillIconButton {
+        icon: @image-url("../../koon-core/ui/icons/chevron-left.svg");
+        label: Strings.back;
+        size: 36px;
+        icon-size: 16px;
+        ink: Theme.on-surface;
+        clicked => { root.back(); }
+    }
+    Heading {
+        horizontal-stretch: 1;
+        text: root.title;
+        vertical-alignment: center;
+        wrap: no-wrap;
+    }
+    @children
+    VerticalLayout {
+        alignment: center;
+        M3Toggle {
+            label: root.title;
+            checked: root.on;
+            toggled => { root.toggled(); }
+        }
+    }
+}
+
+// Two lines about a network or a device.
+component Entry inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> highlighted;
+    in property <bool> enabled: true;
+    callback clicked();
+    property <color> ink: root.highlighted ? Theme.on-secondary-container : Theme.on-surface;
+    property <color> soft: root.highlighted ? Theme.on-secondary-container : Theme.on-surface-variant;
+    height: 44px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: self.height / 2;
+    background: Theme.secondary-container.with-alpha(root.highlighted ? 1 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.detail;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 16px; colorize: root.ink; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                min-width: 0px;
+                text: root.title;
+                color: root.ink;
+                font-size: Theme.text-body;
+                font-weight: 500;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                min-width: 0px;
+                text: root.detail;
+                color: root.soft;
+                font-size: 11px;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        @children
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Mark inherits VerticalLayout {
+    in property <image> source;
+    in property <color> ink;
+    alignment: center;
+    Icon { source: root.source; size: 16px; colorize: root.ink; }
+}
+
+// In the place of the first row of an empty list.
+component Nothing inherits Text {
+    height: 44px;
+    color: Theme.on-surface-variant;
+    font-size: Theme.text-caption;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+component Failure inherits Text {
+    height: 16px;
+    min-width: 0px;
+    color: Theme.error;
+    font-size: Theme.text-caption;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// A page comes from the side that it lies on.
+component PageFrame inherits Rectangle {
+    in property <bool> current;
+    in property <int> side: 1;
+    property <float> shown: root.current ? 1 : 0;
+    animate shown { duration: root.current ? Theme.medium : 0ms; easing: Curve.decelerate; }
+    x: 16px + (1 - root.shown) * root.side * 16px;
+    y: 16px;
+    width: 348px;
+    height: self.preferred-height;
+    opacity: root.shown;
+    // The first half is read also while it is hidden, for the next time.
+    visible: root.shown > 0 && root.current;
+}
+
+component Devices inherits VerticalLayout {
+    in property <string> title;
+    in property <string> nothing;
+    in property <[Device]> devices;
+    // They can be forgotten.
+    in property <bool> known;
+    callback chosen(path: string, connected: bool);
+    callback menu-toggled(path: string, open: bool);
+    callback forgotten(path: string);
+    spacing: 2px;
+    HorizontalLayout {
+        height: 20px;
+        padding-left: 16px;
+        Text {
+            text: root.title;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    if root.devices.length == 0: Nothing { text: root.nothing; }
+    for device in root.devices: HorizontalLayout {
+        spacing: 4px;
+        Entry {
+            icon: device.icon;
+            title: device.name;
+            detail: device.status;
+            highlighted: device.highlighted;
+            enabled: device.enabled;
+            clicked => { root.chosen(device.path, device.connected); }
+            if device.battery != "": HorizontalLayout {
+                property <color> ink: device.battery-low ? Theme.error : Theme.on-secondary-container;
+                spacing: 4px;
+                Mark { source: @image-url("../../koon-core/ui/icons/battery.svg"); ink: parent.ink; }
+                Text {
+                    text: device.battery;
+                    color: parent.ink;
+                    font-size: Theme.text-caption;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.known && device.menu: VerticalLayout {
+            alignment: center;
+            PillButton {
+                compact: true;
+                style: ButtonStyle.danger;
+                icon: @image-url("../../koon-core/ui/icons/trash.svg");
+                text: Strings.forget;
+                enabled: !device.busy;
+                clicked => { root.forgotten(device.path); }
+            }
+        }
+        if root.known: VerticalLayout {
+            alignment: center;
+            PillIconButton {
+                icon: device.menu ? @image-url("../../koon-core/ui/icons/close.svg")
+                    : @image-url("../../koon-core/ui/icons/more.svg");
+                label: device.menu ? Strings.close : device.name + " · " + Strings.options;
+                size: 32px;
+                icon-size: 16px;
+                enabled: device.menu || !device.busy;
+                clicked => { root.menu-toggled(device.path, !device.menu); }
+            }
+        }
+    }
+}
+
+// Whose session this is.
+component UserHeader inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> initial;
+    in property <image> picture;
+    in property <string> date;
+    callback open-settings();
+    height: 40px;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        Avatar { picture: root.picture; initial: root.initial; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Text {
+            min-width: 0px;
+            text: root.name;
+            color: Theme.on-surface;
+            font-size: Theme.text-heading;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            min-width: 0px;
+            text: root.date;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        PillIconButton {
+            icon: @image-url("../../koon-core/ui/icons/gear.svg");
+            label: Strings.settings;
+            size: 36px;
+            icon-size: 16px;
+            ink: Theme.on-surface;
+            clicked => { root.open-settings(); }
+        }
+    }
+}
+
+component BatteryPill inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <Kind> kind;
+    property <color> ink: root.kind == Kind.idle ? Theme.on-surface : Theme.on-container-of(root.kind);
+    height: 28px;
+    border-radius: self.height / 2;
+    background: Theme.container-of(root.kind);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 14px;
+        spacing: 8px;
+        Mark { source: root.icon; ink: root.ink; }
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component QuickSettingsWindow inherits Window {
+    in property <bool> open;
+    in property <Page> page;
+    // --- first page ---
+    in property <string> user;
+    in property <string> initial;
+    in property <image> picture;
+    in property <string> date;
+    in property <[Tile]> tiles;
+    in property <bool> show-graphics;
+    in property <string> graphics;
+    in property <string> graphics-note;
+    in property <bool> show-volume;
+    in property <image> volume-icon;
+    in property <int> volume;
+    in property <bool> muted;
+    in property <[Output]> outputs;
+    in property <bool> outputs-open;
+    in property <string> output;
+    in property <string> output-rate;
+    in property <bool> show-audio-app;
+    in property <bool> equalizer;
+    in property <bool> show-brightness;
+    in property <int> brightness;
+    in property <bool> show-media;
+    in property <Media> media;
+    in property <image> battery-icon;
+    in property <string> battery;
+    in property <Kind> battery-kind;
+    in property <[Action]> actions;
+    in property <bool> actions-open;
+    // --- Wi-Fi ---
+    in property <bool> wifi;
+    in property <[Access]> networks;
+    in property <bool> asks-password;
+    in property <string> password;
+    in property <bool> connecting;
+    in property <string> wifi-error;
+    // --- Bluetooth ---
+    in property <bool> bluetooth;
+    in property <bool> scanning;
+    in property <string> scan-label;
+    in property <[Device]> devices;
+    in property <[Device]> available;
+    in property <string> nothing-available;
+    in property <string> bluetooth-error;
+
+    callback leave();
+    callback back();
+    callback open-settings();
+    callback toggle-tile(index: int);
+    callback open-tile(index: int);
+    callback open-perf();
+    callback open-audio();
+    callback toggle-mute();
+    callback volume-moved(value: int);
+    callback volume-released();
+    callback volume-scrolled(up: bool);
+    callback toggle-outputs();
+    callback choose-output(key: string);
+    callback brightness-moved(value: int);
+    callback brightness-released();
+    callback brightness-scrolled(up: bool);
+    callback previous();
+    callback toggle-playing();
+    callback next();
+    callback lock();
+    callback toggle-actions();
+    callback act(index: int);
+    callback toggle-wifi();
+    callback pick-network(ssid: string);
+    callback password-edited(text: string);
+    callback connect-network();
+    callback rescan();
+    callback toggle-bluetooth();
+    callback scan();
+    callback use-device(path: string, connected: bool);
+    callback pair-device(path: string);
+    callback device-menu(path: string, open: bool);
+    callback forget-device(path: string);
+
+    // Shows the state as it is; what changed while the card was closed is not
+    // an animation of its opening.
+    public function opening() {
+        shrink.stop();
+        root.instant = true;
+        root.settled = card.height;
+        root.instant = false;
+        root.kept = root.wanted;
+    }
+
+    property <bool> instant;
+    property <length> settled;
+    // The card moves to this height; what unfolds in it moves at the same pace.
+    property <length> wanted: 32px + round((root.page == Page.wifi ? wifi-page.height
+        : root.page == Page.bluetooth ? bluetooth-page.height
+        : main-page.height + outputs-fold.missing + actions-fold.missing) / 1px) * 1px;
+    // The surface grows at once, and shrinks when the card has.
+    property <length> kept;
+    out property <length> wanted-height: root.wanted;
+    changed wanted => { shrink.restart(); }
+    shrink := Timer {
+        interval: Theme.medium + 40ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.kept = root.wanted;
+        }
+    }
+
+    background: transparent;
+    preferred-width: 380px;
+    preferred-height: max(root.wanted, root.kept);
+    forward-focus: keys;
+    slide := Slide { open: root.open; }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.leave();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+        card := Rectangle {
+            x: 0;
+            y: (slide.progress - 1) * 12px;
+            width: 380px;
+            height: root.wanted;
+            animate height { duration: root.instant ? 0ms : Theme.medium; easing: Curve.decelerate; }
+            opacity: slide.progress;
+            border-radius: Theme.radius-window;
+            border-width: 1px;
+            border-color: Look.rim;
+            background: Look.raised-surface;
+            clip: true;
+            TouchArea { }
+
+            main-page := PageFrame {
+                current: root.page == Page.main;
+                side: -1;
+                VerticalLayout {
+                    spacing: 12px;
+                    UserHeader {
+                        name: root.user;
+                        initial: root.initial;
+                        picture: root.picture;
+                        date: root.date;
+                        open-settings => { root.open-settings(); }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        for row in 2: HorizontalLayout {
+                            spacing: 8px;
+                            for column in 2: QuickTile {
+                                tile: root.tiles[row * 2 + column];
+                                toggled => { root.toggle-tile(row * 2 + column); }
+                                opened => { root.open-tile(row * 2 + column); }
+                            }
+                        }
+                    }
+                    if root.show-graphics: Section {
+                        Line {
+                            icon: @image-url("../../koon-core/ui/icons/display.svg");
+                            label: Strings.graphics;
+                            value: root.graphics;
+                            note: root.graphics-note;
+                            note-color: Theme.warning;
+                            clicked => { root.open-perf(); }
+                        }
+                    }
+                    VerticalLayout {
+                        // Not in an `if`, whose parts the height could not see.
+                        Rectangle {
+                            visible: root.show-volume;
+                            height: root.show-volume ? audio.preferred-height + 12px : 0px;
+                            audio := Section {
+                                y: 0;
+                                height: self.preferred-height;
+                                Wheel {
+                                    height: levels.preferred-height;
+                                    scrolled(up) => { root.volume-scrolled(up); }
+                                    levels := VerticalLayout {
+                                        Level {
+                                            icon: root.volume-icon;
+                                            label: Strings.volume;
+                                            icon-label: Strings.mute;
+                                            has-switch: true;
+                                            dimmed: root.muted;
+                                            value: root.volume;
+                                            switched => { root.toggle-mute(); }
+                                            moved(value) => { root.volume-moved(value); }
+                                            released => { root.volume-released(); }
+                                        }
+                                        if root.outputs.length > 0: Line {
+                                            icon: @image-url("../../koon-core/ui/icons/headphones.svg");
+                                            label: Strings.output;
+                                            value: root.output;
+                                            note: root.output-rate;
+                                            chevron: root.outputs-open
+                                                ? @image-url("../../koon-core/ui/icons/chevron-down.svg")
+                                                : @image-url("../../koon-core/ui/icons/chevron-right.svg");
+                                            clicked => { root.toggle-outputs(); }
+                                        }
+                                        outputs-fold := Fold {
+                                            open: root.outputs-open && root.outputs.length > 0;
+                                            content-height: outputs.preferred-height;
+                                            outputs := VerticalLayout {
+                                                y: 0;
+                                                height: self.preferred-height;
+                                                for output in root.outputs: MenuRow {
+                                                    label: output.name;
+                                                    checkable: true;
+                                                    checked: output.chosen;
+                                                    clicked => { root.choose-output(output.key); }
+                                                }
+                                            }
+                                        }
+                                        if root.show-audio-app: Line {
+                                            icon: @image-url("../../koon-core/ui/icons/settings.svg");
+                                            label: Strings.advanced-audio;
+                                            note: root.equalizer ? Strings.equalizer-on : "";
+                                            clicked => { root.open-audio(); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 12px;
+                            if root.show-brightness: Section {
+                                Wheel {
+                                    height: 40px;
+                                    scrolled(up) => { root.brightness-scrolled(up); }
+                                    Level {
+                                        icon: @image-url("../../koon-core/ui/icons/sun.svg");
+                                        label: Strings.brightness;
+                                        value: root.brightness;
+                                        moved(value) => { root.brightness-moved(value); }
+                                        released => { root.brightness-released(); }
+                                    }
+                                }
+                            }
+                            if root.show-media: MediaCard {
+                                media: root.media;
+                                previous => { root.previous(); }
+                                toggle => { root.toggle-playing(); }
+                                next => { root.next(); }
+                            }
+                            VerticalLayout {
+                                HorizontalLayout {
+                                    height: 36px;
+                                    spacing: 8px;
+                                    if root.battery != "": VerticalLayout {
+                                        alignment: center;
+                                        BatteryPill {
+                                            icon: root.battery-icon;
+                                            text: root.battery;
+                                            kind: root.battery-kind;
+                                        }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    PillIconButton {
+                                        icon: @image-url("../../koon-core/ui/icons/lock.svg");
+                                        label: Strings.lock;
+                                        size: 36px;
+                                        icon-size: 16px;
+                                        ink: Theme.on-surface;
+                                        clicked => { root.lock(); }
+                                    }
+                                    PillIconButton {
+                                        icon: @image-url("../../koon-core/ui/icons/power.svg");
+                                        label: Strings.power;
+                                        size: 36px;
+                                        icon-size: 16px;
+                                        checked: root.actions-open;
+                                        ink: root.actions-open ? Theme.on-secondary-container : Theme.on-surface;
+                                        clicked => { root.toggle-actions(); }
+                                    }
+                                }
+                                actions-fold := Fold {
+                                    open: root.actions-open;
+                                    content-height: actions.preferred-height;
+                                    actions := VerticalLayout {
+                                        y: 0;
+                                        height: self.preferred-height;
+                                        padding-top: 12px;
+                                        Section {
+                                            for action[i] in root.actions: MenuRow {
+                                                icon: action.icon;
+                                                label: action.label;
+                                                danger: action.danger;
+                                                clicked => { root.act(i); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            wifi-page := PageFrame {
+                current: root.page == Page.wifi;
+                VerticalLayout {
+                    spacing: 12px;
+                    PageHeader {
+                        title: Strings.wifi;
+                        on: root.wifi;
+                        back => { root.back(); }
+                        toggled => { root.toggle-wifi(); }
+                    }
+                    if root.networks.length == 0: Nothing { text: Strings.no-networks; }
+                    if root.networks.length > 0: PillScroll {
+                        // Six rows; more scroll.
+                        height: min(6 * 44px + 5 * 2px, self.content-height);
+                        VerticalLayout {
+                            spacing: 2px;
+                            for network in root.networks: Entry {
+                                icon: network.icon;
+                                title: network.ssid;
+                                detail: network.strength;
+                                highlighted: network.active || network.picked;
+                                enabled: !root.connecting;
+                                clicked => { root.pick-network(network.ssid); }
+                                if network.secured: Mark {
+                                    source: @image-url("../../koon-core/ui/icons/lock.svg");
+                                    ink: network.active || network.picked ? Theme.on-secondary-container
+                                        : Theme.on-surface-variant;
+                                }
+                                if network.active: Mark {
+                                    source: @image-url("../../koon-core/ui/icons/check.svg");
+                                    ink: Theme.on-secondary-container;
+                                }
+                            }
+                        }
+                    }
+                    if root.asks-password: HorizontalLayout {
+                        spacing: 8px;
+                        field := M3Input {
+                            horizontal-stretch: 1;
+                            label: Strings.password;
+                            placeholder: Strings.password;
+                            password: true;
+                            reveal-label: Strings.show-password;
+                            hide-label: Strings.hide-password;
+                            value: root.password;
+                            enabled: !root.connecting;
+                            invalid: root.wifi-error != "";
+                            edited(text) => { root.password-edited(text); }
+                            accepted => { root.connect-network(); }
+                            init => { self.focus(); }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            PillButton {
+                                text: root.connecting ? Strings.connecting : Strings.connect;
+                                enabled: root.password != "" && !root.connecting;
+                                busy: root.connecting;
+                                clicked => { root.connect-network(); }
+                            }
+                        }
+                    }
+                    if root.wifi-error != "": Failure { text: root.wifi-error; }
+                    HorizontalLayout {
+                        alignment: end;
+                        PillButton {
+                            compact: true;
+                            style: ButtonStyle.plain;
+                            icon: @image-url("../../koon-core/ui/icons/restart.svg");
+                            text: Strings.rescan;
+                            clicked => { root.rescan(); }
+                        }
+                    }
+                }
+            }
+
+            bluetooth-page := PageFrame {
+                current: root.page == Page.bluetooth;
+                VerticalLayout {
+                    spacing: 12px;
+                    PageHeader {
+                        title: Strings.bluetooth;
+                        on: root.bluetooth;
+                        back => { root.back(); }
+                        toggled => { root.toggle-bluetooth(); }
+                        if root.scanning: VerticalLayout {
+                            alignment: center;
+                            Dots { visible: bluetooth-page.visible; }
+                        }
+                        PillIconButton {
+                            icon: @image-url("../../koon-core/ui/icons/restart.svg");
+                            label: root.scan-label;
+                            size: 36px;
+                            icon-size: 16px;
+                            enabled: root.bluetooth;
+                            clicked => { root.scan(); }
+                        }
+                    }
+                    PillScroll {
+                        height: min(340px, self.content-height);
+                        VerticalLayout {
+                            spacing: 12px;
+                            Devices {
+                                title: Strings.my-devices;
+                                nothing: Strings.no-devices;
+                                devices: root.devices;
+                                known: true;
+                                chosen(path, connected) => { root.use-device(path, connected); }
+                                menu-toggled(path, open) => { root.device-menu(path, open); }
+                                forgotten(path) => { root.forget-device(path); }
+                            }
+                            Devices {
+                                title: Strings.available-devices;
+                                nothing: root.nothing-available;
+                                devices: root.available;
+                                chosen(path, connected) => { root.pair-device(path); }
+                            }
+                        }
+                    }
+                    if root.bluetooth-error != "": Failure { text: root.bluetooth-error; }
+                }
+            }
+        }
+    }
+}

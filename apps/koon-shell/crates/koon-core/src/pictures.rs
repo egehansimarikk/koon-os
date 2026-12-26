@@ -108,7 +108,12 @@ pub fn icon_file(path: &Path, size: u32) -> Option<Pixels> {
     } else {
         read(path)?.into_rgba8()
     };
-    Some(pixels(&fitted(&premultiplied(picture), size, false)))
+    Some(square(&DynamicImage::ImageRgba8(picture), size))
+}
+
+/// `picture` in the middle of a square of `size` pixels.
+pub fn square(picture: &DynamicImage, size: u32) -> Pixels {
+    pixels(&fitted(&premultiplied(picture.to_rgba8()), size, false))
 }
 
 /// `picture` in the middle of a square of `size` pixels, as large as it fits.

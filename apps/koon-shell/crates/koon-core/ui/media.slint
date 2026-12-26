@@ -1,0 +1,104 @@
+// What plays, in the panel's Quick Settings and on the lock screen: `import
+// { Media, MediaCard } from "@koon-shell/media.slint";`.
+// `koon_core::media_bindings!` makes a `Media`.
+
+import { Icon, PillIconButton, Theme } from "@koon-theme";
+
+export struct Media {
+    title: string,
+    // The artist, or the player.
+    detail: string,
+    // Its corners are cut already. Without one there is a note.
+    art: image,
+    playing: bool,
+    has-previous: bool,
+    has-next: bool,
+    // The names of the buttons.
+    previous: string,
+    toggle: string,
+    next: string,
+}
+
+// 76 px high, for a surface of any colour.
+export component MediaCard inherits Rectangle {
+    in property <Media> media;
+    callback previous();
+    callback toggle();
+    callback next();
+    height: 76px;
+    border-radius: Theme.radius-item;
+    background: Theme.surface-container-high;
+    accessible-role: groupbox;
+    accessible-label: root.media.title;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        Rectangle {
+            width: 52px;
+            height: 52px;
+            border-radius: Theme.radius-small;
+            background: root.media.art.width > 0 ? transparent : Theme.secondary-container;
+            if root.media.art.width > 0: Image {
+                width: 100%;
+                height: 100%;
+                source: root.media.art;
+                accessible-role: none;
+            }
+            if root.media.art.width == 0: Icon {
+                source: @image-url("icons/music.svg");
+                size: 24px;
+                colorize: Theme.on-secondary-container;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                min-width: 0px;
+                text: root.media.title;
+                color: Theme.on-surface;
+                font-size: Theme.text-body;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                min-width: 0px;
+                text: root.media.detail;
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 4px;
+                PillIconButton {
+                    icon: @image-url("icons/previous.svg");
+                    label: root.media.previous;
+                    size: 36px;
+                    icon-size: 16px;
+                    enabled: root.media.has-previous;
+                    clicked => { root.previous(); }
+                }
+                PillIconButton {
+                    icon: root.media.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg");
+                    label: root.media.toggle;
+                    checked: true;
+                    size: 36px;
+                    icon-size: 16px;
+                    clicked => { root.toggle(); }
+                }
+                PillIconButton {
+                    icon: @image-url("icons/next.svg");
+                    label: root.media.next;
+                    size: 36px;
+                    icon-size: 16px;
+                    enabled: root.media.has-next;
+                    clicked => { root.next(); }
+                }
+            }
+        }
+    }
+}

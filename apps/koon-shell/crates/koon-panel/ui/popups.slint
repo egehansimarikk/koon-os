@@ -1,0 +1,150 @@
+// The menu of a tray icon, and the level that a volume or brightness key set.
+
+import { Curve, Heading, Icon, PillScroll, Theme } from "@koon-theme";
+import { Look, MenuCard, MenuHeading, MenuRow, MenuSeparator, Slide } from "@koon-shell/shell.slint";
+
+// A row of a menu: a name for those below it, a line, or something to click.
+export struct MenuLine {
+    id: int,
+    label: string,
+    heading: bool,
+    separator: bool,
+    enabled: bool,
+    checkable: bool,
+    checked: bool,
+    depth: int,
+}
+
+export component TrayMenuWindow inherits Window {
+    in property <bool> open;
+    // The item that it belongs to.
+    in property <string> owner;
+    in property <[MenuLine]> lines;
+    callback chosen(id: int);
+    callback leave();
+
+    out property <length> wanted-height: 8px + 28px + list.height;
+    background: transparent;
+    preferred-width: 260px;
+    preferred-height: root.wanted-height;
+    forward-focus: keys;
+    slide := Slide { open: root.open; }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.leave();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+        MenuCard {
+            y: (slide.progress - 1) * 12px;
+            width: 100%;
+            height: 100%;
+            opacity: slide.progress;
+            VerticalLayout {
+                Rectangle {
+                    height: 28px;
+                    Text {
+                        x: 12px;
+                        width: parent.width - 24px;
+                        height: 100%;
+                        text: root.owner;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                list := PillScroll {
+                    // Longer menus scroll.
+                    height: min(440px, self.content-height);
+                    for line in root.lines: VerticalLayout {
+                        if line.separator: MenuSeparator { }
+                        if line.heading: MenuHeading { label: line.label; depth: line.depth; }
+                        if !line.separator && !line.heading: MenuRow {
+                            label: line.label;
+                            enabled: line.enabled;
+                            checkable: line.checkable;
+                            checked: line.checked;
+                            depth: line.depth;
+                            clicked => { root.chosen(line.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component OsdWindow inherits Window {
+    in property <bool> open;
+    in property <image> picture;
+    in property <string> label;
+    // From 0 to 100; what is shown beside the bar.
+    in property <int> level;
+    in property <bool> muted;
+    // The same level as before moves there. Another one starts where it is.
+    in property <bool> glide;
+
+    property <float> shown: root.muted ? 0 : root.level / 100;
+    animate shown { duration: root.glide ? Theme.medium : 0ms; easing: Curve.decelerate; }
+
+    background: transparent;
+    preferred-width: 240px;
+    preferred-height: 44px;
+    slide := Slide { open: root.open; }
+    Rectangle {
+        opacity: slide.progress;
+        border-radius: self.height / 2;
+        border-width: 1px;
+        border-color: Look.rim;
+        background: Look.raised-surface;
+        accessible-role: progress-indicator;
+        accessible-label: root.label;
+        accessible-value: root.muted ? 0 : root.level;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 18px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: root.picture;
+                    size: 16px;
+                    colorize: root.muted ? Theme.on-surface-variant : Theme.on-surface;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                track := Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.surface-container-highest;
+                    Rectangle {
+                        x: 0;
+                        width: root.shown <= 0 ? 0px : max(self.height, track.width * min(1, root.shown));
+                        border-radius: 3px;
+                        background: Theme.primary;
+                    }
+                }
+            }
+            Text {
+                width: 26px;
+                text: root.level;
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-body;
+                font-weight: 500;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

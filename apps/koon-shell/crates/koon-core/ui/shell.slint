@@ -69,6 +69,12 @@ export component MenuCard inherits Rectangle {
 
 export component MenuRow inherits Rectangle {
     in property <string> label;
+    in property <image> icon;
+    // A row that is on or off has a check mark, or the room for one.
+    in property <bool> checkable;
+    in property <bool> checked;
+    // For the rows below a `MenuHeading`.
+    in property <int> depth;
     // For what cannot be undone.
     in property <bool> danger;
     in property <bool> enabled: true;
@@ -79,12 +85,26 @@ export component MenuRow inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 12px + root.depth * 16px;
         padding-right: 12px;
+        spacing: 8px;
+        if root.checkable || root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                visible: !root.checkable || root.checked;
+                source: root.checkable ? @image-url("icons/check.svg") : root.icon;
+                size: 16px;
+                colorize: root.checkable ? Theme.primary : root.danger ? Theme.error : Theme.on-surface-variant;
+            }
+        }
         Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
             text: root.label;
             color: root.enabled ? root.ink : root.ink.with-alpha(Theme.disabled-opacity);
             font-size: Theme.text-body;
@@ -97,6 +117,35 @@ export component MenuRow inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// The name of the rows below it, as high as they are.
+export component MenuHeading inherits Rectangle {
+    in property <string> label;
+    in property <int> depth;
+    height: 32px;
+    Text {
+        x: 12px + root.depth * 16px;
+        width: root.width - self.x - 12px;
+        height: 100%;
+        text: root.label;
+        color: Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// A line between rows, 9 px high.
+export component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        x: 12px;
+        width: root.width - 24px;
+        height: 1px;
+        background: Theme.on-surface.with-alpha(0.13);
     }
 }
 

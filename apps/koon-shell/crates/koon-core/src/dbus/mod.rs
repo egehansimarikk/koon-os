@@ -122,7 +122,8 @@ impl<T> Pending<T> {
 
 /// `source`, read by a task of its own so that it never waits for the
 /// consumer. An item equal to one that is still pending is dropped: whoever
-/// handles that one reads the state after both.
+/// handles that one reads the state after both. Can still be asked once it
+/// has ended, which is when the bus goes away.
 pub(crate) fn drain<T: PartialEq + Send + 'static>(
     mut source: BoxStream<'static, T>,
 ) -> BoxStream<'static, T> {
@@ -147,6 +148,7 @@ pub(crate) fn drain<T: PartialEq + Send + 'static>(
         let item = pending.next().await?;
         Some((item, (pending, task)))
     })
+    .fuse()
     .boxed()
 }
 
@@ -294,6 +296,14 @@ mod tests {
 
     const PATH: &str = "/org/koon/Test";
     const TEST: &str = "org.koon.Test";
+
+    #[tokio::test]
+    async fn drained_streams_can_be_asked_after_their_end() {
+        let mut items = drain(stream::iter([1, 1, 2]).boxed());
+        assert_eq!(items.next().await, Some(1));
+        while items.next().await.is_some() {}
+        assert_eq!(items.next().await, None);
+    }
 
     /// A service that emits many changes before it answers.
     struct Busy;

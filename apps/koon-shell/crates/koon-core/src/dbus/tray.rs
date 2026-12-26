@@ -36,7 +36,8 @@ use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 use zbus::{MatchRule, MessageStream};
 
 use super::{drain, proxy, session_bus, static_path};
-use crate::icons::{self, IconHandle};
+use crate::icons;
+use crate::pictures::{self, Pixels};
 
 /// Well-known name of the watcher service.
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
@@ -89,7 +90,9 @@ pub struct TrayItem {
     /// Human-readable name (`Title`, falling back to the tooltip / id).
     pub title: String,
     pub status: ItemStatus,
-    pub icon: IconHandle,
+    /// A square of [`ICON_PX`] pixels; `None` if the item has no icon that
+    /// can be drawn.
+    pub icon: Option<Pixels>,
     /// Object path of the item's `com.canonical.dbusmenu` menu, if any.
     pub menu: Option<String>,
     /// The item only has a menu: a left click should open it too.
@@ -524,8 +527,7 @@ fn item_from_props(bus: &str, path: &str, map: &HashMap<String, OwnedValue>) -> 
     .into_iter()
     .flatten()
     .flatten()
-    .next()
-    .unwrap_or(IconHandle::Fallback);
+    .next();
 
     let id = string("Id");
     let mut title = string("Title");
@@ -565,8 +567,8 @@ fn unwrap_variant<'a>(mut v: &'a Value<'a>) -> &'a Value<'a> {
     v
 }
 
-fn icon_from_name(name: &str, theme_path: &str) -> Option<IconHandle> {
-    resolve_icon_name(name, theme_path).map(IconHandle::from_path)
+fn icon_from_name(name: &str, theme_path: &str) -> Option<Pixels> {
+    pictures::icon_file(&resolve_icon_name(name, theme_path)?, ICON_PX.into())
 }
 
 /// `IconName` may be an absolute file, a name in the app's private
@@ -588,14 +590,11 @@ fn resolve_icon_name(name: &str, theme_path: &str) -> Option<PathBuf> {
 }
 
 /// Pick the best `a(iiay)` pixmap and turn it into an icon.
-fn icon_from_pixmaps(value: &Value<'_>) -> Option<IconHandle> {
+fn icon_from_pixmaps(value: &Value<'_>) -> Option<Pixels> {
     let pixmaps = parse_pixmaps(value);
     let (w, h, argb) = best_pixmap(&pixmaps, ICON_PX as i32)?;
-    Some(IconHandle::from_rgba(
-        w as u32,
-        h as u32,
-        argb_to_rgba(argb),
-    ))
+    let picture = pictures::from_rgba(w as u32, h as u32, argb_to_rgba(argb))?;
+    Some(pictures::square(&picture, ICON_PX.into()))
 }
 
 /// Decode `a(iiay)`; malformed entries are skipped.

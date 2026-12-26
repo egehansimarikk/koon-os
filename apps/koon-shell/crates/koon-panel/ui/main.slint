@@ -1,0 +1,21 @@
+import { Kind, Scheme, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { Media } from "@koon-shell/media.slint";
+import { BarWindow, Glyph, TrayIcon, Workspace } from "bar.slint";
+import { MenuLine, OsdWindow, TrayMenuWindow } from "popups.slint";
+import { Access, Action, Device, Output, Page, QuickSettingsWindow, Strings, Tile } from "quick-settings.slint";
+
+export { Kind, Look, Media, Scheme, Strings, Theme }
+export { BarWindow, OsdWindow, QuickSettingsWindow, TrayMenuWindow }
+export { Access, Action, Device, Glyph, MenuLine, Output, Page, Tile, TrayIcon, Workspace }
+
+// Behind an open popover: a click beside it closes it.
+export component CatcherWindow inherits Window {
+    callback leave();
+    background: transparent;
+    TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) { root.leave(); }
+        }
+    }
+}

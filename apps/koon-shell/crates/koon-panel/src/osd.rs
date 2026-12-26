@@ -2,25 +2,23 @@
 //! that appears for `[osd].timeout_ms` when volume or brightness changes.
 //! It fades in and out, and its bar glides to a new level.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use iced::widget::{Space, container, row};
-use iced::{Alignment, Element, Length, Task};
-use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings};
-use koon_core::anim::{self, Easing, Tween, spring};
-use koon_core::icons::{self, symbolic};
-use koon_core::theme::{metrics, palette};
-use koon_core::widgets::{self, MEDIUM};
+use koon_core::icons::{glyph, symbolic};
+use koon_core::ui::Popover;
+use koon_m3::Task;
+use koon_wayland::{Anchor, InputRegion, Layer, LayerOptions, Margin};
 
-use crate::{ICON_SIZE, Message, Panel};
+use crate::{Message, OsdWindow, Panel, apply_look};
 
-const WIDTH: u32 = 240;
-const HEIGHT: u32 = 44;
 /// Gap above whatever reserves the bottom edge (the dock).
 const BOTTOM_MARGIN: i32 = 16;
-const BAR_HEIGHT: f32 = 4.0;
-/// Room for `100`.
-const LABEL_WIDTH: f32 = 28.0;
+
+/// UI strings.
+mod strings {
+    pub const VOLUME: &str = "Volume";
+    pub const BRIGHTNESS: &str = "Brightness";
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OsdKind {
@@ -28,124 +26,115 @@ pub enum OsdKind {
     Brightness,
 }
 
-/// Opacity and drawn level of the OSD.
-#[derive(Debug)]
-pub struct OsdAnim {
-    shown: Tween,
-    level: Tween,
+/// The level that is or was last shown.
+#[derive(Default)]
+pub struct Osd {
+    pub popover: Popover,
+    level: Option<(OsdKind, u8, bool)>,
+    /// The bar moves to the level instead of starting there.
+    glide: bool,
+    generation: u64,
 }
 
-impl Default for OsdAnim {
-    fn default() -> Self {
-        Self {
-            shown: Tween::new(0.0, anim::QUICK, Easing::Smooth),
-            level: Tween::spring(0.0, spring::FOLLOW),
-        }
-    }
-}
-
-impl OsdAnim {
-    pub fn is_animating(&self) -> bool {
-        self.shown.is_animating() || self.level.is_animating()
-    }
-
-    /// Start fading out; [`Panel::osd_frame`] then removes the surface.
-    pub fn hide(&mut self) {
-        self.shown.set(0.0);
-    }
-
-    fn is_hidden(&self) -> bool {
-        self.shown.target() == 0.0 && !self.shown.is_animating()
+/// Exclusive zone 0: the compositor keeps it clear of the dock's reserved
+/// area, so it floats just above the dock.
+pub fn options() -> LayerOptions {
+    LayerOptions {
+        layer: Layer::Overlay,
+        anchor: Anchor::BOTTOM,
+        margin: Margin {
+            bottom: BOTTOM_MARGIN,
+            ..Margin::default()
+        },
+        input: InputRegion::Only(Vec::new()),
+        ..LayerOptions::new("koon-osd")
     }
 }
 
 impl Panel {
     pub(crate) fn show_osd(&mut self, kind: OsdKind, level: u8, muted: bool) -> Task<Message> {
-        let same_kind = self.osd.is_some_and(|(shown, ..)| shown == kind);
-        self.osd = Some((kind, level, muted));
-        self.osd_generation += 1;
-        let generation = self.osd_generation;
+        let osd = &mut self.osd;
+        let same_kind = osd.level.is_some_and(|(shown, ..)| shown == kind);
+        osd.glide = same_kind && osd.popover.is_shown();
+        osd.level = Some((kind, level, muted));
+        osd.popover.open();
+        osd.generation += 1;
         let timeout = Duration::from_millis(self.config.osd.timeout_ms.max(300));
-        let hide = Task::perform(tokio::time::sleep(timeout), move |_| {
-            Message::OsdTimeout(generation)
-        });
-        let fraction = if muted { 0.0 } else { f32::from(level) / 100.0 };
-        if self.osd_surface.is_some() && same_kind {
-            self.osd_anim.level.set(fraction);
-        } else {
-            self.osd_anim.level.snap(fraction);
-        }
-        self.osd_anim.shown.set(1.0);
-        if self.osd_surface.is_some() {
-            return hide;
-        }
-        let id = iced::window::Id::unique();
-        self.osd_surface = Some(id);
-        // Exclusive zone 0: the compositor keeps it clear of the dock's
-        // reserved area, so it floats just above the dock.
-        let open = Task::done(Message::NewLayerShell {
-            settings: NewLayerShellSettings {
-                size: Some((WIDTH, HEIGHT)),
-                layer: Layer::Overlay,
-                anchor: Anchor::Bottom,
-                exclusive_zone: None,
-                margin: Some((0, 0, BOTTOM_MARGIN, 0)),
-                keyboard_interactivity: KeyboardInteractivity::None,
-                events_transparent: true,
-                namespace: Some("koon-osd".into()),
-                ..Default::default()
-            },
-            id,
-        });
-        Task::batch([open, hide])
+        Task::after(timeout, Message::OsdTimeout(osd.generation))
     }
 
-    pub(crate) fn osd_frame(&mut self, now: Instant) -> Task<Message> {
-        self.osd_anim.shown.tick(now);
-        self.osd_anim.level.tick(now);
-        if self.osd_anim.is_hidden()
-            && let Some(id) = self.osd_surface.take()
-        {
-            self.osd = None;
-            return self.remove_surface(id);
+    pub(crate) fn osd_timeout(&mut self, generation: u64) -> Task<Message> {
+        if generation != self.osd.generation {
+            return Task::none();
         }
-        Task::none()
+        self.osd.popover.close(self.look.pace, Message::OsdGone)
     }
 
-    pub(crate) fn osd_view(&self) -> Element<'_, Message> {
-        let Some((kind, level, muted)) = self.osd else {
-            return Space::new().into();
+    pub(crate) fn sync_osd(&self, ui: &OsdWindow) {
+        apply_look(ui, &self.look);
+        ui.set_open(self.osd.popover.is_open());
+        let Some((kind, level, muted)) = self.osd.level else {
+            return;
         };
-        let icon = match (kind, muted) {
-            (OsdKind::Volume, true) => symbolic::VOLUME_MUTED,
-            (OsdKind::Volume, false) => symbolic::VOLUME,
-            (OsdKind::Brightness, _) => symbolic::SUN,
+        let (icon, label) = match (kind, muted) {
+            (OsdKind::Volume, true) => (symbolic::VOLUME_MUTED, strings::VOLUME),
+            (OsdKind::Volume, false) => (symbolic::VOLUME, strings::VOLUME),
+            (OsdKind::Brightness, _) => (symbolic::SUN, strings::BRIGHTNESS),
         };
-        let color = if muted {
-            palette::TEXT_MUTED
-        } else {
-            palette::TEXT
-        };
-        let label = widgets::tabular(
-            &level.to_string(),
-            metrics::FONT_MD,
-            MEDIUM,
-            palette::TEXT_SECONDARY,
-        );
-        let card = widgets::popover_card(
-            row![
-                icons::symbolic(icon, ICON_SIZE, color),
-                widgets::progress(self.osd_anim.level.value(), BAR_HEIGHT),
-                container(label)
-                    .width(Length::Fixed(LABEL_WIDTH))
-                    .align_x(Alignment::End),
-            ]
-            .spacing(metrics::SPACE_3)
-            .align_y(Alignment::Center),
-        )
-        .padding([0.0, metrics::SPACE_4])
-        .center_y(Length::Fill)
-        .width(Length::Fill);
-        anim::opacity(card, self.osd_anim.shown.value()).into()
+        ui.set_glide(self.osd.glide);
+        ui.set_picture(glyph(icon));
+        ui.set_label(label.into());
+        ui.set_muted(muted);
+        ui.set_level(level.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use koon_m3::App;
+    use koon_m3::testing::Ui;
+    use koon_theme::testing::settle;
+    use slint::ComponentHandle;
+
+    use super::*;
+    use crate::tests::panel;
+
+    struct OsdUi(Panel);
+
+    impl App for OsdUi {
+        type Message = Message;
+        type Window = OsdWindow;
+
+        fn update(&mut self, message: Message) -> Task<Message> {
+            self.0.update(message)
+        }
+
+        fn sync(&self, ui: &OsdWindow) {
+            self.0.sync_osd(ui);
+        }
+    }
+
+    #[test]
+    fn only_the_last_key_hides_it() {
+        let mut ui = Ui::new(OsdUi(panel()), |_, _| OsdWindow::new());
+        let osd = |ui: &Ui<OsdUi>| (ui.app.0.osd.popover.is_open(), ui.app.0.osd.glide);
+        ui.send(Message::Osd(OsdKind::Volume, None, false));
+        assert!(!ui.app.0.osd.popover.is_shown(), "no level is known");
+        ui.send(Message::Osd(OsdKind::Volume, Some(40), false));
+        assert_eq!(osd(&ui), (true, false));
+        settle();
+        ui.shot("osd", 240.0, 44.0);
+        ui.send(Message::Osd(OsdKind::Volume, Some(45), false));
+        assert_eq!(osd(&ui), (true, true));
+        ui.send(Message::OsdTimeout(1));
+        assert_eq!(osd(&ui), (true, true), "a newer one is shown");
+        // Another level starts where it is.
+        ui.send(Message::Osd(OsdKind::Brightness, Some(80), false));
+        assert_eq!(osd(&ui), (true, false));
+        ui.send(Message::OsdTimeout(3));
+        assert!(!ui.window.get_open() && ui.app.0.osd.popover.is_shown());
+        ui.send(Message::OsdGone);
+        assert!(!ui.app.0.osd.popover.is_shown());
+        ui.window.hide().unwrap();
     }
 }

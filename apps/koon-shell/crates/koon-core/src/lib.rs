@@ -16,6 +16,7 @@
 //! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
 //! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
 //! | [`session_screen`] | Clock, wallpaper and status of login and lock screen; `ui/session.slint` |
+//! | [`media`]      | What plays, for the media card of `ui/media.slint`         |
 //! | [`stream`]     | Streams made by a function that sends items                 |
 //! | [`fonts`]      | UI and monospace font selection                             |
 //! | [`widgets`]    | Reusable tiles, sliders, clock header, avatar, media card   |
@@ -67,6 +68,7 @@ pub mod keyboard;
 pub mod launch;
 pub mod locale;
 pub mod look;
+pub mod media;
 pub mod night_light;
 pub mod outputs;
 pub mod pam;
