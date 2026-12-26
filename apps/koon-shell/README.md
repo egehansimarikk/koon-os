@@ -470,7 +470,7 @@ status_interval_secs = 3        # volume refresh, only used without pactl
 [dock]
 # "a|b": pin the first installed alternative (one browser, whichever exists)
 pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
-icon_size = 42
+icon_size = 48
 exclusive = true
 intelli_hide = false            # hide while a maximised/fullscreen window is focused
 magnification = true            # the pointer wave

@@ -281,7 +281,7 @@ impl Default for DockConfig {
             .into_iter()
             .map(String::from)
             .collect(),
-            icon_size: 42,
+            icon_size: 48,
             exclusive: true,
             intelli_hide: false,
             magnification: true,

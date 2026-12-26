@@ -4,29 +4,33 @@
 //! size, exclusive zone and input region; keep them the only source.
 //!
 //! ```text
-//! card height    = 6 + icon + 6      (54 px for 42 px icons)
-//! exclusive zone = card height + 8   (62 px)
+//! card height    = 8 + icon + 8          (64 px for 48 px icons)
+//! exclusive zone = 8 + card height + 8   (80 px)
 //! ```
 //!
-//! A cell is 3 px larger than its icon on every side, which gives hover
+//! A cell is 4 px larger than its icon on every side, which gives hover
 //! fills and click targets some room; the card's own padding is what is left
-//! of the 6 × 8 px around the icons.
+//! of the 8 × 12 px around the icons.
 
 use koon_wayland::Rect;
 
 /// Space between an icon and the card's edge.
-const PAD_Y: f32 = 6.0;
-const PAD_X: f32 = 8.0;
+const PAD_Y: f32 = 8.0;
+const PAD_X: f32 = 12.0;
 /// How far a cell reaches beyond its icon.
-const CELL_PAD: f32 = 3.0;
+pub const CELL_PAD: f32 = 4.0;
 /// Padding of the card around the cells.
 const CARD_PAD_X: f32 = PAD_X - CELL_PAD;
-/// Gap between two cells (icons are 8 px apart).
-const CELL_GAP: f32 = 8.0 - 2.0 * CELL_PAD;
+/// Gap between two cells (icons are 12 px apart).
+const CELL_GAP: f32 = 12.0 - 2.0 * CELL_PAD;
 /// Width of a divider with its breathing room.
 const DIVIDER: f32 = 9.0;
 /// Gap between the card and the screen edge (inside the surface).
 pub const BOTTOM_GAP: f32 = 8.0;
+/// Gap between the card and the windows above it.
+const TOP_GAP: f32 = 8.0;
+/// Icons are not made smaller than this for a dock that is too wide.
+const SMALLEST_ICON: f32 = 24.0;
 /// Transparent room left and right of the card for the name bubbles of the
 /// outer icons.
 const SIDE_ROOM: f32 = 64.0;
@@ -88,6 +92,16 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// The same slots on a screen that is `width` wide: with many of them the
+    /// icons get smaller, so that the dock does not run off the screen.
+    pub fn fitted(self, width: f32) -> Self {
+        let mut layout = self;
+        while layout.card_width() + 2.0 * EDGE > width && layout.icon > SMALLEST_ICON {
+            layout.icon -= 1.0;
+        }
+        layout
+    }
+
     pub fn cell(&self) -> f32 {
         self.icon + 2.0 * CELL_PAD
     }
@@ -164,15 +178,15 @@ impl Layout {
         (self.surface().0 - self.card_width()) / 2.0
     }
 
-    /// Height of everything from the card's top edge down to the screen
-    /// edge; also what maximised windows must stay clear of.
+    /// What maximised windows stay clear of: the card and the gaps above and
+    /// below it.
     pub fn exclusive_zone(&self) -> f32 {
-        self.card_height() + BOTTOM_GAP
+        TOP_GAP + self.card_height() + BOTTOM_GAP
     }
 
     pub fn region(&self, input: Input) -> Rect {
         let (width, height) = self.surface();
-        let top = height - self.exclusive_zone();
+        let top = height - BOTTOM_GAP - self.card_height();
         let (x, y, w, h) = match input {
             Input::Surface => (0.0, 0.0, width, height),
             Input::Strip => (0.0, height - REVEAL_STRIP, width, REVEAL_STRIP),
@@ -200,19 +214,46 @@ mod tests {
     use super::*;
 
     const DEFAULT: Layout = Layout {
-        icon: 42.0,
+        icon: 48.0,
         pinned: 4,
         slots: 6,
     };
 
     #[test]
     fn default_dock_matches_the_design() {
-        assert_eq!(DEFAULT.card_height(), 54.0);
-        assert_eq!(DEFAULT.exclusive_zone(), 62.0);
-        // Icons are 8 px from the card's sides and from each other.
-        assert_eq!(DEFAULT.center(0) - DEFAULT.icon / 2.0, 8.0);
-        assert_eq!(DEFAULT.pitch() - DEFAULT.icon, 8.0);
-        assert_eq!(DEFAULT.card_width() - DEFAULT.center(6), 8.0 + 21.0);
+        assert_eq!(DEFAULT.card_height(), 64.0);
+        assert_eq!(DEFAULT.exclusive_zone(), 80.0);
+        // Icons are 12 px from the card's sides and from each other.
+        assert_eq!(DEFAULT.center(0) - DEFAULT.icon / 2.0, 12.0);
+        assert_eq!(DEFAULT.pitch() - DEFAULT.icon, 12.0);
+        assert_eq!(DEFAULT.card_width() - DEFAULT.center(6), 12.0 + 24.0);
+    }
+
+    #[test]
+    fn windows_do_not_touch_the_card() {
+        let card = DEFAULT.region(Input::Card { gap: false });
+        let card_top = DEFAULT.surface().1 - card.y as f32;
+        assert_eq!(DEFAULT.exclusive_zone() - card_top, 8.0);
+    }
+
+    /// 1920 × 1080 at 100 %, 125 %, 150 % and 200 %, and a small screen.
+    #[test]
+    fn fits_the_screen_at_every_scale() {
+        for width in [1920.0, 1536.0, 1280.0, 960.0, 800.0] {
+            // The usual dock keeps its size.
+            assert_eq!(DEFAULT.fitted(width), DEFAULT, "{width}");
+            for slots in 1..=16 {
+                let layout = Layout { slots, ..DEFAULT }.fitted(width);
+                assert!(layout.card_width() <= width, "{slots} on {width}");
+                assert!((SMALLEST_ICON..=48.0).contains(&layout.icon));
+            }
+        }
+        // Not smaller than can be used.
+        let crowded = Layout {
+            slots: 90,
+            ..DEFAULT
+        };
+        assert_eq!(crowded.fitted(1280.0).icon, SMALLEST_ICON);
     }
 
     #[test]
@@ -239,7 +280,7 @@ mod tests {
             pinned: 0,
             slots: 0,
         };
-        assert_eq!(empty.card_width(), 42.0 + 16.0);
+        assert_eq!(empty.card_width(), 42.0 + 24.0);
     }
 
     #[test]
@@ -278,10 +319,10 @@ mod tests {
         let (width, height) = DEFAULT.surface();
         let card = DEFAULT.region(Input::Card { gap: false });
         assert_eq!(card.width, DEFAULT.card_width() as i32);
-        assert_eq!(card.height, 54);
+        assert_eq!(card.height, 64);
         assert_eq!(card.y + card.height, height as i32 - 8);
         assert_eq!(card.x, DEFAULT.card_x().floor() as i32);
-        assert_eq!(DEFAULT.region(Input::Card { gap: true }).height, 62);
+        assert_eq!(DEFAULT.region(Input::Card { gap: true }).height, 72);
         let strip = DEFAULT.region(Input::Strip);
         assert_eq!((strip.y, strip.height), (height as i32 - 2, 2));
         let all = DEFAULT.region(Input::Surface);

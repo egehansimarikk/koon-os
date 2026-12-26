@@ -470,7 +470,7 @@ status_interval_secs = 3        # ses yenileme aralığı, yalnızca pactl yokke
 [dock]
 # "a|b": kurulu olan ilk alternatifi sabitle (hangisi varsa tek bir tarayıcı)
 pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
-icon_size = 42
+icon_size = 48
 exclusive = true                # büyütülmüş pencereler dock'un üstüne taşmaz
 intelli_hide = false            # büyütülmüş/tam ekran pencere odaktayken gizlen
 magnification = true            # imleç dalgası

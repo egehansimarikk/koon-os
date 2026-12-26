@@ -193,7 +193,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   surface). Its input region must cover
   only what is interactive: the card, the whole surface while the menu is
   open, the 2 px reveal strip while intelli-hidden. All its numbers (card
-  54 px, exclusive zone 62 px at the default 42 px icons) come from
+  64 px, exclusive zone 80 px at the default 48 px icons) come from
   `koon-dock/src/layout.rs`, which has tests; the view uses the same ones.
 - Window lists: a component that shows no titles uses
   `toplevel::states_stream`, one that shows only the focused window

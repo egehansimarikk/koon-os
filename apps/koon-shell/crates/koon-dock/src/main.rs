@@ -40,10 +40,12 @@ use koon_core::pictures::{self, Pixels, Scalable};
 use koon_core::toplevel::{self, Toplevel, ToplevelControl, ToplevelEvent};
 use koon_core::ui::{self, Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Program, Task, sync_keyed};
-use koon_wayland::{Anchor, InputRegion, LayerOptions, LayerWindow, Length};
+use koon_wayland::{Anchor, InputRegion, LayerOptions, LayerWindow, Length, Shell};
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
 
-use layout::{BOTTOM_GAP, Input, Layout, MENU_GAP, MENU_WIDTH, TIP_GAP, TIP_HEIGHT, falloff};
+use layout::{
+    BOTTOM_GAP, CELL_PAD, Input, Layout, MENU_GAP, MENU_WIDTH, TIP_GAP, TIP_HEIGHT, falloff,
+};
 
 slint::include_modules!();
 koon_core::ui_bindings!();
@@ -57,7 +59,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     koon_core::init_logging();
     ui::run(|shell, dispatch| {
         shell.refuse_clipboard();
-        let (dock, task) = Dock::new();
+        let (mut dock, task) = Dock::new();
+        dock.room = narrowest(shell);
+        let (send, screens) = (dispatch.clone(), shell.clone());
+        shell.on_outputs_changed(move || send.send(Message::Room(narrowest(&screens))));
         let options = LayerOptions {
             anchor: Anchor::BOTTOM,
             ..LayerOptions::new("koon-dock")
@@ -70,6 +75,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         Ok((surface, task))
     })?;
     Err(koon_core::outputs::surface_lost())
+}
+
+/// The width of the narrowest screen, in logical pixels. The compositor puts
+/// the dock on the screen in use and doesn't say which one that is.
+fn narrowest(shell: &Shell) -> Option<f32> {
+    let widths = shell.outputs().into_iter().map(|o| o.size.0);
+    widths.filter(|w| *w > 0).min().map(|w| w as f32)
 }
 
 /// The dock on its layer surface.
@@ -168,8 +180,9 @@ fn draw_icon(name: &str, icon_size: u16) -> Option<Pixels> {
 /// The pins file, or `[dock].pinned` with its alternatives resolved
 /// against the installed entries.
 fn load_pins(config: &Config, entries: &[DesktopEntry]) -> Vec<String> {
-    let pins = dock_pins::load().unwrap_or_else(|| config.dock.pinned.clone());
-    dock_pins::resolve(&pins, |id| entries.iter().any(|e| e.id == id))
+    dock_pins::choose(dock_pins::load(), &config.dock.pinned, |id| {
+        entries.iter().any(|e| e.id == id)
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -198,12 +211,16 @@ enum Message {
     Icons(u16, Vec<(AppKey, Option<Pixels>)>),
     /// `org.koon.Shell.ReloadConfig` (koon-settings saved something).
     ReloadConfig,
+    /// The screens changed; the width there is now.
+    Room(Option<f32>),
     /// The compositor took the surface away, for example with its screen.
     Lost,
 }
 
 struct Dock {
     config: Config,
+    /// How wide the dock can be, if that is known.
+    room: Option<f32>,
     look: ShellLook,
     entries: Arc<Vec<DesktopEntry>>,
     /// Pinned desktop ids (pins file or `shell.toml`), including ones that
@@ -263,6 +280,7 @@ impl Dock {
     fn with(config: Config, entries: Vec<DesktopEntry>, pin_ids: Vec<String>) -> Self {
         let mut dock = Dock {
             config,
+            room: None,
             look: ShellLook::load(),
             entries: Arc::new(entries),
             pin_ids,
@@ -406,11 +424,12 @@ impl Dock {
     // -----------------------------------------------------------------------
 
     fn layout(&self) -> Layout {
-        Layout {
+        let layout = Layout {
             icon: f32::from(self.config.dock.icon_size),
             pinned: self.pinned.len(),
             slots: self.items.len(),
-        }
+        };
+        self.room.map_or(layout, |width| layout.fitted(width))
     }
 
     fn exclusive_zone(&self) -> i32 {
@@ -710,6 +729,10 @@ impl Dock {
                 }
                 Task::none()
             }
+            Message::Room(room) => {
+                self.room = room;
+                Task::none()
+            }
             Message::Lost => Task::exit(),
         }
     }
@@ -784,6 +807,7 @@ fn dock_window(dock: &Dock, dispatch: &Dispatch<Message>) -> Result<DockWindow, 
     let ui = DockWindow::new()?;
     let sizes = ui.global::<DockSizes>();
     sizes.set_gap(BOTTOM_GAP);
+    sizes.set_cell_pad(CELL_PAD);
     sizes.set_tip_height(TIP_HEIGHT);
     sizes.set_tip_gap(TIP_GAP);
     sizes.set_menu_width(MENU_WIDTH);
@@ -853,7 +877,7 @@ mod tests {
         let mut config = Config::default();
         config.dock.intelli_hide = false;
         config.dock.magnification = true;
-        config.dock.icon_size = 42;
+        assert_eq!(config.dock.icon_size, 48);
         let mut dock = Dock::with(config, entries, pins.into());
         let colors = [[210, 120, 60, 255], [90, 150, 90, 255], [120, 90, 160, 255]];
         let icon = |(i, color): (usize, [u8; 4])| {
@@ -944,7 +968,7 @@ mod tests {
         }
         assert_eq!(ui.app.icons[&ui.app.items[3].key], -1, "is being read");
         let key = ui.app.items[3].key.clone();
-        ui.send(Message::Icons(42, vec![(key.clone(), None)]));
+        ui.send(Message::Icons(48, vec![(key.clone(), None)]));
         assert_eq!(ui.app.icons[&key], 0);
         // An app keeps its number while others come and go.
         let id = ui.app.items[2].id;
@@ -1031,7 +1055,7 @@ mod tests {
     fn hides_behind_a_window_that_fills_the_screen() {
         let mut dock = dock();
         dock.config.dock.exclusive = true;
-        assert_eq!(dock.exclusive_zone(), 62);
+        assert_eq!(dock.exclusive_zone(), 80);
         dock.config.dock.intelli_hide = true;
         assert_eq!(dock.exclusive_zone(), 0);
         let mut big = window(1, "files");
@@ -1052,6 +1076,26 @@ mod tests {
         let _ = dock.update(windows(&[big]));
         let _ = dock.update(Message::HideNow(old));
         assert!(!dock.hidden, "nothing covers it any more");
+    }
+
+    #[test]
+    fn many_apps_fit_a_small_screen() {
+        let mut ui = ui(dock());
+        let open: Vec<Toplevel> = (0..20).map(|i| window(i, &format!("app{i}"))).collect();
+        ui.send(windows(&open));
+        assert!(ui.app.layout().card_width() > 1280.0);
+        ui.send(Message::Room(Some(1280.0)));
+        resize(&ui);
+        let layout = ui.app.layout();
+        assert!(layout.card_width() <= 1280.0 && layout.icon < 48.0);
+        assert_eq!(
+            ui.window.global::<DockSizes>().get_card_height(),
+            layout.card_height()
+        );
+        // The last button is where it is drawn.
+        point_at(&mut ui, 22);
+        assert_eq!(ui.window.get_tip(), strings::APPS);
+        shot(&ui, "dock-crowded");
     }
 
     #[test]
