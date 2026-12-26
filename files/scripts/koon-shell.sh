@@ -189,11 +189,11 @@ sh -n "$autostart" || fail "$autostart is not valid sh"
 for cmd in wayfire swaybg swayidle kitty greetd pkexec; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
-# The binaries link only against libc and load these at run time (libpam for
+# The binaries link to libxkbcommon and load the others at run time (libpam for
 # koon-lock and koon-greeter). (Not "ldconfig -p | grep -q": with pipefail,
 # grep stopping early can fail the pipe.)
 libs="$(ldconfig -p)"
-for lib in libwayland-client.so.0 libxkbcommon.so.0 libpam.so.0; do
+for lib in libwayland-client.so.0 libxkbcommon.so.0 libfontconfig.so.1 libpam.so.0; do
     [[ "$libs" == *"$lib "* ]] || fail "$lib is missing"
 done
 
