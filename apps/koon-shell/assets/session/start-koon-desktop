@@ -218,6 +218,15 @@ neutral_night_light() {
         "$1" || log "warning: cannot update $1"
 }
 
+# Give an existing account a better default: replaces a line of its
+# wayfire.ini that is still exactly the one Kōon shipped. OLD is a basic
+# regular expression, NEW must not hold `|`, `&` or `\`.
+#   update_default FILE SECTION OLD NEW
+update_default() {
+    sed -i --follow-symlinks "/^\[$2\]/,/^\[/ s|^$3\$|$4|" "$1" ||
+        log "warning: cannot update $1"
+}
+
 # KEY=value lines of the environment file, exported verbatim (no shell
 # evaluation, so values like `wayland;xcb` need no quoting).
 load_environment() {
@@ -246,6 +255,9 @@ else
         seed_config "$config_dir"
     fi
     neutral_night_light "$config_dir/wayfire.ini"
+    # Minimising squeezed the window in one frame.
+    update_default "$config_dir/wayfire.ini" animate \
+        'squeezimize_duration = 240ms circle' 'squeezimize_duration = 240ms linear'
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it

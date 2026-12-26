@@ -196,7 +196,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   64 px, exclusive zone 80 px at the default 48 px icons) come from
   `koon-dock/src/layout.rs`, which has tests; the view uses the same ones.
 - Window lists: a component that shows no titles uses
-  `toplevel::states_stream`, one that shows only the focused window
+  `toplevel::states_stream_on` (on its own connection, so `set_rectangle` can name its surface), one that shows only the focused window
   `toplevel::active_stream`. Plain `toplevel::stream` reports every title
   change, and each report is a redraw.
 - Status sources are streams that yield only when what is shown changes:

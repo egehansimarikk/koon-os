@@ -2983,6 +2983,7 @@ dependencies = [
  "slint",
  "slint-build",
  "tokio",
+ "wayland-client",
 ]
 
 [[package]]

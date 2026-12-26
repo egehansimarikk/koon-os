@@ -256,6 +256,46 @@ fn an_untouched_night_light_is_switched_off_at_login() {
     assert_eq!(session.starts("wayfire").len(), 4);
 }
 
+/// Defaults that were improved later: an account that still has the old one
+/// gets the new one, and nothing that was changed is touched.
+#[test]
+fn untouched_defaults_are_updated_at_login() {
+    const OLD: [(&str, &str); 1] = [("animate", "squeezimize_duration = 240ms circle")];
+
+    let mut session = Session::new("defaults");
+    session.program("wayfire", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let ini = config.join("wayfire.ini");
+    let mut login = |text: &str| {
+        std::fs::write(&ini, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        std::fs::read_to_string(&ini).unwrap()
+    };
+
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    assert_eq!(login(&shipped), shipped);
+    for (section, old) in OLD {
+        let key = old.split_once(" = ").unwrap().0;
+        let new = shipped
+            .lines()
+            .skip_while(|line| *line != format!("[{section}]"))
+            .find(|line| line.starts_with(&format!("{key} = ")))
+            .unwrap();
+        assert_ne!(new, old);
+        let around = |line: &str| format!("[other]\n{old}\n[{section}]\n{line}\n[last]\n{old}\n");
+        assert_eq!(login(&around(old)), around(new));
+        let own = format!("{key} = 7");
+        assert_eq!(login(&around(&own)), around(&own));
+    }
+}
+
 #[test]
 fn login_screen_comes_back_until_the_compositor_ends() {
     let mut session = Session::new("greeter");

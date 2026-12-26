@@ -16,6 +16,7 @@ koon-wayland.workspace = true
 slint.workspace = true
 log.workspace = true
 tokio.workspace = true
+wayland-client.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

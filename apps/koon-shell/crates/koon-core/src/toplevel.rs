@@ -10,13 +10,17 @@
 //!
 //! The first event is [`ToplevelEvent::Ready`] carrying a cloneable
 //! [`ToplevelControl`] that can activate or close windows.
+//!
+//! [`states_stream_on`] uses the program's own connection instead: only then
+//! can [`ToplevelControl::set_rectangle`] name one of its surfaces.
 
 use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::{Stream, StreamExt};
+use koon_wayland::Rect;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
-use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
+use wayland_client::protocol::{wl_registry, wl_seat::WlSeat, wl_surface::WlSurface};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, event_created_child};
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
@@ -89,6 +93,16 @@ impl ToplevelControl {
         self.with_handle(id, |h| h.set_minimized());
     }
 
+    /// Tell the compositor where the window's icon is, in logical pixels of
+    /// `surface`: the window shrinks to that place when it is minimised and
+    /// comes back from it. The surface must be on the screen, and on the
+    /// connection given to [`states_stream_on`].
+    pub fn set_rectangle(&self, id: u32, surface: &WlSurface, area: Rect) {
+        self.with_handle(id, |h| {
+            h.set_rectangle(surface, area.x, area.y, area.width, area.height);
+        });
+    }
+
     pub fn close(&self, id: u32) {
         self.with_handle(id, |h| h.close());
     }
@@ -96,13 +110,17 @@ impl ToplevelControl {
 
 /// Start tracking.
 pub fn stream() -> impl Stream<Item = ToplevelEvent> {
+    track(None)
+}
+
+fn track(connection: Option<Connection>) -> impl Stream<Item = ToplevelEvent> + use<> {
     let (tx, rx) = unbounded();
     let spawn = std::thread::Builder::new()
         .name("koon-toplevel".into())
         .spawn({
             let tx = tx.clone();
             move || {
-                if let Err(err) = run(tx.clone()) {
+                if let Err(err) = run(tx.clone(), connection) {
                     log::warn!("window tracking unavailable: {err}");
                     let _ = tx.unbounded_send(ToplevelEvent::Unavailable(err));
                 }
@@ -118,10 +136,11 @@ pub fn stream() -> impl Stream<Item = ToplevelEvent> {
 /// terminals, browsers and media players rename their windows many times a
 /// second, and each item costs its consumer a redraw.
 fn stream_by<K: PartialEq + Send + 'static>(
+    connection: Option<Connection>,
     key: fn(&[Toplevel]) -> K,
 ) -> impl Stream<Item = ToplevelEvent> {
     let mut last = None;
-    stream().filter(move |event| {
+    track(connection).filter(move |event| {
         std::future::ready(match event {
             ToplevelEvent::Changed(windows) => {
                 let now = Some(key(windows));
@@ -146,9 +165,10 @@ fn states(windows: &[Toplevel]) -> Vec<Toplevel> {
 }
 
 /// [`stream`] for consumers that don't show titles (the dock): title
-/// changes are not reported, so titles in the list may be out of date.
-pub fn states_stream() -> impl Stream<Item = ToplevelEvent> {
-    stream_by(states)
+/// changes are not reported, so titles in the list may be out of date. The
+/// connection is that of the consumer's surfaces.
+pub fn states_stream_on(connection: Connection) -> impl Stream<Item = ToplevelEvent> {
+    stream_by(Some(connection), states)
 }
 
 /// The focused window.
@@ -159,7 +179,7 @@ fn active(windows: &[Toplevel]) -> Option<Toplevel> {
 /// [`stream`] for consumers that only show the focused window (the panel):
 /// changes of other windows are not reported.
 pub fn active_stream() -> impl Stream<Item = ToplevelEvent> {
-    stream_by(active)
+    stream_by(None, active)
 }
 
 struct Pending {
@@ -192,8 +212,11 @@ impl State {
     }
 }
 
-fn run(tx: UnboundedSender<ToplevelEvent>) -> Result<(), String> {
-    let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
+fn run(tx: UnboundedSender<ToplevelEvent>, connection: Option<Connection>) -> Result<(), String> {
+    let conn = match connection {
+        Some(connection) => connection,
+        None => Connection::connect_to_env().map_err(|e| e.to_string())?,
+    };
     let (globals, mut queue) = registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
     let qh = queue.handle();
 

@@ -90,6 +90,10 @@ pub struct SurfaceWindow {
     /// `None` hides the pointer.
     cursor: Cell<Option<CursorIcon>>,
     closed: RefCell<Option<Box<dyn FnMut()>>>,
+    /// The compositor gave the surface a place that `on_placed` has not heard
+    /// about.
+    moved: Cell<bool>,
+    placed: RefCell<Option<Box<dyn FnMut()>>>,
 }
 
 impl SurfaceWindow {
@@ -110,6 +114,8 @@ impl SurfaceWindow {
             commit: Cell::new(false),
             cursor: Cell::new(Some(CursorIcon::Default)),
             closed: RefCell::new(None),
+            moved: Cell::new(false),
+            placed: RefCell::new(None),
         })
     }
 
@@ -195,6 +201,7 @@ impl SurfaceWindow {
             drop(mapped);
             self.redraw.set(false);
             self.commit.set(false);
+            self.moved.set(false);
             // Nothing tells a hidden window that the pointer and the keyboard left.
             self.dispatch(WindowEvent::PointerExited);
             self.dispatch(WindowEvent::WindowActiveChanged(false));
@@ -263,6 +270,7 @@ impl SurfaceWindow {
         }
         // The answer to a configure event counts from the next commit on.
         self.commit.set(true);
+        self.moved.set(true);
     }
 
     pub fn set_scale(&self, scale: f64) {
@@ -327,6 +335,20 @@ impl SurfaceWindow {
 
     /// Draws and sends what [`SurfaceWindow::is_due`].
     pub fn update(&self) -> Result<(), PlatformError> {
+        self.send()?;
+        // With its picture sent, the surface is on the screen and in place.
+        if !self.redraw.get() && self.is_mapped() && self.moved.replace(false) {
+            // The callback may replace itself, or hide this window.
+            let callback = self.placed.borrow_mut().take();
+            if let Some(mut callback) = callback {
+                callback();
+                self.placed.borrow_mut().get_or_insert(callback);
+            }
+        }
+        Ok(())
+    }
+
+    fn send(&self) -> Result<(), PlatformError> {
         let mut mapped = self.mapped.borrow_mut();
         let Some(mapped) = mapped.as_mut().filter(|m| m.configured) else {
             return Ok(());
@@ -578,6 +600,19 @@ impl<C: ComponentHandle> LayerWindow<C> {
     /// screen is gone. The window is hidden then.
     pub fn on_closed(&self, callback: impl FnMut() + 'static) {
         *self.window.closed.borrow_mut() = Some(Box::new(callback));
+    }
+
+    /// Called when the surface is on the screen with the size and place that
+    /// the compositor gave it: after it appeared and after each change.
+    pub fn on_placed(&self, callback: impl FnMut() + 'static) {
+        *self.window.placed.borrow_mut() = Some(Box::new(callback));
+    }
+
+    /// The surface while it is shown, for requests of other protocols on
+    /// [`Shell::connection`](crate::Shell::connection).
+    pub fn surface(&self) -> Option<WlSurface> {
+        let mapped = self.window.mapped.borrow();
+        mapped.as_ref().map(|m| m.surface.clone())
     }
 }
 
