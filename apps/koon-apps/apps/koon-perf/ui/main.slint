@@ -1,0 +1,194 @@
+// Kōon Performance: what the hardware does, and how hard it may work.
+
+import {
+    AppearanceButton, Banner, Body, Caption, Center, Kind, M3Card, M3History, M3Progress, M3Select,
+    M3StatusBadge, Page, PillTabs, Preferences, Scheme, Tab, Theme, Title, Tr
+} from "@koon/koon.slint";
+
+export { Kind, Preferences, Scheme, Theme, Tr }
+
+// One bar with its numbers.
+export struct Meter {
+    name: string,
+    value: string,
+    // At the right of the value, such as a temperature.
+    side: string,
+    // From 0 to 1; below 0 there is no bar.
+    share: float,
+    kind: Kind,
+    left: string,
+    right: string,
+}
+
+export struct Gauge {
+    badge: string,
+    kind: Kind,
+    // Shown instead of, or below, the meters.
+    note: string,
+    meters: [Meter],
+    // From 0 to 1, the newest last.
+    history: [float],
+}
+
+// A setting with a few modes.
+export struct Choice {
+    badge: string,
+    kind: Kind,
+    busy: bool,
+    // The modes as tabs, or in a menu if they are many. Neither, if it cannot
+    // be changed here.
+    tabs: [Tab],
+    menu: [string],
+    current: int,
+    text: string,
+    note: string,
+    note-kind: Kind,
+}
+
+export global Perf {
+    in property <bool> linked;
+    in property <string> error;
+    in property <string> gpu-notice;
+    in property <Gauge> cpu;
+    in property <Gauge> memory;
+    in property <Gauge> gpu;
+    in property <Choice> power;
+    in property <Choice> graphics;
+    callback set-power(index: int);
+    callback set-graphics(index: int);
+    callback dismiss-error();
+    callback dismiss-gpu-notice();
+}
+
+// For numbers that change: every digit is as wide as the others.
+component Number inherits Text {
+    color: Theme.on-surface;
+    font-family: Theme.mono;
+    font-size: 26px;
+    font-weight: 600;
+}
+
+component GaugeCard inherits M3Card {
+    in property <Gauge> gauge;
+    badge: root.gauge.badge;
+    badge-kind: root.gauge.kind;
+    gap: 12px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    for meter in root.gauge.meters: VerticalLayout {
+        spacing: 8px;
+        Caption { text: meter.name; wrap: no-wrap; overflow: elide; }
+        HorizontalLayout {
+            Number { text: meter.value; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+            Text {
+                text: meter.side;
+                color: Theme.on-surface-variant;
+                font-family: Theme.mono;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+        }
+        if meter.share >= 0: M3Progress {
+            label: meter.name;
+            value: meter.share;
+            tint: Theme.color-of(meter.kind);
+        }
+        if meter.left != "" || meter.right != "": HorizontalLayout {
+            Caption { text: meter.left; horizontal-stretch: 1; }
+            Caption { text: meter.right; horizontal-alignment: right; }
+        }
+    }
+    if root.gauge.note != "": Caption { text: root.gauge.note; }
+    if root.gauge.history.length > 0: M3History { values: root.gauge.history; }
+    if root.gauge.history.length == 0: Rectangle { vertical-stretch: 1; }
+}
+
+component ChoiceCard inherits M3Card {
+    in property <Choice> choice;
+    callback selected(index: int);
+    badge: root.choice.badge;
+    badge-kind: root.choice.kind;
+    badge-busy: root.choice.busy;
+    gap: 12px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    if root.choice.tabs.length > 0: PillTabs {
+        tabs: root.choice.tabs;
+        current: root.choice.current;
+        enabled: !root.choice.busy;
+        selected(index) => { root.selected(index); }
+    }
+    if root.choice.menu.length > 0: M3Select {
+        label: root.title;
+        options: root.choice.menu;
+        current: root.choice.current;
+        enabled: !root.choice.busy;
+        selected(index) => { root.selected(index); }
+    }
+    Body { text: root.choice.text; }
+    if root.choice.note != "": Caption { text: root.choice.note; color: Theme.color-of(root.choice.note-kind); }
+    Rectangle { vertical-stretch: 1; }
+}
+
+export component PerfWindow inherits Window {
+    title: "Kōon Performance";
+    preferred-width: 1040px;
+    preferred-height: 620px;
+    min-width: 820px;
+    min-height: 520px;
+    background: Theme.surface;
+    default-font-size: 14px;
+
+    Page {
+        content-width: 1280px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Title { text: "Performance"; }
+                Caption { text: "Telemetry, power profiles and graphics mode"; }
+            }
+            Center {
+                M3StatusBadge {
+                    text: Perf.linked ? "Panel link" : "No panel link";
+                    kind: Perf.linked ? Kind.ok : Kind.idle;
+                }
+            }
+            Center { AppearanceButton { } }
+        }
+        if Perf.error != "": Banner {
+            text: Perf.error;
+            kind: Kind.err;
+            dismissable: true;
+            dismissed => { Perf.dismiss-error(); }
+        }
+        if Perf.gpu-notice != "": Banner {
+            text: Perf.gpu-notice;
+            kind: Kind.warn;
+            dismissable: true;
+            dismissed => { Perf.dismiss-gpu-notice(); }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            GaugeCard { title: "Processor"; gauge: Perf.cpu; }
+            GaugeCard { title: "Memory"; gauge: Perf.memory; }
+            GaugeCard { title: "Graphics"; gauge: Perf.gpu; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            ChoiceCard {
+                title: "Power profile";
+                choice: Perf.power;
+                selected(index) => { Perf.set-power(index); }
+            }
+            ChoiceCard {
+                title: "Graphics mode";
+                choice: Perf.graphics;
+                selected(index) => { Perf.set-graphics(index); }
+            }
+        }
+    }
+}

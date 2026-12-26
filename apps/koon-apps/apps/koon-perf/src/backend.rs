@@ -1,7 +1,7 @@
 //! Async system command runners for `koon-perf`.
 //!
 //! Everything here is `async` (tokio) and returns cloneable errors so results
-//! can be carried straight into iced messages without blocking the UI.
+//! can be carried straight into messages without blocking the UI.
 
 use std::collections::HashMap;
 use std::time::Duration;

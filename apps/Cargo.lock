@@ -3745,10 +3745,12 @@ dependencies = [
 name = "koon-perf"
 version = "0.2.1"
 dependencies = [
- "iced",
+ "koon-i18n",
  "koon-ipc",
+ "koon-m3",
  "koon-sys",
- "koon-ui",
+ "slint",
+ "slint-build",
  "sysinfo",
  "thiserror 2.0.24",
  "tokio",

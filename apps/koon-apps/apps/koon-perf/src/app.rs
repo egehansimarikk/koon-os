@@ -1,20 +1,22 @@
 //! koon-perf: live telemetry, power profiles and GPU mode switching.
 
+use std::rc::Rc;
 use std::time::Duration;
 
-use iced::widget::{column, container, progress_bar, row, scrollable, space, text};
-use iced::{Alignment, Element, Length, Subscription, Task, Theme};
 use koon_ipc::{GpuMode, PerfHandle, PerfState, PowerProfile};
-use koon_ui::theme::{self, spacing};
-use koon_ui::typography::{body, caption, metric, title};
-use koon_ui::{BadgeKind, banner, glass_card_with, segmented, sparkline, spinner, status_badge};
+use koon_m3::appearance::{Shared, theme_updates};
+use koon_m3::koon_theme::ThemeFile;
+use koon_m3::{Dispatch, Kind, Task, sync_model};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::backend::{self, BackendError, GpuInfo, PowerInfo, PowerSource, Tools};
-use crate::telemetry::{GpuTelemetry, HISTORY_LEN, History, Sampler, Snapshot};
+use crate::telemetry::{GpuTelemetry, History, Sampler, Snapshot};
+use crate::{Choice, Gauge, Meter, Perf, PerfWindow, Tab, bind_shared, sync_shared};
 
 const SAMPLE_INTERVAL: Duration = Duration::from_millis(1500);
 const CONTROLS_INTERVAL: Duration = Duration::from_secs(10);
-const SPINNER_INTERVAL: Duration = Duration::from_millis(90);
+/// More modes than this are a menu instead of tabs.
+const MAX_TABS: usize = 3;
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 #[derive(Debug, Clone)]
@@ -35,26 +37,41 @@ impl<T> Load<T> {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    /// The Kōon accent palette changed (koon-wall).
-    Accent(koon_ui::ThemePalette),
+    Theme(ThemeFile),
+    NextAppearance,
     IpcReady(PerfHandle),
     Tick,
     Sampled(Box<Snapshot>),
     RefreshControls,
     PowerLoaded(Result<PowerInfo, BackendError>),
-    SetProfile(PowerProfile),
+    /// The power profile at this place in the list.
+    SetProfile(usize),
     ProfileSet(Result<PowerInfo, BackendError>),
     GpuLoaded(Result<GpuInfo, BackendError>),
-    SetGpuMode(GpuMode),
+    /// The graphics mode at this place in the list.
+    SetGpuMode(usize),
     GpuModeSet(Result<GpuInfo, BackendError>),
     DismissGpuBanner,
     DismissError,
-    Spin,
+    Saved,
     Published,
 }
 
+/// What a card's lists show.
+#[derive(Default)]
+struct GaugeRows {
+    meters: Rc<VecModel<Meter>>,
+    history: Rc<VecModel<f32>>,
+}
+
+#[derive(Default)]
+struct ChoiceRows {
+    tabs: Rc<VecModel<Tab>>,
+    menu: Rc<VecModel<SharedString>>,
+}
+
 pub struct App {
-    accent: koon_ui::Accent,
+    shared: Shared,
     ipc: PerfHandle,
     tools: Tools,
     sampler: Sampler,
@@ -69,15 +86,18 @@ pub struct App {
     gpu_switching: Option<GpuMode>,
     gpu_banner_dismissed: bool,
     error: Option<String>,
-    spin: usize,
+    cpu_rows: GaugeRows,
+    mem_rows: GaugeRows,
+    gpu_rows: GaugeRows,
+    power_rows: ChoiceRows,
+    gpu_mode_rows: ChoiceRows,
 }
 
 impl App {
-    pub fn new() -> (Self, Task<Message>) {
-        let tools = Tools::detect();
+    pub fn new(shared: Shared, tools: Tools) -> (Self, Task<Message>) {
         let sampler = Sampler::new(tools.nvidia_smi);
         let app = Self {
-            accent: koon_ui::Accent::load(),
+            shared,
             ipc: PerfHandle::disabled(),
             tools,
             sampler: sampler.clone(),
@@ -96,13 +116,20 @@ impl App {
             gpu_switching: None,
             gpu_banner_dismissed: false,
             error: None,
-            spin: 0,
+            cpu_rows: GaugeRows::default(),
+            mem_rows: GaugeRows::default(),
+            gpu_rows: GaugeRows::default(),
+            power_rows: ChoiceRows::default(),
+            gpu_mode_rows: ChoiceRows::default(),
         };
 
         let mut boot = vec![
             Task::perform(PerfHandle::serve(PerfState::default()), Message::IpcReady),
             Task::perform(sampler.sample(), |s| Message::Sampled(Box::new(s))),
             Task::perform(backend::power_state(), Message::PowerLoaded),
+            Task::every(SAMPLE_INTERVAL, Message::Tick),
+            Task::every(CONTROLS_INTERVAL, Message::RefreshControls),
+            Task::run(theme_updates(), Message::Theme),
         ];
         if tools.supergfxctl {
             boot.push(Task::perform(backend::gpu_state(), Message::GpuLoaded));
@@ -110,27 +137,15 @@ impl App {
         (app, Task::batch(boot))
     }
 
-    pub fn theme(&self) -> Theme {
-        self.accent.theme()
-    }
-
-    pub fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![
-            iced::time::every(SAMPLE_INTERVAL).map(|_| Message::Tick),
-            iced::time::every(CONTROLS_INTERVAL).map(|_| Message::RefreshControls),
-        ];
-        if self.power_switching.is_some() || self.gpu_switching.is_some() {
-            subs.push(iced::time::every(SPINNER_INTERVAL).map(|_| Message::Spin));
-        }
-        subs.push(koon_ui::accent_subscription().map(Message::Accent));
-        Subscription::batch(subs)
-    }
-
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Accent(palette) => {
-                self.accent.apply(palette);
+            Message::Theme(theme) => {
+                self.shared.palette = theme.palette();
                 Task::none()
+            }
+            Message::NextAppearance => {
+                self.shared.mode = self.shared.mode.next();
+                Task::perform(self.shared.mode.save(), |_| Message::Saved)
             }
             Message::IpcReady(handle) => {
                 self.ipc = handle;
@@ -175,11 +190,11 @@ impl App {
                 };
                 self.publish_profile()
             }
-            Message::SetProfile(profile) => {
-                if let Load::Ready(info) = &mut self.power {
-                    // Optimistic update; confirmed or reverted by ProfileSet.
-                    info.active = profile;
-                }
+            Message::SetProfile(index) => {
+                let Load::Ready(info) = &mut self.power else { return Task::none() };
+                let Some(profile) = info.available.get(index).copied() else { return Task::none() };
+                // Optimistic update; confirmed or reverted by ProfileSet.
+                info.active = profile;
                 self.power_switching = Some(profile);
                 Task::perform(backend::set_power_profile(profile), Message::ProfileSet)
             }
@@ -203,7 +218,9 @@ impl App {
                 self.set_gpu(result.map_err(|e| e.to_string()));
                 self.publish_gpu()
             }
-            Message::SetGpuMode(mode) => {
+            Message::SetGpuMode(index) => {
+                let mode = self.gpu.ready().and_then(|info| info.supported.get(index)).copied();
+                let Some(mode) = mode else { return Task::none() };
                 self.gpu_switching = Some(mode);
                 Task::perform(backend::set_gpu_mode(mode), Message::GpuModeSet)
             }
@@ -229,11 +246,7 @@ impl App {
                 self.error = None;
                 Task::none()
             }
-            Message::Spin => {
-                self.spin = self.spin.wrapping_add(1);
-                Task::none()
-            }
-            Message::Published => Task::none(),
+            Message::Saved | Message::Published => Task::none(),
         }
     }
 
@@ -262,248 +275,297 @@ impl App {
         Task::perform(async move { ipc.publish_gpu_mode(mode, required).await }, |()| Message::Published)
     }
 
-    // -----------------------------------------------------------------------
-    // View
-    // -----------------------------------------------------------------------
-
-    pub fn view(&self) -> Element<'_, Message> {
-        let ipc_badge = if self.ipc.is_active() {
-            status_badge(BadgeKind::Ok, "Panel link")
-        } else {
-            status_badge(BadgeKind::Idle, "IPC offline")
-        };
-        let header = row![
-            column![title("Performance"), caption("Telemetry, power profiles and graphics mode")].spacing(2),
-            space::horizontal(),
-            ipc_badge,
-        ]
-        .align_y(Alignment::Center);
-
-        let mut page = column![header].spacing(spacing::LG);
-
-        if let Some(err) = &self.error {
-            page = page.push(banner(BadgeKind::Err, err.as_str(), Some(Message::DismissError)));
-        }
-        if let Some(info) = self.gpu.ready()
-            && info.pending_action.is_required()
-            && !self.gpu_banner_dismissed
-        {
-            page = page.push(banner(
-                BadgeKind::Warn,
-                info.pending_action.message(info.target_mode()),
-                Some(Message::DismissGpuBanner),
-            ));
-        }
-
-        page = page
-            .push(
-                row![self.cpu_card(), self.memory_card(), self.gpu_card()]
-                    .spacing(spacing::LG)
-                    .height(Length::Shrink),
-            )
-            .push(row![self.power_card(), self.gpu_mode_card()].spacing(spacing::LG));
-
-        scrollable(container(page).padding(spacing::XL).width(Length::Fill))
-            .style(theme::scrollbar)
-            .height(Length::Fill)
-            .into()
-    }
-
-    fn cpu_card(&self) -> Element<'_, Message> {
-        let Some(s) = &self.snapshot else { return loading_card("CPU") };
+    fn cpu_gauge(&self) -> Gauge {
+        let Some(s) = &self.snapshot else { return sampling(&self.cpu_rows) };
         let usage = s.cpu_usage;
-        let temp = s.cpu_temp_c.map_or("— °C".to_owned(), |t| format!("{t:.0} °C"));
-        let content = column![
-            caption(if s.cpu_brand.is_empty() { "Processor" } else { s.cpu_brand.as_str() }),
-            row![metric(format!("{usage:.0}%")), space::horizontal(), body(temp)].align_y(Alignment::Center),
-            meter(usage),
-            row![
-                caption(format!("{:.2} GHz avg", s.cpu_freq_mhz as f64 / 1000.0)),
-                space::horizontal(),
-                caption(format!("{} threads", s.per_core.len())),
-            ],
-            sparkline(self.cpu_history.values(), 100.0, HISTORY_LEN, None),
-        ]
-        .spacing(spacing::SM);
-        glass_card_with("CPU", Some(load_badge(usage)), content)
+        let name = if s.cpu_brand.is_empty() { "Processor" } else { &s.cpu_brand };
+        let meter = Meter {
+            name: name.into(),
+            value: percent(usage),
+            side: degrees(s.cpu_temp_c),
+            share: usage / 100.0,
+            kind: load_kind(usage).into(),
+            left: format!("{:.2} GHz avg", s.cpu_freq_mhz as f64 / 1000.0).into(),
+            right: format!("{} threads", s.per_core.len()).into(),
+        };
+        gauge(&self.cpu_rows, usage, vec![meter], &self.cpu_history)
     }
 
-    fn memory_card(&self) -> Element<'_, Message> {
-        let Some(s) = &self.snapshot else { return loading_card("Memory") };
-        let pct = s.mem_percent();
+    fn memory_gauge(&self) -> Gauge {
+        let Some(s) = &self.snapshot else { return sampling(&self.mem_rows) };
+        let used = s.mem_percent();
         let swap = if s.swap_total > 0 {
             format!("Swap {:.1} / {:.1} GiB", s.swap_used as f64 / GIB, s.swap_total as f64 / GIB)
         } else {
             "No swap".to_owned()
         };
-        let content = column![
-            caption("RAM in use"),
-            metric(format!("{:.1} / {:.1} GiB", s.mem_used as f64 / GIB, s.mem_total as f64 / GIB)),
-            meter(pct),
-            row![caption(swap), space::horizontal(), caption(format!("{pct:.0}%"))],
-            sparkline(self.mem_history.values(), 100.0, HISTORY_LEN, theme::SUCCESS),
-        ]
-        .spacing(spacing::SM);
-        glass_card_with("Memory", Some(load_badge(pct)), content)
+        let meter = Meter {
+            name: "RAM in use".into(),
+            value: format!("{:.1} GiB", s.mem_used as f64 / GIB).into(),
+            side: format!("of {:.1}", s.mem_total as f64 / GIB).into(),
+            share: used / 100.0,
+            kind: load_kind(used).into(),
+            left: swap.into(),
+            right: percent(used),
+        };
+        gauge(&self.mem_rows, used, vec![meter], &self.mem_history)
     }
 
-    fn gpu_card(&self) -> Element<'_, Message> {
-        let Some(s) = &self.snapshot else { return loading_card("GPU") };
-        let (badge, content): (Element<'_, Message>, Element<'_, Message>) = match &s.gpu {
-            GpuTelemetry::NotPresent => (
-                status_badge(BadgeKind::Idle, "N/A"),
-                caption("No NVIDIA GPU detected (nvidia-smi not found).").into(),
-            ),
-            GpuTelemetry::Sleeping => (
-                status_badge(BadgeKind::Ok, "Sleeping"),
-                column![
-                    caption("NVIDIA dGPU"),
-                    metric("Idle"),
-                    caption("The dGPU is runtime-suspended; polling paused to save power."),
-                ]
-                .spacing(spacing::SM)
-                .into(),
-            ),
-            GpuTelemetry::Error(err) => {
-                (status_badge(BadgeKind::Warn, "Unavailable"), caption(err.as_str()).into())
-            }
-            GpuTelemetry::Ready(gpus) => {
-                let primary_util = gpus.first().and_then(|g| g.utilization).unwrap_or(0.0);
-                let mut col = column![].spacing(spacing::SM);
-                for gpu in gpus {
-                    let util = gpu.utilization.unwrap_or(0.0);
-                    let temp = gpu.temperature_c.map_or("— °C".to_owned(), |t| format!("{t:.0} °C"));
-                    let vram = match (gpu.memory_used_mib, gpu.memory_total_mib) {
-                        (Some(u), Some(t)) => format!("VRAM {:.1} / {:.1} GiB", u / 1024.0, t / 1024.0),
-                        _ => "VRAM —".to_owned(),
-                    };
-                    col = col
-                        .push(caption(gpu.name.as_str()))
-                        .push(
-                            row![metric(format!("{util:.0}%")), space::horizontal(), body(temp)]
-                                .align_y(Alignment::Center),
-                        )
-                        .push(meter(util))
-                        .push(caption(vram))
-                        .push(meter(gpu.memory_percent().unwrap_or(0.0)));
-                }
-                col = col.push(sparkline(self.gpu_history.values(), 100.0, HISTORY_LEN, theme::WARNING));
-                (load_badge(primary_util), col.into())
+    fn gpu_gauge(&self) -> Gauge {
+        let Some(s) = &self.snapshot else { return sampling(&self.gpu_rows) };
+        let note = |badge: &str, kind: Kind, meters: Vec<Meter>, note: &str| {
+            sync_model(&self.gpu_rows.meters, meters);
+            Gauge {
+                badge: badge.into(),
+                kind: kind.into(),
+                note: note.into(),
+                meters: self.gpu_rows.meters.clone().into(),
+                history: ModelRc::default(),
             }
         };
-        glass_card_with("GPU", Some(badge), content)
+        match &s.gpu {
+            GpuTelemetry::NotPresent => {
+                note("N/A", Kind::Idle, Vec::new(), "No NVIDIA GPU detected (nvidia-smi not found).")
+            }
+            GpuTelemetry::Sleeping => {
+                let meter = Meter {
+                    name: "NVIDIA dGPU".into(),
+                    value: "Idle".into(),
+                    share: -1.0,
+                    ..Meter::default()
+                };
+                let text = "The dGPU is runtime-suspended; polling paused to save power.";
+                note("Sleeping", Kind::Ok, vec![meter], text)
+            }
+            GpuTelemetry::Error(err) => note("Unavailable", Kind::Warn, Vec::new(), err),
+            GpuTelemetry::Ready(gpus) => {
+                let mut meters = Vec::new();
+                for gpu in gpus {
+                    let used = gpu.utilization.unwrap_or(0.0);
+                    meters.push(Meter {
+                        name: gpu.name.as_str().into(),
+                        value: percent(used),
+                        side: degrees(gpu.temperature_c),
+                        share: used / 100.0,
+                        kind: load_kind(used).into(),
+                        ..Meter::default()
+                    });
+                    let memory = gpu.memory_percent().unwrap_or(0.0);
+                    let (value, total) = match (gpu.memory_used_mib, gpu.memory_total_mib) {
+                        (Some(u), Some(t)) => {
+                            (format!("{:.1} GiB", u / 1024.0), format!("of {:.1}", t / 1024.0))
+                        }
+                        _ => ("—".to_owned(), String::new()),
+                    };
+                    meters.push(Meter {
+                        name: "Video memory".into(),
+                        value: value.into(),
+                        side: total.into(),
+                        share: memory / 100.0,
+                        kind: load_kind(memory).into(),
+                        ..Meter::default()
+                    });
+                }
+                let used = gpus.first().and_then(|g| g.utilization).unwrap_or(0.0);
+                gauge(&self.gpu_rows, used, meters, &self.gpu_history)
+            }
+        }
     }
 
-    fn power_card(&self) -> Element<'_, Message> {
-        let (badge, content): (Element<'_, Message>, Element<'_, Message>) = match &self.power {
-            Load::Loading => {
-                (status_badge(BadgeKind::Idle, "Loading"), caption("Reading power profile…").into())
-            }
-            Load::Failed(err) => (
-                status_badge(BadgeKind::Err, "Unavailable"),
-                column![
-                    body("Power profiles are not available."),
-                    caption(err.as_str()),
-                    caption("Install power-profiles-daemon or tuned-ppd."),
-                ]
-                .spacing(spacing::XS)
-                .into(),
+    fn power_choice(&self) -> Choice {
+        let rows = &self.power_rows;
+        match &self.power {
+            Load::Loading => rows.unavailable("Loading", Kind::Idle, "Reading power profile…", ""),
+            Load::Failed(err) => rows.unavailable(
+                "Unavailable",
+                Kind::Err,
+                "Power profiles are not available.",
+                &format!("{err}\nInstall power-profiles-daemon or tuned-ppd."),
             ),
             Load::Ready(info) => {
-                let options: Vec<(PowerProfile, &'static str)> =
-                    info.available.iter().map(|p| (*p, p.label())).collect();
-                let mut col = column![segmented(
-                    &options,
-                    Some(info.active),
-                    self.power_switching.is_none(),
-                    Message::SetProfile,
-                )]
-                .spacing(spacing::SM);
-
-                let description = match self.power_switching {
-                    Some(p) => format!("{} Switching to {}…", spinner(self.spin), p.label()),
-                    None => profile_description(info.active).to_owned(),
-                };
-                col = col.push(caption(description));
-                if let Some(reason) = &info.degraded {
-                    col = col.push(
-                        text(format!("Performance is degraded: {reason}")).size(12).color(theme::WARNING),
-                    );
-                }
+                let labels: Vec<_> = info.available.iter().map(|p| p.label()).collect();
+                let current = info.available.iter().position(|p| *p == info.active);
                 let source = match info.source {
                     PowerSource::DBus => "via D-Bus",
                     PowerSource::Cli => "via powerprofilesctl",
                 };
-                (status_badge(BadgeKind::Info, format!("{} · {source}", info.active.label())), col.into())
+                let text = match self.power_switching {
+                    Some(p) => format!("Switching to {}…", p.label()),
+                    None => profile_description(info.active).to_owned(),
+                };
+                let note = info.degraded.as_ref().map(|r| format!("Performance is degraded: {r}"));
+                Choice {
+                    badge: format!("{} · {source}", info.active.label()).into(),
+                    kind: Kind::Info.into(),
+                    busy: self.power_switching.is_some(),
+                    text: text.into(),
+                    note: note.unwrap_or_default().into(),
+                    note_kind: Kind::Warn.into(),
+                    ..rows.modes(&labels, current)
+                }
             }
-        };
-        glass_card_with("Power Profile", Some(badge), content)
+        }
     }
 
-    fn gpu_mode_card(&self) -> Element<'_, Message> {
-        let (badge, content): (Element<'_, Message>, Element<'_, Message>) = match &self.gpu {
-            Load::Loading => {
-                (status_badge(BadgeKind::Idle, "Loading"), caption("Reading graphics mode…").into())
-            }
-            Load::Failed(err) => (
-                status_badge(BadgeKind::Idle, "Unavailable"),
-                column![
-                    body("GPU mode switching is not available."),
-                    caption(err.as_str()),
-                    caption("Requires supergfxctl / supergfxd on hybrid-graphics laptops."),
-                ]
-                .spacing(spacing::XS)
-                .into(),
+    fn graphics_choice(&self) -> Choice {
+        let rows = &self.gpu_mode_rows;
+        match &self.gpu {
+            Load::Loading => rows.unavailable("Loading", Kind::Idle, "Reading graphics mode…", ""),
+            Load::Failed(err) => rows.unavailable(
+                "Unavailable",
+                Kind::Idle,
+                "GPU mode switching is not available.",
+                &format!("{err}\nRequires supergfxctl / supergfxd on hybrid-graphics laptops."),
             ),
             Load::Ready(info) => {
-                let options: Vec<(GpuMode, &'static str)> =
-                    info.supported.iter().map(|m| (*m, m.label())).collect();
+                let labels: Vec<_> = info.supported.iter().map(|m| m.label()).collect();
                 let selected = self.gpu_switching.unwrap_or(info.target_mode());
-                let status = match self.gpu_switching {
-                    Some(m) => format!(
-                        "{} Switching to {} — this can take a few seconds…",
-                        spinner(self.spin),
-                        m.label()
-                    ),
-                    None if info.pending_action.is_required() => {
-                        info.pending_action.message(info.target_mode())
-                    }
+                let current = info.supported.iter().position(|m| *m == selected);
+                let pending = info.pending_action.is_required();
+                let text = match self.gpu_switching {
+                    Some(m) => format!("Switching to {} — this can take a few seconds…", m.label()),
+                    None if pending => info.pending_action.message(info.target_mode()),
                     None => gpu_mode_description(info.mode).to_owned(),
                 };
-                let content = column![
-                    segmented(&options, Some(selected), self.gpu_switching.is_none(), Message::SetGpuMode),
-                    caption(status),
-                ]
-                .spacing(spacing::SM);
-                let badge = if info.pending_action.is_required() {
-                    status_badge(BadgeKind::Warn, format!("{} · pending", info.target_mode().label()))
+                let (badge, kind) = if pending {
+                    (format!("{} · pending", info.target_mode().label()), Kind::Warn)
                 } else {
-                    status_badge(BadgeKind::Ok, info.mode.label())
+                    (info.mode.label().to_owned(), Kind::Ok)
                 };
-                (badge, content.into())
+                Choice {
+                    badge: badge.into(),
+                    kind: kind.into(),
+                    busy: self.gpu_switching.is_some(),
+                    text: text.into(),
+                    ..rows.modes(&labels, current)
+                }
             }
-        };
-        glass_card_with("Graphics Mode", Some(badge), content)
+        }
+    }
+
+    /// What has to be done before the chosen graphics mode is used.
+    fn gpu_notice(&self) -> String {
+        match self.gpu.ready() {
+            Some(info) if info.pending_action.is_required() && !self.gpu_banner_dismissed => {
+                info.pending_action.message(info.target_mode())
+            }
+            _ => String::new(),
+        }
     }
 }
 
-fn meter<'a>(percent: f32) -> Element<'a, Message> {
-    progress_bar(0.0..=100.0, percent.clamp(0.0, 100.0)).girth(6).style(theme::load_meter(percent)).into()
+impl ChoiceRows {
+    fn unavailable(&self, badge: &str, kind: Kind, text: &str, note: &str) -> Choice {
+        Choice {
+            badge: badge.into(),
+            kind: kind.into(),
+            text: text.into(),
+            note: note.into(),
+            note_kind: Kind::Idle.into(),
+            ..self.modes(&[], None)
+        }
+    }
+
+    fn modes(&self, labels: &[&str], current: Option<usize>) -> Choice {
+        let (tabs, menu) = if labels.len() > MAX_TABS { (&[][..], labels) } else { (labels, &[][..]) };
+        let tab = |label: &&str| Tab { text: (*label).into(), ..Tab::default() };
+        sync_model(&self.tabs, tabs.iter().map(tab).collect());
+        sync_model(&self.menu, menu.iter().map(|label| (*label).into()).collect());
+        Choice {
+            tabs: self.tabs.clone().into(),
+            menu: self.menu.clone().into(),
+            current: current.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1),
+            ..Choice::default()
+        }
+    }
 }
 
-fn load_badge<'a>(percent: f32) -> Element<'a, Message> {
-    let kind = if percent >= 90.0 {
-        BadgeKind::Err
+fn gauge(rows: &GaugeRows, load: f32, meters: Vec<Meter>, history: &History) -> Gauge {
+    sync_model(&rows.meters, meters);
+    sync_model(&rows.history, history.values().map(|v| v / 100.0).collect());
+    Gauge {
+        badge: percent(load),
+        // The bars are in the accent's colour until there is a reason to look.
+        kind: load_kind(load).into(),
+        note: SharedString::default(),
+        meters: rows.meters.clone().into(),
+        history: rows.history.clone().into(),
+    }
+}
+
+/// Before the first sample.
+fn sampling(rows: &GaugeRows) -> Gauge {
+    Gauge {
+        badge: "…".into(),
+        kind: Kind::Idle.into(),
+        note: "Sampling…".into(),
+        meters: rows.meters.clone().into(),
+        history: rows.history.clone().into(),
+    }
+}
+
+fn percent(value: f32) -> SharedString {
+    format!("{value:.0}%").into()
+}
+
+fn degrees(value: Option<f32>) -> SharedString {
+    value.map_or("— °C".into(), |t| format!("{t:.0} °C").into())
+}
+
+fn load_kind(percent: f32) -> Kind {
+    if percent >= 90.0 {
+        Kind::Err
     } else if percent >= 70.0 {
-        BadgeKind::Warn
+        Kind::Warn
     } else {
-        BadgeKind::Ok
-    };
-    status_badge(kind, format!("{percent:.0}%"))
+        Kind::Info
+    }
 }
 
-fn loading_card<'a>(name: &'a str) -> Element<'a, Message> {
-    glass_card_with(name, Some(status_badge(BadgeKind::Idle, "…")), caption("Sampling…"))
+/// Makes the window and connects it to `dispatch`.
+pub fn window(app: &App, dispatch: Dispatch<Message>) -> Result<PerfWindow, slint::PlatformError> {
+    let ui = PerfWindow::new()?;
+    let send = |message: Message| {
+        let dispatch = dispatch.clone();
+        move || dispatch.send(message.clone())
+    };
+    let choose = |message: fn(usize) -> Message| {
+        let dispatch = dispatch.clone();
+        move |index: i32| {
+            if let Ok(index) = usize::try_from(index) {
+                dispatch.send(message(index));
+            }
+        }
+    };
+    bind_shared(&ui, &app.shared, |_| {}, send(Message::NextAppearance));
+    let perf = ui.global::<Perf>();
+    perf.on_set_power(choose(Message::SetProfile));
+    perf.on_set_graphics(choose(Message::SetGpuMode));
+    perf.on_dismiss_error(send(Message::DismissError));
+    perf.on_dismiss_gpu_notice(send(Message::DismissGpuBanner));
+    Ok(ui)
+}
+
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = PerfWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        Self::update(self, message)
+    }
+
+    fn sync(&self, ui: &PerfWindow) {
+        sync_shared(ui, &self.shared);
+        let perf = ui.global::<Perf>();
+        perf.set_linked(self.ipc.is_active());
+        perf.set_error(self.error.clone().unwrap_or_default().into());
+        perf.set_gpu_notice(self.gpu_notice().into());
+        perf.set_cpu(self.cpu_gauge());
+        perf.set_memory(self.memory_gauge());
+        perf.set_gpu(self.gpu_gauge());
+        perf.set_power(self.power_choice());
+        perf.set_graphics(self.graphics_choice());
+    }
 }
 
 fn profile_description(profile: PowerProfile) -> &'static str {
@@ -523,5 +585,104 @@ fn gpu_mode_description(mode: GpuMode) -> &'static str {
         GpuMode::AsusEgpu => "External GPU is active.",
         GpuMode::NvidiaNoModeset => "NVIDIA driver loaded without modesetting.",
         GpuMode::Unknown => "Graphics mode could not be determined.",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parsers::PendingAction;
+    use koon_i18n::Lang;
+    use koon_m3::testing::Ui;
+    use koon_sys::nvidia::NvidiaGpu;
+
+    fn ui() -> Ui<App> {
+        let tools = Tools { supergfxctl: true, ..Tools::default() };
+        Ui::new(App::new(Shared::plain(Lang::En), tools).0, window)
+    }
+
+    fn power(active: PowerProfile) -> PowerInfo {
+        PowerInfo { active, available: PowerProfile::ALL.to_vec(), degraded: None, source: PowerSource::DBus }
+    }
+
+    fn graphics(mode: GpuMode, pending_action: PendingAction, pending_mode: Option<GpuMode>) -> GpuInfo {
+        let supported = vec![GpuMode::Integrated, GpuMode::Hybrid, GpuMode::Dedicated, GpuMode::Vfio];
+        GpuInfo { mode, supported, pending_action, pending_mode }
+    }
+
+    #[test]
+    fn a_sample_fills_the_gauges() {
+        let mut ui = ui();
+        ui.assert_shows("Sampling…");
+        let gpu = NvidiaGpu {
+            name: "RTX 4060".into(),
+            utilization: Some(95.0),
+            temperature_c: Some(71.0),
+            memory_used_mib: Some(2048.0),
+            memory_total_mib: Some(8192.0),
+        };
+        ui.send(Message::Sampled(Box::new(Snapshot {
+            cpu_brand: "Ryzen 7".into(),
+            cpu_usage: 37.4,
+            cpu_temp_c: None,
+            mem_used: 6 << 30,
+            mem_total: 16 << 30,
+            gpu: GpuTelemetry::Ready(vec![gpu]),
+            ..Snapshot::default()
+        })));
+        for text in ["Ryzen 7", "37%", "— °C", "6.0 GiB", "of 16.0", "No swap", "RTX 4060", "95%", "71 °C"]
+        {
+            ui.assert_shows(text);
+        }
+        assert_eq!(ui.window.global::<Perf>().get_gpu().kind, Kind::Err.into());
+        assert_eq!(ui.window.global::<Perf>().get_cpu().kind, Kind::Info.into());
+
+        ui.send(Message::Sampled(Box::new(Snapshot { gpu: GpuTelemetry::Sleeping, ..Snapshot::default() })));
+        ui.assert_shows("Sleeping");
+        assert!(!ui.shows("RTX 4060"));
+    }
+
+    #[test]
+    fn a_profile_shows_at_once_and_goes_back_if_it_fails() {
+        let mut ui = ui();
+        ui.send(Message::PowerLoaded(Ok(power(PowerProfile::Balanced))));
+        ui.assert_shows("Balanced · via D-Bus");
+        ui.click("Performance");
+        assert_eq!(ui.app.power_switching, Some(PowerProfile::Performance));
+        ui.assert_shows("Switching to Performance…");
+        assert!(!ui.can_click("Power Saver"), "one change at a time");
+        ui.send(Message::ProfileSet(Err(BackendError::DBus("denied".into()))));
+        ui.assert_shows("Couldn't change power profile: D-Bus error: denied");
+        ui.send(Message::PowerLoaded(Ok(power(PowerProfile::Balanced))));
+        ui.assert_shows("Balanced · via D-Bus");
+        ui.click("Close");
+        assert!(ui.app.error.is_none());
+    }
+
+    #[test]
+    fn many_graphics_modes_are_a_menu_and_a_pending_one_is_announced() {
+        let mut ui = ui();
+        ui.send(Message::GpuLoaded(Ok(graphics(GpuMode::Hybrid, PendingAction::default(), None))));
+        ui.assert_shows(gpu_mode_description(GpuMode::Hybrid));
+        let choice = ui.window.global::<Perf>().get_graphics();
+        assert_eq!((slint::Model::row_count(&choice.menu), choice.current), (4, 1));
+        ui.window.global::<Perf>().invoke_set_graphics(0);
+        ui.apply_sent();
+        assert_eq!(ui.app.gpu_switching, Some(GpuMode::Integrated));
+
+        let pending = graphics(GpuMode::Hybrid, PendingAction::Logout, Some(GpuMode::Integrated));
+        ui.send(Message::GpuModeSet(Ok(pending)));
+        ui.assert_shows("Integrated · pending");
+        assert!(!ui.app.gpu_notice().is_empty());
+        ui.click("Close");
+        assert!(ui.app.gpu_notice().is_empty());
+    }
+
+    #[test]
+    fn missing_tools_are_explained() {
+        let mut ui = Ui::new(App::new(Shared::plain(Lang::En), Tools::default()).0, window);
+        ui.assert_shows("GPU mode switching is not available.");
+        ui.send(Message::PowerLoaded(Err(BackendError::DBus("no service".into()))));
+        ui.assert_shows("Power profiles are not available.");
     }
 }
