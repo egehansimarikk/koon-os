@@ -66,7 +66,6 @@ export global Strings {
     in property <string> brightness;
     in property <string> output;
     in property <string> advanced-audio;
-    in property <string> equalizer-on;
     in property <string> lock;
     in property <string> power;
     in property <string> back;
@@ -644,7 +643,6 @@ export component QuickSettingsWindow inherits Window {
     in property <string> output;
     in property <string> output-rate;
     in property <bool> show-audio-app;
-    in property <bool> equalizer;
     in property <bool> show-brightness;
     in property <int> brightness;
     in property <bool> show-media;
@@ -845,7 +843,6 @@ export component QuickSettingsWindow inherits Window {
                                         if root.show-audio-app: Line {
                                             icon: @image-url("../../koon-core/ui/icons/settings.svg");
                                             label: Strings.advanced-audio;
-                                            note: root.equalizer ? Strings.equalizer-on : "";
                                             clicked => { root.open-audio(); }
                                         }
                                     }

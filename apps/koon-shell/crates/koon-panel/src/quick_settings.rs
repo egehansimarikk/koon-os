@@ -79,7 +79,6 @@ mod strings {
     pub const RESCAN: &str = "Scan again";
     pub const OUTPUT: &str = "Output";
     pub const ADVANCED_AUDIO: &str = "Advanced audio settings";
-    pub const EQ_ON: &str = "EQ on";
     pub const GPU: &str = "Graphics";
     pub const GPU_UNKNOWN: &str = "Unknown";
     pub const RESTART_NEEDED: &str = "Log out or reboot to apply";
@@ -194,9 +193,21 @@ pub struct Snapshot {
     brightness: Option<u8>,
     media: Option<MediaInfo>,
     center: Option<CenterState>,
-    /// Whether `koon-audio` / `koon-perf` are installed.
-    audio_app: bool,
+    /// What opens the advanced audio settings, see [`audio_app`].
+    audio_app: Option<&'static str>,
+    /// Whether `koon-perf` is installed.
     perf_app: bool,
+}
+
+/// The equalizer, Kōon DSP; without it the sound page of Kōon Settings.
+fn audio_app(installed: impl Fn(&str) -> bool) -> Option<&'static str> {
+    [
+        ("koondsp", "koondsp"),
+        ("koondsp-ui", "koondsp-ui"),
+        ("koon-settings", "koon-settings --page sound"),
+    ]
+    .into_iter()
+    .find_map(|(program, command)| installed(program).then_some(command))
 }
 
 pub async fn fetch() -> Snapshot {
@@ -233,7 +244,7 @@ pub async fn fetch() -> Snapshot {
         media,
         // Fed by the panel's live notification-centre stream.
         center: None,
-        audio_app: koon_core::launch::find_in_path("koon-audio").is_some(),
+        audio_app: audio_app(|p| koon_core::launch::find_in_path(p).is_some()),
         perf_app: koon_core::launch::find_in_path("koon-perf").is_some(),
     }
 }
@@ -245,7 +256,6 @@ pub struct QuickSettings {
     playing: NowPlaying,
     /// Fed by the panel's live koon-apps streams.
     perf: Option<Perf>,
-    eq: bool,
     user: Option<UserAccount>,
     avatar: Option<Scalable>,
     sinks_open: bool,
@@ -315,13 +325,8 @@ impl QuickSettings {
         self.perf = perf;
     }
 
-    /// The koon-audio equalizer is active.
-    pub(crate) fn eq(&self) -> bool {
-        self.eq
-    }
-
-    pub(crate) fn set_eq(&mut self, eq: bool) {
-        self.eq = eq;
+    pub(crate) fn audio_app(&self) -> Option<&'static str> {
+        self.data.audio_app
     }
 
     /// The graphics row shows while koon-perf runs and can be opened.
@@ -1011,8 +1016,7 @@ impl Panel {
         });
         ui.set_outputs(refreshed(ui.get_outputs(), outputs.collect()));
         ui.set_outputs_open(self.qs.sinks_open);
-        ui.set_show_audio_app(d.audio_app);
-        ui.set_equalizer(self.qs.eq);
+        ui.set_show_audio_app(d.audio_app.is_some());
         let brightness = self.qs.brightness_level();
         ui.set_show_brightness(brightness.is_some());
         if let Some(level) = brightness {
@@ -1129,7 +1133,6 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<QuickSettingsWindow, Platf
     names.set_brightness(strings::BRIGHTNESS.into());
     names.set_output(strings::OUTPUT.into());
     names.set_advanced_audio(strings::ADVANCED_AUDIO.into());
-    names.set_equalizer_on(strings::EQ_ON.into());
     names.set_lock(strings::LOCK.into());
     names.set_power(strings::POWER.into());
     names.set_back(strings::BACK.into());
@@ -1167,7 +1170,7 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<QuickSettingsWindow, Platf
         on_toggle_tile(index) => tile(index, Quick::toggle),
         on_open_tile(index) => tile(index, Quick::open),
         on_open_perf() => Message::Launch("koon-perf"),
-        on_open_audio() => Message::Launch("koon-audio"),
+        on_open_audio() => Message::OpenAudio,
         on_toggle_mute() => Message::ToggleMute,
         on_volume_moved(value) => Message::VolumeDrag(percent(value)),
         on_volume_released() => Message::VolumeRelease,
@@ -1317,9 +1320,21 @@ mod tests {
             brightness: Some(70),
             media: Some(song()),
             center: None,
-            audio_app: true,
+            audio_app: Some("koondsp"),
             perf_app: true,
         }
+    }
+
+    #[test]
+    fn advanced_audio_is_koon_dsp_or_what_there_is() {
+        let having = |programs: &[&str]| audio_app(|p| programs.contains(&p));
+        assert_eq!(having(&["koon-settings", "koondsp"]), Some("koondsp"));
+        assert_eq!(having(&["koondsp-ui"]), Some("koondsp-ui"));
+        assert_eq!(
+            having(&["koon-settings"]),
+            Some("koon-settings --page sound")
+        );
+        assert_eq!(having(&["koon-audio"]), None);
     }
 
     fn snapshot(snapshot: Snapshot) -> Message {

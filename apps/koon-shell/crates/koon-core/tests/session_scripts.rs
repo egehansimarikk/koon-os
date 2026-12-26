@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const TOOLS: [&str; 11] = [
-    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp",
+const TOOLS: [&str; 12] = [
+    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp", "rm",
 ];
 
 /// A directory with a compositor socket and a `PATH` of its own.
@@ -254,6 +254,123 @@ fn an_untouched_night_light_is_switched_off_at_login() {
         assert_eq!(std::fs::read_to_string(&ini).unwrap(), text(after));
     }
     assert_eq!(session.starts("wayfire").len(), 4);
+}
+
+/// Defaults that were improved later: an account that still has the old one
+/// gets the new one, and nothing that was changed is touched.
+#[test]
+fn untouched_defaults_are_updated_at_login() {
+    const OLD: [(&str, &str); 3] = [
+        ("animate", "squeezimize_duration = 240ms circle"),
+        ("decoration", "title_height = 30"),
+        ("decoration", "font = sans bold 10"),
+    ];
+
+    let mut session = Session::new("defaults");
+    session.program("wayfire", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let ini = config.join("wayfire.ini");
+    let mut login = |text: &str| {
+        std::fs::write(&ini, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        std::fs::read_to_string(&ini).unwrap()
+    };
+
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    assert_eq!(login(&shipped), shipped);
+    for (section, old) in OLD {
+        let key = old.split_once(" = ").unwrap().0;
+        let new = shipped
+            .lines()
+            .skip_while(|line| *line != format!("[{section}]"))
+            .find(|line| line.starts_with(&format!("{key} = ")))
+            .unwrap();
+        assert_ne!(new, old);
+        let around = |line: &str| format!("[other]\n{old}\n[{section}]\n{line}\n[last]\n{old}\n");
+        assert_eq!(login(&around(old)), around(new));
+        let own = format!("{key} = 7");
+        assert_eq!(login(&around(&own)), around(&own));
+    }
+}
+
+/// Ctrl+Print came later: accounts get it once, unless it would be in the way.
+#[test]
+fn an_account_without_ctrl_print_gets_it_at_login() {
+    let mut session = Session::new("ctrl-print");
+    session.program("wayfire", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let ini = config.join("wayfire.ini");
+    let mut login = |text: &str| {
+        std::fs::write(&ini, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        std::fs::read_to_string(&ini).unwrap()
+    };
+
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    let new = |line: &&str| line.contains("_screenshot_copy = ");
+    assert_eq!(shipped.lines().filter(new).count(), 2);
+    let old: String = shipped
+        .lines()
+        .filter(|line| !new(line))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert_eq!(login(&old), shipped);
+
+    let elsewhere = format!("{old}\n[expo]\ntoggle = <ctrl> KEY_PRINT\n");
+    let off = old.replacen(
+        "[command]\n",
+        "[command]\nbinding_screenshot_copy = none\n",
+        1,
+    );
+    let removed = "[command]\nbinding_terminal = <super> KEY_ENTER\n".to_string();
+    for kept in [elsewhere, off, removed] {
+        assert_eq!(login(&kept), kept);
+    }
+}
+
+/// The equalizer that koon-audio left in PipeWire's configuration goes, but
+/// only when Kōon DSP is there and the file is koon-audio's own.
+#[test]
+fn the_equalizer_of_koon_audio_is_removed_at_login() {
+    let mut session = Session::new("koon-audio");
+    session.program("wayfire", "");
+    session.program("systemctl", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let folder = session.dir.join(".config/pipewire/pipewire.conf.d");
+    std::fs::create_dir_all(&folder).unwrap();
+    let drop_in = folder.join("90-koon-eq.conf");
+    let mut login = |text: &str, dsp: bool| {
+        if dsp {
+            session.program("koondsp-ui", "");
+        }
+        std::fs::write(&drop_in, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        (drop_in.exists(), session.starts("systemctl").len())
+    };
+    let ours = "# Managed by koon-audio. Changes made here are overwritten.\n";
+    assert_eq!(login(ours, false), (true, 0), "nothing replaces it");
+    assert_eq!(login("# my own\n", true), (true, 0));
+    assert_eq!(login("", true), (true, 0));
+    assert_eq!(login(ours, true), (false, 1));
 }
 
 #[test]

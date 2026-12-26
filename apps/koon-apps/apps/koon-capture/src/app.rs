@@ -14,7 +14,7 @@ use koon_m3::task::WindowCommand;
 use koon_m3::{Dispatch, Kind, LogBuffer, LogModel, LogStream, LogTexts, Task, sync_model};
 use slint::{ComponentHandle, SharedString, VecModel};
 
-use crate::cli::{DEFAULT_REPLAY_SECONDS, REPLAY_LENGTHS, ShotKind};
+use crate::cli::{DEFAULT_REPLAY_SECONDS, REPLAY_LENGTHS, ShotKind, Target};
 use crate::replay::{self, Backend, clips_dir};
 use crate::shot::{self, Compositor, Shot, ShotError, Tools, screenshot_dir};
 use crate::{Badge, Capture, CaptureWindow, LogRow, LogView, ShotButton, Tab, bind_shared, sync_shared};
@@ -123,7 +123,7 @@ impl App {
                 let System { tools, compositor, .. } = self.system;
                 let shoot = async move {
                     tokio::time::sleep(HIDE_DELAY).await;
-                    shot::take(kind, true, tools, compositor).await
+                    shot::take(kind, Target::default(), tools, compositor).await
                 };
                 // Get our own window out of the picture first.
                 Task::batch([Task::window(WindowCommand::Minimize), Task::perform(shoot, Message::Shot)])
@@ -132,18 +132,22 @@ impl App {
                 self.shooting = None;
                 match result {
                     Ok(shot) => {
-                        let path = shot.path.display().to_string();
-                        self.log.push(LogStream::Stdout, format!("Saved {path}"));
-                        let msg = match &shot.clipboard_error {
-                            None if shot.copied => format!("Saved and copied to clipboard: {path}"),
-                            None => format!("Saved {path}"),
-                            Some(err) => {
-                                self.log.push(LogStream::Stderr, format!("Clipboard: {err}"));
-                                format!("Saved {path} (clipboard unavailable: {err})")
+                        if let Some(err) = &shot.clipboard_error {
+                            self.log.push(LogStream::Stderr, format!("Clipboard: {err}"));
+                        }
+                        let msg = match (&shot.path, &shot.clipboard_error) {
+                            (None, _) => "Copied to clipboard".into(),
+                            (Some(path), Some(err)) => {
+                                format!("Saved {} (clipboard unavailable: {err})", path.display())
                             }
+                            (Some(path), None) if shot.copied => {
+                                format!("Saved and copied to clipboard: {}", path.display())
+                            }
+                            (Some(path), None) => format!("Saved {}", path.display()),
                         };
+                        self.log.push(LogStream::Stdout, &msg);
                         self.notice = Some((Kind::Ok, msg));
-                        self.last_shot = Some(shot.path);
+                        self.last_shot = shot.path.or(self.last_shot.take());
                     }
                     Err(ShotError::Cancelled) => self.log.info("Selection cancelled"),
                     Err(err) => {
@@ -236,7 +240,7 @@ impl App {
     fn sync_shots(&self, capture: &Capture<'_>) {
         let System { tools, compositor, .. } = self.system;
         let mut badges: Vec<_> =
-            [(tools.grim, "grim"), (tools.slurp, "slurp"), (tools.wl_copy, "wl-copy")]
+            [(tools.grim, "grim"), (tools.wl_copy, "wl-copy")]
                 .into_iter()
                 .map(|(present, name)| {
                     if present { badge(Kind::Ok, name) } else { badge(Kind::Warn, format!("{name} missing")) }
@@ -364,7 +368,7 @@ mod tests {
     use koon_m3::testing::Ui;
 
     fn ui(backend: Option<Backend>) -> Ui<App> {
-        let tools = Tools { grim: true, slurp: false, wl_copy: true, notify_send: true };
+        let tools = Tools { grim: true, wl_copy: false, notify_send: true };
         let system = System { tools, compositor: Compositor::Unknown, backend };
         Ui::new(App::new(Shared::plain(Lang::En), system).0, window)
     }
@@ -383,11 +387,11 @@ mod tests {
     fn only_possible_screenshots_are_offered() {
         let mut ui = ui(None);
         assert!(ui.can_click("Fullscreen"));
-        assert!(!ui.can_click("Region"), "slurp is missing");
+        assert!(ui.can_click("Region"));
         assert!(!ui.can_click("Active Window"));
-        ui.assert_shows("slurp missing");
+        ui.assert_shows("wl-copy missing");
         ui.assert_shows("No recorder");
-        let task = ui.app.update(Message::Shoot(1));
+        let task = ui.app.update(Message::Shoot(2));
         assert!(task.window_commands().is_empty() && ui.app.shooting.is_none());
 
         // The window hides for the picture and asks for attention afterwards.
@@ -395,7 +399,7 @@ mod tests {
         assert_eq!(task.window_commands(), [WindowCommand::Minimize]);
         ui.sync();
         assert!(!ui.can_click("Fullscreen"));
-        let shot = Shot { path: "/tmp/a.png".into(), copied: true, clipboard_error: None };
+        let shot = Shot { path: Some("/tmp/a.png".into()), copied: true, clipboard_error: None };
         let task = ui.app.update(Message::Shot(Ok(shot)));
         assert_eq!(task.window_commands(), [WindowCommand::Attention]);
         ui.sync();
@@ -403,6 +407,10 @@ mod tests {
         ui.assert_shows("Last screenshot");
         ui.click("Close");
         assert!(ui.app.notice.is_none());
+        ui.send(Message::Shot(Ok(Shot { copied: true, ..Shot::default() })));
+        ui.assert_shows("Copied to clipboard");
+        ui.assert_shows("Last screenshot");
+        ui.click("Close");
         ui.send(Message::Shot(Err(ShotError::Cancelled)));
         assert!(ui.app.notice.is_none(), "a cancelled selection is no error");
     }

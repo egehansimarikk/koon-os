@@ -53,6 +53,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **New Secure Boot key:** the kernel and NVIDIA modules are now signed with Kōon OS's own key instead of BlueBuild's. **With Secure Boot on, enrol it before you restart into the update**, or the new system does not start. See [Secure Boot](#1-secure-boot). A notification reminds you, and background updates pause, on systems that received the image carrying only the certificate.
 - **Kōon Welcome and Kōon Hub (koon-apps `v0.2.0`):** both use a new Material You interface. Kōon Welcome is now the same window in all four editions; it replaces the KDE Edition's earlier one and koon-shell's. In the Shell Edition, the keyboard layout is in Kōon Settings and the session language is `LANG=` in `~/.config/koon/wayfire/environment`.
 - **Kōon DSP replaces EasyEffects and JamesDSP.** It is part of the image, in the docks and panels, and `ujust koon-audio-eq` turns it on. The two Flatpaks that earlier images installed are removed once, at the first boot after the update (`koon-dsp-migration.service`). Their presets stay in `~/.var/app/`, copies you installed for your account only (`--user`) are left alone, and if you install one again it stays; do not run it together with Kōon DSP.
+- **Kōon DSP also replaces Kōon Audio** in the Shell Edition. *Advanced audio settings* in Quick Settings opens it. An equalizer that Kōon Audio had switched on is removed at the next login, because nothing could switch it off any more; its settings stay in `~/.config/koon/audio-eq.json`.
 - **NVIDIA cards older than Turing** (GTX 10 series and earlier) now switch to `nouveau` by themselves: the first boot sets it up and it works from the next reboot. `ujust enable-nouveau` and `ujust disable-nouveau` do it by hand. See [NVIDIA](#nvidia).
 - **KDE Edition: macOS 26 Dark and Light, polished.** See [Look and feel](#look-and-feel).
   - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows.
@@ -256,7 +257,7 @@ If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still
 | Panel, dock and launcher | `koon-panel`, `koon-dock`, `koon-launcher` (**Super**) |
 | System tray | in the panel, left of the notification bell: icons of background apps (StatusNotifierItem/AppIndicator, such as Steam, Discord or a VPN client). Left click opens the app, right click its menu |
 | Welcome window | [Kōon Welcome](#welcome-window), the same as in the other editions. It opens at every login until you untick **Show on startup**. The session language is `LANG=` in `~/.config/koon/wayfire/environment` |
-| Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), keyboard, pointer, network and Bluetooth, and an About page. **Apply** on the display page also saves the layout to `~/.config/kanshi/config` (your own `kanshi` profiles are kept), so it comes back at the next login |
+| Settings | **Kōon Settings** (`koon-settings`, in the launcher): wallpaper and accent colour, panel and dock, displays (resolution, refresh rate and scale, with `wlr-randr`), date, time and time zone, keyboard, pointer, network and Bluetooth, and an About page. **Apply** on the display page also saves the layout to `~/.config/kanshi/config` (your own `kanshi` profiles are kept), so it comes back at the next login |
 | Quick Settings | in the panel (**Super+A**, or click the system area): Wi-Fi, Bluetooth, Do Not Disturb, power profile, volume and output device, brightness, media controls, battery, power menu |
 | Volume and brightness indicator (OSD) | shown above the dock when a volume or brightness key is pressed |
 | Notifications | `koon-notify`: pop-ups in the top-right corner and a history drawer (**Super+N**) with Do Not Disturb |
@@ -271,7 +272,7 @@ If you edited `/etc/greetd/config.toml`, the update keeps your copy, which still
 | Archives | File Roller (with Nautilus), with zip, unzip and 7-Zip |
 | System monitor | qps (graphical) and btop (in the terminal) |
 | Wallpaper | swaybg, with the Kōon OS wallpaper. The login and lock screens show the same picture, on the night colour of the boot splash. Set `KOON_WALLPAPER=/path/to/image` in `~/.config/koon/wayfire/environment` for your own. A wallpaper picked in **Kōon Wallpapers** replaces it at every login and sets the accent colour |
-| Screenshots | **Print** selects a region, **Shift+Print** takes the whole screen (Kōon Capture, with grim and slurp); saved to `~/Pictures/Screenshots` |
+| Screenshots | **Print** freezes the screen and selects a region: **Enter** saves and copies it, **Ctrl+C** only copies, **Ctrl+S** only saves, **Space** takes the whole screen, **Esc** cancels. **Shift+Print** saves and copies the whole screen at once, **Ctrl+Print** only copies it (Kōon Capture); saved to `~/Pictures/Screenshots` |
 | Clipboard history | **Super+V** (Kōon Clipboard) |
 | Night light | Off by default. Switch it on in **Kōon Settings > Display & Night light**: wlsunset then warms the screen from sunset to sunrise, or all day. It uses a location in western Turkey; set yours with `KOON_LATITUDE=` and `KOON_LONGITUDE=` in `~/.config/koon/wayfire/environment` |
 | Windows and workspaces | **Alt+Tab** 3D window switcher, **Super+Tab** all workspaces, **Super+W** all windows of this workspace, **Super+1…4** switch workspace (**Super+Shift+1…4** takes the window along), **Super+arrows** snap to halves or maximize, **Super+Q** close |
@@ -290,16 +291,15 @@ The Kōon apps are built from this repository ([`apps/`](apps/AGENTS.md)) and up
 |---|---|
 | **Kōon Hub** (`koon-hub`) | [System maintenance and error alerts](#kōon-hub-maintenance-and-error-alerts), and `ujust` setup recipes as buttons |
 | **Kōon Performance** (`koon-perf`) | Power profile and live system readings |
-| **Kōon Audio** (`koon-audio`) | Output devices, per-app volume and a system-wide 10-band equaliser |
 | **Kōon Capture** (`koon-capture`) | Screenshots |
 | **Kōon Clipboard** (`koon-clip`) | Clipboard history and quick notes. Opened with **Super+V**; it has no launcher entry |
 | **Kōon Wallpapers** (`koon-wall`) | Wallpaper gallery; the shell's accent colour follows the wallpaper |
 | **Kōon Files** (`koon-files`) | A fast file manager with list and grid views. Its window is in English. Nautilus stays the default for folders |
 | **Kōon Disk** (`koon-disk`) | Drive health (SMART), and creating, formatting and resizing partitions. Its window is in Turkish |
 
-The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon Audio.
+The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon DSP (*Advanced audio settings*).
 
-Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
+Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl` (not packaged for Fedora 45). On laptops with two GPUs the desktop runs on the built-in one and the NVIDIA GPU wakes when an app uses it; some laptops can also switch in their firmware setup. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
 
 ## GNOME and COSMIC Editions
 

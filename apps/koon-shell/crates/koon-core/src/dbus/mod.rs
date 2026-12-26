@@ -1,7 +1,8 @@
 //! D-Bus integrations via `zbus`.
 //!
 //! System bus: NetworkManager (status, Wi-Fi), UPower (battery), logind
-//! (power actions, brightness), BlueZ (Bluetooth), power-profiles-daemon.
+//! (power actions, brightness), BlueZ (Bluetooth), power-profiles-daemon,
+//! timedated (time zone, network time).
 //! Session bus: MPRIS2 media players, the `koon-notify` notification
 //! centre, the StatusNotifierItem system tray (watcher + host) and the
 //! koon-apps services ([`apps`]).
@@ -26,6 +27,7 @@ pub mod notify_center;
 pub mod power_profiles;
 pub mod session;
 pub mod shell;
+pub mod timedate;
 pub mod tray;
 
 use std::collections::VecDeque;

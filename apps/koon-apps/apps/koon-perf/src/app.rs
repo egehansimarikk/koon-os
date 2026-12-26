@@ -408,12 +408,16 @@ impl App {
         let rows = &self.gpu_mode_rows;
         match &self.gpu {
             Load::Loading => rows.unavailable("Loading", Kind::Idle, "Reading graphics mode…", ""),
-            Load::Failed(err) => rows.unavailable(
-                "Unavailable",
+            // Kōon OS leaves it out on purpose: not an error.
+            Load::Failed(_) if !self.tools.supergfxctl => rows.unavailable(
+                "Automatic",
                 Kind::Idle,
-                "GPU mode switching is not available.",
-                &format!("{err}\nRequires supergfxctl / supergfxd on hybrid-graphics laptops."),
+                "The system chooses the GPU: on laptops with two, apps wake the second one when they need it.",
+                "Fixed modes need supergfxctl, which is not installed. Some laptops have the choice in their firmware setup.",
             ),
+            Load::Failed(err) => {
+                rows.unavailable("Unavailable", Kind::Idle, "GPU mode switching is not available.", err)
+            }
             Load::Ready(info) => {
                 let labels: Vec<_> = info.supported.iter().map(|m| m.label()).collect();
                 let selected = self.gpu_switching.unwrap_or(info.target_mode());
@@ -678,7 +682,7 @@ mod tests {
     #[test]
     fn missing_tools_are_explained() {
         let mut ui = Ui::new(App::new(Shared::plain(Lang::En), Tools::default()).0, window);
-        ui.assert_shows("GPU mode switching is not available.");
+        ui.assert_shows("Automatic");
         ui.send(Message::PowerLoaded(Err(BackendError::DBus("no service".into()))));
         ui.assert_shows("Power profiles are not available.");
     }

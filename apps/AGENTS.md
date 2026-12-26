@@ -7,7 +7,7 @@ Rules for the Kōon apps: one Cargo workspace with one `Cargo.lock`. [`../AGENTS
 | Folder | App | Programs (Cargo package, if named differently) | Editions |
 |---|---|---|---|
 | `koon-apps` | Kōon Hub and Kōon Welcome | `koon-hub`, `koon-welcome` | all |
-| `koon-apps` | Utilities of the Kōon Desktop | `koon-perf`, `koon-audio`, `koon-capture`, `koon-clip`, `koon-wall` | Shell |
+| `koon-apps` | Utilities of the Kōon Desktop | `koon-perf`, `koon-capture`, `koon-clip`, `koon-wall` | Shell |
 | `koon-disk` | Kōon Disk: disk health and partitions | `koon-disk` | Shell |
 | `koon-dsp` | Kōon DSP: the equalizer | `koondsp-daemon`, `koondsp-ui` | all |
 | `koon-files` | Kōon Files: a file manager | `koon-files` (`files-ui`) | Shell |

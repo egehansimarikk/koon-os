@@ -74,6 +74,7 @@ pub mod symbolic {
     /// Muted bell (Do Not Disturb on).
     pub const BELL_OFF: &[u8] = icon!("bell-off");
     /// Do Not Disturb (crescent moon).
+    pub const CLOCK: &[u8] = icon!("clock");
     pub const MOON: &[u8] = icon!("moon");
     pub const BLUETOOTH: &[u8] = icon!("bluetooth");
     /// Brightness (sun).

@@ -60,7 +60,7 @@ pub fn save(pins: &[String]) -> io::Result<()> {
 pub const ALTERNATIVES: char = '|';
 
 /// Apps that Kōon pinned once and has replaced, with their successors.
-const REPLACED: [(&str, &str); 5] = [
+const REPLACED: [(&str, &str); 6] = [
     ("pcmanfm-qt.desktop", "org.gnome.Nautilus.desktop"),
     ("foot.desktop", "kitty.desktop"),
     ("org.koon.Browser.desktop", "prism.desktop"),
@@ -70,6 +70,10 @@ const REPLACED: [(&str, &str); 5] = [
     ),
     (
         "me.timschneeberger.jdsp4linux.desktop",
+        "io.github.egehansimarikk.koondsp.desktop",
+    ),
+    (
+        "org.koon.Audio.desktop",
         "io.github.egehansimarikk.koondsp.desktop",
     ),
 ];

@@ -12,7 +12,7 @@ What each program used before the migration. "Blue" means that Kōon Sky
 | Folder | Program | Toolkit | Colours |
 |---|---|---|---|
 | `koon-apps` | `koon-hub`, `koon-welcome` | Slint (`koon-m3`) | blue as the default accent |
-| `koon-apps` | `koon-perf`, `koon-audio`, `koon-capture`, `koon-clip`, `koon-wall` | iced (`koon-ui`) | blue as the default accent |
+| `koon-apps` | `koon-perf`, `koon-audio` (since replaced by Kōon DSP), `koon-capture`, `koon-clip`, `koon-wall` | iced (`koon-ui`) | blue as the default accent |
 | `koon-store` | `koon-store` | Slint (`koon-m3`) | one more blue of its own |
 | `koon-disk` | `koon-disk` | Slint | every colour written into the `.slint` files |
 | `koon-dsp` | `koondsp-ui` | Slint | Material 3 from a source colour, not from the wallpaper |

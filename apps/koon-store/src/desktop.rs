@@ -794,7 +794,7 @@ mod tests {
             format!("[Desktop Entry]\nType=Application\nName=Hub\nExec={exec}\nIcon=org.koon.Hub\n{extra}")
         };
         put(&root.join("suite/etc/xdg/autostart/a.desktop"), entry("koon-hub", "").as_bytes());
-        put(&root.join("suite/share/applications/org.koon.Audio.desktop"), entry("koon-audio", "").as_bytes());
+        put(&root.join("suite/share/applications/org.koon.Capture.desktop"), entry("koon-capture", "").as_bytes());
         put(
             &root.join("suite/share/applications/org.koon.Hub.desktop"),
             entry("koon-hub", "StartupWMClass=org.koon.Hub\n").as_bytes(),

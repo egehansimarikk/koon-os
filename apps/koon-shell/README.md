@@ -229,13 +229,13 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `koon-wayland` | library | Slint windows on `wlr-layer-shell` and `ext-session-lock-v1` surfaces, drawn in software |
 | `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Wayfire (`wayfire.ini` editing, shortcuts, log out) and light mode |
 | `koon-panel` | binary | Top status bar with an exclusive zone. **Left:** logo (opens the launcher), animated workspace pills and active window title. **Centre:** date and clock. **Right:** system tray icons (StatusNotifierItem; right click opens the app's menu), the notification bell (count, DND) and one capsule with network, volume (scroll to change it) and battery, which opens **Quick Settings**. It also draws the volume and brightness **OSD** |
-| `koon-dock` | binary | Centred, rounded glass dock on the bottom edge. Shows pinned apps, a divider, then running apps that aren't pinned, with animated running indicators. Icons magnify in a wave that follows the pointer, show a floating name bubble and hop on launch; middle click opens a new window and right click offers New Window, Pin / Unpin and Close. Optional intelli-hide. Clicking an app launches it, focuses it, minimises it, or cycles through its windows |
+| `koon-dock` | binary | Centred, rounded glass dock on the bottom edge. Shows pinned apps, a divider, then running apps that aren't pinned, with animated running indicators. Icons magnify in a wave that follows the pointer, show a floating name bubble and hop on launch; middle click opens a new window and right click offers New Window, Pin / Unpin and Close. Optional intelli-hide. Clicking an app launches it, focuses it, minimises it, or cycles through its windows; minimised windows shrink into their app's icon and come back out of it |
 | `koon-launcher` | binary | Full-screen overlay launcher with category tabs, fuzzy + frecency search, a calculator (`Enter` copies), a `>` command runner and system actions (lock, log out, suspend, restart, shut down). Running it again closes it. `koon-launcher --daemon` (started by the autostart) keeps it resident and hidden with the `.desktop` entries and icons cached, so `Super` only shows the card; it re-reads the application directories only when they change. `SIGUSR1` toggles it too |
 | `koon-notify` | binary | Notification daemon (`org.freedesktop.Notifications`) with sliding toast popups (top-right or bottom-right), a history drawer and Do Not Disturb, controlled over `org.koon.Notify` |
 | `koon-lock` | binary | Session lock screen (`ext-session-lock-v1`) with PAM authentication, one surface per monitor: clock, glass login card, status capsules, media card and a power bar that asks for a second click |
 | `koon-greeter` | binary | greetd login screen with user picker, session picker, layout indicator and power menu |
 | `koon-polkit-agent` | binary (daemon) | polkit authentication agent: the administrator password dialog |
-| `koon-settings` | binary | Kōon Settings (a regular window): network & Bluetooth, display & night light, sound, power, mouse & keyboard, appearance, panel & notifications, dock, startup, shortcuts, about. English and Turkish; changes apply live |
+| `koon-settings` | binary | Kōon Settings (a regular window): network & Bluetooth, display & night light, sound, power, date & time, mouse & keyboard, appearance, panel & notifications, dock, startup, shortcuts, about. English and Turkish; changes apply live |
 
 ### System integration
 
@@ -257,6 +257,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Live config reload | `org.koon.Shell.ReloadConfig` signal on the session bus (sent by `koon-settings`), followed by the panel, dock, launcher and notification centre |
 | Wallpaper | `koon-settings` writes `KOON_WALLPAPER` to the session's `environment` file and restarts `swaybg` |
 | Monitors | `wlr-randr` (wlr-output-management) applies changes; `[output:NAME]` in `wayfire.ini` keeps them |
+| Time zone, automatic time, sync now, setting the clock, hardware clock in UTC or local time | `systemd-timedated` over D-Bus (`org.freedesktop.timedate1`); polkit may ask for a password. **Sync now** restarts the running time service (chrony), which then corrects a clock that is far off |
 | Pointer and touchpad speed, natural scrolling, tap-to-click | `koon-settings` edits `[input]` of `wayfire.ini` (Wayfire applies it at once) |
 | System tray | StatusNotifierItem: `koon-panel` owns `org.kde.StatusNotifierWatcher` on the session bus; menus come from `com.canonical.dbusmenu` |
 | Language, keyboard layout | `koon-settings` writes `LANG` / `XKB_DEFAULT_LAYOUT` to the session's `environment` file and the layout to `[input] xkb_layout` of `wayfire.ini` (live) |
@@ -267,6 +268,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Launcher history | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
 | Log out | SIGTERM to Wayfire (`$KOON_WAYFIRE_PID`) |
 | Light mode | software rendering or the `power-saver` profile: faster shell animations, no dock wave, Wayfire blur and window animations off |
+| Title bars | `koon-panel` writes the palette's colours to `[decoration]` in `wayfire.ini`, dark or light; colours you set there yourself are kept |
 
 ## Requirements
 
@@ -421,12 +423,13 @@ The shell works with the [koon-apps](https://github.com/egehansimarikk/koon-apps
 | Service | What the shell shows | Click opens |
 |---|---|---|
 | `org.koon.Perf` | power profile and GPU mode badge in the bar (warning colour while a restart is pending) and a *Graphics* row in Quick Settings | `koon-perf` |
-| `org.koon.Audio` | volume and mute follow it, `EQ` tag while the equalizer is on; Quick Settings has *Advanced audio settings* | `koon-audio` |
 | `org.koon.Hub` | badge with the number of pending updates | `koon-hub` |
 | `org.koon.Capture` | red dot while the instant replay buffer records | `koon-capture` |
 | `koon-wall` | the palette of the whole shell with `accent = "auto"`, from the wallpaper's colour in `~/.config/koon/theme.toml` | |
 
-`koon-perf`, `koon-audio` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
+`koon-perf` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
+
+*Advanced audio settings* in Quick Settings opens Kōon DSP (`koondsp`), or the sound page of Kōon Settings where it is not installed.
 
 Wayfire does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
 
@@ -527,7 +530,7 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 | `Ctrl+Alt`+drag | Rotate the workspace cube |
 | Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
 | Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
-| `Print` / `Shift+Print` | Region / full-screen screenshot (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
+| `Print` / `Shift+Print` / `Ctrl+Print` | Region / full-screen screenshot / full screen to the clipboard only (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Clipboard history (`koon-clip --toggle`; without it a `cliphist` picker in fuzzel / wofi / bemenu) |
 | `Super+Shift+R` | Save the instant replay (`koon-capture --save-replay`; the replay buffer must be running) |
 
@@ -644,7 +647,7 @@ koon-shell/
 │   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
 │   ├── koon-greeter/src/{main,greetd}.rs
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
-│   └── koon-settings/src/{main,pages,strings,system}.rs, pages/{sound,power,startup}.rs
+│   └── koon-settings/src/{main,pages,strings,system,datetime}.rs, pages/{sound,power,datetime,startup}.rs
 ├── assets/
 │   ├── session/{start-koon-desktop,koon-shell.desktop}
 │   ├── portals/koon-portals.conf

@@ -13,9 +13,12 @@ Without an action the graphical app opens.
 
 Screenshots (saved to ~/Pictures/Screenshots and copied to the clipboard):
   --fullscreen            Capture all outputs
-  --region                Select a region with slurp
+  --region                Select a region of the frozen screen: Enter saves and
+                          copies it, Ctrl+C only copies, Ctrl+S only saves,
+                          Space takes the whole screen, Escape cancels
   --window                Capture the focused window (Hyprland, Sway, niri)
   --no-clipboard          Do not copy the screenshot to the clipboard
+  --copy                  Copy it to the clipboard without saving a file
 
 Instant replay (clips saved to ~/Videos/Clips):
   --save-replay           Save the last N seconds of the replay buffer
@@ -48,11 +51,26 @@ impl ShotKind {
     }
 }
 
+/// Where a screenshot goes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Target {
+    #[default]
+    FileAndClipboard,
+    File,
+    Clipboard,
+}
+
+impl Target {
+    pub fn saves(self) -> bool {
+        self != Self::Clipboard
+    }
+}
+
 /// What the process should do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Gui,
-    Shot { kind: ShotKind, clipboard: bool },
+    Shot { kind: ShotKind, target: Target },
     SaveReplay,
     ReplayStart(u32),
     ReplayStop,
@@ -67,7 +85,8 @@ pub enum CliError {
     Conflict(String, String),
     BadSeconds(String),
     Unexpected(String),
-    NoClipboardWithoutShot,
+    /// This option says what to do with a screenshot, but none is taken.
+    WithoutShot(&'static str),
 }
 
 impl fmt::Display for CliError {
@@ -77,8 +96,8 @@ impl fmt::Display for CliError {
             Self::Conflict(a, b) => write!(f, "`{a}` cannot be combined with `{b}`"),
             Self::BadSeconds(s) => write!(f, "invalid replay length `{s}` (expected 15, 30 or 60)"),
             Self::Unexpected(a) => write!(f, "unexpected argument `{a}`"),
-            Self::NoClipboardWithoutShot => {
-                f.write_str("`--no-clipboard` requires --fullscreen, --region or --window")
+            Self::WithoutShot(flag) => {
+                write!(f, "`{flag}` requires --fullscreen, --region or --window")
             }
         }
     }
@@ -117,8 +136,7 @@ where
 {
     let mut args = args.into_iter().map(Into::into).peekable();
     let mut action: Option<(String, Mode)> = None;
-    let mut clipboard = true;
-    let mut no_clipboard_flag = false;
+    let mut target: Option<(&'static str, Target)> = None;
 
     while let Some(arg) = args.next() {
         // Accept `--flag=value` for the flags that take a value.
@@ -127,9 +145,11 @@ where
             _ => (arg.clone(), None),
         };
         let mode = match flag.as_str() {
-            "--fullscreen" => Mode::Shot { kind: ShotKind::Fullscreen, clipboard: true },
-            "--region" => Mode::Shot { kind: ShotKind::Region, clipboard: true },
-            "--window" | "--active-window" => Mode::Shot { kind: ShotKind::Window, clipboard: true },
+            "--fullscreen" => Mode::Shot { kind: ShotKind::Fullscreen, target: Target::default() },
+            "--region" => Mode::Shot { kind: ShotKind::Region, target: Target::default() },
+            "--window" | "--active-window" => {
+                Mode::Shot { kind: ShotKind::Window, target: Target::default() }
+            }
             "--save-replay" => Mode::SaveReplay,
             "--replay-start" => Mode::ReplayStart(
                 optional_secs(&mut args, inline.as_deref())?.unwrap_or(DEFAULT_REPLAY_SECONDS),
@@ -138,11 +158,19 @@ where
             "--daemon" => Mode::Daemon(optional_secs(&mut args, inline.as_deref())?),
             "-h" | "--help" => return Ok(Mode::Help),
             "-V" | "--version" => return Ok(Mode::Version),
-            "--no-clipboard" => {
-                clipboard = false;
-                no_clipboard_flag = true;
+            "--no-clipboard" | "--copy" if inline.is_none() => {
+                let new = if flag == "--copy" {
+                    ("--copy", Target::Clipboard)
+                } else {
+                    ("--no-clipboard", Target::File)
+                };
+                if let Some((old, _)) = target.filter(|old| *old != new) {
+                    return Err(CliError::Conflict(old.into(), flag));
+                }
+                target = Some(new);
                 continue;
             }
+            "--no-clipboard" | "--copy" => return Err(CliError::Unexpected(arg)),
             other if other.starts_with('-') => return Err(CliError::Unknown(arg)),
             _ => return Err(CliError::Unexpected(arg)),
         };
@@ -155,11 +183,10 @@ where
         action = Some((flag, mode));
     }
 
-    match action.map(|(_, m)| m) {
-        Some(Mode::Shot { kind, .. }) => Ok(Mode::Shot { kind, clipboard }),
-        _ if no_clipboard_flag => Err(CliError::NoClipboardWithoutShot),
-        Some(mode) => Ok(mode),
-        None => Ok(Mode::Gui),
+    match (action.map(|(_, m)| m), target) {
+        (Some(Mode::Shot { kind, .. }), Some((_, target))) => Ok(Mode::Shot { kind, target }),
+        (_, Some((flag, _))) => Err(CliError::WithoutShot(flag)),
+        (mode, None) => Ok(mode.unwrap_or(Mode::Gui)),
     }
 }
 
@@ -178,16 +205,38 @@ mod tests {
 
     #[test]
     fn screenshot_flags() {
-        assert_eq!(p(&["--region"]), Ok(Mode::Shot { kind: ShotKind::Region, clipboard: true }));
-        assert_eq!(p(&["--fullscreen"]), Ok(Mode::Shot { kind: ShotKind::Fullscreen, clipboard: true }));
-        assert_eq!(p(&["--window"]), Ok(Mode::Shot { kind: ShotKind::Window, clipboard: true }));
+        assert_eq!(
+            p(&["--region"]),
+            Ok(Mode::Shot { kind: ShotKind::Region, target: Target::FileAndClipboard })
+        );
+        assert_eq!(
+            p(&["--fullscreen"]),
+            Ok(Mode::Shot { kind: ShotKind::Fullscreen, target: Target::FileAndClipboard })
+        );
+        assert_eq!(
+            p(&["--window"]),
+            Ok(Mode::Shot { kind: ShotKind::Window, target: Target::FileAndClipboard })
+        );
         assert_eq!(
             p(&["--no-clipboard", "--region"]),
-            Ok(Mode::Shot { kind: ShotKind::Region, clipboard: false })
+            Ok(Mode::Shot { kind: ShotKind::Region, target: Target::File })
         );
         assert_eq!(
             p(&["--active-window", "--no-clipboard"]),
-            Ok(Mode::Shot { kind: ShotKind::Window, clipboard: false })
+            Ok(Mode::Shot { kind: ShotKind::Window, target: Target::File })
+        );
+    }
+
+    #[test]
+    fn a_screenshot_can_go_to_the_clipboard_only() {
+        let copy = Mode::Shot { kind: ShotKind::Fullscreen, target: Target::Clipboard };
+        assert_eq!(p(&["--fullscreen", "--copy"]), Ok(copy));
+        assert_eq!(p(&["--copy", "--fullscreen", "--copy"]), Ok(copy));
+        assert_eq!(p(&["--copy"]), Err(CliError::WithoutShot("--copy")));
+        assert_eq!(p(&["--copy=1", "--region"]), Err(CliError::Unexpected("--copy=1".into())));
+        assert_eq!(
+            p(&["--region", "--copy", "--no-clipboard"]),
+            Err(CliError::Conflict("--copy".into(), "--no-clipboard".into()))
         );
     }
 
@@ -220,8 +269,8 @@ mod tests {
         assert_eq!(p(&["--replay-start", "45"]), Err(CliError::BadSeconds("45".into())));
         assert_eq!(p(&["--replay-start=abc"]), Err(CliError::BadSeconds("abc".into())));
         assert_eq!(p(&["--region=1"]), Err(CliError::Unexpected("--region=1".into())));
-        assert_eq!(p(&["--no-clipboard"]), Err(CliError::NoClipboardWithoutShot));
-        assert_eq!(p(&["--no-clipboard", "--save-replay"]), Err(CliError::NoClipboardWithoutShot));
+        assert_eq!(p(&["--no-clipboard"]), Err(CliError::WithoutShot("--no-clipboard")));
+        assert_eq!(p(&["--no-clipboard", "--save-replay"]), Err(CliError::WithoutShot("--no-clipboard")));
         assert!(CliError::BadSeconds("45".into()).to_string().contains("15, 30 or 60"));
     }
 }

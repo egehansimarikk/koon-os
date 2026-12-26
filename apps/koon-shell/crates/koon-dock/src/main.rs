@@ -40,8 +40,9 @@ use koon_core::pictures::{self, Pixels, Scalable};
 use koon_core::toplevel::{self, Toplevel, ToplevelControl, ToplevelEvent};
 use koon_core::ui::{self, Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Program, Task, sync_keyed};
-use koon_wayland::{Anchor, InputRegion, LayerOptions, LayerWindow, Length, Shell};
+use koon_wayland::{Anchor, InputRegion, LayerOptions, LayerWindow, Length, Rect, Shell};
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
+use wayland_client::Connection;
 
 use layout::{
     BOTTOM_GAP, CELL_PAD, Input, Layout, MENU_GAP, MENU_WIDTH, TIP_GAP, TIP_HEIGHT, falloff,
@@ -59,7 +60,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     koon_core::init_logging();
     ui::run(|shell, dispatch| {
         shell.refuse_clipboard();
-        let (mut dock, task) = Dock::new();
+        let (mut dock, task) = Dock::new(shell.connection());
         dock.room = narrowest(shell);
         let (send, screens) = (dispatch.clone(), shell.clone());
         shell.on_outputs_changed(move || send.send(Message::Room(narrowest(&screens))));
@@ -68,8 +69,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             ..LayerOptions::new("koon-dock")
         };
         let window = shell.layer(options, || dock_window(&dock, &dispatch))?;
+        let send = dispatch.clone();
+        window.on_placed(move || send.send(Message::Placed));
         window.on_closed(move || dispatch.send(Message::Lost));
-        let mut surface = Surface { dock, window };
+        let mut surface = Surface {
+            dock,
+            window,
+            places: Vec::new(),
+        };
         surface.sync();
         surface.window.show()?;
         Ok((surface, task))
@@ -88,12 +95,18 @@ fn narrowest(shell: &Shell) -> Option<f32> {
 struct Surface {
     dock: Dock,
     window: LayerWindow<DockWindow>,
+    /// Where the compositor thinks the icon of each window is.
+    places: Vec<(u32, Rect)>,
 }
 
 impl Program for Surface {
     type Message = Message;
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(message, Message::Placed) {
+            // The places were relative to where the surface was.
+            self.places.clear();
+        }
         self.dock.update(message)
     }
 
@@ -108,6 +121,28 @@ impl Program for Surface {
             options.input = InputRegion::Only(vec![layout.region(dock.input())]);
         });
         dock.sync(&self.window);
+        self.send_places();
+    }
+}
+
+impl Surface {
+    /// Windows are minimised into their icon and come back out of it. Costs
+    /// nothing while neither the icons nor the surface move.
+    fn send_places(&mut self) {
+        let Some(control) = self.dock.control.as_ref().filter(|_| self.dock.placed) else {
+            return;
+        };
+        let places = self.dock.places();
+        if places == self.places {
+            return;
+        }
+        let Some(surface) = self.window.surface() else {
+            return;
+        };
+        for place in places.iter().filter(|p| !self.places.contains(p)) {
+            control.set_rectangle(place.0, &surface, place.1);
+        }
+        self.places = places;
     }
 }
 
@@ -213,6 +248,8 @@ enum Message {
     ReloadConfig,
     /// The screens changed; the width there is now.
     Room(Option<f32>),
+    /// The surface is on the screen, or got another place there.
+    Placed,
     /// The compositor took the surface away, for example with its screen.
     Lost,
 }
@@ -230,6 +267,8 @@ struct Dock {
     pinned: Vec<usize>,
     /// Open windows. Their titles are not kept up to date.
     windows: Arc<Vec<Toplevel>>,
+    /// The surface is on the screen.
+    placed: bool,
     /// Pinned apps first, then running apps in window order.
     items: Vec<Item>,
     control: Option<ToplevelControl>,
@@ -254,7 +293,8 @@ struct Dock {
 }
 
 impl Dock {
-    fn new() -> (Self, Task<Message>) {
+    /// `connection` is the one of the dock's surface.
+    fn new(connection: Connection) -> (Self, Task<Message>) {
         let config = Config::load();
         let entries = desktop::load_all();
         let pins = load_pins(&config, &entries);
@@ -268,7 +308,7 @@ impl Dock {
         let icons = names.map(|(key, name)| (key, draw_icon(&name, size)));
         dock.add_icons(icons.collect());
         let tasks = [
-            Task::run(toplevel::states_stream(), Message::Toplevel),
+            Task::run(toplevel::states_stream_on(connection), Message::Toplevel),
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(koon_core::dbus::shell::reload_stream(), |()| {
                 Message::ReloadConfig
@@ -286,6 +326,7 @@ impl Dock {
             pin_ids,
             pinned: Vec::new(),
             windows: Arc::default(),
+            placed: false,
             items: Vec::new(),
             control: None,
             ids: HashMap::new(),
@@ -431,6 +472,19 @@ impl Dock {
             slots: self.items.len(),
         };
         self.room.map_or(layout, |width| layout.fitted(width))
+    }
+
+    /// Where the icon of each window is in the surface. The wave under the
+    /// pointer is left out: it would move all of them all the time.
+    fn places(&self) -> Vec<(u32, Rect)> {
+        let layout = self.layout();
+        let slots = self.items.iter().enumerate();
+        slots
+            .flat_map(|(pos, item)| {
+                let area = layout.icon_area(pos);
+                item.windows.iter().map(move |w| (w.id, area))
+            })
+            .collect()
     }
 
     fn exclusive_zone(&self) -> i32 {
@@ -734,6 +788,10 @@ impl Dock {
                 self.room = room;
                 Task::none()
             }
+            Message::Placed => {
+                self.placed = true;
+                Task::none()
+            }
             Message::Lost => Task::exit(),
         }
     }
@@ -977,6 +1035,24 @@ mod tests {
         assert_eq!(ui.app.items[2].id, id);
         ui.send(windows(&[]));
         assert_eq!(ui.app.items.len(), 2);
+    }
+
+    #[test]
+    fn windows_go_to_the_icon_of_their_app() {
+        let mut dock = dock();
+        let open = [window(7, "editor"), window(8, "other"), window(9, "editor")];
+        let _ = dock.update(windows(&open));
+        let layout = dock.layout();
+        let mut places = dock.places();
+        places.sort_by_key(|p| p.0);
+        let area = |pos| layout.icon_area(pos);
+        assert_eq!(places, [(7, area(1)), (8, area(2)), (9, area(1))]);
+
+        // The pointer's wave moves no place.
+        let _ = dock.update(Message::Pointer(Some(layout.center(1))));
+        let mut same = dock.places();
+        same.sort_by_key(|p| p.0);
+        assert_eq!(same, places);
     }
 
     #[test]

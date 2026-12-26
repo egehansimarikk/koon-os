@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use koon_core::dbus::timedate;
 use koon_core::setup;
 
 static TURKISH: AtomicBool = AtomicBool::new(false);
@@ -60,6 +61,7 @@ strings! {
     PAGE_DISPLAY: "Display & Night light", "Ekran ve Gece Işığı";
     PAGE_SOUND: "Sound", "Ses";
     PAGE_POWER: "Power", "Güç";
+    PAGE_DATETIME: "Date & Time", "Tarih ve Saat";
     PAGE_INPUT: "Mouse & Keyboard", "Fare ve Klavye";
     PAGE_APPEARANCE: "Appearance", "Görünüm";
     PAGE_PANEL: "Panel & Notifications", "Panel ve Bildirimler";
@@ -199,6 +201,25 @@ strings! {
     NEVER: "Never", "Hiçbir zaman";
     MINUTES: "min", "dk";
 
+    // Date & time
+    DATETIME_NOW: "Now", "Şu an";
+    TIMEZONE: "Time zone", "Saat dilimi";
+    TIMEZONE_SEARCH: "Search for a city, e.g. Istanbul", "Şehir arayın, ör. Istanbul";
+    TIMEZONE_NONE: "No time zone matches. Try the nearest large city, or the region in English (Europe).", "Eşleşen saat dilimi yok. En yakın büyük şehri veya bölgeyi İngilizce (Europe) deneyin.";
+    NTP: "Set the time automatically", "Saati otomatik ayarla";
+    NTP_HINT: "From time servers on the internet.", "İnternetteki zaman sunucularından.";
+    NTP_MISSING: "No network time service (chrony) is installed.", "Ağ zaman servisi (chrony) kurulu değil.";
+    SYNCED: "Synchronized", "Eşitlendi";
+    NOT_SYNCED: "Not synchronized yet", "Henüz eşitlenmedi";
+    SYNC_STATE: "Internet time", "İnternet saati";
+    SYNC_NOW: "Sync now", "Şimdi eşitle";
+    SYNCING: "Syncing…", "Eşitleniyor…";
+    SET_TIME: "Set the date and time", "Tarihi ve saati ayarla";
+    SET_TIME_FORMAT: "Year-month-day hour:minute", "Yıl-ay-gün saat:dakika";
+    RTC: "Hardware clock", "Donanım saati";
+    RTC_LOCAL: "Hardware clock in local time", "Donanım saati yerel saatte";
+    RTC_HINT: "Only for a computer that also starts Windows, which expects it. Off (UTC) is safer: local time can go wrong when daylight saving changes.", "Yalnızca Windows da kullanılan bilgisayarlar için; Windows bunu bekler. Kapalı (UTC) daha güvenlidir: yaz saati değişirken yerel saat kayabilir.";
+
     // Input
     KEYBOARD: "Keyboard layout", "Klavye düzeni";
     LAYOUT_TR: "TR — Türkçe Q", "TR — Türkçe Q";
@@ -282,7 +303,7 @@ pub const KOFI: &str = "Ko-fi";
 pub const KREOSUS: &str = "Kreosus";
 
 /// Turkish for the shortcut descriptions of [`koon_core::keybinds`].
-const ACTIONS: [(&str, &str); 46] = [
+const ACTIONS: [(&str, &str); 47] = [
     ("Open the launcher", "Başlatıcıyı aç"),
     ("Lock the screen", "Ekranı kilitle"),
     ("Toggle Quick Settings", "Hızlı Ayarlar'ı aç/kapat"),
@@ -303,6 +324,10 @@ const ACTIONS: [(&str, &str); 46] = [
     (
         "Screenshot of the whole screen",
         "Tüm ekranın görüntüsünü al",
+    ),
+    (
+        "Copy a picture of the whole screen",
+        "Tüm ekranın görüntüsünü panoya kopyala",
     ),
     ("Clipboard history", "Pano geçmişi"),
     ("Close the window", "Pencereyi kapat"),
@@ -391,6 +416,10 @@ pub fn error(english: &str) -> Cow<'_, str> {
         "that shortcut no longer exists" => "bu kısayol artık yok".into(),
         "could not connect (wrong password?)" => "bağlanılamadı (parola yanlış olabilir)".into(),
         "the connection timed out" => "bağlantı zaman aşımına uğradı".into(),
+        timedate::NOT_ALLOWED => "yönetici izni verilmedi".into(),
+        timedate::NTP_IS_ON => "önce otomatik saati kapatın".into(),
+        timedate::NO_NTP => "ağ zaman servisi kurulu değil".into(),
+        timedate::NO_ANSWER => "hiçbir zaman sunucusu yanıt vermedi".into(),
         "a password is required" => "parola gerekli".into(),
         _ => english.into(),
     }

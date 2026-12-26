@@ -1,6 +1,6 @@
 //! koon-settings: the Kōon settings app.
 //!
-//! A regular xdg window (app id `koon-settings`) with a sidebar of eleven
+//! A regular xdg window (app id `koon-settings`) with a sidebar of twelve
 //! pages (`--page <id>`):
 //!
 //! * `network`: Wi-Fi, adapter addresses (NetworkManager) and Bluetooth
@@ -12,6 +12,8 @@
 //!   PipeWire buffer size.
 //! * `power`: power profile (TuneD or power-profiles-daemon), brightness and
 //!   the screen-off timeout (Wayfire's `[idle]`).
+//! * `datetime`: time zone, network time, setting the clock and the hardware
+//!   clock's time (systemd-timedated).
 //! * `input`: keyboard layout, mouse and touchpad (Wayfire's `[input]`).
 //! * `appearance`: performance mode, wallpaper, light / dark apps, accent,
 //!   blur, glass opacity, animations and the language.
@@ -37,6 +39,7 @@
 //! socket `settings`) to come to the front (on the page it was given) and
 //! exits.
 
+mod datetime;
 mod form;
 mod pages;
 mod strings;
@@ -69,6 +72,7 @@ use koon_m3::{Dispatch, Job, Task, sync_model, ticks};
 use koon_theme::{Seed, ThemeFile};
 use slint::{Color, ComponentHandle, Image, PlatformError, VecModel};
 
+use datetime::{Clock, ClockMessage};
 use system::{Level, Power, Sound, SystemMessage};
 
 slint::include_modules!();
@@ -82,7 +86,7 @@ const KOFI_URL: &str = "https://ko-fi.com/egehansimarikk";
 const KREOSUS_URL: &str = "https://kreosus.com/egehansimarikk";
 /// Bluetooth discovery runs this long per "Search for devices".
 const SCAN_WINDOW: Duration = Duration::from_secs(30);
-/// Refresh of the Network, Sound and Power pages while they are shown.
+/// Refresh of the Network, Sound, Power and Date & time pages while they are shown.
 const REFRESH: Duration = Duration::from_secs(3);
 /// Wi-Fi scan results arrive a few seconds after the request.
 const WIFI_SCAN: Duration = Duration::from_secs(4);
@@ -155,6 +159,7 @@ pub enum Page {
     Display,
     Sound,
     Power,
+    DateTime,
     Input,
     Appearance,
     Panel,
@@ -165,11 +170,12 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 12] = [
         Page::Network,
         Page::Display,
         Page::Sound,
         Page::Power,
+        Page::DateTime,
         Page::Input,
         Page::Appearance,
         Page::Panel,
@@ -185,6 +191,7 @@ impl Page {
             Page::Display => strings::PAGE_DISPLAY,
             Page::Sound => strings::PAGE_SOUND,
             Page::Power => strings::PAGE_POWER,
+            Page::DateTime => strings::PAGE_DATETIME,
             Page::Input => strings::PAGE_INPUT,
             Page::Appearance => strings::PAGE_APPEARANCE,
             Page::Panel => strings::PAGE_PANEL,
@@ -203,6 +210,7 @@ impl Page {
             Page::Display => "display",
             Page::Sound => "sound",
             Page::Power => "power",
+            Page::DateTime => "datetime",
             Page::Input => "input",
             Page::Appearance => "appearance",
             Page::Panel => "panel",
@@ -223,6 +231,7 @@ impl Page {
             Page::Display => symbolic::DISPLAY,
             Page::Sound => symbolic::VOLUME,
             Page::Power => symbolic::POWER,
+            Page::DateTime => symbolic::CLOCK,
             Page::Input => symbolic::MOUSE,
             Page::Appearance => symbolic::PALETTE,
             Page::Panel => symbolic::BELL,
@@ -395,6 +404,8 @@ pub enum Message {
     Light(bool),
     /// Sound, Power and Startup pages, night light.
     System(SystemMessage),
+    /// Date & time page.
+    Clock(ClockMessage),
     Page(Page),
     Ipc(String),
     Exit,
@@ -577,7 +588,8 @@ pub struct App {
     pub power_loaded: bool,
     /// Levels being applied right now.
     pub levels_busy: Vec<Level>,
-    /// Bumped with every sound or power change, to drop older snapshots.
+    pub clock: Clock,
+    /// Bumped with every sound, power or clock change, to drop older snapshots.
     pub revision: u64,
 
     pub startup: Vec<autostart::App>,
@@ -645,6 +657,7 @@ impl App {
             power: Power::default(),
             power_loaded: false,
             levels_busy: Vec::new(),
+            clock: Clock::default(),
             revision: 0,
             startup: Vec::new(),
             startup_query: String::new(),
@@ -673,6 +686,7 @@ impl App {
             Page::Network => Some(Message::NetRefresh),
             Page::Sound => Some(Message::System(SystemMessage::SoundRefresh)),
             Page::Power => Some(Message::System(SystemMessage::PowerRefresh)),
+            Page::DateTime => Some(Message::Clock(ClockMessage::Refresh)),
             _ => None,
         };
         let refresh = refresh.map(|m| Task::job(ticks(REFRESH), move |()| m.clone()));
@@ -691,6 +705,7 @@ impl App {
             ]),
             Page::Sound => system(SystemMessage::SoundRefresh),
             Page::Power => system(SystemMessage::PowerRefresh),
+            Page::DateTime => self.enter_clock(),
             Page::Input => Task::perform(setup::read_input(), Message::InputLoaded),
             Page::Appearance => {
                 let wallpapers = if self.wallpapers_loaded {
@@ -838,6 +853,7 @@ impl App {
                 Task::none()
             }
             Message::System(message) => self.update_system(message),
+            Message::Clock(message) => self.update_clock(message),
             Message::Page(page) => {
                 if page == self.page {
                     return Task::none();
@@ -1991,6 +2007,59 @@ mod tests {
         ui.assert_shows("7 min");
         ui.click(strings::NEVER.get());
         assert_eq!(ui.app.power.idle, None);
+    }
+
+    #[test]
+    fn the_time_zone_and_clock_can_be_changed() {
+        use koon_core::dbus::timedate::{NOT_ALLOWED, TimeDate};
+        let clock = |ui: &mut Ui<App>, m| ui.send(Message::Clock(m));
+        let mut ui = ui(Page::DateTime);
+        ui.assert_shows(strings::LOADING.get());
+        let before = TimeDate {
+            timezone: "America/New_York".into(),
+            local_rtc: true,
+            can_ntp: true,
+            ntp: true,
+            synchronized: true,
+        };
+        let zones = ["America/New_York", "Europe/Istanbul"];
+        let zones = zones.map(String::from).to_vec();
+        clock(&mut ui, ClockMessage::Zones(Ok(zones)));
+        clock(&mut ui, ClockMessage::Loaded(0, Ok(before.clone())));
+        ui.assert_shows("America/New York");
+        ui.assert_shows(strings::SYNCED.get());
+
+        clock(&mut ui, ClockMessage::Query("istanbul".into()));
+        ui.shot("settings-datetime", 980.0, 900.0);
+        ui.click(strings::SET.get());
+        assert!(ui.app.clock.busy, "asked for, one at a time");
+        assert!(!ui.can_click(strings::SYNC_NOW.get()));
+        // What the system had before the change does not undo it.
+        clock(&mut ui, ClockMessage::Loaded(0, Ok(before.clone())));
+        let state = ui.app.clock.state.clone().unwrap().unwrap();
+        assert_eq!(state.timezone, "Europe/Istanbul");
+
+        // Refused: the page says so, and shows what the system has.
+        clock(&mut ui, ClockMessage::Changed(Err(NOT_ALLOWED.into())));
+        ui.assert_shows(NOT_ALLOWED);
+        assert_eq!(ui.window.get_outcome(), Kind::Err);
+        let revision = ui.app.revision;
+        clock(&mut ui, ClockMessage::Loaded(revision, Ok(before)));
+        ui.shot("settings-datetime-refused", 980.0, 900.0);
+        ui.assert_shows("America/New York");
+
+        // The clock is set by hand only while network time is off.
+        assert!(!ui.shows(strings::SET_TIME.get()));
+        clock(&mut ui, ClockMessage::Query(String::new()));
+        ui.click(strings::NTP.get());
+        clock(&mut ui, ClockMessage::Changed(Ok(())));
+        assert!(ui.app.clock.error.is_none() && ui.shows(strings::SET_TIME.get()));
+        clock(&mut ui, ClockMessage::Typed("tomorrow".into()));
+        assert!(!ui.can_click(strings::SET.get()));
+        clock(&mut ui, ClockMessage::Typed("2026-12-26 12:00".into()));
+        ui.shot("settings-datetime-manual", 980.0, 900.0);
+        ui.click(strings::SET.get());
+        assert!(ui.app.clock.busy);
     }
 
     #[test]

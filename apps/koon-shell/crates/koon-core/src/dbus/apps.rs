@@ -1,5 +1,5 @@
 //! Client side of the koon-apps services shown in the panel:
-//! `org.koon.Perf`, `org.koon.Hub`, `org.koon.Audio` and `org.koon.Capture`.
+//! `org.koon.Perf`, `org.koon.Hub` and `org.koon.Capture`.
 //!
 //! Each service is on the session bus only while its app (or the replay
 //! daemon) runs. The streams here yield `None` while it is away and fresh
@@ -32,10 +32,6 @@ const HUB: Service = Service {
     name: "org.koon.Hub",
     path: "/org/koon/Hub",
 };
-const AUDIO: Service = Service {
-    name: "org.koon.Audio",
-    path: "/org/koon/Audio",
-};
 const CAPTURE: Service = Service {
     name: "org.koon.Capture",
     path: "/org/koon/Capture",
@@ -49,15 +45,6 @@ pub struct Perf {
     pub gpu: Option<String>,
     /// A GPU mode switch waits for a logout or reboot.
     pub action_required: bool,
-}
-
-/// What `koon-audio` publishes about the default output.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Audio {
-    /// Percent; may exceed 100.
-    pub volume: u32,
-    pub muted: bool,
-    pub eq_enabled: bool,
 }
 
 /// Short label for a `supergfxctl` mode name.
@@ -103,21 +90,6 @@ async fn updates() -> Option<u32> {
         .get_property("PendingUpdates")
         .await
         .ok()
-}
-
-async fn audio() -> Option<Audio> {
-    let p = running(AUDIO).await?;
-    // koon-audio publishes an all-zero placeholder until its first query of
-    // the sound server; it has no sink name.
-    let sink: String = p.get_property("SinkName").await.ok()?;
-    if sink.is_empty() {
-        return None;
-    }
-    Some(Audio {
-        volume: p.get_property("Volume").await.ok()?,
-        muted: p.get_property("Muted").await.ok()?,
-        eq_enabled: p.get_property("EqEnabled").await.ok()?,
-    })
 }
 
 async fn replay_active() -> Option<bool> {
@@ -172,11 +144,6 @@ pub fn perf_stream() -> impl Stream<Item = Option<Perf>> + Send {
 /// Follow the pending update count of `org.koon.Hub`.
 pub fn updates_stream() -> impl Stream<Item = Option<u32>> + Send {
     follow(HUB, updates)
-}
-
-/// Follow `org.koon.Audio`.
-pub fn audio_stream() -> impl Stream<Item = Option<Audio>> + Send {
-    follow(AUDIO, audio)
 }
 
 /// Follow `ReplayActive` of `org.koon.Capture`.

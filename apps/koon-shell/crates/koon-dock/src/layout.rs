@@ -198,6 +198,18 @@ impl Layout {
         TOP_GAP + self.card_height() + BOTTOM_GAP
     }
 
+    /// The icon of slot `pos` in the surface, at its normal size.
+    pub fn icon_area(&self, pos: usize) -> Rect {
+        let top = self.surface().1 - BOTTOM_GAP - self.card_height() + PAD_Y;
+        let size = self.icon.round() as i32;
+        Rect {
+            x: (self.card_x() + self.slot_x(pos) + CELL_PAD).round() as i32,
+            y: top.round() as i32,
+            width: size,
+            height: size,
+        }
+    }
+
     pub fn region(&self, input: Input) -> Rect {
         let (width, height) = self.surface();
         let top = height - BOTTOM_GAP - self.card_height();
@@ -364,5 +376,18 @@ mod tests {
         assert_eq!((strip.y, strip.height), (height as i32 - 2, 2));
         let all = DEFAULT.region(Input::Surface);
         assert_eq!((all.width, all.height), (width as i32, height as i32));
+    }
+
+    #[test]
+    fn windows_shrink_to_the_middle_of_their_slot() {
+        for pos in 0..DEFAULT.slots {
+            let area = DEFAULT.icon_area(pos);
+            assert_eq!((area.width, area.height), (48, 48));
+            let middle = DEFAULT.card_x() + DEFAULT.center(pos);
+            assert!((area.x as f32 + 24.0 - middle).abs() <= 1.0);
+            // Inside the card.
+            let card = DEFAULT.region(Input::Card { gap: false });
+            assert!(area.y > card.y && area.y + area.height < card.y + card.height);
+        }
     }
 }

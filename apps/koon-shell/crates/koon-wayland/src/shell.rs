@@ -387,6 +387,12 @@ impl Shell {
         self.0.refuses_clipboard.set(true);
     }
 
+    /// For protocols that refer to a surface of this program. Use an event
+    /// queue of your own.
+    pub fn connection(&self) -> Connection {
+        self.0.connection.clone()
+    }
+
     pub fn outputs(&self) -> Vec<Output> {
         self.0.outputs()
     }

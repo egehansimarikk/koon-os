@@ -218,6 +218,27 @@ neutral_night_light() {
         "$1" || log "warning: cannot update $1"
 }
 
+# Give an existing account a better default: replaces a line of its
+# wayfire.ini that is still exactly the one Kōon shipped. OLD is a basic
+# regular expression, NEW must not hold `|`, `&` or `\`.
+#   update_default FILE SECTION OLD NEW
+update_default() {
+    sed -i --follow-symlinks "/^\[$2\]/,/^\[/ s|^$3\$|$4|" "$1" ||
+        log "warning: cannot update $1"
+}
+
+# Ctrl+Print, for accounts from before it was shipped: the two lines of the
+# shipped wayfire.ini, unless the shortcut or its keys are already in use, or
+# the screenshot shortcuts were taken out.
+add_screenshot_copy() {
+    local shipped="$KOON_SHARE/wayfire/wayfire.ini"
+    [[ -f "$shipped" ]] || return 0
+    [[ "$(<"$1")" =~ _screenshot_copy\ *=|\<ctrl\>\ *KEY_(SYSRQ|PRINT) ]] && return 0
+    sed -n '/^\(binding\|command\)_screenshot_copy = /p' "$shipped" |
+        sed -i --follow-symlinks '/^command_screenshot_full = /r /dev/stdin' "$1" ||
+        log "warning: cannot update $1"
+}
+
 # KEY=value lines of the environment file, exported verbatim (no shell
 # evaluation, so values like `wayland;xcb` need no quoting).
 load_environment() {
@@ -246,6 +267,15 @@ else
         seed_config "$config_dir"
     fi
     neutral_night_light "$config_dir/wayfire.ini"
+    # Minimising squeezed the window in one frame.
+    update_default "$config_dir/wayfire.ini" animate \
+        'squeezimize_duration = 240ms circle' 'squeezimize_duration = 240ms linear'
+    # Slimmer title bars with a lighter font. koon-panel does the colours.
+    update_default "$config_dir/wayfire.ini" decoration \
+        'title_height = 30' 'title_height = 24'
+    update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
+        'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
+    add_screenshot_copy "$config_dir/wayfire.ini"
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it
@@ -263,6 +293,22 @@ if (( ! from_source )); then
         log "warning: xdg-user-dirs-update not found; install xdg-user-dirs"
     fi
 fi
+
+# koon-audio is gone; its equalizer was a PipeWire drop-in that nothing could
+# switch off any more, and Kōon DSP would process the sound a second time. Its
+# settings stay in ~/.config/koon/audio-eq.json.
+retire_koon_audio() {
+    local drop_in="${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d/90-koon-eq.conf"
+    local first=""
+    [[ -f "$drop_in" ]] && command -v koondsp-ui >/dev/null 2>&1 || return 0
+    IFS= read -r first <"$drop_in" || true
+    [[ "$first" == "# Managed by koon-audio."* ]] || return 0
+    rm -f "$drop_in" || return 0
+    log "removed the equalizer of koon-audio; Kōon DSP replaces it"
+    systemctl --user try-restart pipewire.service pipewire-pulse.service ||
+        log "warning: the old equalizer runs until the next login"
+}
+(( from_source )) || retire_koon_audio
 
 # kitty: give new users the Kōon look (never overwrite an existing config;
 # a source checkout leaves $HOME alone).

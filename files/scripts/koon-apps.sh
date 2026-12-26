@@ -15,8 +15,8 @@
 # on (org.koon.Welcome.desktop, "koon-welcome --autostart"). It replaced the KDE
 # Edition's Python window and koon-shell's own.
 #
-# koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
-# Desktop's utilities and go to the Shell Edition only: koon-shell shows their
+# koon-perf, koon-capture, koon-clip and koon-wall are the Kōon Desktop's
+# utilities and go to the Shell Edition only: koon-shell shows their
 # state and binds their shortcuts, the tools they call come from
 # koon-shell.yml, and their autostart entries would record the clipboard on
 # the other desktops. The edition comes from /usr/share/koon-os/edition.
@@ -30,14 +30,13 @@
 # start-koon-desktop opens koon-welcome.
 set -euo pipefail
 
-BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall
-    koon-welcome)
-ENTRIES=(org.koon.Audio.desktop org.koon.Capture.desktop org.koon.Clip.desktop
+BINS=(koon-capture koon-clip koon-hub koon-perf koon-wall koon-welcome)
+ENTRIES=(org.koon.Capture.desktop org.koon.Clip.desktop
     org.koon.Hub.desktop org.koon.Perf.desktop org.koon.Wall.desktop
     org.koon.Welcome.desktop)
 AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Background.desktop
     org.koon.Hub.Watch.desktop org.koon.Wall.Restore.desktop org.koon.Welcome.desktop)
-ICONS=(org.koon.Audio.svg org.koon.Capture.svg org.koon.Clip.svg
+ICONS=(org.koon.Capture.svg org.koon.Clip.svg
     org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg org.koon.Welcome.svg)
 ICON_DIR=usr/share/icons/hicolor/scalable/apps
 LICENSE=usr/share/licenses/koon-apps/LICENSE
@@ -157,7 +156,7 @@ if [[ "$edition" == shell ]]; then
     # External tools of the other five apps. powerprofilesctl is Kōon OS's own
     # (files/system/usr/bin/powerprofilesctl, for tuned-ppd): Fedora ships it
     # only with power-profiles-daemon, which conflicts with tuned-ppd.
-    for cmd in grim slurp wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl; do
+    for cmd in grim wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl; do
         command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
     done
 fi

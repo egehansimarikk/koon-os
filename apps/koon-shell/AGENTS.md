@@ -29,7 +29,7 @@ crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
                       .desktop/session parsing + fuzzy search,
                       launcher history (frecency) + calc,
                       launching, config (+ `save_patch`, toml_edit), IPC,
-                      D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/
+                      D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/timedated/
                       MPRIS2/notify centre (`org.koon.Notify`)/koon-apps
                       services (`dbus::apps`)/SNI tray
                       watcher+host/`shell` reload signal), audio + sinks,
@@ -60,9 +60,9 @@ crates/koon-polkit-agent  bin (daemon, Background start): polkit authentication
                       agent (`agent` D-Bus, `helper` = polkit-agent-helper-1
                       conversation, `request` model); modal Overlay dialog.
                       `--demo` (password `koon`), `--process PID`
-crates/koon-settings  bin: Kōon Settings (sidebar, eleven pages, TR/EN
+crates/koon-settings  bin: Kōon Settings (sidebar, twelve pages, TR/EN
                       `strings::Text`; `--page <id>`; sound/power/night/
-                      startup state in `system.rs`;
+                      startup state in `system.rs`, the clock in `datetime.rs`;
                       single instance via IPC socket `settings`)
 assets/session/       start-koon-desktop (session script), koon-shell.desktop
 assets/applications/  koon-settings.desktop
@@ -196,7 +196,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   64 px, exclusive zone 80 px at the default 48 px icons) come from
   `koon-dock/src/layout.rs`, which has tests; the view uses the same ones.
 - Window lists: a component that shows no titles uses
-  `toplevel::states_stream`, one that shows only the focused window
+  `toplevel::states_stream_on` (on its own connection, so `set_rectangle` can name its surface), one that shows only the focused window
   `toplevel::active_stream`. Plain `toplevel::stream` reports every title
   change, and each report is a redraw.
 - Status sources are streams that yield only when what is shown changes:
@@ -250,8 +250,8 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   (`koon-lock`); the screen-off time is `[idle] dpms_timeout`.
 - koon-apps (`../koon-apps`) is optional. `dbus::apps` keeps its own thin
   clients (no `koon-ipc` dependency); a service exists only while its app
-  runs, `org.koon.Perf` has no setters, and koon-audio/koon-perf publish a
-  placeholder before their first query (empty sink name / GPU `Unknown`).
+  runs, `org.koon.Perf` has no setters, and koon-perf publishes a
+  placeholder before its first query (GPU `Unknown`).
 - `[appearance].accent = "auto"` takes the seed of `theme.toml` (`koon-wall` and Kōon
   Settings write it, inotify reports it); names and `#rrggbb` replace the seed.
   The greeter takes it from its wallpaper.
@@ -266,7 +266,10 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Light mode (`perf::stream`) is part of `look::stream`. The panel and koon-settings call
   `perf::sync_compositor` (`wayfire::set_effects`), which saves the user's
   blur/animate values in the state dir and restores them;
-  `[appearance].blur = false` switches only the blur off.
+  `[appearance].blur = false` switches only the blur off. It also paints the
+  title bars in the palette (`wayfire::set_title_bars`), unless one of their three
+  colours is neither shipped nor written by Kōon: after a change of the shipped ones,
+  add the old ones to `SHIPPED_TITLE_BARS`.
 - The launcher never fades: it opens with an opaque slide and closes in the same
   update, so nothing translucent ghosts and focus is released.
 - Slint knows neither layer-shell nor session-lock; that is what `koon-wayland` is

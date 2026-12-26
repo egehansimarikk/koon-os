@@ -218,18 +218,6 @@ pub struct PerfState {
     pub action_required: bool,
 }
 
-/// Default-sink audio state published by `koon-audio` (`org.koon.Audio`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
-pub struct AudioState {
-    /// Human-readable name of the default output (e.g. `"FiiO K7"`).
-    pub sink_name: String,
-    /// Volume of the default sink in percent (may exceed 100).
-    pub volume_percent: u32,
-    pub muted: bool,
-    /// The Kōon system-wide equalizer is active (and not bypassed).
-    pub eq_enabled: bool,
-}
-
 /// Replay-buffer state published by `koon-capture` (`org.koon.Capture`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type, Value, OwnedValue)]
 pub struct ReplayStatus {
@@ -302,14 +290,6 @@ pub enum HubRequest {
     ShowMaintenance,
 }
 
-/// Control request received over `org.koon.Audio`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AudioRequest {
-    SetVolume(u32),
-    SetMuted(bool),
-    SetEqEnabled(bool),
-}
-
 /// Control request received over `org.koon.Capture`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureRequest {
@@ -366,7 +346,6 @@ mod tests {
         assert_eq!(GpuMode::SIGNATURE, "s");
         assert_eq!(SystemStatus::SIGNATURE, "(uubts)");
         assert_eq!(PerfState::SIGNATURE, "(ssb)");
-        assert_eq!(AudioState::SIGNATURE, "(subb)");
         assert_eq!(ReplayStatus::SIGNATURE, "(buss)");
         assert_eq!(ThemePalette::SIGNATURE, "(ssss)");
     }
@@ -392,9 +371,6 @@ mod tests {
         };
         assert_eq!(dbus_roundtrip(&state), state);
 
-        let audio =
-            AudioState { sink_name: "USB DAC".into(), volume_percent: 42, muted: true, eq_enabled: true };
-        assert_eq!(dbus_roundtrip(&audio), audio);
         let replay = ReplayStatus {
             active: true,
             seconds: 30,
