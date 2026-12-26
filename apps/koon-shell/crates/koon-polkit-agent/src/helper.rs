@@ -51,7 +51,7 @@ pub fn run(
     cookie: String,
     answers: UnboundedReceiver<Secret>,
 ) -> impl Stream<Item = HelperEvent> {
-    iced::stream::channel(8, async move |mut output| {
+    koon_core::stream::channel(8, async move |mut output| {
         let result = match UnixStream::connect(SOCKET).await {
             Ok(stream) => {
                 let (read, write) = stream.into_split();

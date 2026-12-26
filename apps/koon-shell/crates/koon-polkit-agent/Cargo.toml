@@ -10,14 +10,23 @@ repository = "https://github.com/egehansimarikk/koon-shell"
 
 [dependencies]
 koon-core.workspace = true
-iced.workspace = true
-iced_layershell.workspace = true
+koon-m3.workspace = true
+koon-theme.workspace = true
+koon-wayland.workspace = true
+slint.workspace = true
 zbus.workspace = true
 futures.workspace = true
 log.workspace = true
 tokio.workspace = true
 
+[build-dependencies]
+slint-build.workspace = true
+
 [dev-dependencies]
+i-slint-backend-testing.workspace = true
+i-slint-core.workspace = true
+koon-m3 = { workspace = true, features = ["testing"] }
+koon-theme = { workspace = true, features = ["testing"] }
 zbus = { workspace = true, features = ["p2p"] }
 
 # Checked with the default lints, not the workspace's stricter ones.

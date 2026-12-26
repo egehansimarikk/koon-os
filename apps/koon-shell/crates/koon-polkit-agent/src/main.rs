@@ -2,8 +2,7 @@
 //!
 //! Registers with polkit as the session's authentication agent, so every
 //! privileged action (updates, `pkexec`, services, disks…) asks through one
-//! Kōon dialog. Runs as an iced_layershell daemon: no surface exists until
-//! polkit asks.
+//! Kōon dialog. No surface exists until polkit asks.
 //!
 //! The dialog is modal: a dimmed overlay that takes the keyboard, with a
 //! centred 420 px card that says what is about to happen (the kind of task,
@@ -22,38 +21,33 @@ mod agent;
 mod helper;
 mod request;
 
-use std::collections::VecDeque;
-use std::f32::consts::TAU;
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
-use iced::keyboard::{self, Key, key::Named};
-use iced::widget::{Space, button, column, container, rich_text, row, span, text};
-use iced::window::Id;
-use iced::{Alignment, Element, Event, Font, Length, Subscription, Task, event};
-use iced_layershell::build_pattern::daemon;
-use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings};
-use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
-use iced_layershell::to_layer_message;
-use koon_core::anim::{self, Easing, Entrance, Shake, Tween};
-use koon_core::config::Config;
 use koon_core::icons;
 use koon_core::keyboard as kb;
+use koon_core::look::{self, Look as ShellLook};
 use koon_core::pam::Secret;
-use koon_core::theme::{self, metrics, palette};
+use koon_core::pictures::{self, Pixels};
+use koon_core::ui::{Overlay, run_overlay};
 use koon_core::users::{self, UserAccount};
-use koon_core::widgets::{self, PasswordLook, SEMIBOLD, truncate};
+use koon_m3::{Dispatch, Job, Task};
+use koon_wayland::LayerOptions;
+use slint::{ComponentHandle, ModelRc, PlatformError, StyledText, VecModel};
 
 use agent::{AgentEvent, Subject};
 use helper::HelperEvent;
 use request::{Category, Outcome, Reply, Request, elide_middle};
 
-/// Width of the dialog card.
-const CARD_PADDING: f32 = 20.0;
-/// Spinner speed in turns per second.
-const SPIN_SPEED: f32 = 1.1;
+slint::include_modules!();
+koon_core::ui_bindings!();
+
+/// Size of the account's picture, as in `ui/main.slint`.
+const AVATAR: u32 = 40;
 /// Commands longer than this lose their middle.
 const TARGET_CHARS: usize = 132;
 
@@ -74,6 +68,8 @@ mod strings {
     pub const ACTION: &str = "Action";
     pub const CHANGE: &str = "Change";
     pub const ADMINISTRATOR: &str = "Administrator";
+    pub const SHOW_PASSWORD: &str = "Show password";
+    pub const HIDE_PASSWORD: &str = "Hide password";
 
     pub fn title(category: Category) -> &'static str {
         match category {
@@ -87,10 +83,6 @@ mod strings {
             Category::Admin => "Administrator access",
         }
     }
-}
-
-fn input_id() -> iced::widget::Id {
-    iced::widget::Id::new("koon-polkit-password")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,49 +115,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     koon_core::init_logging();
     let mode = parse_args(std::env::args().skip(1))?;
     let _ = MODE.set(mode);
-    // The password must never reach the clipboard.
-    iced_layershell::disable_clipboard();
-
-    daemon(App::new, "koon-polkit-agent", App::update, App::view)
-        .theme(|_: &App, _| theme::theme())
-        .style(theme::transparent_surface)
-        .subscription(App::subscription)
-        .settings(Settings {
-            layer_settings: LayerShellSettings {
-                start_mode: StartMode::Background,
-                ..Default::default()
-            },
-            default_text_size: 13.into(),
-            antialiasing: true,
-            ..Default::default()
-        })
-        .run()?;
+    let options = LayerOptions::overlay("koon-polkit-agent");
+    run_overlay(
+        options,
+        |shell| {
+            // The password must never reach the clipboard.
+            shell.refuse_clipboard();
+            App::new()
+        },
+        new_window,
+    )?;
     match FAILURE.get() {
         Some(err) => Err(format!("no polkit authentication agent: {err}").into()),
         None => Ok(()),
     }
 }
 
-#[to_layer_message(multi)]
 #[derive(Debug, Clone)]
 enum Message {
     Agent(AgentEvent),
     /// From the helper conversation with this number.
     Helper(u64, HelperEvent),
-    Frame(Instant),
-    Password(String),
-    Submit,
+    /// The password or another answer.
+    Submit(Secret),
+    /// Something was typed into the field.
+    Edited,
     Cancel,
-    ToggleReveal,
     /// Authenticate as the next account in the list.
     NextAccount,
-    Typed(Option<String>, bool),
+    Typed(String, bool),
     CapsLock,
     Caps(Option<bool>),
-    WindowClosed(Id),
-    ReloadConfig,
-    WallAccent(u32),
-    Light(bool),
+    Picture(PathBuf, Option<Pixels>),
+    Look(Box<ShellLook>),
 }
 
 /// What PAM is waiting for.
@@ -197,7 +179,7 @@ fn is_password_prompt(text: &str) -> bool {
 /// A running helper conversation; dropping it ends the helper.
 struct Conversation {
     answers: UnboundedSender<Secret>,
-    _task: iced::task::Handle,
+    _helper: Job,
     /// An answer was sent, so a failure means "wrong password".
     answered: bool,
 }
@@ -210,8 +192,6 @@ struct Dialog {
     prompt: Option<Prompt>,
     /// Submitted before PAM asked for it.
     pending: Option<Secret>,
-    password: String,
-    revealed: bool,
     checking: bool,
     error: Option<String>,
     info: Option<String>,
@@ -227,8 +207,6 @@ impl Dialog {
             conversation: None,
             prompt: None,
             pending: None,
-            password: String::new(),
-            revealed: false,
             checking: false,
             error: None,
             info: None,
@@ -267,99 +245,46 @@ impl Dialog {
 }
 
 struct App {
+    look: ShellLook,
     dialog: Option<Dialog>,
     queue: VecDeque<Request>,
-    surface: Option<Id>,
+    /// Goes up when another request (or none) is shown.
+    dialogs: i32,
     /// Number of the newest helper conversation; events of older ones are
     /// ignored.
     attempt: u64,
+    /// Wrong passwords so far; the card shakes with each.
+    failures: i32,
     caps: bool,
-    enter: Entrance,
-    glow: Tween,
-    shake: Shake,
-    spin: f32,
-    spin_start: Instant,
-    /// Frames left in which to focus the field (the surface doesn't exist
-    /// yet when the opening task runs).
-    focus_frames: u8,
+    /// Pictures of accounts; `None` for one that cannot be read.
+    pictures: HashMap<PathBuf, Option<Pixels>>,
 }
 
 impl App {
     fn new() -> (Self, Task<Message>) {
-        theme::apply(&Config::load().appearance);
-        koon_core::accent::init();
         let app = App {
+            look: ShellLook::load(),
             dialog: None,
             queue: VecDeque::new(),
-            surface: None,
+            dialogs: 0,
             attempt: 0,
+            failures: 0,
             caps: false,
-            enter: Entrance::new(),
-            glow: Tween::new(0.0, anim::QUICK, Easing::Smooth),
-            shake: Shake::new(),
-            spin: 0.0,
-            spin_start: Instant::now(),
-            focus_frames: 0,
+            pictures: HashMap::new(),
         };
-        let task = match MODE.get() {
+        let requests = match MODE.get() {
             Some(Mode::Demo) => match demo_request() {
                 Some(request) => Task::done(Message::Agent(AgentEvent::Begin(Box::new(request)))),
-                None => iced::exit(),
+                None => Task::exit(),
             },
-            _ => Task::none(),
+            Some(Mode::Agent(subject)) => Task::run(agent::stream(subject.clone()), Message::Agent),
+            None => Task::none(),
         };
-        (app, task)
+        let look = Task::run(look::stream(), |look| Message::Look(Box::new(look)));
+        (app, Task::batch([requests, look]))
     }
 
-    fn checking(&self) -> bool {
-        self.dialog.as_ref().is_some_and(|d| d.checking)
-    }
-
-    fn subscription(&self) -> Subscription<Message> {
-        let mut subs = vec![
-            Subscription::run(koon_core::dbus::shell::reload_stream)
-                .map(|()| Message::ReloadConfig),
-            Subscription::run(koon_core::accent::stream).map(Message::WallAccent),
-            Subscription::run(koon_core::perf::stream).map(Message::Light),
-            iced::window::close_events().map(Message::WindowClosed),
-        ];
-        if let Some(Mode::Agent(subject)) = MODE.get() {
-            subs.push(
-                Subscription::run_with(subject.clone(), |s| agent::stream(s.clone()))
-                    .map(Message::Agent),
-            );
-        }
-        if self.dialog.is_some() {
-            subs.push(anim::frames(
-                self.enter.is_animating()
-                    || self.glow.is_animating()
-                    || self.shake.is_animating()
-                    || self.focus_frames > 0
-                    || self.checking(),
-                Message::Frame,
-            ));
-            subs.push(event::listen_with(|event, _status, _id| match event {
-                Event::Keyboard(keyboard::Event::KeyPressed {
-                    key: Key::Named(Named::Escape),
-                    ..
-                }) => Some(Message::Cancel),
-                Event::Keyboard(keyboard::Event::KeyPressed {
-                    key: Key::Named(Named::CapsLock),
-                    ..
-                }) => Some(Message::CapsLock),
-                Event::Keyboard(keyboard::Event::KeyPressed {
-                    text, modifiers, ..
-                }) => Some(Message::Typed(
-                    text.map(|t| t.to_string()),
-                    modifiers.shift(),
-                )),
-                _ => None,
-            }));
-        }
-        Subscription::batch(subs)
-    }
-
-    fn update(&mut self, message: Message) -> Task<Message> {
+    fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Agent(AgentEvent::Begin(request)) => {
                 self.queue.push_back(*request);
@@ -380,44 +305,23 @@ impl App {
                 log::warn!(
                     "another polkit agent already serves this session; leaving it to that one"
                 );
-                iced::exit()
+                Task::exit()
             }
             Message::Agent(AgentEvent::Failed(err)) => {
                 // The session script starts a new agent.
                 let _ = FAILURE.set(err);
-                iced::exit()
+                Task::exit()
             }
             Message::Helper(attempt, event) if attempt == self.attempt => self.on_helper(event),
             Message::Helper(..) => Task::none(),
-            Message::Frame(now) => {
-                self.enter.tick(now);
-                self.glow.tick(now);
-                self.shake.tick(now);
-                if self.checking() {
-                    let t = now.saturating_duration_since(self.spin_start).as_secs_f32();
-                    self.spin = (t * SPIN_SPEED).fract() * TAU;
-                }
-                if self.focus_frames > 0 {
-                    self.focus_frames -= 1;
-                    return iced::widget::operation::focus(input_id());
-                }
-                Task::none()
-            }
-            Message::Password(value) => {
+            Message::Edited => {
                 if let Some(d) = &mut self.dialog {
-                    d.password = value;
                     d.error = None;
                 }
                 Task::none()
             }
-            Message::Submit => self.submit(),
+            Message::Submit(answer) => self.submit(answer),
             Message::Cancel => self.finish(Outcome::Cancelled),
-            Message::ToggleReveal => {
-                if let Some(d) = &mut self.dialog {
-                    d.revealed = !d.revealed;
-                }
-                iced::widget::operation::focus(input_id())
-            }
             Message::NextAccount => {
                 let Some(d) = &mut self.dialog else {
                     return Task::none();
@@ -427,14 +331,10 @@ impl App {
                 }
                 d.account = (d.account + 1) % d.request.accounts.len();
                 d.error = None;
-                d.password.clear();
-                Task::batch([
-                    self.start_conversation(),
-                    iced::widget::operation::focus(input_id()),
-                ])
+                Task::batch([self.start_conversation(), self.load_picture()])
             }
             Message::Typed(text, shift) => {
-                if let Some(caps) = text.as_deref().and_then(|t| kb::caps_from_typed(t, shift)) {
+                if let Some(caps) = kb::caps_from_typed(&text, shift) {
                     self.caps = caps;
                 }
                 Task::none()
@@ -446,54 +346,43 @@ impl App {
                 }
                 Task::none()
             }
-            Message::WindowClosed(id) => {
-                if self.surface == Some(id) {
-                    // Taken away by the compositor (the output is gone).
-                    self.surface = None;
-                    return self.finish(Outcome::Cancelled);
-                }
+            Message::Picture(path, picture) => {
+                self.pictures.insert(path, picture);
                 Task::none()
             }
-            Message::ReloadConfig => {
-                theme::apply(&Config::load().appearance);
+            Message::Look(look) => {
+                self.look = *look;
                 Task::none()
             }
-            Message::WallAccent(rgb) => {
-                theme::set_wall_accent(rgb);
-                Task::none()
-            }
-            Message::Light(on) => {
-                anim::set_light(on);
-                Task::none()
-            }
-            _ => Task::none(),
         }
     }
 
     /// Show the next queued request, or close the surface when none is left.
     fn next(&mut self) -> Task<Message> {
         self.dialog = self.queue.pop_front().map(Dialog::new);
+        self.dialogs = self.dialogs.wrapping_add(1);
         if self.dialog.is_none() {
-            return match self.surface.take() {
-                Some(id) => Task::done(Message::RemoveWindow(id)),
-                None => Task::none(),
-            };
+            return Task::none();
         }
-        self.focus_frames = 3;
-        let open = if self.surface.is_none() {
-            self.enter.start();
-            self.glow.snap(0.0);
-            self.glow.set(1.0);
-            let id = Id::unique();
-            self.surface = Some(id);
-            Task::done(Message::NewLayerShell {
-                settings: surface_settings(),
-                id,
-            })
-        } else {
-            Task::none()
-        };
-        Task::batch([open, self.start_conversation(), read_caps(Duration::ZERO)])
+        Task::batch([
+            self.start_conversation(),
+            self.load_picture(),
+            read_caps(Duration::ZERO),
+        ])
+    }
+
+    /// Read the picture of the account on show, unless that was done.
+    fn load_picture(&self) -> Task<Message> {
+        let path = self
+            .dialog
+            .as_ref()
+            .and_then(|d| d.account().avatar.clone());
+        match path.filter(|path| !self.pictures.contains_key(path)) {
+            Some(path) => Task::perform(pictures::avatar(path.clone(), AVATAR), move |picture| {
+                Message::Picture(path.clone(), picture)
+            }),
+            None => Task::none(),
+        }
     }
 
     /// Answer polkit and move on.
@@ -504,7 +393,7 @@ impl App {
         }
         let next = self.next();
         if self.dialog.is_none() && MODE.get() == Some(&Mode::Demo) {
-            return iced::exit();
+            return Task::exit();
         }
         next
     }
@@ -525,32 +414,28 @@ impl App {
         } else {
             helper::run(user, cookie, rx).boxed()
         };
-        let (task, handle) =
-            Task::run(events, move |event| Message::Helper(attempt, event)).abortable();
+        let (task, helper) = Task::job(events, move |event| Message::Helper(attempt, event));
         d.conversation = Some(Conversation {
             answers,
-            _task: handle.abort_on_drop(),
+            _helper: helper,
             answered: false,
         });
         task
     }
 
-    fn submit(&mut self) -> Task<Message> {
+    fn submit(&mut self, secret: Secret) -> Task<Message> {
         let Some(d) = &mut self.dialog else {
             return Task::none();
         };
-        if d.checking || d.password.is_empty() {
+        if d.checking || secret.expose().is_empty() {
             return Task::none();
         }
-        let secret = Secret::new(&std::mem::take(&mut d.password));
         // The helper stopped (not reachable earlier): try again.
         let restart = if d.conversation.is_none() {
             self.start_conversation()
         } else {
             Task::none()
         };
-        self.spin = 0.0;
-        self.spin_start = Instant::now();
         if let Some(d) = &mut self.dialog {
             d.checking = true;
             d.error = None;
@@ -575,7 +460,6 @@ impl App {
                     _ => {
                         d.prompt = Some(Prompt { text, echo });
                         d.checking = false;
-                        return iced::widget::operation::focus(input_id());
                     }
                 }
                 Task::none()
@@ -599,11 +483,8 @@ impl App {
                     return Task::none();
                 }
                 d.error = Some(reason.unwrap_or_else(|| strings::WRONG.into()));
-                self.shake.trigger();
-                Task::batch([
-                    self.start_conversation(),
-                    iced::widget::operation::focus(input_id()),
-                ])
+                self.failures = self.failures.wrapping_add(1);
+                self.start_conversation()
             }
             HelperEvent::Unavailable(err) => {
                 log::error!("{err}");
@@ -614,91 +495,94 @@ impl App {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // View
-    // -----------------------------------------------------------------------
-
-    fn view(&self, _id: Id) -> Element<'_, Message> {
-        let Some(d) = &self.dialog else {
-            return Space::new().into();
-        };
-        let card = anim::transform(self.card(d)).translate(self.shake.offset(), 0.0);
-        container(self.enter.view(card, (0.5, 0.5), 12.0))
-            .center(Length::Fill)
-            .style(theme::dim_backdrop(1.0))
-            .into()
-    }
-
-    fn card<'a>(&'a self, d: &'a Dialog) -> Element<'a, Message> {
+    fn show(&self, d: &Dialog, ui: &PromptWindow) {
         let category = Category::of(&d.request.action_id);
-        let header = row![
-            container(icons::symbolic(category.icon(), 22.0, palette::accent()))
-                .center(Length::Fixed(44.0))
-                .style(theme::icon_tile),
-            column![
-                text(strings::title(category)).size(15).font(SEMIBOLD),
-                message_text(&d.request.message),
-            ]
-            .spacing(4)
-            .width(Length::Fill),
-        ]
-        .spacing(12);
+        ui.set_heading(strings::title(category).into());
+        ui.set_symbol(icons::glyph(category.icon()));
+        ui.set_message(message_text(&d.request.message));
+        ui.set_facts(ModelRc::new(VecModel::from(facts(&d.request, category))));
 
-        let field = widgets::password_entry(
-            input_id(),
-            d.placeholder(),
-            &d.password,
-            PasswordLook {
-                error: d.error.is_some(),
-                busy: d.checking,
-                focus: self.glow.value(),
-                revealed: d.revealed || d.echo(),
-                spin: self.spin,
-            },
-            Message::Password,
-            Message::Submit,
-            (!d.echo()).then_some(Message::ToggleReveal),
-        )
-        .width(Length::Fill);
+        let account = d.account();
+        ui.set_account(account.real_name.as_str().into());
+        ui.set_account_note(if account.uid == 0 {
+            strings::ADMINISTRATOR.into()
+        } else {
+            account.name.as_str().into()
+        });
+        ui.set_account_initial(account.initial().to_string().into());
+        let picture = account.avatar.as_ref().and_then(|p| self.pictures.get(p));
+        let picture = picture.cloned().flatten();
+        ui.set_account_picture(picture.map(pictures::image).unwrap_or_default());
+        ui.set_several_accounts(d.request.accounts.len() > 1);
 
-        let buttons = row![
-            widgets::dialog_button(strings::CANCEL, false, None, Some(Message::Cancel)),
-            widgets::dialog_button(
-                if d.checking {
-                    strings::CHECKING
-                } else {
-                    strings::AUTHENTICATE
-                },
-                true,
-                d.checking.then_some(self.spin),
-                (!d.checking && !d.password.is_empty()).then_some(Message::Submit),
-            ),
-        ]
-        .spacing(8);
-
-        container(
-            column![
-                header,
-                summary(&d.request, category),
-                account_row(d),
-                column![
-                    field,
-                    widgets::auth_status(
-                        d.error.as_deref(),
-                        (self.caps && !d.echo()).then_some(strings::CAPS_LOCK),
-                        d.info.as_deref(),
-                    )
-                ]
-                .spacing(4),
-                buttons,
-            ]
-            .spacing(16),
-        )
-        .width(Length::Fixed(metrics::DIALOG_WIDTH))
-        .padding(CARD_PADDING)
-        .style(theme::dialog_card)
-        .into()
+        ui.set_placeholder(d.placeholder().into());
+        ui.set_action(if d.checking {
+            strings::CHECKING.into()
+        } else {
+            strings::AUTHENTICATE.into()
+        });
+        ui.set_echo(d.echo());
+        ui.set_checking(d.checking);
+        ui.set_error(d.error.as_deref().unwrap_or_default().into());
+        ui.set_info(d.info.as_deref().unwrap_or_default().into());
+        ui.set_caps_lock(self.caps);
     }
+}
+
+impl koon_m3::App for App {
+    type Message = Message;
+    type Window = PromptWindow;
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        self.handle(message)
+    }
+
+    fn sync(&self, ui: &PromptWindow) {
+        apply_look(ui, &self.look);
+        ui.set_dialog(self.dialogs);
+        ui.set_failures(self.failures);
+        if let Some(d) = &self.dialog {
+            self.show(d, ui);
+        }
+    }
+}
+
+impl Overlay for App {
+    fn is_open(&self) -> bool {
+        self.dialog.is_some()
+    }
+
+    fn closed() -> Message {
+        Message::Cancel
+    }
+
+    fn opening(ui: &PromptWindow) {
+        ui.invoke_enter();
+    }
+}
+
+fn new_window(app: &App, dispatch: Dispatch<Message>) -> Result<PromptWindow, PlatformError> {
+    let ui = PromptWindow::new()?;
+    apply_look(&ui, &app.look);
+    let text = ui.global::<Strings>();
+    text.set_cancel(strings::CANCEL.into());
+    text.set_change(strings::CHANGE.into());
+    text.set_show_password(strings::SHOW_PASSWORD.into());
+    text.set_hide_password(strings::HIDE_PASSWORD.into());
+    text.set_caps_lock(strings::CAPS_LOCK.into());
+
+    let send = dispatch.clone();
+    ui.on_submit(move |answer| send.send(Message::Submit(Secret::new(&answer))));
+    let send = dispatch.clone();
+    ui.on_edited(move || send.send(Message::Edited));
+    let send = dispatch.clone();
+    ui.on_cancel(move || send.send(Message::Cancel));
+    let send = dispatch.clone();
+    ui.on_next_account(move || send.send(Message::NextAccount));
+    let send = dispatch.clone();
+    ui.on_typed(move |text, shift| send.send(Message::Typed(text.into(), shift)));
+    ui.on_caps_lock_pressed(move || dispatch.send(Message::CapsLock));
+    Ok(ui)
 }
 
 impl Dialog {
@@ -712,22 +596,22 @@ impl Dialog {
 
 /// polkit's message with the program it quotes in monospace, without the
 /// quotes themselves.
-fn message_text(message: &str) -> Element<'_, Message> {
-    let spans = quoted_parts(message)
-        .into_iter()
-        .map(|(part, quoted)| {
-            let part = span::<(), _>(part);
-            if quoted {
-                part.font(Font::MONOSPACE).color(palette::TEXT)
-            } else {
-                part
+fn message_text(message: &str) -> StyledText {
+    let mut markdown = String::new();
+    for (part, quoted) in quoted_parts(message) {
+        if quoted {
+            markdown.extend(["`", part, "`"]);
+            continue;
+        }
+        for c in part.chars() {
+            // Whatever the program wrote is text, not formatting.
+            if c.is_ascii_punctuation() {
+                markdown.push('\\');
             }
-        })
-        .collect::<Vec<_>>();
-    rich_text(spans)
-        .size(13)
-        .style(theme::text_color(palette::TEXT_SECONDARY))
-        .into()
+            markdown.push(c);
+        }
+    }
+    StyledText::from_markdown(&markdown).unwrap_or_else(|_| StyledText::from_plain_text(message))
 }
 
 /// Split `message` at the quotes polkit puts around programs (`` `prog' ``
@@ -749,100 +633,26 @@ fn quoted_parts(message: &str) -> Vec<(&str, bool)> {
 }
 
 /// What exactly is being authorised: command or target, requester, action.
-fn summary<'a>(request: &'a Request, category: Category) -> Element<'a, Message> {
-    let line = |label: &'static str, value: String, font: Font| {
-        row![
-            text(label)
-                .size(12)
-                .width(Length::Fixed(88.0))
-                .style(theme::text_color(palette::TEXT_MUTED)),
-            text(value)
-                .size(12)
-                .font(font)
-                .width(Length::Fill)
-                .wrapping(text::Wrapping::WordOrGlyph)
-                .style(theme::text_color(palette::TEXT_SECONDARY)),
-        ]
-        .spacing(8)
+fn facts(request: &Request, category: Category) -> Vec<Fact> {
+    let fact = |label: &str, value: String, code: bool| Fact {
+        label: label.into(),
+        value: value.into(),
+        code,
     };
-    let mut rows = column![].spacing(8);
-    if let Some(target) = &request.target {
-        let label = if category == Category::Command {
-            strings::COMMAND
-        } else {
-            strings::TARGET
-        };
-        rows = rows.push(line(
-            label,
-            elide_middle(target, TARGET_CHARS),
-            Font::MONOSPACE,
-        ));
-    }
-    if let Some(requester) = &request.requester {
-        rows = rows.push(line(
-            strings::REQUESTED_BY,
-            requester.clone(),
-            Font::DEFAULT,
-        ));
-    }
-    rows = rows.push(line(
-        strings::ACTION,
-        elide_middle(&request.action_id, 64),
-        Font::DEFAULT,
-    ));
-    container(rows)
-        .padding(12)
-        .width(Length::Fill)
-        .style(theme::section)
-        .into()
-}
-
-/// Who authenticates; with several administrators a button switches.
-fn account_row(d: &Dialog) -> Element<'_, Message> {
-    let account = d.account();
-    let subtitle = if account.uid == 0 {
-        strings::ADMINISTRATOR
+    let target_label = if category == Category::Command {
+        strings::COMMAND
     } else {
-        &account.name
+        strings::TARGET
     };
-    let mut content = row![
-        widgets::avatar(account.avatar.as_deref(), account.initial(), 36.0),
-        column![
-            text(truncate(&account.real_name, 32))
-                .size(13)
-                .font(SEMIBOLD),
-            text(subtitle)
-                .size(12)
-                .style(theme::text_color(palette::TEXT_MUTED)),
-        ]
-        .spacing(2)
-        .width(Length::Fill),
-    ]
-    .spacing(12)
-    .align_y(Alignment::Center);
-    if d.request.accounts.len() > 1 {
-        content = content.push(
-            button(container(text(strings::CHANGE).size(12)).center_y(Length::Fill))
-                .height(Length::Fixed(widgets::DIALOG_BUTTON_HEIGHT))
-                .padding([0, 12])
-                .style(theme::ghost_button)
-                .on_press_maybe((!d.checking).then_some(Message::NextAccount)),
-        );
-    }
-    content.into()
-}
-
-fn surface_settings() -> NewLayerShellSettings {
-    NewLayerShellSettings {
-        // Full screen, so the dialog is modal.
-        anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
-        layer: Layer::Overlay,
-        exclusive_zone: Some(-1),
-        size: Some((0, 0)),
-        keyboard_interactivity: KeyboardInteractivity::Exclusive,
-        namespace: Some("koon-polkit-agent".into()),
-        ..Default::default()
-    }
+    let target = request.target.as_deref();
+    let target = target.map(|t| fact(target_label, elide_middle(t, TARGET_CHARS), true));
+    let requester = request.requester.clone();
+    let requester = requester.map(|r| fact(strings::REQUESTED_BY, r, false));
+    let action = fact(strings::ACTION, elide_middle(&request.action_id, 64), false);
+    [target, requester, Some(action)]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 fn read_caps(delay: Duration) -> Task<Message> {
@@ -870,7 +680,7 @@ fn demo_request() -> Option<Request> {
 
 /// Stands in for polkit's helper: accepts `koon`.
 fn demo_helper(mut answers: UnboundedReceiver<Secret>) -> impl futures::Stream<Item = HelperEvent> {
-    iced::stream::channel(4, async move |mut output| {
+    koon_core::stream::channel(4, async move |mut output| {
         use futures::SinkExt;
         let prompt = HelperEvent::Prompt {
             text: "Password: ".into(),
@@ -888,6 +698,8 @@ fn demo_helper(mut answers: UnboundedReceiver<Secret>) -> impl futures::Stream<I
 #[cfg(test)]
 mod tests {
     use super::*;
+    use koon_m3::App as _;
+    use koon_m3::testing::Ui;
 
     #[test]
     fn parses_arguments() {
@@ -954,8 +766,7 @@ mod tests {
     }
 
     fn type_and_submit(app: &mut App, password: &str) {
-        let _ = app.update(Message::Password(password.into()));
-        let _ = app.update(Message::Submit);
+        let _ = app.update(Message::Submit(Secret::new(password)));
     }
 
     fn event(app: &mut App, event: HelperEvent) {
@@ -976,7 +787,7 @@ mod tests {
         let mut first = begin(&mut app, "a");
         let mut second = begin(&mut app, "b");
         let mut third = begin(&mut app, "c");
-        assert!(app.surface.is_some());
+        assert!(app.is_open());
         // polkit withdraws a waiting one: the visible one stays.
         let _ = app.update(Message::Agent(AgentEvent::Cancel("b".into())));
         assert!(second.try_recv().is_err());
@@ -986,7 +797,7 @@ mod tests {
         assert_eq!(app.dialog.as_ref().unwrap().request.cookie, "c");
         event(&mut app, HelperEvent::Finished(true));
         assert_eq!(third.try_recv(), Ok(Outcome::Authorized));
-        assert!(app.dialog.is_none() && app.surface.is_none());
+        assert!(!app.is_open());
     }
 
     #[test]
@@ -995,13 +806,14 @@ mod tests {
         let mut rx = begin(&mut app, "a");
         event(&mut app, password_prompt());
         type_and_submit(&mut app, "nope");
-        assert!(app.checking());
+        assert!(app.dialog.as_ref().unwrap().checking);
         let old = app.attempt;
         event(&mut app, HelperEvent::Finished(false));
         assert_eq!(app.attempt, old + 1);
         let d = app.dialog.as_ref().unwrap();
         assert_eq!(d.error.as_deref(), Some(strings::WRONG));
-        assert!(!d.checking && d.password.is_empty());
+        assert_eq!(app.failures, 1);
+        assert!(!d.checking);
         // A late event of the old conversation must not authorise anything.
         let _ = app.update(Message::Helper(old, HelperEvent::Finished(true)));
         assert!(app.dialog.is_some());
@@ -1040,5 +852,116 @@ mod tests {
         );
         let d = app.dialog.as_ref().unwrap();
         assert!(d.pending.is_none() && !d.checking && d.echo());
+    }
+
+    #[test]
+    fn messages_are_never_formatting() {
+        let text =
+            |message| i_slint_core::styled_text::get_raw_text(&message_text(message)).into_owned();
+        assert_eq!(
+            text("run `a_b_c' as *root* <b>1. now"),
+            "run a_b_c as *root* <b>1. now"
+        );
+        assert_eq!(text("don't `run"), "don't `run");
+    }
+
+    /// The window with a request like the one of `--demo`.
+    fn demo() -> (Ui<App>, tokio::sync::oneshot::Receiver<Outcome>) {
+        let mut ui = Ui::new(App::new().0, new_window);
+        let (mut request, rx) = request("a");
+        request.action_id = "org.freedesktop.policykit.exec".into();
+        request.message =
+            "Authentication is needed to run `/usr/bin/bootc' as the super user".into();
+        request.target = Some("/usr/bin/bootc upgrade --apply".into());
+        request.requester = Some("koon-settings".into());
+        let someone = UserAccount {
+            name: "deniz".into(),
+            real_name: "Deniz Yılmaz".into(),
+            uid: 1000,
+            ..request.accounts[0].clone()
+        };
+        request.accounts.insert(0, someone);
+        ui.send(Message::Agent(AgentEvent::Begin(Box::new(request))));
+        (ui, rx)
+    }
+
+    fn type_text(ui: &Ui<App>, text: &str) {
+        use i_slint_backend_testing::ElementHandle;
+        koon_theme::testing::settle();
+        let field = ElementHandle::find_by_accessible_label(&ui.window, strings::PASSWORD).next();
+        for c in text.chars() {
+            let text = slint::SharedString::from(c);
+            let event = slint::platform::WindowEvent::KeyPressed { text };
+            let _ = ui.window.window().dispatch_event_with_result(event);
+        }
+        assert!(field.is_some());
+    }
+
+    #[test]
+    fn the_window_answers_and_cancels() {
+        let (mut ui, mut rx) = demo();
+        ui.assert_shows("Run a command as administrator");
+        ui.assert_shows("/usr/bin/bootc upgrade --apply");
+        ui.assert_shows("Deniz Yılmaz");
+        assert!(!ui.can_click(strings::AUTHENTICATE));
+        ui.shot("polkit-empty", 760.0, 620.0);
+
+        ui.send(Message::Helper(1, password_prompt()));
+        type_text(&ui, "Koon");
+        ui.apply_sent();
+        ui.shot("polkit-typed", 760.0, 620.0);
+        ui.click(strings::SHOW_PASSWORD);
+        ui.shot("polkit-shown", 760.0, 620.0);
+        ui.click(strings::AUTHENTICATE);
+        assert!(ui.app.dialog.as_ref().unwrap().checking);
+        ui.shot("polkit-checking", 760.0, 620.0);
+        assert!(!ui.can_click(strings::CHECKING));
+
+        ui.send(Message::Helper(1, HelperEvent::Finished(false)));
+        ui.send(Message::Caps(Some(true)));
+        ui.assert_shows(strings::WRONG);
+        assert!(
+            !ui.can_click(strings::AUTHENTICATE),
+            "the field is empty again"
+        );
+        ui.shot("polkit-wrong", 760.0, 620.0);
+
+        ui.click(strings::CHANGE);
+        ui.assert_shows(strings::ADMINISTRATOR);
+        ui.click(strings::CANCEL);
+        assert_eq!(rx.try_recv(), Ok(Outcome::Cancelled));
+        assert!(!ui.app.is_open());
+    }
+
+    #[test]
+    fn the_card_slides_in_every_time() {
+        use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
+        let (ui, _rx) = demo();
+        let top = || {
+            let title = strings::title(Category::Command);
+            let title = ElementHandle::find_by_accessible_label(&ui.window, title).next();
+            title.expect("the title is shown").absolute_position().y
+        };
+        koon_theme::testing::settle();
+        let place = top();
+        for _ in 0..2 {
+            App::opening(&ui.window);
+            assert_eq!(top() - place, 12.0);
+            mock_elapsed_time(Duration::from_millis(60));
+            assert!((0.1..11.9).contains(&(top() - place)));
+            koon_theme::testing::settle();
+            assert_eq!(top(), place);
+        }
+    }
+
+    #[test]
+    fn escape_cancels() {
+        let (mut ui, mut rx) = demo();
+        type_text(&ui, "x");
+        let text = slint::SharedString::from(slint::platform::Key::Escape);
+        let event = slint::platform::WindowEvent::KeyPressed { text };
+        let _ = ui.window.window().dispatch_event_with_result(event);
+        ui.apply_sent();
+        assert_eq!(rx.try_recv(), Ok(Outcome::Cancelled));
     }
 }
