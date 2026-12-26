@@ -402,7 +402,8 @@ mod tests {
             last_clip: "".into(),
         };
         assert_eq!(dbus_roundtrip(&replay), replay);
-        let palette = ThemePalette::koon_default("/usr/share/wallpapers/koon/dunes.png");
+        let palette =
+            ThemePalette::koon_default("/usr/share/wallpapers/KoonDusk/contents/images/3840x2160.png");
         assert_eq!(dbus_roundtrip(&palette), palette);
     }
 

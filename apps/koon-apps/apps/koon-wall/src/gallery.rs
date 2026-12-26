@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 use slint::{Rgb8Pixel, SharedPixelBuffer};
 
-/// Kōon's bundled wallpapers.
-pub const SYSTEM_DIR: &str = "/usr/share/wallpapers/koon";
+/// The system's wallpapers. Kōon OS installs its own here as KDE packages:
+/// `KoonOS`, `KoonDusk`, ….
+pub const SYSTEM_DIR: &str = "/usr/share/wallpapers";
 /// How deep to look below a wallpaper directory (KDE-style packages keep
 /// images in `<name>/contents/images/`).
 const MAX_DEPTH: usize = 3;
@@ -47,7 +48,27 @@ fn display_name(path: &Path) -> String {
     name.replace(['_', '-'], " ")
 }
 
+/// The largest picture of a KDE package's `images` folder, whose files are named
+/// `<width>x<height>`. Landscape ones come before those for phones.
+fn largest(images: &Path) -> Option<PathBuf> {
+    let size = |path: &PathBuf| {
+        path.file_stem()
+            .and_then(|s| s.to_str()?.split_once('x'))
+            .and_then(|(w, h)| Some((w.parse::<u64>().ok()?, h.parse::<u64>().ok()?)))
+            .map_or((false, 0), |(w, h)| (w > h, w.saturating_mul(h)))
+    };
+    let files = std::fs::read_dir(images).ok()?.flatten().map(|e| e.path());
+    files.filter(|p| is_image(p) && p.is_file()).max_by_key(size)
+}
+
 fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    // A KDE package has one picture, maybe in several sizes, and a small
+    // preview (`contents/screenshot.png`) that is not a wallpaper.
+    let images = dir.join("contents/images");
+    if images.is_dir() {
+        out.extend(largest(&images));
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
@@ -192,6 +213,35 @@ mod tests {
         assert_eq!(names, ["Aurora", "b dunes", "Forest"]);
         assert!(scan(&[root.join("missing")]).is_empty());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_kde_package_is_one_wallpaper() {
+        let root = temp_dir("package");
+        let package = root.join("KoonDusk/contents");
+        for file in ["images/1920x1080.png", "images/3840x2160.png", "images/2160x4800.png", "screenshot.png"]
+        {
+            write_png(&package.join(file), [90, 60, 120]);
+        }
+        let found = scan(std::slice::from_ref(&root));
+        let expected = Wallpaper { path: package.join("images/3840x2160.png"), name: "KoonDusk".into() };
+        assert_eq!(found, [expected]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The folder that the image installs from this repository.
+    #[test]
+    fn every_wallpaper_of_the_image_is_found() {
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../files/system").join(&SYSTEM_DIR[1..]);
+        let packages = std::fs::read_dir(&dir).unwrap().count();
+        let found = scan(&[dir]);
+        assert!(packages > 0);
+        assert_eq!(found.len(), packages);
+        for wallpaper in found {
+            assert!(wallpaper.name.starts_with("Koon"), "{wallpaper:?}");
+            decode(&wallpaper.path).unwrap();
+        }
     }
 
     #[test]

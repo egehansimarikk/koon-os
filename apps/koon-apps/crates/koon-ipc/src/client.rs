@@ -818,7 +818,7 @@ mod tests {
             accent_hex: "#f97316".into(),
             surface_hex: "#1c1410".into(),
             bg_hex: "#120c08".into(),
-            wallpaper: "/usr/share/wallpapers/koon/ember.png".into(),
+            wallpaper: "/usr/share/wallpapers/KoonDusk/contents/images/3840x2160.png".into(),
         };
         handle.publish_palette(palette.clone()).await;
         assert_eq!(updates.next().await.unwrap().args().unwrap().palette, palette);
