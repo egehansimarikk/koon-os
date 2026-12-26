@@ -249,6 +249,11 @@ fn lock(shell: &Shell) {
     });
     let lock = lock.unwrap();
     for output in shell.outputs() {
+        // A screen that comes back gets another surface; two at once would be
+        // a protocol error.
+        let gone = shell.lock_surface(&lock, &output, Prompt::new).unwrap();
+        gone.show().unwrap();
+        drop(gone);
         let window = shell.lock_surface(&lock, &output, Prompt::new).unwrap();
         window.set_password(true);
         window.on_resized(|size| say(format!("size {size}")));

@@ -1,0 +1,118 @@
+import { Kind, Scheme, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { Media, MediaCard } from "@koon-shell/media.slint";
+import { GlassButton, LoginCard, Pill, Session, SessionPills, SessionScreen } from "@koon-shell/session.slint";
+
+export { Kind, Look, Media, Pill, Scheme, Session, Theme }
+
+// What the computer can be told to do. Its first click only asks for another.
+export struct Action {
+    icon: image,
+    label: string,
+    confirm: string,
+}
+
+export global Strings {
+    in property <string> unlock;
+    in property <string> show-password;
+    in property <string> hide-password;
+}
+
+// Covers one screen. All screens show the same, also what is typed.
+export component LockWindow inherits Window {
+    in property <image> picture;
+    in property <string> initial;
+    in property <string> user-name;
+
+    in property <string> password;
+    in property <string> placeholder;
+    in property <bool> checking;
+    in property <string> error;
+    in property <string> caps-lock;
+    in property <string> info;
+    in property <int> failures;
+    // Goes up when the field is to have the keyboard again.
+    in property <int> prompts;
+
+    in property <bool> show-media;
+    in property <Media> media;
+    in property <[Action]> actions;
+    // The action that waits for its second click, or -1.
+    in property <int> armed: -1;
+
+    callback edited(text: string);
+    callback submit();
+    callback previous();
+    callback toggle-playing();
+    callback next();
+    callback act(index: int);
+    callback escape();
+    callback typed(text: string, shift: bool);
+    callback caps-lock-pressed();
+    callback resized();
+
+    public function enter() {
+        root.resized();
+        card.enter();
+    }
+    changed prompts => { card.focus(); }
+
+    background: Theme.surface-dim;
+    forward-focus: card;
+
+    SessionScreen {
+        escape => { root.escape(); }
+        typed(text, shift) => { root.typed(text, shift); }
+        caps-lock-pressed => { root.caps-lock-pressed(); }
+        resized => { root.resized(); }
+
+        card := LoginCard {
+            picture: root.picture;
+            initial: root.initial;
+            name: root.user-name;
+            answer: root.password;
+            placeholder: root.placeholder;
+            action: Strings.unlock;
+            show-password: Strings.show-password;
+            hide-password: Strings.hide-password;
+            checking: root.checking;
+            error: root.error;
+            caps-lock: root.caps-lock;
+            info: root.info;
+            failures: root.failures;
+            edited(text) => { root.edited(text); }
+            submit => { root.submit(); }
+        }
+
+        SessionPills {
+            x: parent.width - self.width - 16px;
+            y: 16px;
+        }
+
+        VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(420px, parent.width - 32px);
+            height: self.preferred-height;
+            spacing: 16px;
+            // The password comes first where there is little room.
+            if root.show-media && root.height >= 640px: MediaCard {
+                media: root.media;
+                previous => { root.previous(); }
+                toggle => { root.toggle-playing(); }
+                next => { root.next(); }
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 12px;
+                for action[index] in root.actions: GlassButton {
+                    icon: action.icon;
+                    label: action.label;
+                    armed: index == root.armed;
+                    text: self.armed ? action.confirm : "";
+                    clicked => { root.act(index); }
+                }
+            }
+        }
+    }
+}

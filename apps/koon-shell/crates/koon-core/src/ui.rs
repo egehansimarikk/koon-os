@@ -18,6 +18,24 @@ pub fn run<P: Program>(
     run_program(|dispatch| boot(&shell, dispatch), || shell.run())
 }
 
+/// Connects callbacks of a window to messages:
+///
+/// ```ignore
+/// connect!(ui, dispatch, {
+///     on_leave() => Message::Leave,
+///     on_edited(text) => Message::Edited(text.into()),
+/// });
+/// ```
+#[macro_export]
+macro_rules! connect {
+    ($ui:ident, $dispatch:expr, { $($on:ident($($arg:ident),*) => $message:expr),* $(,)? }) => {
+        $(
+            let send = $dispatch.clone();
+            $ui.$on(move |$($arg),*| send.send($message));
+        )*
+    };
+}
+
 /// Chooses the font in `[appearance]`. Call it before the first window.
 pub fn init_fonts() {
     let font = Config::load().appearance.font;

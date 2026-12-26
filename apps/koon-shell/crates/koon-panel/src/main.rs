@@ -40,6 +40,7 @@ use chrono::{DateTime, Local, Locale};
 use koon_core::audio::{self, Volume};
 use koon_core::clock::{self, Precision};
 use koon_core::config::Config;
+use koon_core::connect;
 use koon_core::dbus::apps;
 use koon_core::dbus::battery::{self, Battery};
 use koon_core::dbus::bluetooth::BluetoothState;
@@ -94,17 +95,6 @@ mod strings {
     pub const NOTIFICATIONS: &str = "Notifications";
     pub const QUICK_SETTINGS: &str = "Quick Settings";
 }
-
-/// Connects callbacks of a window to messages.
-macro_rules! connect {
-    ($ui:ident, $dispatch:expr, { $($on:ident($($arg:ident),*) => $message:expr),* $(,)? }) => {
-        $(
-            let send = $dispatch.clone();
-            $ui.$on(move |$($arg),*| send.send($message));
-        )*
-    };
-}
-pub(crate) use connect;
 
 fn main() -> Result<(), Box<dyn Error>> {
     koon_core::init_logging();

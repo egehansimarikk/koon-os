@@ -63,6 +63,14 @@ pub struct Output {
     pub size: (i32, i32),
 }
 
+impl Output {
+    /// Is it the same screen, whatever its size is now? One that was away has
+    /// become another.
+    pub fn is(&self, other: &Self) -> bool {
+        self.handle == other.handle
+    }
+}
+
 /// A callback that the program may set. It is taken out while it runs, so it
 /// may set another.
 type Callback<F> = RefCell<Option<Box<F>>>;

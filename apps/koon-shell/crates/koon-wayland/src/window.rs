@@ -534,7 +534,7 @@ fn icon(cursor: BuiltInMouseCursor) -> CursorIcon {
 /// and the same component can be shown again.
 ///
 /// Dereferences to the component.
-pub struct LayerWindow<C> {
+pub struct LayerWindow<C: ComponentHandle> {
     pub(crate) ui: C,
     pub(crate) window: Rc<SurfaceWindow>,
 }
@@ -571,7 +571,14 @@ impl<C: ComponentHandle> LayerWindow<C> {
     }
 }
 
-impl<C> Deref for LayerWindow<C> {
+impl<C: ComponentHandle> Drop for LayerWindow<C> {
+    fn drop(&mut self) {
+        // Slint keeps a component that is shown.
+        let _ = self.ui.hide();
+    }
+}
+
+impl<C: ComponentHandle> Deref for LayerWindow<C> {
     type Target = C;
 
     fn deref(&self) -> &C {

@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 
 use koon_core::audio::{self, Sink, Volume};
 use koon_core::brightness;
+use koon_core::connect;
 use koon_core::dbus::apps::Perf;
 use koon_core::dbus::battery::Battery;
 use koon_core::dbus::bluetooth::{self, BluetoothDevice, BluetoothState};
@@ -45,7 +46,7 @@ use slint::{ComponentHandle, Image, PlatformError, SharedString};
 
 use crate::{
     Access, Action, Device, Message, Output, Page, Panel, QuickSettingsWindow, Strings, Tile,
-    apply_look, battery_look, connect, media, volume_icon,
+    apply_look, battery_look, media, volume_icon,
 };
 
 /// UI strings.

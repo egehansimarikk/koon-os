@@ -10,13 +10,21 @@ repository = "https://github.com/egehansimarikk/koon-shell"
 
 [dependencies]
 koon-core.workspace = true
-iced.workspace = true
-iced_sessionlock.workspace = true
+koon-m3.workspace = true
+koon-theme.workspace = true
+koon-wayland.workspace = true
+slint.workspace = true
 log.workspace = true
-chrono.workspace = true
 tokio.workspace = true
-sessionlockev = "=0.19.1"
 rustix = { workspace = true, features = ["fs", "stdio"] }
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+koon-m3 = { workspace = true, features = ["testing"] }
+koon-theme = { workspace = true, features = ["testing"] }
 
 # Checked with the default lints, not the workspace's stricter ones.
 [lints]

@@ -12,13 +12,14 @@
 
 use std::sync::Arc;
 
+use koon_core::connect;
 use koon_core::dbus::tray::{self, MenuEntry, MenuKind, Toggle, TrayEvent};
 use koon_core::pictures::Scalable;
 use koon_core::ui::{Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Task};
 use slint::{Image, PlatformError};
 
-use crate::{ICON_SIZE, MenuLine, Message, Panel, TrayIcon, TrayMenuWindow, apply_look, connect};
+use crate::{ICON_SIZE, MenuLine, Message, Panel, TrayIcon, TrayMenuWindow, apply_look};
 
 /// More of a title is never seen.
 const LONGEST: usize = 120;

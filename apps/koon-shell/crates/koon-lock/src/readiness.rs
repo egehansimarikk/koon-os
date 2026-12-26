@@ -4,6 +4,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,14 @@ const NAME: &str = "lock";
 // Leave margin inside logind's usual five-second delay inhibitor.
 const TIMEOUT: Duration = Duration::from_secs(4);
 const PAUSE: Duration = Duration::from_millis(25);
+
+/// The compositor has confirmed the lock, and it is not being given up.
+static LOCKED: AtomicBool = AtomicBool::new(false);
+
+/// What [`Instance`] answers from now on. Returns what it was.
+pub fn set_locked(locked: bool) -> bool {
+    LOCKED.swap(locked, Ordering::AcqRel)
+}
 
 // Never trust the generic IPC fallback in a shared temporary directory.
 fn socket_path() -> io::Result<std::path::PathBuf> {
@@ -74,7 +83,7 @@ impl Instance {
                 for client in listener.incoming() {
                     match client {
                         Ok(mut client) => {
-                            let _ = client.write_all(&[u8::from(sessionlockev::is_locked())]);
+                            let _ = client.write_all(&[u8::from(LOCKED.load(Ordering::Acquire))]);
                         }
                         // Out of file descriptors, say.
                         Err(_) => std::thread::sleep(PAUSE),

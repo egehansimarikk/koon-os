@@ -47,7 +47,10 @@ impl SessionLock {
 }
 
 /// A component on the lock surface of one screen. Dereferences to it.
-pub struct LockSurface<C> {
+///
+/// Drop it when the screen is gone: one that comes back may be the same for
+/// the compositor, which allows a single surface for each.
+pub struct LockSurface<C: ComponentHandle> {
     pub(crate) ui: C,
     pub(crate) _window: Rc<SurfaceWindow>,
 }
@@ -60,7 +63,14 @@ impl<C: ComponentHandle> LockSurface<C> {
     }
 }
 
-impl<C> Deref for LockSurface<C> {
+impl<C: ComponentHandle> Drop for LockSurface<C> {
+    fn drop(&mut self) {
+        // Slint keeps a component that is shown.
+        let _ = self.ui.hide();
+    }
+}
+
+impl<C: ComponentHandle> Deref for LockSurface<C> {
     type Target = C;
 
     fn deref(&self) -> &C {
