@@ -15,20 +15,25 @@ mod watcher;
 
 use std::process::ExitCode;
 
-use app::App;
 use cli::Mode;
+use koon_i18n::Lang;
 use koon_ipc::{CLIP_POPUP_BUS_NAME, ClipRequest, ServiceError};
+use koon_m3::appearance::Shared;
 use tracing_subscriber::EnvFilter;
 
+slint::include_modules!();
+koon_m3::ui_bindings!();
+
+/// Desktop file and Wayland app ID.
+const APP_ID: &str = "org.koon.Clip";
 const EXIT_FAILURE: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                EnvFilter::new("info,wgpu=error,wgpu_hal=error,wgpu_core=warn,naga=warn,iced_wgpu=warn,iced_winit=warn,cosmic_text=warn")
-            }),
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("info,winit=warn,zbus=warn,sctk_adwaita=off")),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -75,26 +80,10 @@ async fn focus_existing_popup() -> bool {
 }
 
 fn run_gui() -> ExitCode {
-    let result = iced::application(App::new, App::update, App::view)
-        .title("Kōon Clipboard")
-        .theme(App::theme)
-        .style(|_, theme| koon_ui::app_style(theme))
-        .subscription(App::subscription)
-        .window(iced::window::Settings {
-            size: iced::Size::new(480.0, 620.0),
-            min_size: Some(iced::Size::new(380.0, 420.0)),
-            decorations: false,
-            level: iced::window::Level::AlwaysOnTop,
-            exit_on_close_request: false,
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "org.koon.Clip".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .antialiasing(true)
-        .run();
-    match result {
+    // The window has no translations.
+    let shared = Shared::load_in(Lang::En);
+    let (app, boot) = app::App::new(shared, store::Store::open_default(), watcher::available());
+    match koon_m3::run(APP_ID, app, boot, app::window) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("koon-clip: {err}");

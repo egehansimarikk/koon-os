@@ -53,6 +53,8 @@ export component Banner inherits Rectangle {
 export component FloatingBanner inherits Rectangle {
     in property <string> text;
     in property <Kind> kind;
+    // How far it stays away from the bottom.
+    in property <length> lift: 24px;
     callback dismissed();
     changed text => { good-news.restart(); }
     good-news := Timer {
@@ -62,14 +64,14 @@ export component FloatingBanner inherits Rectangle {
     }
     if root.text != "": Rectangle {
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 24px;
+        y: parent.height - self.height - root.lift;
         width: min(parent.width - 48px, 640px);
         height: banner.preferred-height;
         border-radius: Theme.radius-item;
         background: Theme.surface-container;
         drop-shadow-blur: 24px;
         drop-shadow-offset-y: 6px;
-        drop-shadow-color: Theme.scrim;
+        drop-shadow-color: Theme.shadow;
         TouchArea { }
         banner := Banner {
             text: root.text;

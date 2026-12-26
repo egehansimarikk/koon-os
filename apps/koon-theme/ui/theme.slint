@@ -184,6 +184,8 @@ export global Theme {
     out property <color> inverse-primary: scheme.inverse-primary;
     // Behind dialogs that cover a window.
     out property <color> scrim: #000000a0;
+    // Under what floats over a window; light surfaces need less of it.
+    out property <color> shadow: root.dark ? #000000a0 : #00000040;
 
     public pure function color-of(kind: Kind) -> color {
         if (kind == Kind.ok) { return root.success; }
