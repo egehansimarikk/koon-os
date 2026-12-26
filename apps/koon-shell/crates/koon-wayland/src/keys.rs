@@ -56,6 +56,7 @@ fn named(keysym: Keysym) -> Option<Key> {
         Keysym::Menu => Key::Menu,
         Keysym::Pause => Key::Pause,
         Keysym::Scroll_Lock => Key::ScrollLock,
+        Keysym::Caps_Lock => Key::CapsLock,
         Keysym::Sys_Req | Keysym::Print => Key::SysReq,
         _ => return None,
     })

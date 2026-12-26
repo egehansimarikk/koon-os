@@ -12,6 +12,10 @@
 //! | [`accent`]     | Wallpaper accent from `koon-wall` (`theme.json` + signal)   |
 //! | [`anim`]       | Tweens, easing curves, frame subscription, `Transform` widget |
 //! | [`theme`]      | Design tokens, iced `Theme` and widget style functions      |
+//! | [`look`]       | Palette, opacity and speed of the Slint windows             |
+//! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
+//! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
+//! | [`stream`]     | Streams made by a function that sends items                 |
 //! | [`fonts`]      | UI and monospace font selection                             |
 //! | [`widgets`]    | Reusable tiles, sliders, clock header, avatar, media card   |
 //! | [`icons`]      | Built-in symbolic SVG icons + freedesktop icon-theme lookup |
@@ -61,16 +65,20 @@ pub mod keybinds;
 pub mod keyboard;
 pub mod launch;
 pub mod locale;
+pub mod look;
 pub mod night_light;
 pub mod outputs;
 pub mod pam;
 pub mod perf;
+pub mod pictures;
 pub mod sessions;
 pub mod setup;
 pub mod state;
+pub mod stream;
 pub mod sysinfo;
 pub mod theme;
 pub mod toplevel;
+pub mod ui;
 pub mod users;
 pub mod wayfire;
 pub mod widgets;

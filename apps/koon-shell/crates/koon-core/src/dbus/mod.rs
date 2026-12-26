@@ -238,7 +238,7 @@ where
     T: Clone + Send + 'static,
     F: Future<Output = T> + Send + 'static,
 {
-    iced::stream::channel(4, async move |mut output| {
+    crate::stream::channel(4, async move |mut output| {
         let mut changes = match changes.await {
             Ok(changes) => drain(changes),
             Err(err) => {

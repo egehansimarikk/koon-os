@@ -10,6 +10,7 @@ repository = "https://github.com/egehansimarikk/koon-shell"
 
 [dependencies]
 koon-core.workspace = true
+koon-theme.workspace = true
 iced.workspace = true
 image.workspace = true
 tokio.workspace = true

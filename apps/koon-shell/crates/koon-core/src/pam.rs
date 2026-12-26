@@ -114,6 +114,7 @@ pub fn available() -> bool {
 }
 
 /// A password buffer that is wiped when dropped.
+#[derive(Clone)]
 pub struct Secret(Vec<u8>);
 
 impl Secret {

@@ -9,7 +9,6 @@
 //! `org.koon.Shell.ReloadConfig` ([`crate::dbus::shell`]) so the running
 //! panel, dock and notification centre call [`Config::load`] again.
 
-use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -32,72 +31,8 @@ pub struct Config {
     pub greeter: GreeterConfig,
 }
 
-/// Accent colour: follow the wallpaper, or pin a preset (the colours live in
-/// `theme::palette`) or any `#rrggbb`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(try_from = "String")]
-pub enum Accent {
-    /// The `koon-wall` wallpaper accent ([`crate::accent`]), the neutral
-    /// fallback without one.
-    #[default]
-    Auto,
-    Sky,
-    Indigo,
-    Emerald,
-    Rose,
-    Amber,
-    /// `0xRRGGBB`.
-    Custom(u32),
-}
-
-impl Accent {
-    /// Everything `koon-settings` offers as a swatch.
-    pub const ALL: [Accent; 6] = [
-        Accent::Auto,
-        Accent::Sky,
-        Accent::Indigo,
-        Accent::Emerald,
-        Accent::Rose,
-        Accent::Amber,
-    ];
-
-    /// The value written to `shell.toml`.
-    pub fn as_str(self) -> Cow<'static, str> {
-        Cow::Borrowed(match self {
-            Accent::Auto => "auto",
-            Accent::Sky => "sky",
-            Accent::Indigo => "indigo",
-            Accent::Emerald => "emerald",
-            Accent::Rose => "rose",
-            Accent::Amber => "amber",
-            Accent::Custom(rgb) => return Cow::Owned(format!("#{rgb:06x}")),
-        })
-    }
-}
-
-impl TryFrom<String> for Accent {
-    type Error = String;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        let value = value.trim();
-        Accent::ALL
-            .into_iter()
-            .find(|a| a.as_str() == value)
-            .or_else(|| {
-                value
-                    .starts_with('#')
-                    .then(|| crate::accent::parse_hex(value))
-                    .flatten()
-                    .map(Accent::Custom)
-            })
-            .ok_or_else(|| {
-                format!(
-                    "unknown accent \"{value}\": expected auto, sky, indigo, emerald, rose, \
-                     amber or #rrggbb"
-                )
-            })
-    }
-}
+/// Where the palette is from: the wallpaper, a named colour or any `#rrggbb`.
+pub use koon_theme::Accent;
 
 /// How animations play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -475,12 +410,6 @@ impl From<&str> for ConfigValue {
     }
 }
 
-impl From<Cow<'_, str>> for ConfigValue {
-    fn from(v: Cow<'_, str>) -> Self {
-        ConfigValue::Str(v.into_owned())
-    }
-}
-
 impl From<String> for ConfigValue {
     fn from(v: String) -> Self {
         ConfigValue::Str(v)
@@ -643,7 +572,7 @@ mod tests {
             &[
                 ConfigEdit::new("dock", "icon_size", 52_i64),
                 ConfigEdit::new("dock", "magnification", false),
-                ConfigEdit::new("appearance", "accent", Accent::Amber.as_str()),
+                ConfigEdit::new("appearance", "accent", Accent::Amber.to_string()),
                 ConfigEdit::new("appearance", "glass_opacity", 0.7000001_f64),
                 ConfigEdit::new("", "terminal", "kitty"),
             ],

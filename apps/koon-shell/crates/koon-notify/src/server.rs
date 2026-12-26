@@ -263,7 +263,7 @@ async fn start(
 
 /// Own the bus names and yield server events (use with `Subscription::run`).
 pub fn stream() -> impl Stream<Item = ServerEvent> {
-    iced::stream::channel(64, async |mut output| {
+    koon_core::stream::channel(64, async |mut output| {
         let (tx, rx) = unbounded();
         let (conn, primary, acquired) = match start(tx).await {
             Ok(started) => started,

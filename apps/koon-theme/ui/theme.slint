@@ -241,9 +241,12 @@ export global Theme {
     in property <string> mono;
 
     // --- motion: hover and press, things that open, the sliding pill ---
-    out property <duration> fast: 120ms;
-    out property <duration> medium: 200ms;
-    out property <duration> spring: 280ms;
+    // Below 1 everything moves faster, for people who want less motion. Never
+    // 0: what waits for the end of an animation still gets there.
+    in property <float> pace: 1;
+    out property <duration> fast: 120ms * root.pace;
+    out property <duration> medium: 200ms * root.pace;
+    out property <duration> spring: 280ms * root.pace;
 }
 
 // The curves of these motions. A global of its own that programs do not

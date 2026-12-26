@@ -569,7 +569,7 @@ impl App {
         koon_core::accent::init();
         let pins = dock_pins::load().unwrap_or_else(|| config.dock.pinned.clone());
         let accent_input = match config.appearance.accent {
-            accent @ Accent::Custom(_) => accent.as_str().into_owned(),
+            accent @ Accent::Custom(_) => accent.to_string(),
             _ => String::new(),
         };
         let mut app = App {
@@ -929,7 +929,7 @@ impl App {
                 self.save(vec![ConfigEdit::new(
                     "appearance",
                     "accent",
-                    accent.as_str(),
+                    accent.to_string(),
                 )])
             }
             Message::Glass(value) => {
@@ -955,7 +955,9 @@ impl App {
                 Task::none()
             }
             Message::AccentSubmit => match koon_core::accent::parse_hex(&self.accent_input) {
-                Some(rgb) => Task::done(Message::Accent(Accent::Custom(rgb))),
+                Some(rgb) => {
+                    Task::done(Message::Accent(Accent::Custom(koon_theme::Seed::new(rgb))))
+                }
                 None => Task::none(),
             },
             Message::Blur(on) => {

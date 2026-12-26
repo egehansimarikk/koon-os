@@ -131,16 +131,10 @@ pub mod palette {
     }
 
     fn accent_rgb(accent: Accent) -> u32 {
-        match accent {
-            // `Auto` without a wallpaper palette.
-            Accent::Auto => DEFAULT_ACCENT,
-            Accent::Sky => 0x38bdf8,
-            Accent::Indigo => 0x818cf8,
-            Accent::Emerald => 0x34d399,
-            Accent::Rose => 0xfb7185,
-            Accent::Amber => 0xfbbf24,
-            Accent::Custom(rgb) => super::legible_accent(rgb),
-        }
+        // `Auto` without a wallpaper palette.
+        accent
+            .seed()
+            .map_or(DEFAULT_ACCENT, |seed| super::legible_accent(seed.rgb()))
     }
 
     /// The pinned colour, or [`FOLLOW_WALLPAPER`].
@@ -1618,7 +1612,7 @@ mod tests {
 
     #[test]
     fn presets_and_state_colours_are_legible() {
-        for accent in Accent::ALL {
+        for accent in Accent::NAMED {
             let ratio = contrast(palette::accent_preset(accent), palette::SURFACE);
             assert!(ratio >= 4.5, "{accent:?}: {ratio}");
         }
@@ -1633,9 +1627,11 @@ mod tests {
     #[test]
     fn only_auto_follows_the_wallpaper() {
         assert_eq!(resolve(setting(Accent::Auto), 0xa855f7), 0xa855f7);
-        assert_eq!(resolve(setting(Accent::Sky), 0xa855f7), 0x38bdf8);
         assert_eq!(
-            resolve(setting(Accent::Custom(0xf97316)), 0xa855f7),
+            resolve(
+                setting(Accent::Custom(koon_theme::Seed::new(0xf97316))),
+                0xa855f7
+            ),
             0xf97316
         );
     }

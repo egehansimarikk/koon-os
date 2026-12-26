@@ -506,6 +506,13 @@ export component M3Input inherits Rectangle {
     in property <bool> compact: false;
     // The name of a button that empties the field; without one there is none.
     in property <string> clear-label;
+    // The names of a button that shows a password and hides it again; without
+    // them there is none.
+    in property <string> reveal-label;
+    in property <string> hide-label;
+    in-out property <bool> revealed: false;
+    // Keeps the focus, but takes no text, while the program works on it.
+    in property <bool> read-only: false;
     out property <bool> has-focus: input.has-focus;
     callback edited(text: string);
     callback accepted(text: string);
@@ -524,7 +531,7 @@ export component M3Input inherits Rectangle {
     animate border-color { duration: Theme.fast; easing: ease-out; }
     HorizontalLayout {
         padding-left: root.compact ? 8px : root.icon.width > 0 ? 14px : 18px;
-        padding-right: root.compact ? 8px : clear.visible ? 4px : 18px;
+        padding-right: root.compact ? 8px : clear.visible || eye.visible ? 4px : 18px;
         spacing: 10px;
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
@@ -551,9 +558,10 @@ export component M3Input inherits Rectangle {
                 width: max(view.width, self.preferred-width);
                 height: parent.height;
                 enabled: root.enabled;
+                read-only: root.read-only;
                 color: Theme.on-surface;
                 font-size: root.compact ? 13px : Theme.text-body;
-                input-type: root.password ? InputType.password : InputType.text;
+                input-type: root.password && !root.revealed ? InputType.password : InputType.text;
                 single-line: true;
                 horizontal-alignment: root.compact ? center : left;
                 vertical-alignment: center;
@@ -571,6 +579,22 @@ export component M3Input inherits Rectangle {
                     } else if (cursor.x + self.x > view.width - 2px) {
                         self.x = view.width - 2px - cursor.x;
                     }
+                }
+            }
+        }
+        eye := VerticalLayout {
+            visible: root.password && root.reveal-label != "";
+            width: self.visible ? 36px : 0px;
+            alignment: center;
+            if eye.visible: PillIconButton {
+                icon: root.revealed ? @image-url("icons/eye-off.svg") : @image-url("icons/eye.svg");
+                label: root.revealed ? root.hide-label : root.reveal-label;
+                size: 36px;
+                icon-size: 18px;
+                enabled: root.enabled;
+                clicked => {
+                    root.revealed = !root.revealed;
+                    input.focus();
                 }
             }
         }

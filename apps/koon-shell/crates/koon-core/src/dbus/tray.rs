@@ -251,7 +251,7 @@ struct Entry {
 
 /// Run the tray host and yield item snapshots (use with `Subscription::run`).
 pub fn stream() -> impl Stream<Item = TrayEvent> {
-    iced::stream::channel(16, async |mut output| {
+    crate::stream::channel(16, async |mut output| {
         loop {
             match run(&mut output).await {
                 Ok(Exit::Closed) => return,

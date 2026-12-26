@@ -114,7 +114,7 @@ fn concerns_volume(line: &str) -> bool {
 /// The output volume now and after every change, whoever made it. Without
 /// `pactl` (or while the sound server is down) it is read every `poll`.
 pub fn stream(poll: Duration) -> impl Stream<Item = Option<Volume>> {
-    iced::stream::channel(4, async move |mut output| {
+    crate::stream::channel(4, async move |mut output| {
         let mut events = Events::open();
         if events.is_none() {
             log::warn!("pactl not found: reading the volume every {poll:?}");

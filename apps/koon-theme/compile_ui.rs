@@ -1,7 +1,8 @@
 // Compiles the windows of an app. A build script takes it in with `include!`.
 
-/// `root` may import `@koon-theme`, the look of all Kōon apps, and `@koon`,
-/// the pages that koon-m3 adds to it.
+/// `root` may import `@koon-theme`, the look of all Kōon apps, `@koon`, the
+/// pages that koon-m3 adds to it, and `@koon-shell`, what the programs of the
+/// desktop shell share.
 #[allow(dead_code)]
 fn compile_ui(root: &str) {
     compile_ui_with(root, |config| config);
@@ -19,6 +20,7 @@ fn compile_ui_with(
     let libraries = [
         ("koon-theme".to_owned(), apps.join("koon-theme/ui/koon-theme.slint")),
         ("koon".to_owned(), apps.join("koon-apps/crates/koon-m3/ui")),
+        ("koon-shell".to_owned(), apps.join("koon-shell/crates/koon-core/ui")),
     ];
     let config = slint_build::CompilerConfiguration::new()
         .with_library_paths(libraries.into())

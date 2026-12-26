@@ -16,38 +16,24 @@ use std::sync::{Mutex, OnceLock};
 use iced::widget::{image, svg};
 use iced::{Element, Length};
 
-/// Built-in monochrome icons (24×24, white strokes; tint with
-/// [`crate::theme::svg_tint`]).
+/// Built-in monochrome icons (24×24, white strokes, drawn in any colour). The
+/// files are in `ui/icons`; `.slint` files take theirs from there directly.
 pub mod symbolic {
     macro_rules! icon {
-        ($body:literal) => {
-            concat!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#,
-                $body,
-                "</svg>"
-            )
-            .as_bytes()
+        ($name:literal) => {
+            include_bytes!(concat!("../ui/icons/", $name, ".svg"))
         };
     }
 
     /// Kōon logo: an open ring around a bright core.
     pub const LOGO: &[u8] = include_bytes!("../../../assets/icons/koon-logo.svg");
 
-    pub const VOLUME: &[u8] = icon!(
-        r#"<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/>"#
-    );
-    pub const VOLUME_MUTED: &[u8] =
-        icon!(r#"<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6"/><path d="M21 9l-5 6"/>"#);
-    pub const WIFI: &[u8] = icon!(
-        r#"<path d="M2.5 8.5a14 14 0 0 1 19 0"/><path d="M5.5 12a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="0.8" fill="white"/>"#
-    );
+    pub const VOLUME: &[u8] = icon!("volume");
+    pub const VOLUME_MUTED: &[u8] = icon!("volume-muted");
+    pub const WIFI: &[u8] = icon!("wifi");
     /// Wi-Fi with a fair and a weak signal: the missing arcs are faint.
-    const WIFI_FAIR: &[u8] = icon!(
-        r#"<path d="M2.5 8.5a14 14 0 0 1 19 0" stroke-opacity="0.3"/><path d="M5.5 12a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="0.8" fill="white"/>"#
-    );
-    const WIFI_WEAK: &[u8] = icon!(
-        r#"<path d="M2.5 8.5a14 14 0 0 1 19 0" stroke-opacity="0.3"/><path d="M5.5 12a9.5 9.5 0 0 1 13 0" stroke-opacity="0.3"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="0.8" fill="white"/>"#
-    );
+    const WIFI_FAIR: &[u8] = icon!("wifi-fair");
+    const WIFI_WEAK: &[u8] = icon!("wifi-weak");
     /// Wi-Fi icon for a signal strength in percent.
     pub fn wifi(strength: u8) -> &'static [u8] {
         match crate::dbus::network::signal_level(strength) {
@@ -56,31 +42,16 @@ pub mod symbolic {
             _ => WIFI,
         }
     }
-    pub const ETHERNET: &[u8] = icon!(
-        r#"<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>"#
-    );
-    pub const OFFLINE: &[u8] = icon!(
-        r#"<path d="M2.5 8.5a14 14 0 0 1 6-3.3"/><path d="M15 5.3a14 14 0 0 1 6.5 3.2"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><path d="M3 3l18 18"/>"#
-    );
-    pub const BATTERY: &[u8] =
-        icon!(r#"<rect x="2.5" y="7" width="16" height="10" rx="2"/><path d="M21.5 11v2"/>"#);
-    pub const BATTERY_CHARGING: &[u8] = icon!(
-        r#"<rect x="2.5" y="7" width="16" height="10" rx="2"/><path d="M21.5 11v2"/><path d="M11 9l-2.5 3h4L10 15"/>"#
-    );
+    pub const ETHERNET: &[u8] = icon!("ethernet");
+    pub const OFFLINE: &[u8] = icon!("offline");
+    pub const BATTERY: &[u8] = icon!("battery");
+    pub const BATTERY_CHARGING: &[u8] = icon!("battery-charging");
     /// Battery filled to a quarter, half, three quarters and completely.
     const BATTERY_LEVELS: [&[u8]; 4] = [
-        icon!(
-            r#"<rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 11v2"/><rect x="5" y="9.5" width="2.75" height="5" rx="0.8" fill="white" stroke="none"/>"#
-        ),
-        icon!(
-            r#"<rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 11v2"/><rect x="5" y="9.5" width="5.5" height="5" rx="0.8" fill="white" stroke="none"/>"#
-        ),
-        icon!(
-            r#"<rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 11v2"/><rect x="5" y="9.5" width="8.25" height="5" rx="0.8" fill="white" stroke="none"/>"#
-        ),
-        icon!(
-            r#"<rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 11v2"/><rect x="5" y="9.5" width="11" height="5" rx="0.8" fill="white" stroke="none"/>"#
-        ),
+        icon!("battery-25"),
+        icon!("battery-50"),
+        icon!("battery-75"),
+        icon!("battery-100"),
     ];
     /// Battery icon for a charge in percent.
     pub fn battery(percent: u8, charging: bool) -> &'static [u8] {
@@ -93,149 +64,89 @@ pub mod symbolic {
             _ => BATTERY_LEVELS[3],
         }
     }
-    pub const POWER: &[u8] = icon!(r#"<path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>"#);
-    pub const LOCK: &[u8] = icon!(
-        r#"<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>"#
-    );
-    pub const SUSPEND: &[u8] =
-        icon!(r#"<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>"#);
-    pub const LOGOUT: &[u8] = icon!(
-        r#"<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>"#
-    );
-    pub const RESTART: &[u8] = icon!(r#"<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>"#);
-    pub const CLOSE: &[u8] = icon!(r#"<path d="M6 6l12 12M18 6L6 18"/>"#);
-    pub const SEARCH: &[u8] = icon!(r#"<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>"#);
-    pub const APPS: &[u8] = icon!(
-        r#"<circle cx="5" cy="5" r="1.4" fill="white"/><circle cx="12" cy="5" r="1.4" fill="white"/><circle cx="19" cy="5" r="1.4" fill="white"/><circle cx="5" cy="12" r="1.4" fill="white"/><circle cx="12" cy="12" r="1.4" fill="white"/><circle cx="19" cy="12" r="1.4" fill="white"/><circle cx="5" cy="19" r="1.4" fill="white"/><circle cx="12" cy="19" r="1.4" fill="white"/><circle cx="19" cy="19" r="1.4" fill="white"/>"#
-    );
-    pub const BELL: &[u8] = icon!(
-        r#"<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>"#
-    );
+    pub const POWER: &[u8] = icon!("power");
+    pub const LOCK: &[u8] = icon!("lock");
+    pub const SUSPEND: &[u8] = icon!("suspend");
+    pub const LOGOUT: &[u8] = icon!("logout");
+    pub const RESTART: &[u8] = icon!("restart");
+    pub const CLOSE: &[u8] = icon!("close");
+    pub const SEARCH: &[u8] = icon!("search");
+    pub const APPS: &[u8] = icon!("apps");
+    pub const BELL: &[u8] = icon!("bell");
     /// Muted bell (Do Not Disturb on).
-    pub const BELL_OFF: &[u8] = icon!(
-        r#"<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M3.5 3.5l17 17"/>"#
-    );
+    pub const BELL_OFF: &[u8] = icon!("bell-off");
     /// Do Not Disturb (crescent moon).
-    pub const MOON: &[u8] =
-        icon!(r#"<path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z"/>"#);
-    pub const BLUETOOTH: &[u8] = icon!(r#"<path d="M7 7l10 10-5 4V3l5 4L7 17"/>"#);
+    pub const MOON: &[u8] = icon!("moon");
+    pub const BLUETOOTH: &[u8] = icon!("bluetooth");
     /// Brightness (sun).
-    pub const SUN: &[u8] = icon!(
-        r#"<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>"#
-    );
+    pub const SUN: &[u8] = icon!("sun");
     /// Power profile (gauge).
-    pub const GAUGE: &[u8] = icon!(
-        r#"<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.2" fill="white"/>"#
-    );
-    pub const LEAF: &[u8] =
-        icon!(r#"<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19l7-7"/>"#);
-    pub const MUSIC: &[u8] = icon!(
-        r#"<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>"#
-    );
-    pub const PLAY: &[u8] = icon!(r#"<path d="M7 4.5v15l12-7.5z" fill="white"/>"#);
-    pub const PAUSE: &[u8] = icon!(
-        r#"<rect x="6" y="4.5" width="4" height="15" rx="1" fill="white"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="white"/>"#
-    );
-    pub const NEXT: &[u8] = icon!(r#"<path d="M5 5v14l10-7z" fill="white"/><path d="M19 5v14"/>"#);
-    pub const PREVIOUS: &[u8] =
-        icon!(r#"<path d="M19 5v14L9 12z" fill="white"/><path d="M5 5v14"/>"#);
-    pub const CHEVRON_RIGHT: &[u8] = icon!(r#"<path d="M9 5l7 7-7 7"/>"#);
-    pub const CHEVRON_LEFT: &[u8] = icon!(r#"<path d="M15 5l-7 7 7 7"/>"#);
-    pub const CHEVRON_DOWN: &[u8] = icon!(r#"<path d="M5 9l7 7 7-7"/>"#);
-    pub const CHEVRON_UP: &[u8] = icon!(r#"<path d="M5 15l7-7 7 7"/>"#);
+    pub const GAUGE: &[u8] = icon!("gauge");
+    pub const LEAF: &[u8] = icon!("leaf");
+    pub const MUSIC: &[u8] = icon!("music");
+    pub const PLAY: &[u8] = icon!("play");
+    pub const PAUSE: &[u8] = icon!("pause");
+    pub const NEXT: &[u8] = icon!("next");
+    pub const PREVIOUS: &[u8] = icon!("previous");
+    pub const CHEVRON_RIGHT: &[u8] = icon!("chevron-right");
+    pub const CHEVRON_LEFT: &[u8] = icon!("chevron-left");
+    pub const CHEVRON_DOWN: &[u8] = icon!("chevron-down");
+    pub const CHEVRON_UP: &[u8] = icon!("chevron-up");
     /// Appearance (painter's palette).
-    pub const PALETTE: &[u8] = icon!(
-        r#"<path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="white"/><circle cx="10" cy="7" r="1" fill="white"/><circle cx="15" cy="7.5" r="1" fill="white"/>"#
-    );
+    pub const PALETTE: &[u8] = icon!("palette");
     /// Monitor.
-    pub const DISPLAY: &[u8] =
-        icon!(r#"<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>"#);
+    pub const DISPLAY: &[u8] = icon!("display");
     /// Information (About).
-    pub const INFO: &[u8] = icon!(
-        r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="0.6" fill="white"/>"#
-    );
-    pub const FOLDER: &[u8] = icon!(
-        r#"<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>"#
-    );
+    pub const INFO: &[u8] = icon!("info");
+    pub const FOLDER: &[u8] = icon!("folder");
     /// Source code (`</>`).
-    pub const CODE: &[u8] = icon!(r#"<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>"#);
+    pub const CODE: &[u8] = icon!("code");
     /// Support / donate.
-    pub const HEART: &[u8] = icon!(
-        r#"<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>"#
-    );
+    pub const HEART: &[u8] = icon!("heart");
     /// Opens in the browser.
-    pub const EXTERNAL: &[u8] = icon!(
-        r#"<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>"#
-    );
-    pub const CHECK: &[u8] = icon!(r#"<path d="M4.5 12.5l5 5L19.5 7"/>"#);
-    pub const ARROW_RIGHT: &[u8] = icon!(r#"<path d="M4 12h15"/><path d="M13 6l6 6-6 6"/>"#);
-    pub const HEADPHONES: &[u8] = icon!(
-        r#"<path d="M4 17v-5a8 8 0 0 1 16 0v5"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>"#
-    );
-    pub const KEYBOARD: &[u8] = icon!(
-        r#"<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>"#
-    );
-    pub const USER: &[u8] =
-        icon!(r#"<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>"#);
+    pub const EXTERNAL: &[u8] = icon!("external");
+    pub const CHECK: &[u8] = icon!("check");
+    pub const ARROW_RIGHT: &[u8] = icon!("arrow-right");
+    pub const HEADPHONES: &[u8] = icon!("headphones");
+    pub const KEYBOARD: &[u8] = icon!("keyboard");
+    pub const USER: &[u8] = icon!("user");
     /// Warning triangle (Caps Lock on, errors).
-    pub const ALERT: &[u8] = icon!(
-        r#"<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r="0.6" fill="white"/>"#
-    );
-    pub const TRASH: &[u8] =
-        icon!(r#"<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/>"#);
-    pub const SETTINGS: &[u8] = icon!(
-        r#"<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>"#
-    );
+    pub const ALERT: &[u8] = icon!("alert");
+    pub const TRASH: &[u8] = icon!("trash");
+    pub const SETTINGS: &[u8] = icon!("settings");
     /// Cog wheel: opens Kōon Settings.
-    pub const GEAR: &[u8] = icon!(
-        r#"<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>"#
-    );
+    pub const GEAR: &[u8] = icon!("gear");
     /// Show password.
-    pub const EYE: &[u8] = icon!(
-        r#"<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>"#
-    );
+    pub const EYE: &[u8] = icon!("eye");
     /// Hide password.
-    pub const EYE_OFF: &[u8] = icon!(
-        r#"<path d="M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>"#
-    );
+    pub const EYE_OFF: &[u8] = icon!("eye-off");
     /// Busy indicator: a faint ring with a bright quarter arc (rotate it).
-    pub const SPINNER: &[u8] = icon!(
-        r#"<circle cx="12" cy="12" r="9" stroke-opacity="0.22"/><path d="M12 3a9 9 0 0 1 9 9"/>"#
-    );
+    pub const SPINNER: &[u8] = icon!("spinner");
     /// Headset (headphones with a boom microphone).
-    pub const HEADSET: &[u8] = icon!(
-        r#"<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>"#
-    );
-    pub const MOUSE: &[u8] =
-        icon!(r#"<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>"#);
-    pub const GAMEPAD: &[u8] = icon!(
-        r#"<path d="M7 7h10a5 5 0 0 1 4.8 6.4l-1 3.4a2.5 2.5 0 0 1-4.3.9L14.5 16h-5l-2 1.7a2.5 2.5 0 0 1-4.3-.9l-1-3.4A5 5 0 0 1 7 7z"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="0.8" fill="white"/><circle cx="18" cy="13" r="0.8" fill="white"/>"#
-    );
-    pub const PHONE: &[u8] =
-        icon!(r#"<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>"#);
+    pub const HEADSET: &[u8] = icon!("headset");
+    pub const MOUSE: &[u8] = icon!("mouse");
+    pub const GAMEPAD: &[u8] = icon!("gamepad");
+    pub const PHONE: &[u8] = icon!("phone");
     /// Administrator access (polkit dialog).
-    pub const SHIELD: &[u8] = icon!(
-        r#"<path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/>"#
-    );
+    pub const SHIELD: &[u8] = icon!("shield");
     /// Software installation and updates.
-    pub const PACKAGE: &[u8] = icon!(
-        r#"<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>"#
-    );
+    pub const PACKAGE: &[u8] = icon!("package");
     /// A command run in a shell.
-    pub const TERMINAL: &[u8] = icon!(
-        r#"<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/>"#
-    );
+    pub const TERMINAL: &[u8] = icon!("terminal");
     /// Disks and storage.
-    pub const DISK: &[u8] = icon!(
-        r#"<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M3.8 14L7 4.5h10l3.2 9.5M7 16.5h5"/><circle cx="16.8" cy="16.5" r="0.7" fill="white"/>"#
-    );
+    pub const DISK: &[u8] = icon!("disk");
     /// "More" (three dots, vertical).
-    pub const MORE: &[u8] = icon!(
-        r#"<circle cx="12" cy="5" r="1.3" fill="white"/><circle cx="12" cy="12" r="1.3" fill="white"/><circle cx="12" cy="19" r="1.3" fill="white"/>"#
-    );
+    pub const MORE: &[u8] = icon!("more");
     /// Fallback for applications without a resolvable icon.
-    pub const APP_FALLBACK: &[u8] =
-        icon!(r#"<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12h8M12 8v8"/>"#);
+    pub const APP_FALLBACK: &[u8] = icon!("app-fallback");
+}
+
+/// A built-in icon for a Slint `Icon`, which gives it its colour.
+pub fn glyph(bytes: &'static [u8]) -> slint::Image {
+    slint::Image::load_from_svg_data(bytes).unwrap_or_else(|err| {
+        log::error!("a built-in icon is broken: {err}");
+        slint::Image::default()
+    })
 }
 
 /// Convenience: a tinted built-in symbolic icon as an element.

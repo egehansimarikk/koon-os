@@ -125,7 +125,7 @@ impl Timer {
 
 /// The time now and whenever it changes at `precision`.
 pub fn stream(precision: Precision) -> impl Stream<Item = DateTime<Local>> {
-    iced::stream::channel(1, async move |mut output| {
+    crate::stream::channel(1, async move |mut output| {
         let timer = Timer::new()
             .inspect_err(|err| log::warn!("clock: no timerfd ({err}); sleeping instead"))
             .ok();

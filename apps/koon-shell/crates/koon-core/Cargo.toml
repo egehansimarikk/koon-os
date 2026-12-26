@@ -10,6 +10,10 @@ repository = "https://github.com/egehansimarikk/koon-shell"
 
 # All other crates of the shell depend on this one and get its features.
 [dependencies]
+koon-m3.workspace = true
+koon-theme.workspace = true
+koon-wayland.workspace = true
+slint.workspace = true
 # X11, theme detection and unused codecs stay out of the build. `advanced`
 # (from the workspace) is for koon_core::anim::Transform.
 iced = { workspace = true, features = ["crisp", "image-without-codecs", "svg"] }

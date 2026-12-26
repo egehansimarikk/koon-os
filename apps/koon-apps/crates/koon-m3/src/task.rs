@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use futures::future::BoxFuture;
-use futures::stream::BoxStream;
+use futures::stream::{AbortHandle, BoxStream};
 use futures::{FutureExt, Stream, StreamExt};
 use tokio::time::MissedTickBehavior;
 
@@ -99,9 +99,40 @@ impl<M: Send + 'static> Task<M> {
     }
 }
 
+/// Background work that ends when this is dropped. A message that it has sent
+/// already still arrives.
+#[derive(Debug)]
+pub struct Job(AbortHandle);
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+impl<M: Send + 'static> Task<M> {
+    /// [`Task::run`] until the job is dropped, which drops `stream`.
+    pub fn job<T: 'static>(
+        stream: impl Stream<Item = T> + Send + 'static,
+        map: impl FnMut(T) -> M + Send + 'static,
+    ) -> (Self, Job) {
+        let (stream, handle) = futures::stream::abortable(stream);
+        (Self::run(stream, map), Job(handle))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_job_ends_its_stream() {
+        let (mut task, job) = Task::job(futures::stream::repeat(1), |n| n);
+        let Some(Effect::Stream(mut stream)) = task.0.pop() else { panic!("a job is a stream") };
+        assert_eq!(stream.next().now_or_never(), Some(Some(1)));
+        drop(job);
+        assert_eq!(stream.next().now_or_never(), Some(None));
+    }
 
     /// `update` runs on the thread of the window, where no runtime is entered.
     #[test]

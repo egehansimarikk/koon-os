@@ -426,12 +426,13 @@ fn appearance(app: &App) -> Element<'_, Message> {
     );
 
     // Accent: the presets, and the colour typed below them.
-    let typed = koon_core::accent::parse_hex(&app.accent_input).map(Accent::Custom);
+    let typed = koon_core::accent::parse_hex(&app.accent_input)
+        .map(|rgb| Accent::Custom(koon_theme::Seed::new(rgb)));
     let custom = match a.accent {
         Accent::Custom(_) => typed.or(Some(a.accent)),
         _ => typed,
     };
-    let swatches = Accent::ALL.into_iter().chain(custom).map(|accent| {
+    let swatches = Accent::NAMED.into_iter().chain(custom).map(|accent| {
         let selected = a.accent == accent;
         column![
             button(Space::new())
