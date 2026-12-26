@@ -8,7 +8,7 @@
 
 Kōon OS için saf Rust ile yazılmış, modüler ve hafif bir Wayland masaüstü kabuğu.
 
-Pencereleri tam animasyonlu, yüzen (floating) bir Wayland compositor olan [Wayfire](https://wayfire.org/) yönetir (zoom açılış/kapanış, squeezimize, Kawase blur, expo, küp ve 3B pencere değiştirici). Panel, dock, uygulama başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı ise `wlr-layer-shell` ve `ext-session-lock-v1` protokolleriyle çalışan bağımsız Rust programlarıdır ([iced](https://iced.rs) + [iced_layershell](https://github.com/waycrate/exwlshelleventloop) / iced_sessionlock). Hepsi ortak **Kōon Dark** temasını kullanır.
+Pencereleri tam animasyonlu, yüzen (floating) bir Wayland compositor olan [Wayfire](https://wayfire.org/) yönetir (zoom açılış/kapanış, squeezimize, Kawase blur, expo, küp ve 3B pencere değiştirici). Panel, dock, uygulama başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı ise `wlr-layer-shell` ve `ext-session-lock-v1` protokolleriyle çalışan, [Slint](https://slint.dev) ile yazılmış bağımsız Rust programlarıdır. Hepsi duvar kâğıdınızdan üretilen tek bir **Material You** paletini ve diğer Kōon uygulamalarının denetimlerini kullanır.
 
 v0.1.1 ile birlikte kabuk dış masaüstü yardımcılarına ihtiyaç duymaz: mako yerine `koon-notify`, swaylock yerine `koon-lock`, SDDM/GDM yerine `koon-greeter` (greetd için) gelir.
 
@@ -226,7 +226,8 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 
 | Crate | Tür | Görev |
 |---|---|---|
-| `koon-core` | kütüphane | Kōon Dark paleti, widget stilleri ve yeniden kullanılabilir widget'lar; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Wayfire (`wayfire.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
+| `koon-wayland` | kütüphane | `wlr-layer-shell` ve `ext-session-lock-v1` yüzeylerinde yazılımla çizilen Slint pencereleri |
+| `koon-core` | kütüphane | Kabuğun görünümü (palet, cam opaklığı, animasyon modu) ve programların ortak pencere parçaları; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Wayfire (`wayfire.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
 | `koon-panel` | program | Üst kenara sabit, alan ayıran (exclusive zone) ince durum çubuğu. **Solda** Kōon logosu (başlatıcıyı açar), animasyonlu çalışma alanı hapları ve aktif pencere başlığı, **ortada** tarih ve saat, **sağda** sistem tepsisi ikonları (StatusNotifierItem; sağ tık uygulamanın menüsünü açar), bildirim zili (sayı, Rahatsız Etme) ve ağ, ses (tekerlekle değişir) ile pili gösteren, **Hızlı Ayarlar**'ı açan tek bir kapsül bulunur. Ses ve parlaklık **OSD**'sini de panel çizer |
 | `koon-dock` | program | Alt kenarda ortalanmış, yuvarlak köşeli cam dock. Sabitlenmiş uygulamaları, bir ayırıcıyı ve ardından sabitlenmemiş çalışan uygulamaları animasyonlu çalışma göstergeleriyle gösterir. Simgeler fareyi izleyen bir dalgayla büyür, üstlerinde yüzen bir isim baloncuğu gösterir, başlatılınca zıplar; orta tık yeni pencere açar, sağ tık Yeni Pencere, Sabitle / Kaldır ve Kapat seçeneklerini sunar. İsteğe bağlı akıllı gizlenme. Tıklama davranışı: çalışmıyorsa başlatır, çalışıyorsa öne getirir, odaktaysa simge durumuna küçültür, birden fazla penceresi varsa aralarında geçiş yapar |
 | `koon-launcher` | program | Tam ekran katmanda açılan başlatıcı: kategori sekmeleri, bulanık + frecency arama, hesap makinesi (`Enter` kopyalar), `>` komut çalıştırıcı ve sistem eylemleri (kilitle, oturumu kapat, uyku, yeniden başlat, kapat). Açıkken tekrar çağrılırsa kapanır. `koon-launcher --daemon` (autostart başlatır) onu `.desktop` kayıtları ve simgeler önbellekte, gizli olarak bellekte tutar; `Super` yalnızca kartı gösterir, uygulama dizinleri değiştiğinde yeniden okunur. `SIGUSR1` de aç/kapat yapar |
@@ -271,7 +272,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 
 ### Derleme
 
-- Rust **1.88+** (2024 edition). Kurulum: `rustup`
+- Rust **1.97+** (2024 edition). Kurulum: `rustup`
 - `pkg-config` ve **libxkbcommon** geliştirme dosyaları
 
 **v0.1.1 yeni bir derleme bağımlılığı getirmez.** PAM, Wayland, xkbcommon ve EGL/Vulkan gibi çalışma zamanında `libpam.so.0`'dan yüklenir (`koon_core::pam`). Bu yüzden `libpam0g-dev`, `pam-devel` veya libclang gerekmez ve tüm programlar yalnızca `libc`'ye bağlanır. GTK veya Qt de gerekmez.
@@ -290,7 +291,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü ve dosya seçimi | gerekli |
 | `pixdecor`, `wayfire-plugin-winshadows` | yuvarlak pencere köşeleri ve gölgeler (kuruluysa kullanılır) | isteğe bağlı |
 | PAM (`libpam0g` / `pam`) | `koon-lock` şifre doğrulaması (her dağıtımda kurulu gelir) | evet |
-| Mesa (Vulkan veya GL) | GPU ile çizim. Yoksa yazılım çiziciye (tiny-skia) düşer | önerilir |
+| Mesa (Vulkan veya GL) | Wayfire'ın çizimi için. Kabuğun kendi pencereleri GPU gerektirmez | önerilir |
 | `wireplumber` (`wpctl`) ve `pulseaudio-utils` (`pactl`) | ses seviyesi ve çıkış cihazları; değişiklikleri `pactl` bildirir, o yoksa panel sesi 3 saniyede bir okur | önerilir |
 | NetworkManager, UPower, systemd-logind | ağ, pil, güç menüsü, parlaklık | önerilir |
 | `bluez` | Bluetooth (yoksa gizlenir ya da "Unavailable" görünür) | isteğe bağlı |
@@ -421,15 +422,15 @@ Kabuk [koon-apps](https://github.com/egehansimarikk/koon-apps) paketiyle birlikt
 |---|---|---|
 | `org.koon.Perf` | çubukta güç profili ve GPU modu rozeti (yeniden başlatma beklerken uyarı renginde) ve Quick Settings'te *Graphics* satırı | `koon-perf` |
 | `org.koon.Audio` | ses ve sessize alma bunu izler, ekolayzır açıkken `EQ` etiketi; Quick Settings'te *Advanced audio settings* | `koon-audio` |
-| `org.koon.Hub` | bekleyen güncelleme sayısını gösteren gök mavisi rozet | `koon-hub` |
+| `org.koon.Hub` | bekleyen güncelleme sayısını gösteren rozet | `koon-hub` |
 | `org.koon.Capture` | anlık tekrar arabelleği kayıttayken kırmızı nokta | `koon-capture` |
-| `org.koon.Wall` | `accent = "auto"` iken duvar kâğıdı vurgu rengi tüm kabukta (`~/.config/koon/theme.json` dosyasından da okunur) | |
+| `koon-wall` | `accent = "auto"` iken tüm kabuğun paleti, duvar kâğıdının `~/.config/koon/theme.toml` dosyasındaki renginden | |
 
 `koon-perf`, `koon-audio` ve `koon-hub` D-Bus servisini yalnızca pencereleri açıkken sunar; rozetleri de o zaman görünür (`koon-hub` kapandıktan sonra son güncelleme sayısı kalır). GPU modu `koon-perf` içinden değiştirilir; kabuk yalnızca gösterir.
 
-Wayfire XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri gök mavisi vurguyu, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
+Wayfire XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
 
-**Yükseltme:** `~/.config/koon/wayfire/wayfire.ini` ve `autostart` yalnızca ilk girişte kopyalanır. `/usr/share/koon-shell/wayfire/` altındaki yeni satırları kendi kopyalarınıza ekleyin. Mevcut `accent = "sky"` ayarı gök mavisi kalır; duvar kâğıdını izlemek için `accent = "auto"` yazın.
+**Yükseltme:** `~/.config/koon/wayfire/wayfire.ini` ve `autostart` yalnızca ilk girişte kopyalanır. `/usr/share/koon-shell/wayfire/` altındaki yeni satırları kendi kopyalarınıza ekleyin. Mevcut `accent = "sky"` ayarı, Material You'nun ondan ürettiği yumuşak tonlarla gök mavisi kalır; duvar kâğıdını izlemek için `accent = "auto"` yazın.
 
 ## Monitör düzeni
 
@@ -603,9 +604,11 @@ Bu adımlardan sonra **Kōon Desktop** oturum olarak görünür (`/usr/share/way
 koon-shell/
 ├── crates/
 │   ├── koon-core/src/
-│   │   ├── anim.rs               # tween, yumuşatma eğrileri, kare aboneliği, Transform widget'ı
-│   │   ├── theme.rs              # Kōon Dark paleti + iced stilleri
-│   │   ├── widgets.rs            # kutucuk, kaydırıcı, saat başlığı, avatar, medya kartı, şifre alanı
+│   │   ├── look.rs               # pencerelerin paleti, opaklığı ve hızı; canlı izlenir
+│   │   ├── ui.rs                 # olay döngüsü, katmanlar ve açılır pencereler
+│   │   ├── pictures.rs           # yazılım çizicisi için ölçeklenen resimler
+│   │   ├── session_screen.rs     # giriş ve kilit ekranının saati, duvar kâğıdı ve durumu
+│   │   ├── media.rs              # medya kartı için çalan parça
 │   │   ├── icons.rs              # sembolik SVG'ler, ikon teması araması
 │   │   ├── desktop.rs            # .desktop keşfi/ayrıştırma/bulanık arama
 │   │   ├── history.rs            # başlatıcı frecency geçmişi
@@ -632,11 +635,13 @@ koon-shell/
 │   │   ├── night_light.rs        # wayfire.ini içindeki wlsunset ayarları
 │   │   ├── autostart.rs          # autostart betiğindeki başlangıç uygulamaları
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
+│   ├── koon-core/ui/{shell,session,media}.slint, icons/
+│   ├── koon-wayland/src/         # layer-shell ve session-lock yüzeylerinde Slint
 │   ├── koon-panel/src/{main,quick_settings,tray,osd,ctl}.rs
 │   ├── koon-dock/src/{main,layout}.rs
 │   ├── koon-launcher/src/main.rs
 │   ├── koon-notify/src/{main,server,notification}.rs
-│   ├── koon-lock/src/main.rs
+│   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
 │   ├── koon-greeter/src/{main,greetd}.rs
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
 │   └── koon-settings/src/{main,pages,strings,system}.rs, pages/{sound,power,startup}.rs
@@ -665,7 +670,7 @@ koon-shell/
 - Bluetooth eşleştirmede henüz PIN penceresi yok: yalnızca kod istemeyen aygıtlar eşleşir.
 - Kōon Ayarları çözünürlük, yenileme hızı ve ölçeği değiştirir. Konum, döndürme ve açık/kapalı durumu için henüz denetim yoktur; bunları `wayfire.ini` içindeki `[output:AD]` bölümünde ayarlayın.
 - `org.freedesktop.Notifications` adını başka bir bildirim sunucusu tutarken (ör. KDE içinde iç içe test ederken plasmashell) açılır bildirimleri o sunucu göstermeye devam eder; koon-notify o sunucu çekilince devralır.
-- `../Cargo.toml` dosyasında `winit-core`/`winit-common` için geçici bir sürüm sabitlemesi var. Nedeni ve kaldırılma koşulu `CLAUDE.md` dosyasında açıklanıyor.
+- Şifre ve arama alanlarında giriş yöntemi (IBus, Fcitx) desteği yok. Compose dizileri ve ölü tuşlar çalışır.
 
 ## Lisans
 

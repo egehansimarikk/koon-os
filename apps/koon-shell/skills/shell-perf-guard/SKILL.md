@@ -1,25 +1,25 @@
 ---
 name: shell-perf-guard
-description: Catch unnecessary polling, idle redraws, frame subscription leaks, expensive Wayfire blur, blocking calls on iced's update thread, and surface-resize thrashing in koon-shell. Use whenever modifying koon-panel, koon-dock, koon-notify, koon-launcher, koon-lock, koon-core::anim, koon-core::dbus, koon-core::perf, or assets/wayfire/wayfire.ini.
+description: Catch unnecessary polling, idle redraws, frame subscription leaks, expensive Wayfire blur, blocking calls in `update()`, and surface-resize thrashing in koon-shell. Use whenever modifying koon-panel, koon-dock, koon-notify, koon-launcher, koon-lock, koon-wayland, koon-core::dbus, koon-core::perf, or assets/wayfire/wayfire.ini.
 ---
 
 # Shell Performance Guard (`koon-shell`)
 
 Keep idle CPU near 0 % and frame pacing smooth on both NVIDIA/high-DPI laptops and older hardware. Audit every change to resident daemons (`koon-panel`, `koon-dock`, `koon-notify`), overlays (`koon-launcher`, `koon-lock`), animations, D-Bus watchers, and Wayfire effects against the checks below.
 
-## 1. Frame Subscription & Idle Redraw Gate (`koon_core::anim`)
-- **`anim::frames` must stop when idle:** Verify `anim::frames(any_tween_animating, Message::Frame)` receives a boolean that returns `false` once all tweens settle. Never leave an unconditional `window::frames()` or `time::every` driving animations.
-- **Real frame deltas only:** Springs must integrate the actual elapsed delta from `Message::Frame(Instant)`. Never assume a fixed 60 Hz step.
+## 1. Animation & Idle Redraw Gate (Slint on `koon-wayland`)
+- **No frames when idle:** Animate with Slint's `animate`, which the compositor's frame callbacks pace and which ends by itself. Never drive motion with a `Timer`, `koon_m3::ticks` or `animation-tick()`.
+- **`sync` changes only what differs:** Slint redraws a property that gets another value. Keep `ModelRc`s and pictures in the state (`ui::refreshed`, `sync_model`, `icons::glyph`, `pictures::Scalable`); a new one on every `sync` redraws every time.
 - **No decorative idle loops:** Do not introduce continuous pulsing, breathing, spinning, or shimmer animations on resident surfaces (`koon-panel`, `koon-dock`, `koon-notify`).
-- **Light mode compliance:** Check `anim::light()` for decorative motion so `[appearance].performance_mode` skips non-essential animations without breaking functional transitions (closing animations must still settle through frames so surfaces are removed cleanly).
-- **Draw-time transforms only:** Animate `opacity`, `scale`, and `translate` via `anim::transform` / `anim::opacity`. Never animate layout padding, margins, font sizes, or `blur_radius` per frame.
+- **Light mode compliance:** Check `Look.calm` for decorative motion so `[appearance].performance_mode` skips it without breaking functional transitions. Durations come from `Theme.fast` / `medium` / `spring`, which light mode shortens.
+- **Cheap properties only:** Animate opacity, colour and position. Never animate layout padding, margins, font sizes, or the size of a surface.
 
 ## 2. Polling & Event-Driven D-Bus Gate
 - **Prefer streams/signals over polling:**
   - Notifications & DND: use `dbus::notify_center::stream` (`NameOwnerChanged` + signals), never poll `Get`/`Count`.
   - System tray (SNI): use `dbus::tray::stream` on the shared `org.kde.StatusNotifierWatcher` / host connection.
   - Config reloads: subscribe to `dbus::shell::reload_stream` instead of watching or re-reading `shell.toml` on a timer.
-  - Accent / light mode: subscribe to `accent::stream` and `perf::stream`.
+  - Palette / light mode: subscribe to `look::stream`.
 - **When polling is unavoidable (e.g., `wpctl`/sysinfo/battery):**
   - Network/CPU telemetry: `>= 1s` interval.
   - Battery/disk/thermal: `>= 15s` interval.
@@ -28,17 +28,16 @@ Keep idle CPU near 0 % and frame pacing smooth on both NVIDIA/high-DPI laptops a
 - **BlueZ discovery hygiene:** Every `bluetooth::start_discovery` must have a matching `stop_discovery` on scan timeout, Back navigation, and Quick Settings close.
 
 ## 3. Non-Blocking `update()` Gate
-- **Never block iced's `update()`:** No synchronous filesystem walks, subprocess waits, PAM calls, or D-Bus round-trips inside `update()` or `view()`.
+- **Never block `update()`:** No synchronous filesystem walks, subprocess waits, PAM calls, or D-Bus round-trips inside `update()` or `sync()`.
 - Route async I/O through `Task::perform` (tokio).
 - Route blocking work (PAM, greetd socket, `config::save_patch`, `wayfire::edit`) through `tokio::task::spawn_blocking`.
 - Only `launch::spawn_shell` is allowed synchronously because it detaches and returns immediately.
 
 ## 4. Surface Resizing & Input Region Gate
-- **No per-frame `SizeChange`:**
-  - `koon-panel` Quick Settings must grow its surface immediately and shrink only *after* the card's height spring (`anim::clip_height`) has settled.
-  - Self-sizing surfaces (Quick Settings, tray menu, toast stack) must keep row height constants synchronized between `view()` and the height calculator.
-- **Dock geometry discipline:** `koon-dock` uses an oversized surface with `Message::SetInputRegion`. Keep `Dock::input_region` tight (card only, full surface only while the context menu is open, 2 px reveal strip while intelli-hidden) so invisible surface areas do not intercept pointer events or trigger needless hover redraws.
-- **Overlays close cleanly:** Full-screen/overlay surfaces (`koon-launcher`, Quick Settings) use `anim::Entrance` (opaque slide) and release focus immediately on close rather than fading out across the whole screen.
+- **No surface resize per frame** (`LayerWindow::update`, `Length::Content`):
+  - `koon-panel` Quick Settings must grow its surface immediately and shrink only *after* the card has reached its new height.
+- **Dock geometry discipline:** `koon-dock` uses an oversized surface with an `InputRegion`. Keep it tight (card only, full surface only while the context menu is open, 2 px reveal strip while intelli-hidden) so invisible surface areas do not intercept pointer events or trigger needless hover redraws.
+- **Overlays close cleanly:** Overlay surfaces (`koon-launcher`, Quick Settings) slide in opaque (`Entrance`, `Slide`) and release focus immediately on close rather than fading out across the whole screen.
 
 ## 5. Wayfire Blur & Compositor Effects Gate (`assets/wayfire/wayfire.ini`)
 - **Blur budget:** `kawase` blur only on major shell surfaces (`koon-panel`, `koon-dock`, `koon-launcher`, `koon-lock`).
@@ -56,8 +55,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 ```
 And report:
 1. **Polling / D-Bus:** any timers added or removed, and their exact intervals.
-2. **Frames & Animations:** confirm `anim::frames` goes `false` when idle and no layout/`blur_radius` is animated.
-3. **Blocking / Surface Resizes:** confirm no blocking calls in `update()` and no per-frame `SizeChange`.
+2. **Frames & Animations:** confirm that nothing is drawn when idle (0 CPU ticks in `/proc/PID/stat`) and no layout or surface size is animated.
+3. **Blocking / Surface Resizes:** confirm no blocking calls in `update()` and no surface resize per frame.
 4. **Live check command for real hardware:**
    ```sh
    pidstat -u 1 5 -C "koon-panel|koon-dock|koon-notify|koon-launcher"

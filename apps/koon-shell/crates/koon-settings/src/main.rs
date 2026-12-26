@@ -1593,8 +1593,7 @@ impl koon_m3::App for App {
 
 /// The colour in the field for one's own accent.
 fn typed_accent(text: &str) -> Option<Accent> {
-    let rgb = koon_core::accent::parse_hex(text)?;
-    Some(Accent::Custom(Seed::new(rgb)))
+    text.parse::<Seed>().ok().map(Accent::Custom)
 }
 
 /// Runs `work` off the window's thread; `None` if it panicked.

@@ -2,24 +2,19 @@
 //!
 //! Every shell component (`koon-panel`, `koon-dock`, `koon-launcher`,
 //! `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`,
-//! `koon-settings`) depends on this crate so that colours,
-//! widget styles, desktop-entry handling and system integration behave
-//! identically everywhere.
+//! `koon-settings`) depends on this crate so that colours, window parts,
+//! desktop-entry handling and system integration behave identically
+//! everywhere.
 //!
 //! | Module         | Responsibility                                              |
 //! |----------------|-------------------------------------------------------------|
 //! | [`autostart`]  | Apps started at login (the session's `autostart` script)  |
-//! | [`accent`]     | Wallpaper accent from `koon-wall` (`theme.json` + signal)   |
-//! | [`anim`]       | Tweens, easing curves, frame subscription, `Transform` widget |
-//! | [`theme`]      | Design tokens, iced `Theme` and widget style functions      |
 //! | [`look`]       | Palette, opacity and speed of the Slint windows             |
 //! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
 //! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
 //! | [`session_screen`] | Clock, wallpaper and status of login and lock screen; `ui/session.slint` |
 //! | [`media`]      | What plays, for the media card of `ui/media.slint`         |
 //! | [`stream`]     | Streams made by a function that sends items                 |
-//! | [`fonts`]      | UI and monospace font selection                             |
-//! | [`widgets`]    | Reusable tiles, sliders, clock header, avatar, media card   |
 //! | [`icons`]      | Built-in symbolic SVG icons + freedesktop icon-theme lookup |
 //! | [`desktop`]    | `.desktop` file discovery, parsing and fuzzy search scoring |
 //! | [`history`]    | Launcher frecency history (`~/.local/state/koon-shell`)     |
@@ -43,12 +38,6 @@
 //! | [`display`]    | Monitors: modes and scale via `wlr-randr`                   |
 //! | [`sysinfo`]    | OS / CPU / GPU / memory summary for the About page          |
 
-// Version pins only: see the WORKAROUND note in the workspace Cargo.toml.
-use winit_common as _;
-use winit_core as _;
-
-pub mod accent;
-pub mod anim;
 pub mod audio;
 pub mod autostart;
 pub mod brightness;
@@ -59,7 +48,6 @@ pub mod dbus;
 pub mod desktop;
 pub mod display;
 pub mod dock_pins;
-pub mod fonts;
 pub mod history;
 pub mod icons;
 pub mod ipc;
@@ -80,12 +68,10 @@ pub mod setup;
 pub mod state;
 pub mod stream;
 pub mod sysinfo;
-pub mod theme;
 pub mod toplevel;
 pub mod ui;
 pub mod users;
 pub mod wayfire;
-pub mod widgets;
 pub mod workspace;
 
 /// Initialise logging for a shell component. Honours `RUST_LOG`

@@ -27,6 +27,7 @@ Slint opens ordinary windows (`xdg-shell`) only: neither its winit backend nor
 the winit version it uses knows `wlr-layer-shell` or `ext-session-lock-v1`. It
 does have an interface for platforms of one's own, `slint::platform`, and
 `koon-shell/crates/koon-wayland` implements it on the Smithay client toolkit.
+No program uses iced any more.
 
 | Need | How `koon-wayland` does it |
 |---|---|
@@ -49,7 +50,9 @@ and position.
 that locked it dies, and refuses a second one. `koon-wayland` reports both
 answers of the compositor (`LockUpdate::Locked` and `Finished`) and unlocks only
 through `SessionLock::unlock`, which waits until the compositor has done it.
-Dropping the lock does not unlock.
+Dropping the lock does not unlock. A compositor allows one lock surface for each
+screen, so `koon-lock` drops the surface of a screen that is gone before it makes
+another when the screen is back.
 
 `tests/nested` checks all of this against a real compositor: it starts a
 headless Wayfire, clicks and types with virtual devices, and kills a program that

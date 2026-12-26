@@ -7,13 +7,13 @@
 # restarting them on a crash). Add your own background services below; every
 # line is guarded so missing tools are simply skipped.
 
-# Wallpaper: Kōon anthracite, or an image if you set KOON_WALLPAPER in
+# Wallpaper: Kōon charcoal, or an image if you set KOON_WALLPAPER in
 # ~/.config/koon/wayfire/environment
 if command -v swaybg >/dev/null 2>&1; then
     if [ -n "$KOON_WALLPAPER" ] && [ -f "$KOON_WALLPAPER" ]; then
         swaybg -m fill -i "$KOON_WALLPAPER" >/dev/null 2>&1 &
     else
-        swaybg -c '#111217' >/dev/null 2>&1 &
+        swaybg -c '#151311' >/dev/null 2>&1 &
     fi
 fi
 

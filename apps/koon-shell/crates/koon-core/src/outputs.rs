@@ -1,10 +1,10 @@
 //! Outlasting the monitor a component is shown on.
 //!
 //! The compositor closes the layer surfaces of an output that goes away
-//! (cable pulled, monitor switched off, dock undocked), and iced_layershell
-//! then ends `run()` without an error. A component that is always on screen
-//! passes that on as [`surface_lost`], so the session script starts it again
-//! on the outputs that are left.
+//! (cable pulled, monitor switched off, dock undocked). A component that is
+//! always on screen then ends its event loop and passes that on as
+//! [`surface_lost`], so the session script starts it again on the outputs
+//! that are left.
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_output::WlOutput, wl_registry};
@@ -40,7 +40,7 @@ fn wait() -> Result<(), String> {
     Ok(())
 }
 
-/// The error to end `main` with after `run()` has returned: the surface is
+/// The error to end `main` with after the event loop has ended: the surface is
 /// gone though nobody closed it. Returns once there is an output to start
 /// on again, or the compositor has ended.
 pub fn surface_lost() -> Box<dyn std::error::Error> {

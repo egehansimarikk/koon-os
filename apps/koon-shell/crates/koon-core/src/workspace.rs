@@ -8,7 +8,7 @@
 //! change yields the full, ordered list of workspaces.
 //!
 //! ```ignore
-//! iced::Subscription::run(koon_core::workspace::stream).map(Message::Workspaces)
+//! Task::run(koon_core::workspace::stream(), Message::Workspaces)
 //! ```
 
 use std::sync::{Arc, Mutex};
@@ -77,7 +77,7 @@ impl WorkspaceControl {
     }
 }
 
-/// Start tracking. Safe to call from `iced::Subscription::run`.
+/// Start tracking.
 pub fn stream() -> impl Stream<Item = WorkspaceEvent> {
     let (tx, rx) = unbounded();
     let spawn = std::thread::Builder::new()

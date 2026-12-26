@@ -1,7 +1,7 @@
 //! Keyboard state for password fields: Caps Lock and the active layout.
 //!
-//! iced's `Modifiers` has no Caps Lock flag, so the lock screen and greeter
-//! combine two sources: the Caps Lock LED in sysfs (real hardware) and a
+//! Key events do not tell whether Caps Lock is on, so the lock screen and
+//! greeter combine two sources: the Caps Lock LED in sysfs (real hardware) and a
 //! heuristic on typed letters ([`caps_from_typed`]) that also works in
 //! nested sessions.
 

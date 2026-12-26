@@ -296,7 +296,7 @@ async fn serve(
     }
 }
 
-/// Serve `subject` and yield requests (use with `Subscription::run_with`).
+/// Serve `subject` and yield requests.
 pub fn stream(subject: Subject) -> impl Stream<Item = AgentEvent> {
     koon_core::stream::channel(8, async move |mut output| {
         let result = async { serve(system_bus().await?, subject, RETRY, &mut output).await };

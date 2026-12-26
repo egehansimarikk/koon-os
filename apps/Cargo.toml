@@ -2,7 +2,7 @@
 # folder. Each folder is an app with its own layout, version and guide; see
 # AGENTS.md. `./build.sh` builds the apps for the image.
 #
-# Cargo reads [profile] and [patch] only from this file.
+# Cargo reads [profile] only from this file.
 [workspace]
 resolver = "2"
 members = [
@@ -15,8 +15,6 @@ members = [
     "koon-store",
     "koon-theme",
 ]
-# Changed copies of other people's crates, see [patch.crates-io].
-exclude = ["koon-shell/vendor"]
 
 # The version is not here: every app has its own, in the manifest of each of
 # its crates.
@@ -42,19 +40,11 @@ koondsp-ipc = { path = "koon-dsp/crates/koondsp-ipc" }
 koondsp-liveprog = { path = "koon-dsp/crates/koondsp-liveprog" }
 
 # Used by more than one app, with the features they all want. A feature that
-# only some want (a Slint renderer, the runtime of zbus, an iced backend…) is
-# turned on in the crate that all other crates of the app depend on: koon-core,
-# koondsp-core, files-core, koon-sys, koon-ipc, koon-ui or koon-m3.
+# only some want (a Slint renderer, the runtime of zbus…) is turned on in the
+# crate that all other crates of the app depend on: koon-core, koondsp-core,
+# files-core, koon-sys, koon-ipc or koon-m3.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3"
-iced = { version = "0.14", default-features = false, features = [
-    "advanced",
-    "tiny-skia",
-    "tokio",
-    "wayland",
-    "web-colors",
-    "wgpu",
-] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
 # Material You 3 palettes from a seed colour (koon-theme, Kōon DSP).
@@ -113,16 +103,6 @@ mime_guess = "2"
 trash = { version = "5.4.2", default-features = false, features = ["freedesktop", "jiff"] }
 
 # koon-shell
-# iced + wlr-layer-shell binding.
-iced_layershell = { version = "0.19", default-features = false }
-# ext-session-lock-v1 binding (koon-lock). Same waycrate release train as
-# iced_layershell, so both share one iced/winit tree.
-iced_sessionlock = { version = "0.19", default-features = false }
-# WORKAROUND: iced_exdevtools 0.19.1 (pulled in by iced_layershell) does not
-# compile against winit-core 0.31.0-beta.4 (non-exhaustive `NativeKeyCode`).
-# Pin the prerelease until iced_layershell ships a fix; drop these afterwards.
-winit-core = "=0.31.0-beta.2"
-winit-common = "=0.31.0-beta.2"
 wayland-client = "0.31"
 # koon-wayland: Slint on layer-shell and session-lock surfaces.
 smithay-client-toolkit = "0.20"
@@ -178,7 +158,3 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.rustfft]
 opt-level = 2
-
-# koon-lock: upstream 0.19.1 ignores ext_session_lock_v1.locked and finished.
-[patch.crates-io]
-sessionlockev = { path = "koon-shell/vendor/sessionlockev" }

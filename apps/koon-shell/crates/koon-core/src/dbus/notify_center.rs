@@ -113,7 +113,7 @@ where
         .map_err(|e| e.to_string())
 }
 
-/// Follow the notification centre (use with `Subscription::run`).
+/// Follow the notification centre.
 ///
 /// Yields the current state first, then again whenever `koon-notify`
 /// appears or leaves the bus or emits a change; consecutive duplicates are

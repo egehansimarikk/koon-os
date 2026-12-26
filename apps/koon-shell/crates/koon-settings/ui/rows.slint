@@ -621,7 +621,7 @@ export component RowView inherits VerticalLayout {
     }
     if root.line.kind == RowKind.about: HorizontalLayout {
         spacing: 16px;
-        Center { Image { width: 64px; height: 64px; source: root.line.icon; accessible-role: none; } }
+        Center { Icon { size: 64px; source: root.line.icon; colorize: Theme.primary; } }
         VerticalLayout {
             alignment: center;
             spacing: 8px;

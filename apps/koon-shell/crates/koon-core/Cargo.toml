@@ -1,6 +1,6 @@
 [package]
 name = "koon-core"
-description = "Shared theme, widgets, desktop-entry, IPC, D-Bus, audio and PAM helpers for the Kōon shell"
+description = "Shared look, window parts, desktop-entry, IPC, D-Bus, audio and PAM helpers for the Kōon shell"
 version = "0.1.12"
 edition.workspace = true
 rust-version.workspace = true
@@ -16,9 +16,6 @@ koon-wayland.workspace = true
 slint.workspace = true
 # Draws an SVG file in a given size.
 i-slint-core.workspace = true
-# X11, theme detection and unused codecs stay out of the build. `advanced`
-# (from the workspace) is for koon_core::anim::Transform.
-iced = { workspace = true, features = ["crisp", "image-without-codecs", "svg"] }
 # PNG for icons, JPEG for avatars (~/.face) and wallpapers.
 image.workspace = true
 zbus = { workspace = true, features = ["tokio"] }
@@ -37,9 +34,6 @@ libc.workspace = true
 libloading.workspace = true
 log.workspace = true
 env_logger.workspace = true
-# Version pins only (see workspace Cargo.toml); not used directly.
-winit-core.workspace = true
-winit-common.workspace = true
 
 [dev-dependencies]
 zbus = { workspace = true, features = ["p2p"] }

@@ -8,7 +8,7 @@
 
 A modular, lightweight Wayland desktop shell for Kōon OS, written in pure Rust.
 
-[Wayfire](https://wayfire.org/), a fully animated floating Wayland compositor, manages the windows (zoom open/close, squeezimize, Kawase blur, expo, cube and a 3D window switcher). Everything you see around them is a separate Rust program built on the `wlr-layer-shell` and `ext-session-lock-v1` protocols with [iced](https://iced.rs), [iced_layershell](https://github.com/waycrate/exwlshelleventloop) and iced_sessionlock: the panel, dock, launcher, notification centre, lock screen and login screen. They all share the **Kōon Dark** theme.
+[Wayfire](https://wayfire.org/), a fully animated floating Wayland compositor, manages the windows (zoom open/close, squeezimize, Kawase blur, expo, cube and a 3D window switcher). Everything you see around them is a separate Rust program built on the `wlr-layer-shell` and `ext-session-lock-v1` protocols with [Slint](https://slint.dev): the panel, dock, launcher, notification centre, lock screen and login screen. They share one **Material You** palette, made from your wallpaper, and the controls of the other Kōon apps.
 
 Since v0.1.1 the shell has no external desktop helpers: `koon-notify` replaces mako, `koon-lock` replaces swaylock, and `koon-greeter` (for greetd) replaces SDDM/GDM.
 
@@ -226,7 +226,8 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 
 | Crate | Kind | Purpose |
 |---|---|---|
-| `koon-core` | library | Kōon Dark palette (runtime accent, glass opacity, motion mode), widget styles and reusable widgets; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Wayfire (`wayfire.ini` editing, shortcuts, log out) and light mode |
+| `koon-wayland` | library | Slint windows on `wlr-layer-shell` and `ext-session-lock-v1` surfaces, drawn in software |
+| `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Wayfire (`wayfire.ini` editing, shortcuts, log out) and light mode |
 | `koon-panel` | binary | Top status bar with an exclusive zone. **Left:** logo (opens the launcher), animated workspace pills and active window title. **Centre:** date and clock. **Right:** system tray icons (StatusNotifierItem; right click opens the app's menu), the notification bell (count, DND) and one capsule with network, volume (scroll to change it) and battery, which opens **Quick Settings**. It also draws the volume and brightness **OSD** |
 | `koon-dock` | binary | Centred, rounded glass dock on the bottom edge. Shows pinned apps, a divider, then running apps that aren't pinned, with animated running indicators. Icons magnify in a wave that follows the pointer, show a floating name bubble and hop on launch; middle click opens a new window and right click offers New Window, Pin / Unpin and Close. Optional intelli-hide. Clicking an app launches it, focuses it, minimises it, or cycles through its windows |
 | `koon-launcher` | binary | Full-screen overlay launcher with category tabs, fuzzy + frecency search, a calculator (`Enter` copies), a `>` command runner and system actions (lock, log out, suspend, restart, shut down). Running it again closes it. `koon-launcher --daemon` (started by the autostart) keeps it resident and hidden with the `.desktop` entries and icons cached, so `Super` only shows the card; it re-reads the application directories only when they change. `SIGUSR1` toggles it too |
@@ -271,10 +272,10 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 
 ### Build
 
-- Rust **1.88+** (edition 2024), e.g. via `rustup`
+- Rust **1.97+** (edition 2024), e.g. via `rustup`
 - `pkg-config` and the **libxkbcommon** development files
 
-**v0.1.1 adds no new build dependencies.** PAM is loaded at runtime from `libpam.so.0` (in `koon_core::pam`), the same way Wayland, xkbcommon and EGL/Vulkan are. You don't need `libpam0g-dev`, `pam-devel` or libclang, and every binary links only against `libc`. GTK and Qt aren't needed either.
+**v0.1.1 adds no new build dependencies.** PAM is loaded at runtime from `libpam.so.0` (in `koon_core::pam`), the same way Wayland, xkbcommon and fontconfig are. You don't need `libpam0g-dev`, `pam-devel` or libclang, and every binary links only against `libc`. GTK and Qt aren't needed either.
 
 | Distribution | Command |
 |---|---|
@@ -290,7 +291,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots and file dialogs | required |
 | `pixdecor`, `wayfire-plugin-winshadows` | rounded window corners and shadows (used when installed) | optional |
 | PAM (`libpam0g` / `pam`) | `koon-lock` password check (present on every distribution) | yes |
-| Mesa (Vulkan or GL) | GPU rendering. Without it, the software renderer (tiny-skia) is used | recommended |
+| Mesa (Vulkan or GL) | what Wayfire draws with. The shell's own windows need no GPU | recommended |
 | `wireplumber` (`wpctl`) and `pulseaudio-utils` (`pactl`) | volume and output devices; `pactl` reports changes, without it the panel reads the volume every 3 s | recommended |
 | NetworkManager, UPower, systemd-logind | network, battery, power menu, brightness | recommended |
 | `bluez` | Bluetooth (hidden or shown as unavailable without it) | optional |
@@ -421,15 +422,15 @@ The shell works with the [koon-apps](https://github.com/egehansimarikk/koon-apps
 |---|---|---|
 | `org.koon.Perf` | power profile and GPU mode badge in the bar (warning colour while a restart is pending) and a *Graphics* row in Quick Settings | `koon-perf` |
 | `org.koon.Audio` | volume and mute follow it, `EQ` tag while the equalizer is on; Quick Settings has *Advanced audio settings* | `koon-audio` |
-| `org.koon.Hub` | sky-blue badge with the number of pending updates | `koon-hub` |
+| `org.koon.Hub` | badge with the number of pending updates | `koon-hub` |
 | `org.koon.Capture` | red dot while the instant replay buffer records | `koon-capture` |
-| `org.koon.Wall` | wallpaper accent across the shell with `accent = "auto"` (also read from `~/.config/koon/theme.json`) | |
+| `koon-wall` | the palette of the whole shell with `accent = "auto"`, from the wallpaper's colour in `~/.config/koon/theme.toml` | |
 
 `koon-perf`, `koon-audio` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
 
-Wayfire does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations keep the sky accent and the lock screen keeps `KOON_WALLPAPER`.
+Wayfire does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
 
-**Upgrading:** `~/.config/koon/wayfire/wayfire.ini` and `autostart` are copied only on first login. Merge the new lines from `/usr/share/koon-shell/wayfire/` into your copies. An existing `accent = "sky"` stays sky; set `accent = "auto"` to follow the wallpaper.
+**Upgrading:** `~/.config/koon/wayfire/wayfire.ini` and `autostart` are copied only on first login. Merge the new lines from `/usr/share/koon-shell/wayfire/` into your copies. An existing `accent = "sky"` stays sky, in the muted tones that Material You makes of it; set `accent = "auto"` to follow the wallpaper.
 
 ## Monitor layout
 
@@ -603,9 +604,11 @@ After this, **Kōon Desktop** appears as a session (`/usr/share/wayland-sessions
 koon-shell/
 ├── crates/
 │   ├── koon-core/src/
-│   │   ├── anim.rs               # tweens, easing, frame subscription, Transform widget
-│   │   ├── theme.rs              # Kōon Dark palette + iced styles
-│   │   ├── widgets.rs            # tiles, sliders, clock header, avatar, media card, password field
+│   │   ├── look.rs               # palette, opacity and pace of the windows, followed live
+│   │   ├── ui.rs                 # event loop, overlays and popovers
+│   │   ├── pictures.rs           # pictures scaled for the software renderer
+│   │   ├── session_screen.rs     # clock, wallpaper and status of login and lock screen
+│   │   ├── media.rs              # what plays, for the media card
 │   │   ├── icons.rs              # symbolic SVGs, icon-theme lookup
 │   │   ├── desktop.rs            # .desktop discovery/parsing/fuzzy search
 │   │   ├── history.rs            # launcher frecency history
@@ -632,11 +635,13 @@ koon-shell/
 │   │   ├── night_light.rs        # wlsunset settings in wayfire.ini
 │   │   ├── autostart.rs          # startup apps in the autostart script
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
+│   ├── koon-core/ui/{shell,session,media}.slint, icons/
+│   ├── koon-wayland/src/         # Slint on layer-shell and session-lock surfaces
 │   ├── koon-panel/src/{main,quick_settings,tray,osd,ctl}.rs
 │   ├── koon-dock/src/{main,layout}.rs
 │   ├── koon-launcher/src/main.rs
 │   ├── koon-notify/src/{main,server,notification}.rs
-│   ├── koon-lock/src/main.rs
+│   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
 │   ├── koon-greeter/src/{main,greetd}.rs
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
 │   └── koon-settings/src/{main,pages,strings,system}.rs, pages/{sound,power,startup}.rs
@@ -665,7 +670,7 @@ koon-shell/
 - Bluetooth pairing has no PIN prompt yet: only devices that pair without a code work.
 - Kōon Settings changes resolution, refresh rate and scale. Position, rotation and on/off have no controls yet; set them in `[output:NAME]` of `wayfire.ini`.
 - While another notification daemon holds `org.freedesktop.Notifications` (e.g. plasmashell when testing nested in KDE), that daemon still shows the popups; koon-notify takes over when it leaves.
-- `../Cargo.toml` temporarily pins `winit-core`/`winit-common`. `CLAUDE.md` explains why and when the pin can go.
+- Password and search fields have no input methods (IBus, Fcitx). Compose sequences and dead keys work.
 
 ## License
 

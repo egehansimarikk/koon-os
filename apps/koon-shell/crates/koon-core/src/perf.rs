@@ -1,21 +1,20 @@
 //! Light mode: fewer and cheaper effects when the machine can't afford them.
 //!
-//! Light mode is on while the session renders in software (llvmpipe /
-//! softpipe, `LIBGL_ALWAYS_SOFTWARE`, no GPU render node, or iced's
-//! tiny-skia backend), the power-saver profile is active, or the user turned
+//! Light mode is on while the compositor has no GPU to draw with (llvmpipe /
+//! softpipe, `LIBGL_ALWAYS_SOFTWARE`, `WLR_RENDERER=pixman`, no GPU render
+//! node), the power-saver profile is active, or the user turned
 //! the performance mode on (`[appearance].performance_mode`, for old
 //! hardware). Then:
 //!
-//! * every component calls [`crate::anim::set_light`]: animations run on the
-//!   fast "reduced motion" clock (closing animations still end through
-//!   frames) and decorative motion (the dock's magnification wave and
-//!   launch bounce) is skipped;
+//! * [`crate::look`] gives every window opaque surfaces and a much faster
+//!   pace, and tells it to skip decorative motion (the dock's magnification
+//!   wave and launch bounce);
 //! * `koon-panel` switches the compositor's blur and window animations off
 //!   ([`sync_compositor`]) and back on afterwards. `[appearance].blur` turns
 //!   only the blur off.
 //!
-//! Follow it with `Subscription::run(perf::stream)`: the first item is the
-//! current state, then one per change of the power profile or the config.
+//! [`stream`] follows it: the first item is the current state, then one per
+//! change of the power profile or the config.
 
 use std::time::Duration;
 
@@ -64,8 +63,6 @@ pub fn software_rendering() -> bool {
     let truthy = |v: String| matches!(v.as_str(), "1" | "true" | "yes");
     truthy(env("LIBGL_ALWAYS_SOFTWARE"))
         || matches!(env("GALLIUM_DRIVER").as_str(), "llvmpipe" | "softpipe")
-        || env("WGPU_ADAPTER_NAME").contains("llvmpipe")
-        || env("ICED_BACKEND").contains("tiny-skia")
         || env("WLR_RENDERER") == "pixman"
         || !has_render_node()
 }

@@ -16,10 +16,10 @@ terminal = "kitty"
 lock_command = "koon-lock"
 
 [appearance]
-# Accent colour. "auto" follows the koon-wall wallpaper
-# (~/.config/koon/theme.json; the neutral #8ab4f8 without one). "sky",
-# "indigo", "emerald", "rose", "amber" or any "#rrggbb" pin a colour; one too
-# dark to see on the dark surfaces is lightened.
+# Where the palette (Material You) comes from. "auto" follows the wallpaper,
+# through ~/.config/koon/theme.toml; without one it is a warm charcoal with a
+# muted sand accent. "sky", "indigo", "emerald", "rose", "amber" or any
+# "#rrggbb" make the palette from that colour instead.
 accent = "auto"
 # Opacity of the blurred surfaces (panel, dock, launcher, lock card): 0.50 – 0.95
 glass_opacity = 0.78

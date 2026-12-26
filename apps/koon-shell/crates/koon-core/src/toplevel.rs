@@ -2,10 +2,10 @@
 //! Wayfire's `foreign-toplevel` plugin, sway, Hyprland…).
 //!
 //! [`stream`] opens a dedicated Wayland connection on a background thread and
-//! yields [`ToplevelEvent`]s. Use it directly as an iced subscription:
+//! yields [`ToplevelEvent`]s:
 //!
 //! ```ignore
-//! iced::Subscription::run(koon_core::toplevel::stream).map(Message::Toplevel)
+//! Task::run(koon_core::toplevel::stream(), Message::Toplevel)
 //! ```
 //!
 //! The first event is [`ToplevelEvent::Ready`] carrying a cloneable
@@ -94,7 +94,7 @@ impl ToplevelControl {
     }
 }
 
-/// Start tracking. Safe to call from `iced::Subscription::run`.
+/// Start tracking.
 pub fn stream() -> impl Stream<Item = ToplevelEvent> {
     let (tx, rx) = unbounded();
     let spawn = std::thread::Builder::new()

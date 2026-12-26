@@ -252,7 +252,7 @@ struct Entry {
     item: Option<TrayItem>,
 }
 
-/// Run the tray host and yield item snapshots (use with `Subscription::run`).
+/// Run the tray host and yield item snapshots.
 pub fn stream() -> impl Stream<Item = TrayEvent> {
     crate::stream::channel(16, async |mut output| {
         loop {
@@ -630,7 +630,7 @@ fn best_pixmap(pixmaps: &[(i32, i32, Vec<u8>)], target: i32) -> Option<(i32, i32
     Some((chosen.0, chosen.1, chosen.2.as_slice()))
 }
 
-/// SNI pixmaps are ARGB32 in network byte order; iced wants RGBA8.
+/// SNI pixmaps are ARGB32 in network byte order; pictures are RGBA8.
 fn argb_to_rgba(argb: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(argb.len());
     for [a, r, g, b] in argb.as_chunks::<4>().0 {

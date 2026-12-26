@@ -24,7 +24,7 @@ pub async fn emit_reload() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// One item per `ReloadConfig` signal (use with `Subscription::run`).
+/// One item per `ReloadConfig` signal.
 pub fn reload_stream() -> impl Stream<Item = ()> {
     crate::stream::channel(4, async |mut output| {
         use futures::SinkExt;

@@ -164,7 +164,7 @@ where
     )
 }
 
-/// Follow `org.koon.Perf` (use with `Subscription::run`).
+/// Follow `org.koon.Perf`.
 pub fn perf_stream() -> impl Stream<Item = Option<Perf>> + Send {
     follow(PERF, perf)
 }

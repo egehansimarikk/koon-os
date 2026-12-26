@@ -4,27 +4,34 @@ Part of the Cargo workspace in `apps/` of
 https://github.com/egehansimarikk/koon-os ([its guide](../AGENTS.md)), formerly
 https://github.com/egehansimarikk/koon-shell · License: GNU GPL v3.0
 (`GPL-3.0-or-later`) · Shared dependencies are in `../Cargo.toml`; each crate
-has its own `version` (keep the nine equal).
+has its own `version` (keep the ten equal).
 
 Pure-Rust Wayland desktop shell for Kōon OS, currently **v0.1.12**. **Wayfire**
 is the compositor (floating windows, animated; `assets/wayfire/wayfire.ini`); our components are `wlr-layer-shell`
-clients built with **iced 0.14 + iced_layershell 0.19**, except `koon-lock`
-(`ext-session-lock-v1` via **iced_sessionlock 0.19**) and `koon-settings`
-(a regular xdg window via plain `iced::application`, app id
-`koon-settings`). No external desktop
-helpers: `koon-notify` replaces mako, `koon-lock` swaylock, `koon-greeter`
-(greetd) SDDM/GDM, `koon-polkit-agent` polkit-kde.
+clients built with **Slint 1.19** on our own `koon-wayland`, except `koon-lock`
+(`ext-session-lock-v1`, also through `koon-wayland`) and `koon-settings`
+(a regular xdg window on Slint's winit backend, app id `koon-settings`). No
+external desktop helpers: `koon-notify` replaces mako, `koon-lock` swaylock,
+`koon-greeter` (greetd) SDDM/GDM, `koon-polkit-agent` polkit-kde. Palette and
+controls come from `../koon-theme`, the update loop from
+`../koon-apps/crates/koon-m3`; `../docs/slint-m3-migration.md` explains both.
 
 ## Layout
 
 ```
-crates/koon-core      lib: theme + widgets, anim (tweens, frames(), Transform
-                      widget), icons, .desktop/session parsing + fuzzy search,
+crates/koon-wayland   lib: Slint on layer-shell and session-lock surfaces
+                      (`Shell`, `LayerWindow`, `LockSurface`); tests/nested runs
+                      it in a headless Wayfire
+crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
+                      overlays, popovers), `ui/*.slint` (parts the programs
+                      share: shell, session = login and lock screen, media),
+                      `pictures`, `session_screen`, `media`, icons,
+                      .desktop/session parsing + fuzzy search,
                       launcher history (frecency) + calc,
                       launching, config (+ `save_patch`, toml_edit), IPC,
                       D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/
                       MPRIS2/notify centre (`org.koon.Notify`)/koon-apps
-                      services (`dbus::apps`)/wallpaper accent (`accent`)/SNI tray
+                      services (`dbus::apps`)/SNI tray
                       watcher+host/`shell` reload signal), audio + sinks,
                       brightness, PAM (dlopen), users, keyboard, toplevels,
                       workspaces (ext-workspace-v1), dock pins (`dock_pins`,
@@ -42,11 +49,12 @@ crates/koon-panel     bin (daemon): top bar (+ system tray strip) + Quick
                       Settings / tray-menu popovers + click catcher + OSD
                       surfaces; `--ctl <cmd>` IPC client
 crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself;
-                      oversized surface + input region for bubble/menu/hide)
+                      oversized surface + input region for name/menu/hide)
 crates/koon-launcher  bin: Overlay launcher, exclusive keyboard, toggles via IPC
 crates/koon-notify    bin (daemon, Background start): org.freedesktop.Notifications
                       server + org.koon.NotificationCenter; toasts + drawer
-crates/koon-lock      bin: ext-session-lock-v1 lock screen, PAM auth
+crates/koon-lock      bin: ext-session-lock-v1 lock screen, PAM auth (`lock` =
+                      what is shown, `screens` = the lock and its surfaces)
 crates/koon-greeter   bin: greetd greeter (full-screen Overlay layer surface)
 crates/koon-polkit-agent  bin (daemon, Background start): polkit authentication
                       agent (`agent` D-Bus, `helper` = polkit-agent-helper-1
@@ -74,7 +82,8 @@ scripts/install.sh    the only place that defines the install layout (CI uses it
 cargo check --workspace
 cargo clippy --workspace --all-targets -- -D warnings   # CI enforces this
 cargo fmt --all                                         # CI checks formatting
-cargo test --workspace                                  # unit tests live in koon-core
+cargo test --workspace                                  # KOON_SHOTS=<folder> also saves pictures of the windows
+KOON_NESTED_TEST=1 cargo test -p koon-wayland --test nested   # needs wayfire
 ../build.sh koon-shell                                  # release build + staged install layout
 ./assets/session/start-koon-desktop                     # nested Wayfire test session
 RUST_LOG=debug ../target/debug/koon-launcher            # one component, in any wlroots session
@@ -84,10 +93,10 @@ RUST_LOG=debug ../target/debug/koon-launcher            # one component, in any 
 busctl --user emit /org/koon/Shell org.koon.Shell ReloadConfig   # live reload
 ```
 
-The first four work on every app of the workspace; `-p koon-panel` picks one crate.
+The first five work on every app of the workspace; `-p koon-panel` picks one crate.
 
 Build deps: `pkg-config` + libxkbcommon dev headers (SCTK's build script needs
-them). Wayland, xkbcommon, EGL/Vulkan **and libpam** are `dlopen`ed at
+them). Wayland, xkbcommon, fontconfig **and libpam** are `dlopen`ed at
 runtime; binaries only link libc. Do **not** add the `pam`/`pam-sys` crates:
 they need `libpam0g-dev`/`pam-devel` + libclang (bindgen) and pull in the
 unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
@@ -97,7 +106,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - **UI & Appearance (`koon-panel`, `koon-dock`, `koon-launcher`, `koon-notify`, `koon-lock`, `koon-polkit-agent`, `koon-settings`, themes/styles):**
   - Read `DESIGN.md` before making changes and follow `skills/ui-design-gate/SKILL.md`.
   - Keep changes scoped to **one component per task** unless explicitly asked otherwise.
-  - Use semantic tokens from `koon_core::theme` only (no hardcoded hex colors inside binary crates; `accent-primary` must stay dynamic: wallpaper palette → `shell.toml` → fallback).
+  - Use semantic tokens only: `Theme` of `koon-theme` and `Look` of `koon-core/ui/shell.slint` (no hex colours in components; the palette is dynamic: `shell.toml` → wallpaper → fallback).
   - Respect the 4px spacing grid, `<= 300ms` motion budget, blur limits (`kawase`, max 2–3 passes, no stacked blur), and explicit layer-shell `exclusive-zone` math (`visual_height + edge_margin`).
   - End UI tasks with exact pixel changes and ask for a screenshot check against a maximized browser window.
 
@@ -106,8 +115,8 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   - Never fix one startup file in isolation without verifying paths, `PATH`, `koon-polkit-agent` single-launch wiring, `xdg-user-dirs-update`, `XDG_CURRENT_DESKTOP=Koon`, and `etc/pam.d/koon-lock`.
   - Avoid recommending `~/.local` hybrid overrides for immutable `bootc` targets; the image gets everything `../build.sh` stages.
   - Include the real-hardware verification checklist (`command -v`, `echo "$XDG_CURRENT_DESKTOP"`, `pgrep -af "polkit|koon-"`, `pkexec true`, `loginctl lock-session`).
-- **Performance, Animations & Compositor Effects (`koon-panel`, `koon-dock`, `koon-notify`, `koon-launcher`, `koon-lock`, `koon-core::anim`, `koon-core::dbus`, `koon-core::perf`, `assets/wayfire/wayfire.ini`):**
-  - Follow `skills/shell-perf-guard/SKILL.md`: stop `anim::frames` when idle, prefer D-Bus streams over polling (`>= 1s` CPU/network, `>= 15s` battery/disk), never block `update()`, avoid per-frame `SizeChange`, and keep `kawase` blur at 2–3 passes max.
+- **Performance, Animations & Compositor Effects (`koon-panel`, `koon-dock`, `koon-notify`, `koon-launcher`, `koon-lock`, `koon-wayland`, `koon-core::dbus`, `koon-core::perf`, `assets/wayfire/wayfire.ini`):**
+  - Follow `skills/shell-perf-guard/SKILL.md`: draw no frames when idle, prefer D-Bus streams over polling (`>= 1s` CPU/network, `>= 15s` battery/disk), never block `update()`, never resize a surface per frame, and keep `kawase` blur at 2–3 passes max.
   - Run `cargo check --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`, then report timers added/removed, idle frame behavior, and the `pidstat` idle CPU check.
 - **Image Builds, Version Pins & Channels (`recipes/`, `Containerfile*`, `build_files/`, `.github/workflows/build.yml`, `promote-stable.yml`, `build-iso.yml`):**
   - Follow `skills/bootc-testing-only/SKILL.md`: target **only** `:testing` (e.g., `ghcr.io/egehansimarikk/koon-os-shell:testing`) and leave other editions untouched unless the change is explicitly shared.
@@ -117,99 +126,71 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 
 ## Rules
 
-- **Colours and widget styles come from `koon_core::theme` only.** Never
-  hard-code a colour in a binary crate (accent presets live in
-  `palette::accent_preset`). The names follow `DESIGN.md`: `surface_base()`
-  for the blurred shell surfaces, `surface_elevated()` for popovers, toasts
-  and dialogs, `INTERACTIVE`/`HOVER`/`PRESSED`, `BORDER`, `TEXT` /
-  `TEXT_SECONDARY` / `TEXT_MUTED`, `accent()` and `accent_on()` for what is
-  drawn on it; spacing, radii and font sizes are in `theme::metrics`. The
-  accent, opacity and blur are user settings: call the functions at draw
-  time, never cache them. If you change the palette, update the colours in
-  `assets/wayfire/wayfire.ini` and `assets/kitty/kitty.conf` too.
-- Large shell surfaces are one material: `theme::shell_card` / `panel_bar` /
-  `popover_card` (tinted, lit gradient) and `widgets::glass(card, shadow)`
-  for floating cards (lit top edge + shadow). iced draws no shadow for a
-  gradient fill, hence the separate quad. Check changes over a colourful
-  *and* a near-white wallpaper.
-- Text uses `Font::DEFAULT` / `widgets::{MEDIUM, SEMIBOLD}` /
-  `Font::MONOSPACE`; `koon_core::fonts` (called by `theme::apply`) maps them
-  to Inter and JetBrains Mono. Numbers that change in place go through
-  `widgets::tabular` (iced can't enable `tnum`).
-- **Live config:** every component calls `theme::apply(&config.appearance)`
-  after `Config::load()`. Long-running ones (panel, dock, notify) also
-  subscribe to `dbus::shell::reload_stream` and on `ReloadConfig` reload
-  `Config`, re-apply the theme and re-sync surfaces (the dock re-sends its
+- **Colours and controls come from `koon-theme`** (`import { … } from
+  "@koon-theme"`), the shell's surfaces from `Look` in
+  `@koon-shell/shell.slint`. Never hard-code a colour or a radius. Names, sizes
+  and roles are in `DESIGN.md`. `assets/wayfire/wayfire.ini` and
+  `assets/kitty/kitty.conf` hold copies of the colours without a wallpaper: update
+  them if that look changes. Check surfaces over a colourful *and* a near-white
+  wallpaper, dark and light.
+- **A program** is an `App` (one window) or a `Program` (no window, or several)
+  of `koon_m3`: `update(message) -> Task` changes the state, `sync` copies it to
+  the window. Streams, D-Bus calls and timers are `Task`s. `koon_core::ui` runs
+  it: `run_overlay` for one overlay that comes and goes (launcher, greeter,
+  prompt), `run` for the rest. `connect!` turns callbacks into messages;
+  `ui_bindings!`, `session_bindings!` and `media_bindings!` fill the shared
+  globals, which the crate's root `.slint` file must export.
+- `sync` runs after every message, and Slint redraws only what differs. Keep
+  what is expensive to compare in the state: a `ModelRc` (`ui::refreshed`,
+  `sync_model`) and pictures. Built-in icons come from `icons::glyph`, others
+  from `pictures::Scalable::at` in the size on screen: the software renderer
+  scales pictures badly and draws an SVG file anew every time.
+- `build.rs` includes `../../../koon-theme/compile_ui.rs`, which knows `@koon-theme`
+  and `@koon-shell`.
+- Fonts: the default one is set by `ui::init_fonts` (`[appearance].font`, else
+  Inter or the system's), the monospace one is `Theme.mono`.
+- **Live config:** every component starts with `Look::load()` and follows
+  `look::stream()` (`shell.toml`, `theme.toml`, power profile). Long-running ones
+  (panel, dock, notify) also follow `dbus::shell::reload_stream` and on
+  `ReloadConfig` reload `Config` and their surfaces (the dock re-sends its
   exclusive zone, including 0). Writers (`koon-settings`) use
   `config::save_patch` (edits keys in place, rejects results that don't
   parse) in `spawn_blocking`, then `dbus::shell::emit_reload`. New config
   keys need `#[serde(default)]`-compatible defaults and an entry in
-  `assets/config/shell.toml` (a test parses it). Reusable UI
-  pieces (tiles, sliders, clock header, avatar, media card, password field,
-  backdrop) live in `koon_core::widgets`; lock screen and greeter must share
-  them so they look identical.
+  `assets/config/shell.toml` (a test parses it).
 - Shared logic (anything two components could use, or anything that touches
   the system) goes in `koon-core`; binaries stay thin UI shells. Exception:
   the greetd client stays in `koon-greeter` because `greetd_ipc` is
   GPL-3.0-only and must not leak into every binary.
-- Never block `update()`: system queries are `async` (tokio — iced is built
-  with the `tokio` feature) and go through `Task::perform`. Blocking work
+- Never block `update()`: system queries are `async` (tokio) and go through
+  `Task::perform`. Blocking work
   (greetd socket) runs in `tokio::task::spawn_blocking`. The only sync
   spawn is `launch::spawn_shell`, which returns immediately.
 - Launch processes via `koon_core::launch` (detached, no zombies).
-- Messages for iced_layershell need `#[to_layer_message]` **above**
-  `#[derive(Debug, Clone)]`; resize with `Task::done(Message::SizeChange(..))`.
-  Multi-surface components (panel, notify) use `build_pattern::daemon` with
-  `#[to_layer_message(multi)]`: open surfaces with `Message::NewLayerShell`,
-  close with `Message::RemoveWindow(id)`, track ids and clear them on
-  `window::close_events()`. Popovers use exclusive zone 0 so the compositor
+- Surfaces: `Shell::layer(LayerOptions, new)` makes a component with a surface that
+  exists only while it is shown; `update` changes size, margins, input region
+  and keyboard mode while it is. Popovers use exclusive zone 0 so the compositor
   keeps them clear of the panel/dock. In the panel, Quick Settings and the
-  tray menu share one click catcher and only one of them is open at a time:
-  each `close_*` removes the catcher only if the other popover is closed.
-- Animations use `koon_core::anim` (the user's `[appearance].motion` scales
-  animation time globally via `anim::set_motion`; reduced motion is a fast
-  clock, not a skip, so closing animations still end through frames):
-  keep a `Tween` per animated property
-  (`Tween::spring(v, anim::spring::…)` for motion, timed `Easing::Smooth`
-  for fades/colours; springs integrate the real frame delta, never assume
-  a fixed step),
-  tick it on `Message::Frame(Instant)` and subscribe with
-  `anim::frames(any_tween_animating, Message::Frame)` so the frame
-  subscription stops when everything has settled (0 % idle CPU). Scale /
-  translate with `anim::transform` (draw-time only, layout unchanged; scale
-  origin via `.origin(x, y)`); fade by passing an opacity into a
-  `anim::fade`, or fade a whole subtree with
-  `anim::opacity(content, o)`. Inside such a group colours must come from
-  group-aware theme styles: use `.style(theme::text_color(c))`, not
-  `text(..).color(c)`; images need an explicit `.opacity(o)`
-  (`widgets::avatar_faded`, `media_card_faded`, `IconHandle::view_faded`).
-  A theme style that builds on another passes only the colours it adds
-  through `anim::group_fade`, so nothing is faded twice.
-- Popovers (Quick Settings, tray menu, notification drawer) open and close
-  with `anim::Popover`: `close_*` moves the surface id to a `*_closing`
-  field and starts the exit spring; the `Frame` handler removes the surface
-  once `is_closed()`; re-opening while closing reuses that surface. The
-  catcher goes at once on close. `anim::press` (pressed micro-scale) runs
-  its own spring inside the widget and requests redraws itself, because a
-  button captures the press before any `mouse_area` around it sees it.
-  `anim::reveal` unfolds a sub-panel (its gap included, so a folded one
-  takes no space); `anim::clip_height` shows the top of fully laid-out
-  content (the Quick Settings card's height spring).
-- Self-sizing surfaces (Quick Settings, tray menu, toast stack) give every
-  row a fixed height and compute the surface height from the same constants;
-  keep the view and the height function in sync. Quick Settings grows its
-  surface at once and shrinks it only after the card's height spring has
-  settled, so it never resizes per frame.
-- Toasts are as tall as their text: `widgets::fit_lines` cuts and measures it
-  once when a notification arrives (never in `view`). The stack's layout is
-  static; cards move with `anim::transform`. Each expiring toast has one
-  `tokio::time::sleep`, no tick.
+  tray menu share one click catcher and only one of them is open at a time.
+- Popovers (Quick Settings, tray menu, notification drawer) are a
+  `ui::Popover` with a `Slide`: closing gives up the keyboard and the catcher at
+  once, and the surface goes when the card has slid out. Opening it again
+  meanwhile keeps the surface.
+- Animations are Slint's `animate`, with `Theme.fast`, `medium` or `spring` and a
+  `Curve`. They are paced by the compositor's frames and stop by themselves (0 %
+  idle CPU). `Look.calm` skips what is only decoration. What must happen after a
+  motion is a `Task::after` of the same length, not a frame counter. A new
+  surface starts its motion with `Entrance.play()`.
+- Self-sizing surfaces use `Length::Content` and the component's preferred size.
+  Never animate that size: Quick Settings grows its surface at once and shrinks
+  it when the sections have folded.
+- Each expiring toast has one `Task::after`, no tick.
 - The launcher selects the row under the pointer only after the pointer has
-  moved (`Launcher::pointing`), so rows that appear or scroll beneath a
+  moved, so rows that appear or scroll beneath a
   resting pointer don't steal the selection.
 - The dock's layer surface is larger than its card (room for the name
-  bubble and context menu; margin 0, the bottom gap is inside the
-  surface). `Dock::input_region` (`Message::SetInputRegion`) must cover
+  and context menu; margin 0, the bottom gap is inside the
+  surface). Its input region must cover
   only what is interactive: the card, the whole surface while the menu is
   open, the 2 px reveal strip while intelli-hidden. All its numbers (card
   54 px, exclusive zone 62 px at the default 42 px icons) come from
@@ -224,19 +205,18 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   `dbus::battery::stream` (both on `dbus::watch`), `dbus::mpris::stream`
   (on `dbus::follow`). Don't add a timer for any of these. Volume parsing needs untranslated output: spawn through
   `audio::command`.
-- Bar items are `Panel::capsule`s, `metrics::TARGET_PANEL` (28 px) high;
-  Quick Settings buttons are `metrics::TARGET` (36 px).
+- Targets: 28 px in the bar, 36 px elsewhere.
 - Password UX is shared by koon-lock, koon-greeter and koon-polkit-agent:
-  `widgets::password_entry` / `password_field`, `auth_status` (fixed height:
-  error, Caps Lock, info) and `metrics::DIALOG_WIDTH`. Lock and greeter also
-  share `login_card`, `system_pills` and `session_screen`. Caps Lock is read
+  `M3Input` with a secret, `AuthStatus` (fixed height: error, Caps Lock, info) and
+  `Shake`. Lock and greeter also share everything around it: `SessionScreen`,
+  `LoginCard`, `SessionPills`, `GlassButton` (`ui/session.slint`) and
+  `session_screen::Screen`. Caps Lock is read
   with `keyboard::caps_lock` at start and on the key, never on a timer.
-- koon-settings: controls are `metrics::TARGET` high
-  (`widgets::sized_button`, `accent_button`, `choice`; `switch` and
-  `field_padding` in `pages.rs`). Content that loads late must
-  reserve its space, so nothing moves under the pointer.
-- koon-lock: `#[to_session_message]`; unlock only via `Task::done(Message::UnLock)`
-  after a successful PAM check. Never unlock on errors, nor on the result of
+- koon-settings: a page is a `Form` (`form.rs`) of rows that `rows.slint` draws.
+  Content that loads late must reserve its space, so nothing moves under the
+  pointer.
+- koon-lock: only `Screens::unlock` ends the lock, and only after a successful PAM
+  check (`Lock::take_accepted`). Never unlock on errors, nor on the result of
   a check that was given up (`Lock::attempt`). `pam::check` runs PAM in a
   process of its own (`koon-lock --check SERVICE USER`, `pam::serve`) and kills
   it when the check is given up: a module can block for long, and a check that
@@ -272,9 +252,9 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   clients (no `koon-ipc` dependency); a service exists only while its app
   runs, `org.koon.Perf` has no setters, and koon-audio/koon-perf publish a
   placeholder before their first query (empty sink name / GPU `Unknown`).
-- Accent: `[appearance].accent = "auto"` follows `accent::stream` (koon-wall
-  signal + inotify on `theme.json`); presets and `#rrggbb` pin. Every UI component calls
-  `accent::init()` next to `theme::apply` and subscribes to it.
+- `[appearance].accent = "auto"` takes the seed of `theme.toml` (`koon-wall` and Kōon
+  Settings write it, inotify reports it); names and `#rrggbb` replace the seed.
+  The greeter takes it from its wallpaper.
 - Wayfire runs no XDG autostart; `assets/wayfire/autostart` starts what
   koon-apps would register there.
 - Wayfire watches `wayfire.ini` and applies edits itself: there is no
@@ -283,19 +263,19 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   Validate plugin and option names against
   `/usr/share/wayfire/metadata/*.xml`; `keybinds::tests::shipped_config_is_valid`
   checks every shipped binding. Colours are RGBA floats (`#` starts a comment).
-- Light mode (`perf::stream`): every UI component subscribes and calls
-  `anim::set_light`. The panel and koon-settings call
+- Light mode (`perf::stream`) is part of `look::stream`. The panel and koon-settings call
   `perf::sync_compositor` (`wayfire::set_effects`), which saves the user's
   blur/animate values in the state dir and restores them;
   `[appearance].blur = false` switches only the blur off.
-  Use `anim::light()` to skip decorative motion, not functional transitions.
-- Full-screen/overlay surfaces (launcher, Quick Settings) never fade: they
-  open with `anim::Entrance` (180 ms opaque slide) and close instantly in
-  the same update, so nothing translucent ghosts and focus is released.
-- `../Cargo.toml` pins `winit-core`/`winit-common` to `=0.31.0-beta.2`:
-  `iced_exdevtools 0.19.1` doesn't compile against beta.4. Remove the pins
-  (and the `use … as _` lines in `koon-core/src/lib.rs`) once
-  iced_layershell releases a fix. Commit `../Cargo.lock`; CI builds `--locked`.
+- The launcher never fades: it opens with an opaque slide and closes in the same
+  update, so nothing translucent ghosts and focus is released.
+- Slint knows neither layer-shell nor session-lock; that is what `koon-wayland` is
+  for. It has no input methods (compose and dead keys work) and no drag and drop.
+  Its renderer cannot scale, rotate or clip to rounded corners, and a shadow
+  shows through a translucent card.
+- Slint keeps a component that is shown: dropping a `LayerWindow` or
+  `LockSurface` hides it. A compositor allows one lock surface for each screen,
+  also for one that was off and came back.
 - `ipc` sockets are `$XDG_RUNTIME_DIR/koon-<name>-<WAYLAND_DISPLAY>.sock`, so
   nested test sessions don't collide with the real one.
 - The panel/dock/notify are started by `start-koon-desktop --components`
@@ -347,26 +327,26 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   late `SUCCESS` of an old one can't authorise anything. Test the UI with
   `--demo`, the D-Bus side with a mock authority on a private bus
   (`DBUS_SYSTEM_BUS_ADDRESS`).
-- Avatars go through `widgets::avatar*` (decoded by content); never
-  `image::Handle::from_path`, AccountsService icons have no extension.
+- Avatars go through `pictures::avatar` (decoded by content): AccountsService icons
+  have no extension.
 - `autostart` and the PipeWire quantum file: `koon_core::autostart` rewrites
   only its marked section at the end of the script; `audio::set_quantum`
   owns `pipewire.conf.d/99-koon-quantum.conf` and removes it on Automatic.
 - `[blur] blur_by_default` in `wayfire.ini` names the surfaces to blur by
   layer-shell namespace (`koon-panel`, `koon-dock`, `koon-launcher`). A new
   large translucent surface needs its namespace there; popovers use
-  `surface_elevated()` and no blur.
+  `Look.raised-surface` and no blur.
 - The session script runs under the user's locale: use `[[:alpha:]]`, not
   `[A-Z]` (in `tr_TR` that range misses `I`, and `set -e` ends the session).
 - Media keys call `koon-panel --ctl …` (IPC socket `panel`); without a
   running panel the command is executed directly (no OSD).
-- When the output of a layer surface goes away, `run()` returns `Ok`. The
-  panel and dock then end with `outputs::surface_lost()` (waits for an
+- When the output of a layer surface goes away, the compositor closes it
+  (`LayerWindow::on_closed`). The panel and dock then end with `outputs::surface_lost()` (waits for an
   output, exits non-zero), so the supervisor starts them again. Try it in a
   nested Wayfire: `[output:NAME] mode = off` in its `wayfire.ini`.
 - `koon-lock` runs the lock screen as a child (`koon-lock --locker`,
   `supervise.rs`) that reports requested/refused/locked/unlocked on its
-  stdout (hook in `vendor/sessionlockev`) and is replaced if it dies once it
+  stdout (`screens.rs`) and is replaced if it dies once it
   has requested the lock: Wayfire may have locked before it heard. Test
   crashes with SIGABRT/SIGKILL: Rust's handler swallows a first `kill -SEGV`.
 - `crates/koon-core/tests/session_scripts.rs` runs the shipped session files
@@ -386,7 +366,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 The Kōon OS image is the release: `../build.sh` builds the eight binaries and
 stages them with `scripts/install.sh --prefix /usr`, and
 `files/scripts/koon-shell.sh` (in the repository's root) installs and checks
-them in the Shell Edition. For a new version, set `version` in all nine
+them in the Shell Edition. For a new version, set `version` in all ten
 `Cargo.toml` files and run `cargo check` for `../Cargo.lock`. If you add a
 binary, update `binaries=(…)` in `install.sh`, `../build.sh`, `executables` in
 `koon-shell.sh`, and the logging filter in `koon_core::init_logging`.

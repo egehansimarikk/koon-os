@@ -16,7 +16,7 @@ Rules for the Kōon apps: one Cargo workspace with one `Cargo.lock`. [`../AGENTS
 
 `koon-theme` is the look that the apps share: a Material You 3 palette made from the wallpaper (`~/.config/koon/theme.toml`) and pill-shaped Slint controls. [`docs/slint-m3-migration.md`](docs/slint-m3-migration.md) explains both.
 
-Kōon Store uses `koon-m3`, `koon-i18n` and `koon-sys` from `koon-apps/crates`; the other apps share only `koon-theme`, settings and crates.io dependencies.
+Kōon Store uses `koon-m3`, `koon-i18n` and `koon-sys` from `koon-apps/crates`, and koon-shell uses `koon-m3`; the other apps share only `koon-theme`, settings and crates.io dependencies.
 
 `koon-kernel`, Prism, Neiro, Nocturne and Kōon Notes stay in their own repositories.
 

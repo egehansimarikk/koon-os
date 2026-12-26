@@ -68,9 +68,8 @@ where
     Ok(())
 }
 
-/// Serve `name` and yield every received line as a stream, ready for
-/// `iced::Subscription::run_with(name, ipc::listen)`. If the socket can't be
-/// bound the stream simply never yields.
+/// Serve `name` and yield every received line as a stream. If the socket
+/// can't be bound the stream simply never yields.
 pub fn listen(name: &&'static str) -> impl futures::Stream<Item = String> + use<> {
     let name: &'static str = name;
     let (tx, rx) = futures::channel::mpsc::unbounded();

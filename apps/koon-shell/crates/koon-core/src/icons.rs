@@ -14,9 +14,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use iced::widget::{image, svg};
-use iced::{Element, Length};
-
 /// Built-in monochrome icons (24×24, white strokes, drawn in any colour). The
 /// files are in `ui/icons`; `.slint` files take theirs from there directly.
 pub mod symbolic {
@@ -90,7 +87,6 @@ pub mod symbolic {
     pub const NEXT: &[u8] = icon!("next");
     pub const PREVIOUS: &[u8] = icon!("previous");
     pub const CHEVRON_RIGHT: &[u8] = icon!("chevron-right");
-    pub const CHEVRON_LEFT: &[u8] = icon!("chevron-left");
     pub const CHEVRON_DOWN: &[u8] = icon!("chevron-down");
     pub const CHEVRON_UP: &[u8] = icon!("chevron-up");
     /// Appearance (painter's palette).
@@ -104,8 +100,6 @@ pub mod symbolic {
     pub const CODE: &[u8] = icon!("code");
     /// Support / donate.
     pub const HEART: &[u8] = icon!("heart");
-    /// Opens in the browser.
-    pub const EXTERNAL: &[u8] = icon!("external");
     pub const CHECK: &[u8] = icon!("check");
     pub const ARROW_RIGHT: &[u8] = icon!("arrow-right");
     pub const HEADPHONES: &[u8] = icon!("headphones");
@@ -121,8 +115,6 @@ pub mod symbolic {
     pub const EYE: &[u8] = icon!("eye");
     /// Hide password.
     pub const EYE_OFF: &[u8] = icon!("eye-off");
-    /// Busy indicator: a faint ring with a bright quarter arc (rotate it).
-    pub const SPINNER: &[u8] = icon!("spinner");
     /// Headset (headphones with a boom microphone).
     pub const HEADSET: &[u8] = icon!("headset");
     pub const MOUSE: &[u8] = icon!("mouse");
@@ -137,8 +129,6 @@ pub mod symbolic {
     pub const EQUALS: &[u8] = icon!("equals");
     /// Disks and storage.
     pub const DISK: &[u8] = icon!("disk");
-    /// "More" (three dots, vertical).
-    pub const MORE: &[u8] = icon!("more");
     /// Fallback for applications without a resolvable icon.
     pub const APP_FALLBACK: &[u8] = icon!("app-fallback");
 }
@@ -156,99 +146,6 @@ pub fn glyph(bytes: &'static [u8]) -> slint::Image {
         })
     };
     LOADED.with_borrow_mut(|loaded| loaded.entry(bytes.as_ptr()).or_insert_with(load).clone())
-}
-
-/// Convenience: a tinted built-in symbolic icon as an element.
-pub fn symbolic<'a, M: 'a>(bytes: &'static [u8], size: f32, color: iced::Color) -> Element<'a, M> {
-    svg(svg::Handle::from_memory(bytes))
-        .width(Length::Fixed(size))
-        .height(Length::Fixed(size))
-        .style(crate::theme::svg_tint(color))
-        .into()
-}
-
-/// [`symbolic`] rotated by `radians` around its centre (spinners).
-pub fn symbolic_rotated<'a, M: 'a>(
-    bytes: &'static [u8],
-    size: f32,
-    color: iced::Color,
-    radians: f32,
-) -> Element<'a, M> {
-    svg(svg::Handle::from_memory(bytes))
-        .width(Length::Fixed(size))
-        .height(Length::Fixed(size))
-        .rotation(radians)
-        .style(crate::theme::svg_tint(color))
-        .into()
-}
-
-/// A ready-to-render application icon. Cheap to clone (handles are
-/// reference-counted), so build once and reuse in `view`.
-#[derive(Debug, Clone)]
-pub enum IconHandle {
-    Svg(svg::Handle),
-    Raster(image::Handle),
-    Fallback,
-}
-
-impl IconHandle {
-    /// Resolve an icon from a desktop entry's `Icon=` value.
-    pub fn from_icon_name(name: Option<&str>, size: u16) -> Self {
-        match name.and_then(|n| lookup(n, size)) {
-            Some(path) => Self::from_path(path),
-            None => IconHandle::Fallback,
-        }
-    }
-
-    /// An icon file on disk (SVG or a raster format).
-    pub fn from_path(path: PathBuf) -> Self {
-        if path.extension().is_some_and(|e| e == "svg" || e == "svgz") {
-            IconHandle::Svg(svg::Handle::from_path(path))
-        } else {
-            IconHandle::Raster(image::Handle::from_path(path))
-        }
-    }
-
-    /// Raw RGBA8 pixels (`width * height * 4` bytes).
-    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Self {
-        IconHandle::Raster(image::Handle::from_rgba(width, height, rgba))
-    }
-
-    /// [`IconHandle::view`] with an opacity (fade animations).
-    pub fn view_faded<'a, M: 'a>(&self, size: f32, opacity: f32) -> Element<'a, M> {
-        let len = Length::Fixed(size);
-        let opacity = opacity.clamp(0.0, 1.0);
-        match self {
-            IconHandle::Svg(h) => svg(h.clone())
-                .width(len)
-                .height(len)
-                .opacity(opacity)
-                .into(),
-            IconHandle::Raster(h) => image(h.clone())
-                .width(len)
-                .height(len)
-                .opacity(opacity)
-                .into(),
-            IconHandle::Fallback => symbolic(
-                symbolic::APP_FALLBACK,
-                size,
-                crate::anim::fade(crate::theme::palette::TEXT_SECONDARY, opacity),
-            ),
-        }
-    }
-
-    pub fn view<'a, M: 'a>(&self, size: f32) -> Element<'a, M> {
-        let len = Length::Fixed(size);
-        match self {
-            IconHandle::Svg(h) => svg(h.clone()).width(len).height(len).into(),
-            IconHandle::Raster(h) => image(h.clone()).width(len).height(len).into(),
-            IconHandle::Fallback => symbolic(
-                symbolic::APP_FALLBACK,
-                size,
-                crate::theme::palette::TEXT_SECONDARY,
-            ),
-        }
-    }
 }
 
 /// Themes probed in order after `$KOON_ICON_THEME`.

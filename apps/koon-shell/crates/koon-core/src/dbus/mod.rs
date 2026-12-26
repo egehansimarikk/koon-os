@@ -6,8 +6,8 @@
 //! centre, the StatusNotifierItem system tray (watcher + host) and the
 //! koon-apps services ([`apps`]).
 //!
-//! All calls are async and must run on the tokio runtime iced provides
-//! (`iced` is built with the `tokio` feature). One connection per bus is
+//! All calls are async and must run on the tokio runtime of `koon_m3`, as
+//! the futures of a `Task` do. One connection per bus is
 //! opened lazily and shared by every caller in the process; proxies are
 //! created without property caching so a one-shot query doesn't install
 //! signal match rules.
