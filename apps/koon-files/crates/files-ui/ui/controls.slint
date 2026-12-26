@@ -1,0 +1,61 @@
+import { PillIconButton, Theme } from "@koon-theme";
+import { Look } from "look.slint";
+import { State } from "state.slint";
+
+export component Label inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-body;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Shows a tooltip below its element once the pointer has rested on it.
+export component Tip inherits Rectangle {
+    in property <string> text;
+    in property <bool> hovered;
+
+    changed hovered => {
+        if (!self.hovered && State.tip == root.text) {
+            State.tip = "";
+        }
+    }
+
+    Timer {
+        interval: 500ms;
+        running: root.hovered && State.tip != root.text;
+        triggered => {
+            State.tip-x = root.absolute-position.x + root.width / 2;
+            State.tip-y = root.absolute-position.y + root.height + 4px;
+            State.tip = root.text;
+        }
+    }
+}
+
+// A round button with an icon. `label` is its tooltip and accessible name.
+export component IconButton inherits PillIconButton {
+    // A switch, on while `checked`.
+    in property <bool> toggle;
+
+    size: 36px;
+    icon-size: 18px;
+    accessible-checkable: root.toggle;
+    accessible-checked: root.checked;
+
+    Tip { text: root.label; hovered: root.has-hover; }
+}
+
+// Menus and cards, which float over the page. The shadow needs room.
+export component FloatingCard inherits Rectangle {
+    border-radius: Look.radius-lg;
+    background: Theme.surface-container-high;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+
+    // Clicks between the controls stay in the card.
+    TouchArea { }
+
+    @children
+}

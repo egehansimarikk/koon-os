@@ -1,0 +1,42 @@
+[package]
+name = "koon-core"
+description = "Shared look, window parts, desktop-entry, IPC, D-Bus, audio and PAM helpers for the Kōon shell"
+version = "0.1.12"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Egehan Şımarık <egehansimarikk@users.noreply.github.com>"]
+repository = "https://github.com/egehansimarikk/koon-shell"
+
+# All other crates of the shell depend on this one and get its features.
+[dependencies]
+koon-m3.workspace = true
+koon-theme = { workspace = true, features = ["image"] }
+koon-wayland.workspace = true
+slint.workspace = true
+# Draws an SVG file in a given size.
+i-slint-core.workspace = true
+# PNG for icons, JPEG for avatars (~/.face) and wallpapers.
+image = { workspace = true, features = ["webp"] }
+zbus = { workspace = true, features = ["tokio"] }
+tokio.workspace = true
+futures.workspace = true
+wayland-client.workspace = true
+wayland-protocols-wlr.workspace = true
+wayland-protocols.workspace = true
+serde.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+# Launcher history (~/.local/state/koon-shell/launcher-history.json).
+serde_json.workspace = true
+chrono = { workspace = true, features = ["unstable-locales"] }
+libc.workspace = true
+libloading.workspace = true
+log.workspace = true
+env_logger.workspace = true
+
+[dev-dependencies]
+zbus = { workspace = true, features = ["p2p"] }
+
+# Checked with the default lints, not the workspace's stricter ones.
+[lints]

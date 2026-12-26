@@ -11,7 +11,7 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 | Sürüm | Masaüstü | İmaj | Taban |
 |---|---|---|---|
 | **KDE Sürümü** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Sürümü** | Kōon Masaüstü: Wayfire üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) ve [koon-apps](https://github.com/egehansimarikk/koon-apps) araçları. KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Sürümü** | Kōon Masaüstü: Wayfire üzerinde [koon-shell](apps/koon-shell) ve tüm [Kōon uygulamaları](#kōon-uygulamaları). KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Sürümü** | Fedora Silverblue'daki gibi GNOME (Wayland) | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Sürümü** | COSMIC (Wayland): System76'nın Rust ile yazdığı masaüstü, Fedora paketlerinden | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
@@ -23,7 +23,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Bakım için terminal gerekmez:** dört sürümde de bulunan [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) sistemi `bootc` ile günceller ve geri alır; bir şey bozulduğunda bir pencere sizi uyarır.
 - **Kōon çekirdeği:** BORE zamanlayıcısı, 1000 Hz tik, tam kesintililik (full preemption), NTSYNC ve `sched_ext` içeren, Kōon OS'un kendi Secure Boot anahtarıyla imzalanmış Fedora çekirdeği. Bkz. [Çekirdek](#çekirdek).
 - **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri; RTX 50 dahil GTX 16 serisi, RTX 20 serisi ve üzeri için. Daha eski kartlar açık `nouveau` sürücüsüyle çalışır; sistem buna ilk açılışta kendiliğinden geçer. CUDA, VA-API ve 32 bit kitaplıklar dahildir. `nouveau` engellenir ve Wayland modesetting açıktır. Bkz. [NVIDIA](#nvidia).
-- **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer [Kōon DSP](https://github.com/egehansimarikk/koondsp) imajla gelir.
+- **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (DAC destekliyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256 veya 512 örnek olarak değiştirilebilen arabellek. Kulaklık düzeltmeli, sistem geneli parametrik ekolayzer [Kōon DSP](apps/koon-dsp) imajla gelir.
 - **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları imaja dahildir. `ujust setup-gaming` Steam, Heroic, ProtonUp-Qt ve Vesktop'u ekler ve hepsini tek adımda ayarlar.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting dahil seçili fare ve klavye üreticileri için root gerektirmeyen WebHID erişimi.
 - **Web:** her sürümde varsayılan tarayıcı [Prism](#prism): klavye ve fare yapılandırıcıları için WebHID destekli, Chromium tabanlı. Google Güvenli Tarama yoktur. Korumalı video için Widevine'i kendiliğinden indirir; H.264 ve AAC isteğe bağlı indirmedir.
@@ -34,7 +34,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **GNOME ve COSMIC Sürümü masaüstleri:** Fedora Silverblue'nun sunduğu gibi GNOME ve Fedora paketlerinden, kendi giriş ekranıyla COSMIC. İkisi de kendi görünümünü korur. Bkz. [GNOME ve COSMIC Sürümleri](#gnome-ve-cosmic-sürümleri).
 - **Görsel kimlik:** tüm sürümlerde Kōon önyükleme menüsü ve açılış ekranı, KDE ve Shell Sürümleri'nde Kōon duvar kâğıtları; KDE Sürümü'nde ayrıca giriş ekranı, kilit ekranı ve Sistem Hakkında sayfası.
 - **Kōon Karşılama:** dört sürümün hepsinde ilk girişte açılan, tek tıkla kurulum ve denetim kartları olan sistem özeti. Bkz. [Karşılama penceresi](#karşılama-penceresi).
-- **Kōon Store:** her sürümde, Kōon uygulamaları ve Flathub uygulamaları için bir yazılım merkezi olan [Kōon Store](https://github.com/egehansimarikk/Koon-Store) bulunur. Sistem imajıyla güncellenir.
+- **Kōon Store:** her sürümde, Kōon uygulamaları ve Flathub uygulamaları için bir yazılım merkezi olan [Kōon Store](apps/koon-store) bulunur. Sistem imajıyla güncellenir.
 - **Uygulamalar:** Flatseal ve Vesktop, açılıştan sonra Flatpak olarak kurulur (Shell Sürümü'ne ayrıca Firefox). Sistem uzak deposu filtresiz, tam Flathub'dır; Steam, Discord ve OBS Studio gibi uygulamalar hemen kurulabilir.
 - **Daha küçük imaj (KDE Sürümü):** ek Plasma duvar kâğıtları, KDE PIM veritabanı sunucusu (Akonadi ve MariaDB) ile AWS Python kitaplıkları kaldırılmıştır. Varsayılan Breeze, Fedora ve Kōon duvar kâğıtları durur. Flathub'dan kurulan KDE PIM uygulamaları bu paketlerden bağımsızdır; ana sistemde Akonadi bekleyen yazılımlar onu bulamaz.
 - **İmzalı:** derleme iş akışı, yayımlanan imajları cosign ile, çekirdeği ve NVIDIA modüllerini de Secure Boot için imzalar.
@@ -213,7 +213,7 @@ Bu bölüm KDE Sürümü'nü anlatır. Önyükleme menüsü ve açılış ekran�
 | Açılış | Kōon logosu ve ses seviyesi animasyonu içeren bir Plymouth teması. Aygıt yazılımı (firmware) ve Fedora logoları çizilmez. |
 | Giriş | Kōon Dark renkleriyle, Kōon logolu masaüstü duvar kâğıdı. |
 | Masaüstü | **Kōon OS Dark** genel teması: Kōon Dark renkleri (mor ve camgöbeği vurgulu Breeze Dark), Papirus-Dark simgeleri ve 4K dalga duvar kâğıdı. |
-| Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde altı tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli). |
+| Duvar kâğıtları | **Sistem Ayarları → Duvar Kâğıdı** içinde on iki tane daha: Kutup Işığı, Ufuk, Halkalar, Spektrum, Sade ve Alacakaranlık (açık renkli) ile altı manzara resmi: Kıyı Gelgiti, Ayaz Şafağı, Çayır Sabahı, Sakura Avlusu, Gün Batımı Vadisi ve Alacakaranlık Uçurumu. Shell Sürümü bunları Kōon Wallpapers ve Kōon Ayarları içinde gösterir. |
 | Panel | Altta, yüzen: başlatıcı, Dolphin, Konsole, varsayılan tarayıcınız, Sistem Ayarları, Kōon DSP, ses denetimi hep görünen sistem tepsisi ve saat. |
 | Konsole | **Kōon** profili ve renk şeması. |
 | Sistem Hakkında | Kōon logosu, adı ve proje bağlantısı. |
@@ -245,7 +245,7 @@ sudo /usr/libexec/koon/grub-theme remove
 
 ## Shell Sürümü
 
-Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayfire.org) Wayland bileşik yöneticisi üzerinde [koon-shell](https://github.com/egehansimarikk/koon-shell) `v0.1.7` (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
+Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayfire.org) Wayland bileşik yöneticisi üzerinde, bu depodan derlenen [koon-shell](apps/koon-shell). Pencerelerin çevresindeki her şey koon-shell'in Rust ile yazılmış kendi programıdır: sistem tepsili panel, dock, başlatıcı, bildirim merkezi, kilit ekranı, giriş ekranı ve ayarlar uygulaması. KDE Plasma, GNOME veya SDDM içermez; mako, swaylock ve tuigreet de yoktur. KDE Sürümü koon-shell'den etkilenmez ve Plasma masaüstünü değişmeden korur.
 
 **Giriş:** greetd, Kōon giriş ekranı `koon-greeter`'ı Wayfire içinde tam ekran çalıştırır. Hesabınızı seçin, parolanızı yazın ve **Enter**'a basın: Kōon Masaüstü açılır. Oturum seçici (Kōon Masaüstü önceden seçilidir), klavye düzeni göstergesi ve güç menüsü vardır. Giriş ekranı kilitlidir: Wayfire onu koon-shell'in hiçbir kısayol yüklemeyen kiosk yapılandırmasıyla (`/usr/share/koon/wayfire-greeter.ini`) çalıştırır; bu yüzden orada kimse terminal (**Super+Enter**) veya pencere değiştirici açamaz. Kurtarma için **Ctrl+Alt+F1…F12** ile metin konsoluna geçmek yine mümkündür.
 
@@ -262,7 +262,8 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayf
 | Bildirimler | `koon-notify`: sağ üst köşede açılır pencereler ve Rahatsız Etmeyin seçeneği olan geçmiş çekmecesi (**Super+N**) |
 | Kilit ekranı | `koon-lock` (**Super+L**), parolanızı PAM ile denetler (`/etc/pam.d/koon-lock`); swayidle onu 10 dakika boşta kalınca ve uyku öncesinde başlatır |
 | Terminal | kitty (**Super+Enter**), Kōon renkleri ve JetBrains Mono ile; `chsh -s /usr/bin/fish` için fish kurulu gelir |
-| Dosyalar | Nautilus (GNOME Dosyalar), klasörlerin varsayılanı: Boşluk tuşu dosyayı önizler (Sushi), telefonlar (MTP) ve Windows paylaşımları (SMB) kenar çubuğunda görünür |
+| Dosyalar | Nautilus (GNOME Dosyalar), klasörlerin varsayılanı: Boşluk tuşu dosyayı önizler (Sushi), telefonlar (MTP) ve Windows paylaşımları (SMB) kenar çubuğunda görünür. **Kōon Dosyalar** (`koon-files`) da başlatıcıdadır |
+| Diskler | **Kōon Disk** (`koon-disk`): disk sağlığı ve bölümler. Yönetici parolası ister |
 | Tarayıcı | [Prism](#prism) (varsayılan) ve ilk açılıştan sonra Flatpak olarak kurulan Firefox |
 | Metin düzenleyici | FeatherPad |
 | Resimler | LXImage-Qt |
@@ -283,7 +284,7 @@ Kōon Ayarları'ndaki Secure Boot düğmesi `ujust enroll-secure-boot-key` komut
 
 ### Kōon uygulamaları
 
-Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.1` paketinin tamamıyla gelir (imaj derlenirken sabitlenmiş SHA-256 özetiyle doğrulanır). KDE, GNOME ve COSMIC Sürümleri bu paketten yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) ve [Kōon Karşılama](#karşılama-penceresi) uygulamalarını içerir. [Prism](#prism) tarayıcısı ayrıca yayımlanır ve her sürümde bulunur.
+Kōon uygulamaları bu depodan ([`apps/`](apps/AGENTS.md)) derlenir ve sistem imajıyla güncellenir. Her sürümde [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları), [Kōon Karşılama](#karşılama-penceresi), Kōon DSP ve Kōon Store vardır. Shell Sürümü'nde bu tablodaki diğer uygulamalar da bulunur. [Prism](#prism) tarayıcısı ayrıca yayımlanır ve her sürümde bulunur.
 
 | Uygulama | Ne yapar |
 |---|---|
@@ -293,6 +294,8 @@ Shell Sürümü [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.1
 | **Kōon Capture** (`koon-capture`) | Ekran görüntüsü |
 | **Kōon Clipboard** (`koon-clip`) | Pano geçmişi ve hızlı notlar. **Super+V** ile açılır; başlatıcıda girdisi yoktur |
 | **Kōon Wallpapers** (`koon-wall`) | Duvar kâğıdı galerisi; kabuğun vurgu rengi duvar kâğıdını izler |
+| **Kōon Dosyalar** (`koon-files`) | Liste ve ızgara görünümlü, hızlı bir dosya yöneticisi. Penceresi İngilizcedir. Klasörlerin varsayılanı Nautilus olarak kalır |
+| **Kōon Disk** (`koon-disk`) | Disk sağlığı (SMART) ile bölüm oluşturma, biçimlendirme ve yeniden boyutlandırma. Penceresi Türkçedir |
 
 Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon Audio açılır.
 
@@ -300,7 +303,7 @@ Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık
 
 ## GNOME ve COSMIC Sürümleri
 
-Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları), [Kōon Karşılama](#karşılama-penceresi), Kōon DSP ile [Prism](#prism) tarayıcısı vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
+Bu iki sürüm, masaüstlerini Fedora'nın sunduğu gibi Kōon OS tabanıyla çalıştırır: NVIDIA sürücüleri, ses ayarları, oyun araçları, önyükleme menüsü ve açılış ekranı, Flatpak uygulamaları ve `ujust` komutları. Kōon teması içermezler, Kōon uygulamalarından yalnızca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları), [Kōon Karşılama](#karşılama-penceresi), Kōon DSP ve Kōon Store ile [Prism](#prism) tarayıcısı vardır; kendi duvar kâğıtlarıyla açılırlar; Kōon duvar kâğıtları `/usr/share/wallpapers/` dizinindedir (örneğin `/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png`).
 
 **GNOME Sürümü:** Fedora Silverblue tabanından Wayland üzerinde GNOME; giriş ekranı GDM'dir. İlk açılışta GNOME Initial Setup dilinizi ve klavyenizi sorar ve kullanıcı hesabınızı oluşturur; KDE Sürümü'ndeki plasma-setup gibi.
 
@@ -450,7 +453,7 @@ Sistem komut çalıştırılacak kadar açılamıyorsa açılış menüsünden �
 
 ### Kōon Hub: bakım ve hata uyarıları
 
-Dört sürümün hepsinde [koon-apps](https://github.com/egehansimarikk/koon-apps) `v0.2.1` paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
+Dört sürümün hepsinde [koon-apps](apps/koon-apps) paketinden **Kōon Hub** (`koon-hub`, uygulama menüsünde veya başlatıcıda) bulunur; yerel ayarınıza göre İngilizce, Türkçe, Almanca, Rusça, Fransızca, İspanyolca veya Japoncadır (son beş çeviriyi ana dili konuşanlar gözden geçirmedi; komut çıktıları İngilizce kalır). Yukarıdaki komutların yaptığını terminalsiz yapar. Yönetici yetkisi gerekince parola penceresi açılır.
 
 **Sistem & Bakım** sekmesi:
 
@@ -532,16 +535,18 @@ Kurulu bir Kōon OS'ta anahtarı `ujust koon-secureboot` ile (tüm sürümlerde)
 ```
 recipes/common.yml            tüm sürümlerin ortak çekirdeği (Kōon Hub, Welcome, DSP, Store ve Prism dahil)
 recipes/koon-kde.yml          KDE Sürümü: Plasma, uygulamalar, Flatpak'ler, çekirdek parametreleri
-recipes/koon-shell.yml        Shell Sürümü: Wayfire, koon-shell, greetd, Flatpak'ler, çekirdek parametreleri
+recipes/koon-shell.yml        Shell Sürümü: Wayfire, koon-shell, Kōon Dosyalar ve Disk, greetd, Flatpak'ler, çekirdek parametreleri
 recipes/koon-gnome.yml        GNOME Sürümü: Silverblue tabanı, Flatpak'ler, çekirdek parametreleri
 recipes/koon-cosmic.yml       COSMIC Sürümü: COSMIC, cosmic-greeter, Flatpak'ler, çekirdek parametreleri
 files/system/                 her sürüm için / dizinine kopyalanan dosyalar (etc, usr)
 files/kde/, files/shell/,     her sürümün kendi dosyaları
 files/gnome/, files/cosmic/
 files/firstboot/              Shell ve COSMIC Sürümleri için ilk hesap koruması
-files/scripts/                derleme adımları (çekirdek, initramfs, NVIDIA, koon-shell, koon-apps, Kōon DSP, Kōon Store, Prism, açılış ekranı, sistem adı)
+files/scripts/                derleme adımları (çekirdek, initramfs, NVIDIA, Kōon uygulamaları, Prism, açılış ekranı, sistem adı)
+apps/                         Kōon uygulamalarının kaynak kodu, tek bir Cargo workspace
+files/apps/                   derlenmiş uygulamalar; apps/build.sh oluşturur (Git'te yoktur)
 branding/                     görsel üretici ve duvar kâğıdı kaynağı
-.github/workflows/build.yml      tüm sürümlerin imajlarının derlenmesi, imzalanması ve yayımlanması
+.github/workflows/build.yml      uygulamaların ve tüm sürümlerin imajlarının derlenmesi, imzalanması ve yayımlanması
 .github/workflows/build-iso.yml  tüm sürümlerin kurulum ISO'ları ve GitHub sürümü
 .github/release-notes.md      sürüm notları şablonu
 .github/scripts/              hazır ISO'da kurulum programının adını değiştirir
@@ -560,6 +565,8 @@ Ortak çekirdek, `bootc` ve `blujust` komutları gibi BlueBuild taban imajların
 
 Görseller kodla üretilir. `branding/generate.py` dosyasını düzenleyip SVG ve PNG dosyalarını yeniden oluşturmak için `branding/render.sh` çalıştırın (`python3` ve `rsvg-convert` gerekir).
 
+Kōon uygulamaları Rust programlarıdır. `build.yml` onları tüm sürümler için bir kez, sonra da yalnızca `apps/` içinde bir şey değişince test edip derler; üzerlerinde nasıl çalışılacağını [apps/AGENTS.md](apps/AGENTS.md) (İngilizce) anlatır. İmajı kendiniz derleyecekseniz önce `apps/build.sh` çalıştırın: tarifler programları yalnızca `files/apps/` klasöründen kopyalar. Bunu, glibc sürümü imajınkinden yeni olmayan bir sistemde, örneğin bir `fedora:45` konteynerinde yapın.
+
 Göndermeden (push) önce tarifi doğrulayın. Doğrulayıcı, dahil edilen `common.yml` dosyasını da denetler.
 
 ```bash
@@ -577,3 +584,7 @@ cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-shell:latest
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-gnome:latest
 cosign verify --key cosign.pub ghcr.io/egehansimarikk/koon-os-cosmic:latest
 ```
+
+## Lisans
+
+Kōon uygulamaları, yani `apps/` içindeki her şey, GPL-3.0-or-later ile lisanslanmıştır; her birinin kendi `LICENSE` dosyası vardır. Deponun geri kalanı [Apache-2.0](LICENSE) ile lisanslanmıştır.

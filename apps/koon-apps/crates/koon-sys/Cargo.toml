@@ -1,0 +1,22 @@
+[package]
+name = "koon-sys"
+description = "Shared async process, filesystem and privilege helpers for Kōon OS apps"
+version = "0.2.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tokio.workspace = true
+futures.workspace = true
+# Signals for process groups, without unsafe code.
+rustix = { workspace = true, features = ["process"] }
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

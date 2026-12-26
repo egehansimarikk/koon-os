@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonMeadowMorning",
+        "Name": "Kōon Meadow Morning",
+        "Name[tr]": "Kōon Çayır Sabahı",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

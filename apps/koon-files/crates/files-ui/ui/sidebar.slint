@@ -1,0 +1,131 @@
+import { Icon, M3Progress, PillScrollBar, PillTab, StateLayer, Theme } from "@koon-theme";
+import { IconButton, Label, Tip } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Look } from "look.slint";
+import { DeviceRow, PlaceIcon, State } from "state.slint";
+
+component DeviceItem inherits Rectangle {
+    in property <DeviceRow> device;
+    property <bool> ejectable: root.device.can-unmount && !root.device.busy;
+    property <color> ink: root.device.current ? Theme.on-secondary-container : Theme.on-surface-variant;
+
+    height: 36px;
+    border-radius: Look.radius-md;
+    background: Theme.secondary-container.with-alpha(root.device.current ? 1 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+
+    accessible-role: list-item;
+    accessible-label: root.device.label;
+    accessible-description: root.device.detail;
+    accessible-item-selected: root.device.current;
+    accessible-action-default => { State.open-device(root.device.id); }
+
+    StateLayer {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        ink: root.ink;
+        border-radius: parent.border-radius;
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        // Beside the button, which has space around its icon.
+        padding-right: root.ejectable ? 36px : 16px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.device.locked ? Icons.lock
+                    : Icons.device(root.device.removable, root.device.mounted);
+                colorize: root.ink;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Label {
+                text: root.device.label;
+                color: root.ink;
+                font-weight: root.device.current ? 600 : 500;
+            }
+            // How full it is, or that something is happening to it.
+            if root.device.busy || root.device.measured: M3Progress {
+                height: 3px;
+                value: root.device.used;
+                indeterminate: root.device.busy;
+                tint: root.device.busy || root.device.current ? Theme.primary : Theme.outline;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { State.open-device(root.device.id); }
+    }
+    Tip { text: root.device.detail; hovered: touch.has-hover && !touch.pressed; }
+
+    if root.ejectable: IconButton {
+        x: parent.width - self.width;
+        icon: Icons.eject;
+        label: "Unmount " + root.device.label;
+        ink: root.ink;
+        clicked => { State.unmount-device(root.device.id); }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    width: 208px;
+
+    // Many devices need more room than a small window has.
+    scroll := Flickable {
+        mouse-drag-pan-enabled: false;
+        VerticalLayout {
+            padding: 8px;
+            alignment: start;
+
+            VerticalLayout {
+                spacing: 2px;
+                accessible-role: list;
+                accessible-label: "Places";
+                for place[index] in State.places: VerticalLayout {
+                    // The trash is not a folder like the others: set it apart.
+                    padding-top: place.icon == PlaceIcon.trash ? 14px : 0px;
+                    PillTab {
+                        height: 36px;
+                        accessible-role: list-item;
+                        text: place.label;
+                        icon: Icons.place(place.icon);
+                        active: place.current;
+                        clicked => { State.open-place(index); }
+                    }
+                }
+            }
+
+            if State.devices.length > 0: VerticalLayout {
+                padding-top: 16px;
+                spacing: 2px;
+                accessible-role: list;
+                accessible-label: "Devices";
+                HorizontalLayout {
+                    padding-left: 16px;
+                    height: 24px;
+                    Label {
+                        text: "Devices";
+                        font-size: Theme.text-caption;
+                        font-weight: 600;
+                        color: Theme.on-surface-variant;
+                    }
+                }
+                for device in State.devices: DeviceItem { device: device; }
+            }
+        }
+    }
+    PillScrollBar {
+        x: parent.width - self.width;
+        height: scroll.height;
+        visible-height: scroll.height;
+        content-height: scroll.content-height;
+        offset <=> scroll.content-y;
+    }
+}

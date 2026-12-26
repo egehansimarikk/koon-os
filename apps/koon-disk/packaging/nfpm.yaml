@@ -1,0 +1,68 @@
+name: koon-disk
+arch: amd64
+platform: linux
+version: "${VERSION}"
+maintainer: egehansimarikk <egehansimarikk@users.noreply.github.com>
+homepage: https://github.com/egehansimarikk/koon-disk
+description: Turkish SMART viewer and Linux partition manager
+section: utils
+license: GPL-3.0-or-later
+contents:
+  - src: ../target/release/koon-disk
+    dst: /usr/bin/koon-disk
+    file_info:
+      mode: 0755
+  - src: assets/*.desktop
+    dst: /usr/share/applications/
+    file_info:
+      mode: 0644
+  - src: assets/*.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/
+    file_info:
+      mode: 0644
+  - src: assets/*.metainfo.xml
+    dst: /usr/share/metainfo/
+    file_info:
+      mode: 0644
+  - src: assets/*.policy
+    dst: /usr/share/polkit-1/actions/
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/koon-disk/copyright
+    file_info:
+      mode: 0644
+overrides:
+  deb:
+    depends:
+      - smartmontools
+      - parted
+      - udisks2
+      - dosfstools
+      - e2fsprogs
+      - btrfs-progs
+      - ntfs-3g
+      - exfatprogs
+      - util-linux
+      - pkexec | policykit-1
+      - libfontconfig1
+      - libxkbcommon0
+      - libc6
+      - libgcc-s1
+  rpm:
+    depends:
+      - smartmontools
+      - parted
+      - udisks2
+      - dosfstools
+      - e2fsprogs
+      - btrfs-progs
+      - ntfs-3g
+      - ntfsprogs
+      - exfatprogs
+      - util-linux
+      - polkit
+      - fontconfig
+      - libxkbcommon
+      - glibc
+      - libgcc

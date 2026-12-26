@@ -1,0 +1,22 @@
+name: Bug report
+description: Report unexpected behavior in Kōon Disk
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: App version, distribution, package type and desktop session
+      placeholder: 0.1.2, Ubuntu, deb, GNOME Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and observed behavior
+      description: Include the expected result and any Turkish error text. Never repeat a destructive operation to reproduce a bug.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Remove serial numbers, UUIDs, usernames, private paths and volume labels.

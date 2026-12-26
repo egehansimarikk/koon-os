@@ -1,0 +1,339 @@
+import { Curve, Heading, Icon, PillButton, PillIconButton, PillScroll, ButtonStyle, Scheme, StateLayer, Theme, ToggleRow } from "@koon-theme";
+import { Entrance, Look, Slide } from "@koon-shell/shell.slint";
+
+export { Look, Scheme, Theme }
+
+// A notification.
+export struct Note {
+    id: int,
+    // Tells popups apart: one with the same id may still be on its way out.
+    key: int,
+    // The app and the time.
+    origin: string,
+    summary: string,
+    body: string,
+    // Without one there is a bell.
+    picture: image,
+    actions: [string],
+    critical: bool,
+    // A click on it does something.
+    opens: bool,
+    leaving: bool,
+}
+
+export global Strings {
+    in property <string> title;
+    in property <string> empty;
+    in property <string> clear-all;
+    in property <string> do-not-disturb;
+    in property <string> dismiss;
+    in property <string> close;
+}
+
+component NoteCard inherits Rectangle {
+    in property <Note> note;
+    // How much of its text is shown.
+    in property <int> lines;
+    in property <bool> pressable;
+    callback clicked();
+    callback act(index: int);
+    callback dismiss();
+    preferred-height: content.preferred-height;
+    accessible-role: list-item;
+    accessible-label: root.note.summary != "" ? root.note.summary : root.note.origin;
+    accessible-description: root.note.body;
+    accessible-action-default => { if (root.pressable) { root.clicked(); } }
+
+    if root.pressable: StateLayer {
+        border-radius: root.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+    }
+    touch := TouchArea {
+        enabled: root.pressable;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    content := VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: start;
+                if root.note.picture.width > 0: Image {
+                    width: 36px;
+                    height: 36px;
+                    source: root.note.picture;
+                    accessible-role: none;
+                }
+                if root.note.picture.width == 0: Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: self.height / 2;
+                    background: root.note.critical ? Theme.error-container : Theme.secondary-container;
+                    Icon {
+                        source: root.note.critical
+                            ? @image-url("../../koon-core/ui/icons/alert.svg")
+                            : @image-url("../../koon-core/ui/icons/bell.svg");
+                        colorize: root.note.critical ? Theme.on-error-container : Theme.on-secondary-container;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
+                spacing: 2px;
+                VerticalLayout {
+                    // Beside the button that closes it.
+                    padding-right: 24px;
+                    spacing: 2px;
+                    Text {
+                        text: root.note.origin;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
+                        overflow: elide;
+                    }
+                    if root.note.summary != "": Text {
+                        text: root.note.summary;
+                        color: Theme.on-surface;
+                        font-size: Theme.text-body;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                }
+                if root.note.body != "": Text {
+                    min-width: 0px;
+                    text: root.note.body;
+                    color: Theme.on-surface-variant;
+                    font-size: Theme.text-body;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    max-lines: root.lines;
+                }
+            }
+        }
+        if root.note.actions.length > 0: HorizontalLayout {
+            spacing: 8px;
+            for action[index] in root.note.actions: PillButton {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                compact: true;
+                style: ButtonStyle.tonal;
+                text: action;
+                clicked => { root.act(index); }
+            }
+        }
+    }
+    PillIconButton {
+        x: parent.width - self.width - 4px;
+        y: 4px;
+        icon: @image-url("../../koon-core/ui/icons/close.svg");
+        label: Strings.dismiss;
+        size: 28px;
+        icon-size: 14px;
+        clicked => { root.dismiss(); }
+    }
+}
+
+// The popups, in a corner of the screen. The surface is as high as they are.
+export component ToastWindow inherits Window {
+    // In the order they are seen in.
+    in property <[Note]> notes;
+    // They stand at the bottom of the screen, not at the top.
+    in property <bool> bottom;
+    callback clicked(id: int);
+    callback act(id: int, index: int);
+    callback dismiss(id: int);
+
+    // Cards that move up to close a gap start below where they end, so the
+    // surface must not become lower before they are there.
+    property <length> wanted: stack.preferred-height;
+    out property <length> wanted-height: root.wanted;
+    property <length> kept;
+    changed wanted => { shrink.running = true; }
+    shrink := Timer {
+        interval: Theme.medium + 40ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.kept = root.wanted;
+        }
+    }
+
+    background: transparent;
+    preferred-width: 340px;
+    preferred-height: max(root.wanted, root.kept);
+
+    stack := VerticalLayout {
+        x: 0;
+        y: root.bottom ? root.height - self.height : 0px;
+        width: 100%;
+        height: self.preferred-height;
+        spacing: 8px;
+        for note in root.notes: slot := Rectangle {
+            // From the edge that the popups stand at. A card slides to its new
+            // place when others come and go.
+            property <length> place: root.bottom ? stack.height - self.y : self.y;
+            animate place { duration: Theme.medium; easing: Curve.decelerate; }
+            property <float> gone: note.leaving ? 1 : 0;
+            animate gone { duration: Theme.medium; easing: ease-in; }
+            height: card.preferred-height;
+            entrance := Entrance { }
+            init => { entrance.play(); }
+            card := NoteCard {
+                x: (1 - entrance.progress + slot.gone) * 48px;
+                y: (root.bottom ? stack.height - slot.place : slot.place) - slot.y;
+                width: 100%;
+                height: self.preferred-height;
+                opacity: entrance.progress * (1 - slot.gone);
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: note.critical ? Theme.error : Look.rim;
+                background: Look.raised-surface;
+                note: note;
+                lines: 3;
+                pressable: !note.leaving;
+                clicked => { root.clicked(note.id); }
+                act(index) => { root.act(note.id, index); }
+                dismiss => { root.dismiss(note.id); }
+            }
+        }
+    }
+}
+
+// Everything that was notified of, from the bell in the panel.
+export component DrawerWindow inherits Window {
+    in property <bool> open;
+    in property <[Note]> notes;
+    in property <bool> do-not-disturb;
+    callback clicked(id: int);
+    callback act(id: int, index: int);
+    callback dismiss(id: int);
+    callback clear-all();
+    callback set-do-not-disturb(on: bool);
+    callback leave();
+
+    background: transparent;
+    forward-focus: keys;
+    slide := Slide { open: root.open; }
+
+    // The surface is as high as the screen; the drawer is as high as what is
+    // in it, and a click below closes it.
+    TouchArea { clicked => { root.leave(); } }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.leave();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+
+        Rectangle {
+            x: 0;
+            y: (slide.progress - 1) * 12px;
+            width: 100%;
+            height: min(root.height, head.preferred-height + (root.notes.length == 0 ? 128px : list.content-height + 16px));
+            opacity: slide.progress;
+            border-radius: Theme.radius-window;
+            border-width: 1px;
+            border-color: Look.rim;
+            background: Look.raised-surface;
+            TouchArea { }
+
+            head := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: self.preferred-height;
+                padding: 16px;
+                padding-bottom: 12px;
+                spacing: 12px;
+                HorizontalLayout {
+                    padding-left: 4px;
+                    spacing: 8px;
+                    Heading {
+                        text: Strings.title;
+                        vertical-alignment: center;
+                        wrap: no-wrap;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.notes.length == 0 ? "" : root.notes.length;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-body;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        PillButton {
+                            compact: true;
+                            style: ButtonStyle.plain;
+                            icon: @image-url("../../koon-core/ui/icons/trash.svg");
+                            text: Strings.clear-all;
+                            enabled: root.notes.length > 0;
+                            clicked => { root.clear-all(); }
+                        }
+                    }
+                    PillIconButton {
+                        icon: @image-url("../../koon-core/ui/icons/close.svg");
+                        label: Strings.close;
+                        size: 36px;
+                        icon-size: 16px;
+                        clicked => { root.leave(); }
+                    }
+                }
+                ToggleRow {
+                    icon: @image-url("../../koon-core/ui/icons/moon.svg");
+                    text: Strings.do-not-disturb;
+                    checked: root.do-not-disturb;
+                    toggled(on) => { root.set-do-not-disturb(on); }
+                }
+            }
+            if root.notes.length == 0: VerticalLayout {
+                y: head.height;
+                height: 112px;
+                alignment: center;
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon { source: @image-url("../../koon-core/ui/icons/bell.svg"); size: 24px; }
+                }
+                Text {
+                    text: Strings.empty;
+                    color: Theme.on-surface-variant;
+                    font-size: Theme.text-body;
+                    horizontal-alignment: center;
+                }
+            }
+            list := PillScroll {
+                x: 0;
+                y: head.height;
+                width: 100%;
+                height: max(0px, parent.height - head.height - 16px);
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    for note in root.notes: card := NoteCard {
+                        border-radius: Theme.radius-item;
+                        border-width: note.critical ? 1px : 0px;
+                        border-color: Theme.error;
+                        background: Theme.surface-container-high;
+                        note: note;
+                        lines: 4;
+                        pressable: note.opens;
+                        clicked => { root.clicked(note.id); }
+                        act(index) => { root.act(note.id, index); }
+                        dismiss => { root.dismiss(note.id); }
+                    }
+                }
+            }
+        }
+    }
+}

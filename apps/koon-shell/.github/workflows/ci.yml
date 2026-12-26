@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every binary scripts/install.sh ships; keep in sync with it.
+  BINARIES: koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter koon-polkit-agent koon-welcome koon-settings
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev python3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: Lint shell scripts
+        run: |
+          bash -n assets/session/start-koon-desktop scripts/install.sh
+          sh -n assets/wayfire/autostart
+      - name: Validate INI and TOML
+        # Plugin names, options and key codes of wayfire.ini are checked by
+        # `cargo test` (keybinds::tests::shipped_config_is_valid); this only
+        # catches syntax errors and duplicate sections or keys.
+        run: |
+          python3 -c "import configparser,sys; [configparser.ConfigParser(interpolation=None, strict=True).read_file(open(f)) for f in sys.argv[1:]]" \
+            assets/wayfire/wayfire.ini assets/greeter/wayfire-greeter.ini
+          python3 -c "import tomllib,sys; [tomllib.load(open(f,'rb')) for f in sys.argv[1:]]" \
+            assets/config/shell.toml assets/greeter/greetd.toml
+
+  build:
+    name: Release build (9 binaries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --release --locked
+      - name: Stage with install.sh
+        run: |
+          rm -rf dist
+          scripts/install.sh --prefix /usr --destdir dist/root --bin-dir target/release
+      - name: Verify staged binaries
+        run: |
+          for b in $BINARIES; do
+            test -x "dist/root/usr/bin/$b" || { echo "missing $b"; exit 1; }
+          done
+          test -f dist/root/etc/pam.d/koon-lock
+          test -f dist/root/usr/share/koon/wayfire-greeter.ini
+          test -f dist/root/usr/share/koon-shell/wayfire/wayfire.ini
+          ldd dist/root/usr/bin/koon-lock
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koon-shell-ci-x86_64
+          path: dist/root
+          retention-days: 7

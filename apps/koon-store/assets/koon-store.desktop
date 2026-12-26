@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Kōon Store
+Name[tr]=Kōon Mağazası
+GenericName=Software Center
+GenericName[tr]=Yazılım Merkezi
+Comment=Discover and install Kōon apps and Flathub apps
+Comment[tr]=Kōon uygulamalarını ve Flathub uygulamalarını keşfedin ve kurun
+Exec=koon-store
+Icon=koon-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;software;apps;flatpak;flathub;koon;install;
+Keywords[tr]=mağaza;yazılım;uygulama;flatpak;flathub;kōon;kur;
+StartupNotify=true
+StartupWMClass=koon-store

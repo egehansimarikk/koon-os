@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs the interface, which starts the bundled engine unless one is running already.
+# With --daemon, runs only the engine. That is what the autostart entry uses.
+here=$(dirname "$(readlink -f "$0")")
+if [ "$1" = --daemon ]; then
+    shift
+    exec "$here/usr/bin/koondsp-daemon" "$@"
+fi
+exec "$here/usr/bin/koondsp-ui" "$@"

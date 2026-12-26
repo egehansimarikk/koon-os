@@ -1,0 +1,13 @@
+/target/
+*.img
+*.img.*
+*.raw
+*.qcow2
+*.iso
+*.vdi
+*.vmdk
+/screenshots/
+/docs/screenshots/drafts/
+*draft*.png
+*draft*.jpg
+*draft*.webp

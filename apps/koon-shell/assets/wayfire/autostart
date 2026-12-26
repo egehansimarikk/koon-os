@@ -1,0 +1,51 @@
+# Kōon Desktop — session autostart (run with sh by wayfire.ini's
+# [autostart] `session` entry).
+#
+# koon-panel, koon-dock, koon-notify, the launcher daemon, wlsunset and the
+# polkit agent are NOT started here but in wayfire.ini's [autostart]
+# (start-koon-desktop supervises the panel, dock and notifications,
+# restarting them on a crash). Add your own background services below; every
+# line is guarded so missing tools are simply skipped.
+
+# Wallpaper: Kōon charcoal, or an image if you set KOON_WALLPAPER in
+# ~/.config/koon/wayfire/environment
+if command -v swaybg >/dev/null 2>&1; then
+    if [ -n "$KOON_WALLPAPER" ] && [ -f "$KOON_WALLPAPER" ]; then
+        swaybg -m fill -i "$KOON_WALLPAPER" >/dev/null 2>&1 &
+    else
+        swaybg -c '#151311' >/dev/null 2>&1 &
+    fi
+fi
+
+# koon-apps (skipped when not installed). Wayfire does not run XDG autostart,
+# so the two entries koon-apps installs there are started here: the clipboard
+# history recorder behind Super+V, and the saved wallpaper and accent. The
+# delay lets the swaybg above start first, so koon-wall can replace it.
+if command -v koon-clip >/dev/null 2>&1; then
+    koon-clip --daemon >/dev/null 2>&1 &
+fi
+if command -v koon-wall >/dev/null 2>&1; then
+    (sleep 1; exec koon-wall --restore) >/dev/null 2>&1 &
+fi
+
+# Clipboard history for Super+V when koon-clip (koon-apps) is not installed:
+# cliphist stores everything that is copied.
+if ! command -v koon-clip >/dev/null 2>&1 \
+    && command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
+    wl-paste --watch cliphist store >/dev/null 2>&1 &
+fi
+
+# Idle locking. Wayfire handles display power separately ([idle] dpms_timeout).
+# -w waits for the confirmation helper, not the entire locked session.
+# Supervised: without swayidle nothing locks the screen before a suspend.
+# (Session scripts that can't do that don't set KOON_SUPERVISOR.)
+if ! command -v swayidle >/dev/null 2>&1; then
+    echo "[koon] WARNING: swayidle missing. Idle and suspend locking disabled." >&2
+elif ! command -v koon-lock >/dev/null 2>&1; then
+    echo "[koon] WARNING: koon-lock missing. Idle and suspend locking disabled." >&2
+else
+    ${KOON_SUPERVISOR:+"$KOON_SUPERVISOR" --supervise} swayidle -w \
+        timeout 600 'koon-lock --wait-locked' \
+        before-sleep 'koon-lock --wait-locked' \
+        lock 'koon-lock --wait-locked' &
+fi

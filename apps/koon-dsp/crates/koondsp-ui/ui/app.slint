@@ -1,0 +1,1145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { FocusRing, M3Input, Scheme, StateLayer, Theme } from "@koon-theme";
+import { Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, ThemePreview, TrayTexts, UpdateProblem, UpdateStatus } from "backend.slint";
+import { UpdateCard } from "updates.slint";
+import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Meter, NavItem, Page, Segmented, SliderRow, Switch } from "widgets.slint";
+import { ResponsePlot } from "plot.slint";
+import { GraphicPage } from "graphic.slint";
+import { BassPage, ConvolverPage, ReverbPage, StagePage } from "effects.slint";
+import { LiveprogPage } from "liveprog.slint";
+import { OverviewPage } from "overview.slint";
+import { StudioPage } from "studio.slint";
+
+export { Theme, Scheme, Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, ThemePreview, TrayTexts, UpdateProblem, UpdateStatus }
+
+// Factory presets, each one click away. Scrolls sideways if there is not enough room.
+component PresetStrip inherits HorizontalLayout {
+    spacing: 4px;
+    function scroll(distance: length) {
+        strip.content-x = clamp(strip.content-x + distance, min(0px, strip.width - strip.content-width), 0px);
+    }
+
+    IconButton {
+        icon: @image-url("icons/back.svg");
+        label: @tr("Previous presets");
+        enabled: strip.content-x < 0px;
+        clicked => { root.scroll(strip.width * 0.8); }
+    }
+    strip := Flickable {
+        horizontal-stretch: 1;
+        min-width: 100px;
+        content-width: pills.preferred-width;
+        content-height: self.height;
+        // Keeps the end of the row at the edge when the room grows.
+        changed width => { root.scroll(0px); }
+        changed content-width => { root.scroll(0px); }
+        animate content-x { duration: Theme.medium; easing: ease-out; }
+        pills := HorizontalLayout {
+            // Leaves room for the focus rings.
+            padding: 4px;
+            spacing: 8px;
+            alignment: start;
+            for preset[i] in Backend.factory-presets: Chip {
+                text: preset;
+                selected: Backend.profile == Backend.own-profile-count + i;
+                enabled: Backend.daemon-connected;
+                clicked => { Backend.select-profile(Backend.own-profile-count + i); }
+            }
+        }
+    }
+    IconButton {
+        icon: @image-url("icons/forward.svg");
+        label: @tr("More presets");
+        enabled: strip.content-x > strip.width - strip.content-width;
+        clicked => { root.scroll(strip.width * -0.8); }
+    }
+    Rectangle { width: 4px; }
+    if Backend.profile-is-factory && Backend.profile-modified: Button {
+        text: @tr("Save copy as user profile");
+        icon: @image-url("icons/save.svg");
+        enabled: Backend.daemon-connected;
+        clicked => { Backend.save-profile(); }
+    }
+    Button {
+        text: @tr("Reset to flat");
+        icon: @image-url("icons/reset.svg");
+        style: ButtonStyle.plain;
+        enabled: Backend.daemon-connected && (!Backend.profile-is-flat || Backend.profile-modified);
+        clicked => { Backend.reset-to-flat(); }
+    }
+}
+
+component ProfileRow inherits HorizontalLayout {
+    padding-left: 16px;
+    padding-right: 16px;
+    spacing: 8px;
+    Label { text: @tr("Profile"); color: Theme.on-surface-variant; }
+    VerticalLayout {
+        alignment: center;
+        Dropdown {
+            width: 220px;
+            label: @tr("Profile");
+            placeholder: @tr("No profile");
+            options: Backend.profiles;
+            split: Backend.own-profile-count;
+            first-heading: @tr("My profiles");
+            second-heading: @tr("Factory presets");
+            current: Backend.profile;
+            enabled: Backend.daemon-connected && Backend.profiles.length > 0;
+            selected(i) => { Backend.select-profile(i); }
+        }
+    }
+    // A factory preset can only be saved as a copy; see below.
+    if !Backend.profile-is-factory: VerticalLayout {
+        alignment: center;
+        Button {
+            text: Backend.profile < 0 ? @tr("Save…") : @tr("Save");
+            icon: @image-url("icons/save.svg");
+            enabled: Backend.daemon-connected && (Backend.profile < 0 || Backend.profile-modified);
+            clicked => { Backend.save-profile(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: @image-url("icons/add.svg");
+            label: @tr("Save as new profile");
+            enabled: Backend.daemon-connected;
+            clicked => { Backend.dialog = Dialog.save-as; }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: @image-url("icons/rename.svg");
+            label: @tr("Rename profile");
+            enabled: Backend.daemon-connected && Backend.profile >= 0 && !Backend.profile-is-factory;
+            clicked => { Backend.dialog = Dialog.rename; }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            icon: @image-url("icons/delete.svg");
+            label: @tr("Delete profile");
+            enabled: Backend.daemon-connected && Backend.profile >= 0 && !Backend.profile-is-factory;
+            clicked => { Backend.dialog = Dialog.delete; }
+        }
+    }
+    Rectangle { horizontal-stretch: 1; }
+    if Backend.active-device != "": VerticalLayout {
+        alignment: center;
+        max-width: 280px;
+        Label { text: Backend.active-device; font-size: 13px; horizontal-alignment: right; }
+        Label {
+            text: !Backend.auto-switch ? @tr("Automatic switching is off")
+                : Backend.active-device-assigned ? @tr("Always uses this profile")
+                : @tr("Use this profile for this device");
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            horizontal-alignment: right;
+        }
+    }
+    if Backend.active-device != "": VerticalLayout {
+        alignment: center;
+        Switch {
+            label: @tr("Use this profile for this device");
+            checked: Backend.active-device-assigned;
+            enabled: Backend.active-device-assigned || Backend.profile >= 0;
+            toggled(on) => { Backend.set-active-device-assigned(on); }
+        }
+    }
+}
+
+component ProfileBar inherits Card {
+    height: 96px;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 4px;
+        ProfileRow { height: 40px; }
+        PresetStrip {
+            height: 40px;
+            padding-left: 8px;
+            padding-right: 8px;
+        }
+    }
+}
+
+// Modal question above everything else.
+component DialogLayer inherits Rectangle {
+    property <bool> asks-name: Backend.dialog == Dialog.save-as || Backend.dialog == Dialog.rename;
+    property <bool> is-rename: Backend.dialog == Dialog.rename;
+    property <string> name: input.text;
+    property <bool> taken: root.asks-name && Backend.profile-exists(root.name)
+        && !(root.is-rename && root.name == Backend.profile-name);
+    property <bool> valid: !root.asks-name || (root.name != "" && !(root.is-rename && root.taken));
+
+    function confirm() {
+        if root.valid { Backend.confirm-dialog(root.name); }
+    }
+
+    background: Theme.scrim;
+    TouchArea { }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                Backend.dialog = Dialog.none;
+                return accept;
+            }
+            if event.text == Key.Return {
+                root.confirm();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            width: 420px;
+            height: content.preferred-height;
+            border-radius: Theme.radius-window;
+            background: Theme.surface-container-high;
+            content := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Label {
+                    text: Backend.dialog == Dialog.save-as ? @tr("Save as new profile")
+                        : Backend.dialog == Dialog.rename ? @tr("Rename profile")
+                        : Backend.dialog == Dialog.delete ? @tr("Delete profile?")
+                        : Backend.dialog == Dialog.delete-impulse ? @tr("Delete impulse response?")
+                        : Backend.dialog == Dialog.delete-script ? @tr("Delete script?")
+                        : @tr("Discard changes?");
+                    font-size: Theme.text-title;
+                }
+                if !root.asks-name: Label {
+                    text: Backend.dialog == Dialog.delete
+                        ? @tr("“{}” is removed for good, also from the devices that use it.", Backend.profile-name)
+                        : Backend.dialog == Dialog.delete-impulse
+                        ? @tr("“{}” is removed for good. Profiles that use it will play without it.", Backend.impulse-name)
+                        : Backend.dialog == Dialog.delete-script
+                        ? @tr("“{}” is removed for good. Profiles that use it will play without it.", Backend.script-name)
+                        : @tr("The current settings are not saved in a profile and would be lost.");
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+                input := M3Input {
+                    visible: root.asks-name;
+                    height: root.asks-name ? 44px : 0px;
+                    enabled: root.asks-name;
+                    invalid: root.is-rename && root.taken;
+                    label: @tr("Profile name");
+                    accepted => { root.confirm(); }
+                }
+                if root.asks-name: Label {
+                    height: 16px;
+                    text: !root.taken ? ""
+                        : root.is-rename ? @tr("This name is already taken.")
+                        : @tr("This replaces the existing profile of that name.");
+                    color: Theme.error;
+                    font-size: Theme.text-caption;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button {
+                        text: @tr("Cancel");
+                        style: ButtonStyle.plain;
+                        clicked => { Backend.dialog = Dialog.none; }
+                    }
+                    Button {
+                        text: Backend.dialog == Dialog.delete || Backend.dialog == Dialog.delete-impulse || Backend.dialog == Dialog.delete-script ? @tr("Delete")
+                            : Backend.dialog == Dialog.discard ? @tr("Discard")
+                            : Backend.dialog == Dialog.rename ? @tr("Rename")
+                            : root.taken ? @tr("Replace")
+                            : @tr("Save");
+                        style: root.asks-name ? ButtonStyle.filled : ButtonStyle.danger;
+                        enabled: root.valid;
+                        clicked => { root.confirm(); }
+                    }
+                }
+            }
+        }
+    }
+    init => {
+        if root.asks-name {
+            input.text = root.is-rename ? Backend.profile-name : Backend.suggested-profile-name;
+            input.focus();
+            input.select-all();
+        } else {
+            keys.focus();
+        }
+    }
+}
+
+component EqualizerPanel inherits HorizontalLayout {
+    spacing: 16px;
+
+    Card {
+        horizontal-stretch: 3;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                height: 40px;
+                spacing: 8px;
+                Label {
+                    text: Backend.selected >= 0
+                        ? @tr("Band {} of {}", Backend.selected + 1, Backend.bands.length)
+                        : @tr("No band selected");
+                    font-size: Theme.text-heading;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                }
+                if Backend.selected >= 0: VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("Band enabled");
+                        checked: Backend.current.enabled;
+                        toggled(on) => { Backend.set-band-enabled(on); }
+                    }
+                }
+                if Backend.selected >= 0: IconButton {
+                    icon: @image-url("icons/delete.svg");
+                    label: @tr("Remove band");
+                    clicked => { Backend.remove-band(); }
+                }
+                Button {
+                    text: @tr("Add band");
+                    icon: @image-url("icons/add.svg");
+                    clicked => { Backend.add-band(); }
+                }
+            }
+            if Backend.selected < 0: Label {
+                text: @tr("Select a numbered point in the graph, or add a band.");
+                color: Theme.on-surface-variant;
+                vertical-stretch: 1;
+                vertical-alignment: top;
+            }
+            if Backend.selected >= 0: VerticalLayout {
+                spacing: 6px;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Label {
+                        width: 92px;
+                        text: @tr("Type");
+                        color: Theme.on-surface-variant;
+                    }
+                    Dropdown {
+                        label: @tr("Filter type");
+                        options: [
+                            @tr("Peaking"),
+                            @tr("Low shelf"),
+                            @tr("High shelf"),
+                            @tr("Low pass"),
+                            @tr("High pass"),
+                            @tr("Band pass"),
+                            @tr("Notch"),
+                        ];
+                        current: Backend.current.kind;
+                        selected(i) => { Backend.set-band-kind(i); }
+                    }
+                }
+                SliderRow {
+                    label: @tr("Frequency");
+                    unit: "Hz";
+                    value: Backend.current.freq;
+                    minimum: 20;
+                    maximum: 20000;
+                    step: 1;
+                    decimals: 0;
+                    logarithmic: true;
+                    edited(v) => { Backend.set-band-freq(v); }
+                }
+                SliderRow {
+                    label: @tr("Gain");
+                    unit: "dB";
+                    value: Backend.current.gain;
+                    minimum: -24;
+                    maximum: 24;
+                    enabled: Backend.current.uses-gain;
+                    edited(v) => { Backend.set-band-gain(v); }
+                }
+                SliderRow {
+                    label: "Q";
+                    value: Backend.current.q;
+                    minimum: 0.1;
+                    maximum: 20;
+                    step: 0.01;
+                    decimals: 2;
+                    logarithmic: true;
+                    edited(v) => { Backend.set-band-q(v); }
+                }
+            }
+        }
+    }
+
+    Card {
+        horizontal-stretch: 2;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            alignment: start;
+            HorizontalLayout {
+                height: 40px;
+                Label {
+                    text: @tr("Preamp");
+                    font-size: Theme.text-heading;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                }
+                Label { text: @tr("Automatic"); color: Theme.on-surface-variant; }
+                Rectangle { width: 12px; }
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("Automatic preamp");
+                        checked: Backend.auto-preamp;
+                        toggled(on) => { Backend.set-auto-preamp(on); }
+                    }
+                }
+            }
+            SliderRow {
+                label: @tr("Gain");
+                label-width: 56px;
+                unit: "dB";
+                value: Backend.preamp;
+                minimum: -30;
+                maximum: 12;
+                decimals: 2;
+                enabled: !Backend.auto-preamp;
+                edited(v) => { Backend.set-preamp(v); }
+            }
+            Label {
+                text: Backend.auto-preamp
+                    ? @tr("Lowers the level just enough that boosts cannot clip.")
+                    : @tr("Boosts above 0 dB in total may clip.");
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: @tr("Import…");
+                    icon: @image-url("icons/import.svg");
+                    horizontal-stretch: 1;
+                    clicked => { Backend.import-preset(); }
+                }
+                Button {
+                    text: @tr("Export…");
+                    icon: @image-url("icons/export.svg");
+                    horizontal-stretch: 1;
+                    clicked => { Backend.export-preset(); }
+                }
+            }
+            Button {
+                text: @tr("Reset bands");
+                icon: @image-url("icons/reset.svg");
+                style: ButtonStyle.plain;
+                clicked => { Backend.reset-bands(); }
+            }
+        }
+    }
+}
+
+component AutoEqPanel inherits HorizontalLayout {
+    spacing: 16px;
+
+    Card {
+        horizontal-stretch: 2;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            alignment: start;
+            Label { text: @tr("Curves"); font-size: Theme.text-heading; font-weight: 600; }
+            Label {
+                text: !Backend.has-measurement ? @tr("No measurement loaded")
+                    : Backend.measurement-name == "" ? @tr("Demo headphone (synthetic)")
+                    : Backend.measurement-name;
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: @tr("Load measurement…");
+                    icon: @image-url("icons/import.svg");
+                    style: Backend.has-measurement ? ButtonStyle.tonal : ButtonStyle.filled;
+                    horizontal-stretch: 1;
+                    clicked => { Backend.load-measurement(); }
+                }
+                Button {
+                    text: @tr("Demo");
+                    style: ButtonStyle.plain;
+                    clicked => { Backend.load-demo(); }
+                }
+            }
+            Label { text: @tr("Target"); color: Theme.on-surface-variant; font-size: 13px; }
+            HorizontalLayout {
+                spacing: 8px;
+                Dropdown {
+                    label: @tr("Target curve");
+                    horizontal-stretch: 1;
+                    options: Backend.target-names;
+                    current: Backend.target-index;
+                    selected(i) => { Backend.set-target(i); }
+                }
+                IconButton {
+                    icon: @image-url("icons/import.svg");
+                    label: @tr("Load target curve…");
+                    clicked => { Backend.load-target(); }
+                }
+            }
+        }
+    }
+
+    Card {
+        horizontal-stretch: 3;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 4px;
+            alignment: start;
+            SliderRow {
+                label: @tr("Filters");
+                label-width: 100px;
+                value: Backend.band-count;
+                minimum: 5;
+                maximum: 12;
+                step: 1;
+                decimals: 0;
+                edited(v) => { Backend.set-band-count(v); }
+            }
+            SliderRow {
+                label: @tr("Maximum boost");
+                label-width: 100px;
+                unit: "dB";
+                value: Backend.max-gain;
+                minimum: 0;
+                maximum: 12;
+                step: 0.5;
+                edited(v) => { Backend.set-max-gain(v); }
+            }
+            SliderRow {
+                label: @tr("Lowest Q");
+                label-width: 100px;
+                value: Backend.min-q;
+                minimum: 0.3;
+                maximum: 10;
+                step: 0.1;
+                logarithmic: true;
+                edited(v) => { Backend.set-min-q(v); }
+            }
+            SliderRow {
+                label: @tr("Highest Q");
+                label-width: 100px;
+                value: Backend.max-q;
+                minimum: 0.3;
+                maximum: 10;
+                step: 0.1;
+                logarithmic: true;
+                edited(v) => { Backend.set-max-q(v); }
+            }
+        }
+    }
+
+    Card {
+        horizontal-stretch: 2;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                Label { text: @tr("Align at"); color: Theme.on-surface-variant; horizontal-stretch: 1; }
+                Segmented {
+                    label: @tr("Align at");
+                    options: ["1 kHz", "100–1000 Hz"];
+                    current: Backend.alignment;
+                    selected(i) => { Backend.set-alignment(i); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Label { text: @tr("Smoothing"); color: Theme.on-surface-variant; horizontal-stretch: 1; }
+                Segmented {
+                    label: @tr("Smoothing");
+                    options: [@tr("Off"), "1/12", "1/6", "1/3"];
+                    current: Backend.smoothing;
+                    selected(i) => { Backend.set-smoothing(i); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Label {
+                    text: @tr("Fade out above 10 kHz");
+                    color: Theme.on-surface-variant;
+                    horizontal-stretch: 1;
+                }
+                Switch {
+                    label: @tr("Fade out above 10 kHz");
+                    checked: Backend.treble-damping;
+                    toggled(on) => { Backend.set-treble-damping(on); }
+                }
+            }
+            Button {
+                text: Backend.solving ? @tr("Calculating…") : @tr("Generate equalizer");
+                icon: @image-url("icons/autoeq.svg");
+                style: ButtonStyle.filled;
+                enabled: Backend.has-measurement && !Backend.solving;
+                clicked => { Backend.generate(); }
+            }
+            Label {
+                horizontal-alignment: center;
+                text: Backend.has-measurement
+                    ? @tr("Deviation from target: {} → {} dB", Backend.deviation-before.to-fixed(1), Backend.deviation-after.to-fixed(1))
+                    : @tr("Load a measurement to begin.");
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
+            }
+        }
+    }
+}
+
+component ThemeTile inherits Rectangle {
+    in property <string> text;
+    in property <ThemePreview> preview;
+    in property <bool> active;
+    callback clicked;
+
+    height: 92px;
+    min-width: 120px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-item;
+    background: root.active ? Theme.secondary-container : Theme.surface-container-high;
+    animate background { duration: Theme.medium; easing: ease-out; }
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; border-radius: parent.border-radius; }
+    FocusRing { shown: focus.has-focus; radius: Theme.radius-item + 4px; }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        Rectangle {
+            height: 40px;
+            border-radius: Theme.radius-small;
+            background: root.preview.surface;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            Rectangle {
+                x: 12px;
+                width: 40%;
+                height: 12px;
+                border-radius: self.height / 2;
+                background: root.preview.accent;
+            }
+        }
+        Label {
+            text: root.text;
+            color: root.active ? Theme.on-secondary-container : Theme.on-surface;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 400;
+            horizontal-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+component SettingsPage inherits Page {
+    VerticalLayout {
+        alignment: start;
+        spacing: 16px;
+        Card {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                Label { text: @tr("Theme"); font-size: Theme.text-heading; font-weight: 600; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    for name[i] in [
+                        @tr("Same as Kōon"),
+                        "Material You Dark",
+                        "Material You Light",
+                        "Kōon Midnight",
+                        "AMOLED Black",
+                        "Studio Amber",
+                    ]: ThemeTile {
+                        text: name;
+                        preview: Backend.theme-previews[i];
+                        active: i == Backend.theme-index;
+                        clicked => { Backend.set-theme(i); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    height: 40px;
+                    Label { text: @tr("Accent color"); color: Theme.on-surface-variant; }
+                    Rectangle { width: 6px; }
+                    Chip {
+                        y: 4px;
+                        text: @tr("From theme");
+                        selected: Backend.accent == "";
+                        clicked => { Backend.set-accent(""); }
+                    }
+                    for swatch in Backend.accent-presets: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            border-radius: self.height / 2;
+                            background: swatch;
+                            border-width: swatch-touch.has-hover ? 3px : 1px;
+                            border-color: Theme.outline;
+                            accessible-role: button;
+                            accessible-label: @tr("Accent color");
+                            accessible-action-default => { Backend.set-accent-color(swatch); }
+                            swatch-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Backend.set-accent-color(swatch); }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        M3Input {
+                            width: 128px;
+                            height: 36px;
+                            value: Backend.accent;
+                            placeholder: "#RRGGBB";
+                            label: @tr("Accent color");
+                            accepted(text) => { Backend.set-accent(text); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+        Card {
+            HorizontalLayout {
+                padding: 20px;
+                Label { text: @tr("Language"); font-size: Theme.text-heading; font-weight: 600; horizontal-stretch: 1; }
+                Segmented {
+                    label: @tr("Language");
+                    options: ["English", "Türkçe"];
+                    current: Backend.language-index;
+                    selected(i) => { Backend.set-language(i); }
+                }
+            }
+        }
+        Card {
+            HorizontalLayout {
+                padding: 20px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    Label { text: @tr("Keep running in the tray"); font-size: Theme.text-heading; font-weight: 600; }
+                    Label {
+                        text: Backend.engine-is-child
+                            ? (Backend.tray-available
+                                ? @tr("Closing the window only hides it. Quitting also ends the sound processing.")
+                                : @tr("This desktop shows no tray icons, so closing the window also ends the sound processing."))
+                            : Backend.tray-available
+                            ? @tr("Closing the window only hides it. The sound is processed either way.")
+                            : @tr("This desktop shows no tray icons, so closing the window quits. The sound is processed either way.");
+                        color: Theme.on-surface-variant;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("Keep running in the tray");
+                        checked: Backend.close-to-tray;
+                        enabled: Backend.tray-available;
+                        toggled(on) => { Backend.set-close-to-tray(on); }
+                    }
+                }
+            }
+        }
+        Card {
+            HorizontalLayout {
+                padding: 20px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    Label { text: @tr("Start background engine on login"); font-size: Theme.text-heading; font-weight: 600; }
+                    Label {
+                        text: @tr("Your sound is then processed without opening this window first.");
+                        color: Theme.on-surface-variant;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: self.height / 2;
+                                background: Backend.daemon-has-audio ? Theme.primary : Theme.error;
+                            }
+                        }
+                        Label {
+                            text: !Backend.daemon-connected ? @tr("Not running. Changes are not saved.")
+                                : Backend.daemon-has-audio ? @tr("Running, version {}.", Backend.daemon-version)
+                                : @tr("Running, version {}, but PipeWire is not available.", Backend.daemon-version);
+                            color: Theme.on-surface-variant;
+                            accessible-live-region: polite;
+                        }
+                    }
+                    if Backend.daemon-has-audio && Backend.health-rate > 0: Label {
+                        text: @tr("{} kHz · buffer of {} frames ({} ms)", Backend.health-rate.to-fixed(1), Backend.health-buffer, Backend.health-buffer-ms.to-fixed(1));
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
+                    }
+                    if Backend.daemon-has-audio && Backend.health-rate > 0: Label {
+                        text: Backend.health-active
+                            ? @tr("DSP load {} % · dropped or late buffers: {}", Backend.health-load.to-fixed(1), Backend.health-dropouts)
+                            : @tr("Idle · dropped or late buffers: {}", Backend.health-dropouts);
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("Start background engine on login");
+                        checked: Backend.autostart;
+                        enabled: Backend.autostart-ready;
+                        toggled(on) => { Backend.set-autostart(on); }
+                    }
+                }
+            }
+        }
+        UpdateCard { }
+        if Backend.devices.length > 0: Card {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    Label { text: @tr("Output devices"); font-size: Theme.text-heading; font-weight: 600; horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        Label { text: @tr("Switch automatically"); color: Theme.on-surface-variant; }
+                    }
+                    Switch {
+                        label: @tr("Switch automatically");
+                        checked: Backend.auto-switch;
+                        enabled: Backend.daemon-connected && Backend.daemon-version == Backend.version;
+                        toggled(on) => { Backend.set-auto-switch(on); }
+                    }
+                }
+                Label {
+                    text: Backend.auto-switch
+                        ? @tr("A device with its own profile switches to it as soon as it is used. All others share one sound.")
+                        : @tr("All devices share one sound. The profiles chosen here are kept for later.");
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                    overflow: clip;
+                }
+                for device[d] in Backend.devices: HorizontalLayout {
+                    spacing: 14px;
+                    height: 44px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("icons/headphones.svg");
+                            width: 24px;
+                            height: 24px;
+                            colorize: device.active ? Theme.primary : Theme.on-surface-variant;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Label { text: device.label; }
+                        Label {
+                            text: device.active ? @tr("In use")
+                                : device.connected ? @tr("Connected")
+                                : @tr("Not connected");
+                            color: device.active ? Theme.primary : Theme.on-surface-variant;
+                            font-size: Theme.text-caption;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Dropdown {
+                            width: 220px;
+                            label: device.label;
+                            placeholder: @tr("No own profile");
+                            options: Backend.profiles;
+                            split: Backend.own-profile-count;
+                            first-heading: @tr("My profiles");
+                            second-heading: @tr("Factory presets");
+                            current: device.profile;
+                            enabled: Backend.profiles.length > 0;
+                            selected(i) => { Backend.assign-profile(d, i); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: @image-url("icons/close.svg");
+                            label: @tr("Remove assignment");
+                            enabled: device.profile >= 0;
+                            clicked => { Backend.assign-profile(d, -1); }
+                        }
+                    }
+                }
+            }
+        }
+        Label {
+            text: @tr("Kōon DSP {} · free software under GPL-3.0-or-later", Backend.version);
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+        }
+    }
+}
+
+component Snackbar inherits Rectangle {
+    property <string> message:
+        Backend.notice == Notice.imported ? @tr("Imported {}", Backend.notice-detail)
+        : Backend.notice == Notice.imported-partially ? @tr("Imported {}. {n} line was skipped." | "Imported {}. {n} lines were skipped." % Backend.notice-count, Backend.notice-detail)
+        : Backend.notice == Notice.exported ? @tr("Saved {}", Backend.notice-detail)
+        : Backend.notice == Notice.no-filters-found ? @tr("{} contains no equalizer settings", Backend.notice-detail)
+        : Backend.notice == Notice.is-response ? @tr("{} is a frequency response. Load it under AutoEQ.", Backend.notice-detail)
+        : Backend.notice == Notice.invalid-impulse ? @tr("This impulse response cannot be used: {}", Backend.notice-detail)
+        : Backend.notice == Notice.invalid-script ? @tr("This file is not a script.")
+        : Backend.notice == Notice.invalid-curve ? @tr("{} is not a usable frequency response", Backend.notice-detail)
+        : Backend.notice == Notice.cannot-read ? @tr("Cannot read {}", Backend.notice-detail)
+        : Backend.notice == Notice.cannot-write ? @tr("Cannot save {}", Backend.notice-detail)
+        : Backend.notice == Notice.band-limit ? @tr("No more than {} bands are possible", Backend.notice-count)
+        : Backend.notice == Notice.profile-saved ? @tr("Saved {}", Backend.notice-detail)
+        : Backend.notice == Notice.name-taken ? @tr("This name is already taken.")
+        : Backend.notice == Notice.invalid-name ? @tr("This name cannot be used.")
+        : Backend.notice == Notice.profile-missing ? @tr("This profile or device no longer exists.")
+        : Backend.notice == Notice.service-error ? @tr("The background engine reports: {}", Backend.notice-detail)
+        : Backend.notice == Notice.autostart-failed ? @tr("Cannot change the start on login: {}", Backend.notice-detail)
+        : "";
+
+    in property <length> available-width;
+    visible: Backend.notice != Notice.none;
+    width: min(root.available-width, content.preferred-width);
+    height: 48px;
+    border-radius: self.height / 2;
+    background: Theme.inverse-surface;
+    accessible-role: text;
+    accessible-label: root.message;
+    Timer {
+        interval: 6s;
+        running: root.visible;
+        triggered => { Backend.notice = Notice.none; }
+    }
+    content := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 4px;
+        spacing: 12px;
+        Label { text: root.message; color: Theme.inverse-on-surface; }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: @image-url("icons/close.svg");
+                label: @tr("Dismiss");
+                ink: Theme.inverse-on-surface;
+                clicked => { Backend.notice = Notice.none; }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    // Overview, parametric, graphic, bass, stage, reverb, convolver, Liveprog, sound modes, settings
+    in-out property <int> page;
+    // Whether the parametric page shows AutoEQ instead of the filters
+    in-out property <bool> show-autoeq;
+
+    title: "Kōon DSP";
+    icon: @image-url("../../../assets/icons/io.github.egehansimarikk.koondsp.svg");
+    preferred-width: 1180px;
+    preferred-height: 800px;
+    min-width: 1020px;
+    min-height: 684px;
+    background: Theme.surface;
+
+    // Leaves room for the title in a small window.
+    property <length> meter-width: root.width < 1120px ? 56px : 96px;
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        Rectangle {
+            width: 92px;
+            background: Theme.surface-container-low;
+            animate background { duration: Theme.medium; }
+            VerticalLayout {
+                padding-top: 14px;
+                padding-bottom: 8px;
+                spacing: 2px;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        source: @image-url("../../../assets/icons/io.github.egehansimarikk.koondsp.svg");
+                        width: 44px;
+                        height: 44px;
+                    }
+                }
+                Rectangle { height: 8px; }
+                for item[i] in [
+                    { text: @tr("Overview"), icon: @image-url("icons/overview.svg") },
+                    { text: @tr("Parametric"), icon: @image-url("icons/equalizer.svg") },
+                    { text: @tr("Graphic EQ"), icon: @image-url("icons/graphic.svg") },
+                    { text: @tr("Bass & Misc"), icon: @image-url("icons/bass.svg") },
+                    { text: @tr("Sound stage"), icon: @image-url("icons/stage.svg") },
+                    { text: @tr("Reverb"), icon: @image-url("icons/reverb.svg") },
+                    { text: @tr("Convolver"), icon: @image-url("icons/convolver.svg") },
+                    { text: "Liveprog", icon: @image-url("icons/liveprog.svg") },
+                    { text: @tr("Studio Modes"), icon: @image-url("icons/studio.svg") },
+                    { text: @tr("Settings"), icon: @image-url("icons/settings.svg") },
+                ]: NavItem {
+                    text: item.text;
+                    icon: item.icon;
+                    active: root.page == i;
+                    clicked => { root.page = i; }
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 16px;
+            HorizontalLayout {
+                height: 40px;
+                spacing: 14px;
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: 14px;
+                    Label {
+                        text: root.page == 0 ? @tr("Overview")
+                            : root.page == 1 ? @tr("Parametric")
+                            : root.page == 2 ? @tr("Graphic equalizer")
+                            : root.page == 3 ? @tr("Bass & Misc")
+                            : root.page == 4 ? @tr("Sound stage")
+                            : root.page == 5 ? @tr("Reverb")
+                            : root.page == 6 ? @tr("Convolver")
+                            : root.page == 7 ? "Liveprog"
+                            : root.page == 8 ? @tr("Studio Modes")
+                            : @tr("Settings");
+                        font-size: Theme.text-title;
+                        font-weight: 600;
+                    }
+                    if root.page == 1: VerticalLayout {
+                        alignment: center;
+                        Segmented {
+                            label: @tr("Parametric / AutoEQ");
+                            options: [@tr("Bands"), "AutoEQ"];
+                            current: root.show-autoeq ? 1 : 0;
+                            selected(i) => { root.show-autoeq = i == 1; }
+                        }
+                    }
+                }
+                Label {
+                    visible: !Backend.daemon-has-audio;
+                    width: Backend.daemon-has-audio ? 0px : self.preferred-width;
+                    text: Backend.daemon-connected ? @tr("PipeWire is not available") : @tr("Background engine not running");
+                    color: Theme.error;
+                    font-size: 13px;
+                }
+                if Backend.daemon-has-audio: Meter {
+                    bar-width: root.meter-width;
+                    text: @tr("In");
+                    label: @tr("Input level");
+                    left: Backend.input-level.left;
+                    right: Backend.input-level.right;
+                    peak: Backend.input-level.peak;
+                }
+                if Backend.daemon-has-audio: Meter {
+                    bar-width: root.meter-width;
+                    text: @tr("Out");
+                    label: @tr("Output level");
+                    left: Backend.output-level.left;
+                    right: Backend.output-level.right;
+                    peak: Backend.output-level.peak;
+                }
+                Rectangle { width: 4px; }
+                VerticalLayout {
+                    alignment: center;
+                    Chip {
+                        text: @tr("Compare");
+                        selected: Backend.compare;
+                        // An older service that still runs does not know this.
+                        enabled: Backend.daemon-connected && Backend.dsp-enabled && Backend.daemon-version == Backend.version;
+                        clicked => { Backend.set-compare(!Backend.compare); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Label {
+                        text: !Backend.dsp-enabled ? @tr("Bypassed")
+                            : Backend.compare ? @tr("Original")
+                            : @tr("DSP on");
+                        color: Backend.dsp-enabled ? Theme.on-surface : Theme.on-surface-variant;
+                        font-weight: 500;
+                        horizontal-alignment: right;
+                    }
+                    // How much the original had to change to be as loud
+                    if Backend.compare && Backend.dsp-enabled: Label {
+                        text: @tr("{} dB", Backend.compare-gain.to-fixed(1));
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-caption;
+                        horizontal-alignment: right;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("DSP on");
+                        checked: Backend.dsp-enabled;
+                        toggled(on) => { Backend.set-dsp-enabled(on); }
+                    }
+                }
+            }
+            if root.page != 9: ProfileBar { }
+            if root.page == 0: OverviewPage {
+                vertical-stretch: 1;
+                open(page) => { root.page = page; }
+            }
+            if root.page == 1: Card {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 14px;
+                    ResponsePlot { }
+                }
+            }
+            if root.page == 1 && !root.show-autoeq: EqualizerPanel { height: 254px; }
+            if root.page == 1 && root.show-autoeq: AutoEqPanel { height: 254px; }
+            if root.page == 2: GraphicPage { vertical-stretch: 1; }
+            if root.page == 3: BassPage { vertical-stretch: 1; }
+            if root.page == 4: StagePage { vertical-stretch: 1; }
+            if root.page == 5: ReverbPage { vertical-stretch: 1; }
+            if root.page == 6: ConvolverPage { vertical-stretch: 1; }
+            if root.page == 7: LiveprogPage { vertical-stretch: 1; }
+            if root.page == 8: StudioPage { vertical-stretch: 1; }
+            if root.page == 9: SettingsPage { vertical-stretch: 1; }
+        }
+    }
+    Snackbar { available-width: root.width - 48px; y: parent.height - self.height - 24px; }
+    if Backend.dialog != Dialog.none: DialogLayer { }
+}

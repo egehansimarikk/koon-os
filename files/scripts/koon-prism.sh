@@ -66,7 +66,7 @@ command -v xdg-settings >/dev/null || fail "xdg-settings is not installed (xdg-u
 # --- icon cache and desktop database ------------------------------------------
 
 # The package's scriptlet refreshes both but ignores errors. The icon cache
-# also covers koon-apps.sh's icons, which were copied without a package.
+# also covers the Kōon apps' icons, which were copied without a package.
 icons=/usr/share/icons/hicolor
 if [[ -f "$icons/icon-theme.cache" ]] && command -v gtk-update-icon-cache >/dev/null; then
     gtk-update-icon-cache -f "$icons"

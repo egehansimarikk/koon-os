@@ -1,0 +1,477 @@
+// Controls that hold a value, and the rows of a settings page.
+
+import { Body, Caption, FocusRing, Icon, M3Toggle, PillScroll, PillScrollBar, StateLayer } from "controls.slint";
+import { Theme } from "theme.slint";
+
+// Picks a number: by dragging, a click on the track, or the keyboard. It shows
+// `value`, or what the pointer picks while it is held.
+export component M3Slider inherits Rectangle {
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    // Where the filled part starts. The middle, for a gain that is 0 there.
+    in property <float> origin: root.minimum;
+    in property <bool> vertical: false;
+    in property <bool> enabled: true;
+    // Let the mouse wheel change it. Not in pages, which scroll.
+    in property <bool> wheel: false;
+    in property <string> label;
+    in property <color> tint: Theme.primary;
+    // Called while it moves.
+    callback changed(value: float);
+    // Called when it is let go, and after a key or the wheel.
+    callback released(value: float);
+
+    out property <bool> pressed: touch.pressed;
+    property <float> range: max(0.0001, root.maximum - root.minimum);
+    property <float> shown: touch.pressed ? touch.picked : root.value;
+    property <length> knob: 20px;
+    property <length> extent: (root.vertical ? root.height : root.width) - root.knob;
+    pure function share(value: float) -> float { clamp((value - root.minimum) / root.range, 0, 1) }
+    pure function snapped(value: float) -> float {
+        clamp(root.minimum + round((value - root.minimum) / root.step) * root.step, root.minimum, root.maximum)
+    }
+    function set(value: float) {
+        let snapped = root.snapped(value);
+        if (snapped != root.value) {
+            root.changed(snapped);
+            root.released(snapped);
+        }
+    }
+    property <length> from: root.share(root.origin) * root.extent + root.knob / 2;
+    property <length> to: root.share(root.shown) * root.extent + root.knob / 2;
+
+    min-width: root.vertical ? 32px : 80px;
+    min-height: root.vertical ? 80px : 32px;
+    preferred-width: root.vertical ? 32px : 160px;
+    preferred-height: root.vertical ? 160px : 32px;
+    horizontal-stretch: root.vertical ? 0 : 1;
+    vertical-stretch: root.vertical ? 1 : 0;
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-value: root.shown;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-action-set-value(value) => {
+        if (root.enabled && value.is-float()) { root.set(value.to-float()); }
+    }
+    accessible-action-increment => { if (root.enabled) { root.set(root.value + root.step); } }
+    accessible-action-decrement => { if (root.enabled) { root.set(root.value - root.step); } }
+
+    track := Rectangle {
+        x: root.vertical ? (parent.width - self.width) / 2 : root.knob / 2 - 4px;
+        y: root.vertical ? root.knob / 2 - 4px : (parent.height - self.height) / 2;
+        width: root.vertical ? 8px : root.extent + 8px;
+        height: root.vertical ? root.extent + 8px : 8px;
+        border-radius: 4px;
+        background: Theme.surface-container-highest;
+    }
+    Rectangle {
+        property <length> start: min(root.from, root.to) - 4px;
+        property <length> long: abs((root.to - root.from) / 1px) * 1px + 8px;
+        x: root.vertical ? track.x : self.start;
+        y: root.vertical ? root.height - self.start - self.long : track.y;
+        width: root.vertical ? 8px : self.long;
+        height: root.vertical ? self.long : 8px;
+        border-radius: 4px;
+        background: root.tint;
+    }
+    Rectangle {
+        x: root.vertical ? (parent.width - self.width) / 2 : root.to - self.width / 2;
+        y: root.vertical ? root.height - root.to - self.height / 2 : (parent.height - self.height) / 2;
+        width: root.knob;
+        height: root.knob;
+        border-radius: self.height / 2;
+        background: root.tint;
+        Rectangle {
+            x: -8px;
+            y: -8px;
+            width: parent.width + 16px;
+            height: parent.height + 16px;
+            border-radius: self.height / 2;
+            background: root.tint;
+            opacity: touch.pressed ? 0.24 : touch.has-hover ? 0.14 : 0;
+            animate opacity { duration: Theme.fast; easing: ease-out; }
+        }
+        FocusRing { shown: scope.has-focus; }
+    }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.set(root.value + root.step); }
+            else if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.set(root.value - root.step); }
+            else if (event.text == Key.PageUp) { root.set(root.value + root.range / 10); }
+            else if (event.text == Key.PageDown) { root.set(root.value - root.range / 10); }
+            else if (event.text == Key.Home) { root.set(root.minimum); }
+            else if (event.text == Key.End) { root.set(root.maximum); }
+            else { return EventResult.reject; }
+            return EventResult.accept;
+        }
+    }
+    touch := TouchArea {
+        // The number under the pointer.
+        property <float> picked;
+        function pick() {
+            let along = root.vertical ? root.height - self.mouse-y : self.mouse-x;
+            let share = clamp((along - root.knob / 2) / max(1px, root.extent), 0, 1);
+            let value = root.snapped(root.minimum + share * root.range);
+            if (value != self.picked) {
+                self.picked = value;
+                root.changed(value);
+            }
+        }
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.picked = root.value;
+                self.pick();
+            } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                root.released(self.picked);
+            }
+        }
+        moved => { self.pick(); }
+        scroll-event(event) => {
+            if (!root.wheel || event.delta-y == 0px) { return EventResult.reject; }
+            root.set(root.value + (event.delta-y > 0px ? 5 : -5) * root.step);
+            return EventResult.accept;
+        }
+    }
+}
+
+// One of a few options; they open as a menu.
+export component M3Select inherits Rectangle {
+    in property <[string]> options;
+    // -1 for none.
+    in property <int> current: -1;
+    in property <string> placeholder;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback selected(index: int);
+
+    property <int> count: root.options.length;
+    property <int> rows: min(7, max(1, root.count));
+    property <bool> chosen: root.current >= 0 && root.current < root.count;
+    // What the arrow keys point at in the open menu.
+    property <int> marked;
+    function choose(index: int) {
+        if (index >= 0 && index < root.count && index != root.current) { root.selected(index); }
+    }
+    function open() {
+        root.marked = max(0, root.current);
+        menu.show();
+    }
+
+    height: 40px;
+    min-width: 120px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    background: Theme.surface-container-highest;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-value: root.chosen ? root.options[root.current] : root.placeholder;
+    accessible-expandable: true;
+    accessible-action-expand => { if (root.enabled) { root.open(); } }
+
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.chosen ? root.options[root.current] : root.placeholder;
+            color: root.chosen ? Theme.on-surface : Theme.on-surface-variant;
+            font-size: Theme.text-body;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: @image-url("icons/expand.svg"); }
+        }
+    }
+    FocusRing { shown: scope.has-focus; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) { root.choose(root.current + 1); }
+            else if (event.text == Key.UpArrow) { root.choose(root.current - 1); }
+            else if (event.text == " " || event.text == Key.Return) { root.open(); }
+            else { return EventResult.reject; }
+            return EventResult.accept;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    menu := PopupWindow {
+        y: root.height + 4px;
+        width: root.width;
+        height: root.rows * 40px + 16px;
+        close-policy: close-on-click-outside;
+        forward-focus: list;
+        Rectangle {
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            background: Theme.surface-container-high;
+        }
+        list := FocusScope {
+            function mark(index: int) {
+                if (index < 0 || index >= root.count) { return; }
+                root.marked = index;
+                scroll.reveal(index * 40px, 40px);
+            }
+            init => { self.mark(root.marked); }
+            key-pressed(event) => {
+                if (event.text == Key.DownArrow) { self.mark(root.marked + 1); }
+                else if (event.text == Key.UpArrow) { self.mark(root.marked - 1); }
+                else if (event.text == Key.Escape) { menu.close(); }
+                else if (event.text == " " || event.text == Key.Return) {
+                    root.choose(root.marked);
+                    menu.close();
+                }
+                else { return EventResult.reject; }
+                return EventResult.accept;
+            }
+            scroll := PillScroll {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 9px;
+                height: parent.height - 16px;
+                for option[index] in root.options: Rectangle {
+                    property <bool> current: index == root.current;
+                    x: 0;
+                    width: scroll.width - (root.count > root.rows ? 13px : 7px);
+                    height: 40px;
+                    border-radius: self.height / 2;
+                    background: self.current ? Theme.secondary-container : transparent;
+                    accessible-role: button;
+                    accessible-label: option;
+                    accessible-action-default => {
+                        root.choose(index);
+                        menu.close();
+                    }
+                    StateLayer { hovered: area.has-hover || index == root.marked; pressed: area.pressed; }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Text {
+                            text: option;
+                            color: current ? Theme.on-secondary-container : Theme.on-surface;
+                            font-size: Theme.text-body;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            accessible-role: none;
+                        }
+                        if current: VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                source: @image-url("icons/check.svg");
+                                size: 18px;
+                                colorize: Theme.on-secondary-container;
+                            }
+                        }
+                    }
+                    area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.choose(index);
+                            menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Several lines of text.
+export component M3TextArea inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    // What the program wants in the field, see `M3Input`.
+    in property <string> value;
+    changed value => { if (input.text != root.value) { input.text = root.value; } }
+    init => { if (root.value != "") { input.text = root.value; } }
+    in property <string> placeholder;
+    in property <string> label;
+    // To be read and copied only.
+    in property <bool> read-only: false;
+    callback edited(text: string);
+    forward-focus: input;
+    min-height: 80px;
+    border-radius: Theme.radius-item;
+    background: Theme.surface-container-high;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline-variant;
+    animate border-color { duration: Theme.fast; easing: ease-out; }
+    view := Flickable {
+        x: 16px;
+        y: 14px;
+        width: parent.width - 32px;
+        height: parent.height - 28px;
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: input.height;
+        input := TextInput {
+            property <length> line: self.font-size * 1.6;
+            x: 0;
+            y: 0;
+            width: view.width;
+            height: max(self.preferred-height, view.height);
+            color: Theme.on-surface;
+            font-size: Theme.text-body;
+            single-line: false;
+            read-only: root.read-only;
+            wrap: word-wrap;
+            selection-background-color: Theme.primary;
+            selection-foreground-color: Theme.on-primary;
+            accessible-role: text-input;
+            accessible-label: root.label != "" ? root.label : root.placeholder;
+            accessible-placeholder-text: root.placeholder;
+            edited => { root.edited(self.text); }
+            cursor-position-changed(cursor) => {
+                if (cursor.y + view.content-y < 0px) {
+                    view.content-y = -cursor.y;
+                } else if (cursor.y + self.line + view.content-y > view.height) {
+                    view.content-y = view.height - cursor.y - self.line;
+                }
+            }
+        }
+        if input.text == "" && input.preedit-text == "": Text {
+            x: 0;
+            y: 0;
+            width: view.width;
+            text: root.placeholder;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-body;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+    PillScrollBar {
+        x: parent.width - self.width;
+        y: view.y;
+        height: view.height;
+        visible-height: view.height;
+        content-height: view.content-height;
+        offset <=> view.content-y;
+    }
+}
+
+// A setting: what it is, and its control at the right.
+export component SettingRow inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    in property <image> icon;
+    // For a row that lies on a page instead of a card.
+    in property <bool> flat: false;
+    border-radius: Theme.radius-item;
+    background: root.flat ? transparent : Theme.surface-container-high;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: root.flat ? 0px : 12px;
+        padding-left: root.flat ? 0px : 16px;
+        padding-right: self.padding-left;
+        spacing: 16px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Body { text: root.text; font-weight: 500; }
+            if root.detail != "": Caption { text: root.detail; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+}
+
+// A setting that is on or off. All of it can be pressed.
+export component ToggleRow inherits Rectangle {
+    in property <string> text;
+    in property <string> detail;
+    in property <image> icon;
+    in property <bool> flat: false;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(on: bool);
+    vertical-stretch: 0;
+    row := SettingRow {
+        text: root.text;
+        detail: root.detail;
+        icon: root.icon;
+        flat: root.flat;
+        // Room for the switch, which lies over the row's touch area.
+        Rectangle { width: 52px; height: 32px; }
+    }
+    if !root.flat: StateLayer {
+        border-radius: Theme.radius-item;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+    M3Toggle {
+        x: parent.width - self.width - (root.flat ? 0px : 16px);
+        label: root.text;
+        checked: root.checked;
+        enabled: root.enabled;
+        toggled(on) => { root.toggled(on); }
+    }
+}
+
+// The last values of something, as a row of bars; the newest is at the right.
+export component M3History inherits Rectangle {
+    // From 0 to 1, the newest last.
+    in property <[float]> values;
+    // How many fit.
+    in property <int> capacity: 60;
+    in property <color> tint: Theme.primary;
+    // Whole pixels, so that all bars and gaps are alike.
+    property <length> slot: max(2, floor(root.width / 1px / max(1, root.capacity))) * 1px;
+    property <length> bar: min(6px, root.slot - (root.slot < 5px ? 1px : 2px));
+    // Taller where there is room.
+    min-height: 44px;
+    preferred-height: 44px;
+    vertical-stretch: 1;
+    accessible-role: none;
+    for value[index] in root.values: Rectangle {
+        property <int> age: root.values.length - index;
+        x: root.width - self.age * root.slot;
+        y: root.height - self.height;
+        width: root.bar;
+        height: max(root.bar, clamp(value, 0, 1) * root.height);
+        border-radius: self.width / 2;
+        background: root.tint.with-alpha(1 - 0.7 * self.age / root.capacity);
+    }
+}

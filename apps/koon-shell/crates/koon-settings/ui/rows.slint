@@ -1,0 +1,641 @@
+// The rows that all pages are made of. `src/form.rs` describes them, and gets
+// back what is done with them: every control has a number.
+
+import {
+    Body, ButtonStyle, Caption, FocusRing, Icon, Kind, M3Input, M3Slider, M3StatusBadge, M3Toggle, PillButton,
+    PillIconButton, StateLayer, Theme, ToggleRow
+} from "@koon-theme";
+
+export enum RowKind {
+    // `title` as small text; `mark` gives it a colour.
+    hint,
+    // `title` as text.
+    text,
+    // `title` above rows that belong together, with a button at the end.
+    heading,
+    toggle,
+    slider,
+    // One of a few, side by side or one below the other.
+    tiles,
+    list,
+    // One of many short ones.
+    chips,
+    swatches,
+    pictures,
+    // A thing with a name, and what can be done with it.
+    item,
+    field,
+    // What something is called and what it is.
+    fact,
+    // Things to copy by hand, each with a label.
+    codes,
+    buttons,
+    about,
+}
+
+export struct Act {
+    // Empty for no button.
+    label: string,
+    icon: image,
+    // Only the icon; the label is for screen readers.
+    round: bool,
+    style: ButtonStyle,
+    enabled: bool,
+    id: int,
+}
+
+export struct Choice {
+    title: string,
+    detail: string,
+    picked: bool,
+    color: color,
+    picture: image,
+    id: int,
+}
+
+export struct Row {
+    // Tells a row from the others of its card.
+    key: string,
+    kind: RowKind,
+    title: string,
+    detail: string,
+    // The value of a slider or a fact, or what is in a field.
+    text: string,
+    placeholder: string,
+    icon: image,
+    // Of an application: has its own colours.
+    picture: image,
+    mark: Kind,
+    badge: string,
+    // The icon stands out, and an item is filled.
+    active: bool,
+    picked: bool,
+    locked: bool,
+    // An item without a background.
+    flat: bool,
+    code: bool,
+    enabled: bool,
+    // A switch, or the switch in an item (`switched`).
+    on: bool,
+    switched: bool,
+    secret: bool,
+    invalid: bool,
+    // The width of a field beside its title; none for one below it.
+    span: length,
+    value: float,
+    minimum: float,
+    maximum: float,
+    step: float,
+    // Negative for a row that cannot be pressed.
+    id: int,
+    choices: [Choice],
+    a: Act,
+    b: Act,
+    c: Act,
+}
+
+export global Controls {
+    callback press(id: int);
+    callback toggle(id: int, on: bool);
+    callback slide(id: int, value: float);
+    callback slid(id: int);
+    callback edit(id: int, text: string);
+    callback submit(id: int);
+
+    in property <string> show-password;
+    in property <string> hide-password;
+    in property <image> lock;
+    in property <image> check;
+}
+
+component Center inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+}
+
+component Strong inherits Body {
+    font-weight: 600;
+}
+
+component ActButton inherits Center {
+    in property <Act> act;
+    if root.act.label != "" && !root.act.round: PillButton {
+        text: root.act.label;
+        icon: root.act.icon;
+        style: root.act.style;
+        enabled: root.act.enabled;
+        clicked => { Controls.press(root.act.id); }
+    }
+    if root.act.label != "" && root.act.round: PillIconButton {
+        label: root.act.label;
+        icon: root.act.icon;
+        size: 36px;
+        icon-size: 18px;
+        enabled: root.act.enabled;
+        clicked => { Controls.press(root.act.id); }
+    }
+}
+
+// Something that can be picked; `radius` is that of its shape.
+component Pickable inherits Rectangle {
+    in property <Choice> choice;
+    in property <bool> outlined: false;
+    property <color> ink: root.choice.picked ? Theme.on-secondary-container : Theme.on-surface;
+    background: root.choice.picked ? Theme.secondary-container
+        : root.outlined ? transparent : Theme.surface-container-high;
+    border-width: root.outlined && !root.choice.picked ? 1px : 0px;
+    border-color: Theme.outline-variant;
+    vertical-stretch: 0;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.choice.title;
+    accessible-description: root.choice.detail;
+    accessible-checkable: true;
+    accessible-checked: root.choice.picked;
+    accessible-action-default => { Controls.press(root.choice.id); }
+    StateLayer {
+        border-radius: root.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        ink: root.ink;
+    }
+    @children
+    FocusRing { shown: scope.has-focus; radius: root.border-radius + 4px; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { Controls.press(root.choice.id); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Controls.press(root.choice.id); }
+    }
+}
+
+component ChoiceText inherits VerticalLayout {
+    in property <Choice> choice;
+    in property <bool> centered: false;
+    alignment: center;
+    spacing: 2px;
+    Text {
+        text: root.choice.title;
+        color: root.choice.picked ? Theme.on-secondary-container : Theme.on-surface;
+        font-size: Theme.text-body;
+        font-weight: root.choice.picked ? 600 : 500;
+        horizontal-alignment: root.centered ? center : left;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+    if root.choice.detail != "": Text {
+        text: root.choice.detail;
+        color: root.choice.picked ? Theme.on-secondary-container : Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        horizontal-alignment: root.centered ? center : left;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+}
+
+// Side by side, all alike.
+component Tiles inherits HorizontalLayout {
+    in property <Row> line;
+    spacing: 8px;
+    for choice in root.line.choices: Pickable {
+        choice: choice;
+        min-width: 0px;
+        preferred-width: 0px;
+        horizontal-stretch: 1;
+        border-radius: choice.detail == "" ? self.height / 2 : Theme.radius-item;
+        HorizontalLayout {
+            padding: 10px;
+            padding-left: 16px;
+            padding-right: 16px;
+            ChoiceText { choice: choice; centered: choice.detail == ""; horizontal-stretch: 1; min-width: 0px; min-height: 20px; }
+        }
+    }
+}
+
+component List inherits VerticalLayout {
+    in property <Row> line;
+    spacing: 4px;
+    for choice in root.line.choices: Pickable {
+        choice: choice;
+        min-height: 44px;
+        border-radius: 22px;
+        HorizontalLayout {
+            padding: 6px;
+            padding-left: 18px;
+            padding-right: 14px;
+            spacing: 12px;
+            ChoiceText { choice: choice; horizontal-stretch: 1; min-width: 0px; }
+            Center {
+                Icon {
+                    visible: choice.picked;
+                    source: Controls.check;
+                    size: 18px;
+                    colorize: Theme.on-secondary-container;
+                }
+            }
+        }
+    }
+}
+
+component Chips inherits FlexboxLayout {
+    in property <[Choice]> choices;
+    spacing: 8px;
+    for choice in root.choices: Pickable {
+        choice: choice;
+        outlined: true;
+        height: 36px;
+        min-width: chip.preferred-width;
+        border-radius: 18px;
+        chip := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            Text {
+                text: choice.title;
+                color: choice.picked ? Theme.on-secondary-container : Theme.on-surface;
+                font-size: 13px;
+                font-weight: choice.picked ? 600 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+component Swatches inherits FlexboxLayout {
+    in property <[Choice]> choices;
+    spacing-horizontal: 4px;
+    spacing-vertical: 12px;
+    for choice in root.choices: VerticalLayout {
+        width: 88px;
+        spacing: 8px;
+        HorizontalLayout {
+            alignment: center;
+            swatch := Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 22px;
+                border-width: choice.picked || scope.has-focus ? 2px : 0px;
+                border-color: scope.has-focus ? Theme.primary : Theme.on-surface;
+                accessible-role: button;
+                accessible-label: choice.title;
+                accessible-checkable: true;
+                accessible-checked: choice.picked;
+                accessible-action-default => { Controls.press(choice.id); }
+                Rectangle {
+                    width: choice.picked || scope.has-focus || touch.has-hover ? 34px : 40px;
+                    height: self.width;
+                    border-radius: self.height / 2;
+                    background: choice.color;
+                    animate width { duration: Theme.fast; easing: ease-out; }
+                }
+                scope := FocusScope {
+                    focus-on-click: false;
+                    key-pressed(event) => {
+                        if (event.text == " " || event.text == Key.Return) {
+                            if (!event.repeat) { Controls.press(choice.id); }
+                            return EventResult.accept;
+                        }
+                        return EventResult.reject;
+                    }
+                }
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Controls.press(choice.id); }
+                }
+            }
+        }
+        Caption {
+            text: choice.title;
+            color: choice.picked ? Theme.on-surface : Theme.on-surface-variant;
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// The pictures are rounded and scaled already. One that is still being read
+// has its place, so nothing moves under the pointer.
+component Pictures inherits FlexboxLayout {
+    in property <[Choice]> choices;
+    spacing: 8px;
+    for choice in root.choices: Rectangle {
+        // Four in a row at the window's usual size.
+        width: 155px;
+        height: 92px;
+        border-radius: 16px;
+        border-width: choice.picked || scope.has-focus ? 3px : 0px;
+        border-color: scope.has-focus ? Theme.on-surface : Theme.primary;
+        background: touch.has-hover ? Theme.surface-container-highest : Theme.surface-container-high;
+        accessible-role: button;
+        accessible-label: choice.title;
+        accessible-checkable: true;
+        accessible-checked: choice.picked;
+        accessible-action-default => { Controls.press(choice.id); }
+        Image {
+            x: 6px;
+            y: 6px;
+            width: 143px;
+            height: 80px;
+            source: choice.picture;
+            accessible-role: none;
+        }
+        scope := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    if (!event.repeat) { Controls.press(choice.id); }
+                    return EventResult.accept;
+                }
+                return EventResult.reject;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Controls.press(choice.id); }
+        }
+    }
+}
+
+component Item inherits Rectangle {
+    in property <Row> line;
+    property <bool> pressable: root.line.id >= 0 && !root.line.switched;
+    property <color> ink: root.line.active ? Theme.on-secondary-container : Theme.on-surface;
+    property <color> soft-ink: root.line.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+    min-height: root.line.flat ? 44px : 52px;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-item;
+    background: root.line.active ? Theme.secondary-container
+        : root.line.flat ? transparent : Theme.surface-container-high;
+    if root.pressable: Rectangle {
+        accessible-role: button;
+        accessible-label: root.line.title;
+        accessible-description: root.line.detail;
+        accessible-enabled: root.line.enabled;
+        accessible-action-default => { if (root.line.enabled) { Controls.press(root.line.id); } }
+        StateLayer {
+            border-radius: Theme.radius-item;
+            hovered: touch.has-hover;
+            pressed: touch.pressed;
+            ink: root.ink;
+        }
+        FocusRing { shown: scope.has-focus; radius: Theme.radius-item + 4px; }
+        scope := FocusScope {
+            enabled: root.line.enabled;
+            focus-on-click: false;
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    if (!event.repeat) { Controls.press(root.line.id); }
+                    return EventResult.accept;
+                }
+                return EventResult.reject;
+            }
+        }
+        touch := TouchArea {
+            enabled: root.line.enabled;
+            mouse-cursor: pointer;
+            clicked => { Controls.press(root.line.id); }
+        }
+    }
+    HorizontalLayout {
+        padding: root.line.flat ? 0px : 6px;
+        padding-left: root.line.flat ? 0px : 16px;
+        // A button is as far from the end as from the edges above and below.
+        padding-right: root.line.flat ? 0px : root.line.a.label != "" ? 6px : 16px;
+        spacing: 12px;
+        if root.line.icon.width > 0: Center {
+            Icon {
+                source: root.line.icon;
+                colorize: root.line.active ? root.ink
+                    : root.line.picked ? Theme.primary : Theme.on-surface-variant;
+            }
+        }
+        if root.line.picture.width > 0: Center {
+            Image { width: 28px; height: 28px; source: root.line.picture; accessible-role: none; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            Text {
+                text: root.line.title;
+                color: root.ink;
+                font-size: Theme.text-body;
+                font-weight: root.line.flat ? 400 : 500;
+                overflow: elide;
+            }
+            if root.line.detail != "": Text {
+                text: root.line.detail;
+                color: root.soft-ink;
+                font-size: Theme.text-caption;
+                overflow: elide;
+            }
+        }
+        if root.line.locked: Center {
+            Icon { source: Controls.lock; size: 16px; colorize: root.soft-ink; }
+        }
+        if root.line.text != "": Center {
+            Text {
+                text: root.line.text;
+                color: root.line.code ? Theme.primary : root.soft-ink;
+                font-size: root.line.code ? 13px : Theme.text-caption;
+                font-family: Theme.mono;
+                font-weight: root.line.code ? 600 : 400;
+            }
+        }
+        if root.line.placeholder != "": Center { Caption { text: root.line.placeholder; } }
+        if root.line.badge != "": Center {
+            M3StatusBadge { text: root.line.badge; kind: root.line.mark; }
+        }
+        if root.line.picked && root.pressable: Center {
+            Icon { source: Controls.check; size: 18px; colorize: root.ink; }
+        }
+        if root.line.switched: Center {
+            M3Toggle {
+                label: root.line.title;
+                checked: root.line.on;
+                toggled(on) => { Controls.toggle(root.line.id, on); }
+            }
+        }
+        if root.line.a.label != "": ActButton { act: root.line.a; }
+        if root.line.b.label != "": ActButton { act: root.line.b; }
+        if root.line.c.label != "": ActButton { act: root.line.c; }
+    }
+}
+
+component Input inherits M3Input {
+    in property <Row> line;
+    value: root.line.text;
+    placeholder: root.line.placeholder;
+    label: root.line.title != "" ? root.line.title : root.line.placeholder;
+    icon: root.line.icon;
+    enabled: root.line.enabled;
+    invalid: root.line.invalid;
+    password: root.line.secret;
+    reveal-label: Controls.show-password;
+    hide-label: Controls.hide-password;
+    edited(text) => { Controls.edit(root.line.id, text); }
+    accepted => { Controls.submit(root.line.id); }
+}
+
+// With a width, the field is beside its title; without one, below it.
+component Field inherits VerticalLayout {
+    in property <Row> line;
+    property <bool> beside: root.line.title != "" && root.line.span > 0px;
+    spacing: 8px;
+    if root.line.title != "" && !root.beside: VerticalLayout {
+        spacing: 2px;
+        Body { text: root.line.title; }
+        if root.line.detail != "": Caption { text: root.line.detail; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        if root.beside: Center {
+            horizontal-stretch: 1;
+            Body { text: root.line.title; }
+        }
+        if root.beside: Center {
+            Input { line: root.line; width: root.line.span; }
+        }
+        if !root.beside: Center {
+            horizontal-stretch: 1;
+            Input { line: root.line; }
+        }
+        if root.line.a.label != "": ActButton { act: root.line.a; }
+        if root.line.b.label != "": ActButton { act: root.line.b; }
+    }
+}
+
+export component RowView inherits VerticalLayout {
+    in property <Row> line;
+    if root.line.kind == RowKind.hint: Caption {
+        text: root.line.title;
+        color: root.line.mark == Kind.idle ? Theme.on-surface-variant : Theme.color-of(root.line.mark);
+    }
+    if root.line.kind == RowKind.text: Body { text: root.line.title; color: Theme.on-surface-variant; }
+    if root.line.kind == RowKind.heading: HorizontalLayout {
+        spacing: 12px;
+        padding-top: 4px;
+        Center { horizontal-stretch: 1; Strong { text: root.line.title; } }
+        if root.line.a.label != "": ActButton { act: root.line.a; }
+    }
+    if root.line.kind == RowKind.toggle: ToggleRow {
+        flat: true;
+        min-height: 40px;
+        text: root.line.title;
+        icon: root.line.icon;
+        checked: root.line.on;
+        toggled(on) => { Controls.toggle(root.line.id, on); }
+    }
+    if root.line.kind == RowKind.slider: HorizontalLayout {
+        spacing: 12px;
+        Center { width: 160px; Body { text: root.line.title; } }
+        Center {
+            horizontal-stretch: 1;
+            M3Slider {
+                label: root.line.title;
+                value: root.line.value;
+                minimum: root.line.minimum;
+                maximum: root.line.maximum;
+                step: root.line.step;
+                origin: root.line.minimum < 0 ? 0 : root.line.minimum;
+                changed(value) => { Controls.slide(root.line.id, value); }
+                released => { Controls.slid(root.line.id); }
+            }
+        }
+        Text {
+            width: 60px;
+            text: root.line.text;
+            color: Theme.on-surface-variant;
+            font-size: 13px;
+            font-family: Theme.mono;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    if root.line.kind == RowKind.tiles: Tiles { line: root.line; }
+    if root.line.kind == RowKind.list: List { line: root.line; }
+    if root.line.kind == RowKind.chips: VerticalLayout {
+        spacing: 8px;
+        if root.line.title != "": Caption { text: root.line.title; }
+        Chips { choices: root.line.choices; }
+    }
+    if root.line.kind == RowKind.swatches: Swatches { choices: root.line.choices; }
+    if root.line.kind == RowKind.pictures: Pictures { choices: root.line.choices; }
+    if root.line.kind == RowKind.item: Item { line: root.line; }
+    if root.line.kind == RowKind.field: Field { line: root.line; }
+    if root.line.kind == RowKind.fact: HorizontalLayout {
+        spacing: 12px;
+        Body {
+            width: 160px;
+            text: root.line.title;
+            color: Theme.on-surface-variant;
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.line.text;
+            color: Theme.on-surface;
+            font-size: root.line.code ? 13px : Theme.text-body;
+            font-family: root.line.code ? Theme.mono : "";
+            wrap: word-wrap;
+        }
+    }
+    if root.line.kind == RowKind.codes: FlexboxLayout {
+        spacing: 8px;
+        for choice in root.line.choices: Rectangle {
+            height: 32px;
+            min-width: code.preferred-width;
+            border-radius: self.height / 2;
+            background: Theme.surface-container-high;
+            code := HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 8px;
+                if choice.detail != "": Center { Caption { text: choice.detail; } }
+                Text {
+                    text: choice.title;
+                    color: Theme.primary;
+                    font-size: 13px;
+                    font-family: Theme.mono;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    if root.line.kind == RowKind.buttons: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if root.line.a.label != "": ActButton { act: root.line.a; }
+        if root.line.b.label != "": ActButton { act: root.line.b; }
+        if root.line.c.label != "": ActButton { act: root.line.c; }
+    }
+    if root.line.kind == RowKind.about: HorizontalLayout {
+        spacing: 16px;
+        Center { Icon { size: 64px; source: root.line.icon; colorize: Theme.primary; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.line.title;
+                color: Theme.on-surface;
+                font-size: Theme.text-title;
+                font-weight: 600;
+            }
+            HorizontalLayout {
+                alignment: start;
+                M3StatusBadge { text: root.line.text; }
+            }
+        }
+    }
+}

@@ -1,0 +1,171 @@
+import { Icon, M3Input, StateLayer, Theme } from "@koon-theme";
+import { IconButton, Label } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Look } from "look.slint";
+import { Menu, State } from "state.slint";
+
+component Crumb inherits Rectangle {
+    in property <string> text;
+    in property <bool> last;
+    callback clicked();
+
+    height: 28px;
+    min-width: 28px;
+    border-radius: Look.radius-sm;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    StateLayer {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        border-radius: parent.border-radius;
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Label {
+            max-width: 200px;
+            text: root.text;
+            color: root.last ? Theme.on-surface : Theme.on-surface-variant;
+            font-weight: root.last ? 600 : 500;
+        }
+    }
+
+    // The full height of the bar is clickable.
+    touch := TouchArea {
+        y: (parent.height - self.height) / 2;
+        height: 36px;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PathBar inherits Rectangle {
+    height: 36px;
+
+    if !State.path-editing: Rectangle {
+        border-radius: self.height / 2;
+        background: Theme.surface-container-highest;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        clip: true;
+        TouchArea {
+            mouse-cursor: text;
+            clicked => { State.path-editing = true; }
+        }
+        // Too long a path keeps its end in view.
+        HorizontalLayout {
+            x: min(4px, parent.width - self.width - 24px);
+            width: self.preferred-width;
+            alignment: start;
+            for crumb[index] in State.crumbs: HorizontalLayout {
+                if index > 0: VerticalLayout {
+                    alignment: center;
+                    Icon { size: 16px; source: Icons.chevron; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Crumb {
+                        text: crumb;
+                        last: index == State.crumbs.length - 1;
+                        clicked => { State.open-crumb(index); }
+                    }
+                }
+            }
+        }
+    }
+
+    if State.path-editing: M3Input {
+        height: 36px;
+        label: "Path";
+        text: State.path;
+        init => {
+            self.focus();
+            self.select-all();
+        }
+        accepted(text) => { State.open-path(text); }
+    }
+}
+
+export component Toolbar inherits HorizontalLayout {
+    public function focus-filter() {
+        filter.focus();
+        filter.select-all();
+    }
+
+    height: 52px;
+    padding: 8px;
+    padding-left: 0px;
+    spacing: 8px;
+
+    HorizontalLayout {
+        spacing: 4px;
+        IconButton {
+            icon: Icons.back;
+            label: "Back";
+            enabled: State.can-go-back;
+            clicked => { State.go-back(); }
+        }
+        IconButton {
+            icon: Icons.forward;
+            label: "Forward";
+            enabled: State.can-go-forward;
+            clicked => { State.go-forward(); }
+        }
+        IconButton {
+            icon: Icons.up;
+            label: "Parent folder";
+            enabled: State.can-go-up;
+            clicked => { State.go-up(); }
+        }
+    }
+    PathBar { min-width: 120px; horizontal-stretch: 1; }
+    // Gives way to the path in a narrow window.
+    filter := M3Input {
+        height: 36px;
+        min-width: 120px;
+        preferred-width: 184px;
+        max-width: 184px;
+        icon: Icons.search;
+        placeholder: "Filter";
+        clear-label: "Clear filter";
+        text <=> State.filter;
+        edited(text) => { State.filter-edited(text); }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        IconButton {
+            icon: State.show-hidden ? Icons.eye : Icons.eye-off;
+            label: State.show-hidden ? "Hide hidden files" : "Show hidden files";
+            toggle: true;
+            checked: State.show-hidden;
+            clicked => { State.toggle-hidden(); }
+        }
+        IconButton {
+            icon: Icons.sort;
+            label: "Sort";
+            checked: State.menu == Menu.sort;
+            clicked => {
+                State.menu-x = self.absolute-position.x;
+                State.menu-y = self.absolute-position.y + self.height + 4px;
+                State.menu = Menu.sort;
+            }
+        }
+        IconButton {
+            icon: Icons.list;
+            label: "List";
+            toggle: true;
+            checked: !State.grid;
+            clicked => { State.set-grid(false); }
+        }
+        IconButton {
+            icon: Icons.grid;
+            label: "Grid";
+            toggle: true;
+            checked: State.grid;
+            clicked => { State.set-grid(true); }
+        }
+    }
+}

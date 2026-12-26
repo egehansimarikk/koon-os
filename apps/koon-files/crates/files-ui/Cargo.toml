@@ -1,0 +1,39 @@
+[package]
+name = "files-ui"
+description = "The Slint window of koon-files"
+version = "0.1.1"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "koon-files"
+path = "src/main.rs"
+
+[dependencies]
+files-core.workspace = true
+koon-theme.workspace = true
+# FemtoVG draws with OpenGL ES 2; where that fails, Slint falls back to the
+# software renderer. The UI uses only what both can draw.
+slint = { workspace = true, features = ["accessibility", "renderer-femtovg"] }
+toml.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+koon-theme = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+
+[lints.rust]
+unused = { level = "warn", priority = -1 }
+# `deny`, not `forbid`: Slint's generated code allows it locally.
+unsafe_code = "deny"
+
+# The workspace's, and no panics.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

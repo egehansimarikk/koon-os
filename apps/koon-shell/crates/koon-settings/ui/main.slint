@@ -1,0 +1,128 @@
+import {
+    Caption, Heading, Icon, Kind, M3Card, PillRail, PillScroll, Scheme, Tab, Theme, Title
+} from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Act, Choice, Controls, Row, RowKind, RowView } from "rows.slint";
+
+export { Act, Choice, Controls, Kind, Look, Row, RowKind, Scheme, Tab, Theme }
+
+export struct Card {
+    // Tells a card from those of all pages.
+    key: string,
+    title: string,
+    rows: [Row],
+}
+
+export component SettingsWindow inherits Window {
+    in property <string> window-title;
+    in property <string> heading;
+    in property <image> logo;
+    in property <[Tab]> pages;
+    in property <int> page;
+    in property <string> page-title;
+    in property <[Card]> cards;
+    // The outcome of the last change; idle for none.
+    in property <Kind> outcome;
+    in property <image> outcome-icon;
+    in property <string> outcome-text;
+    in property <string> outcome-detail;
+    callback open(page: int);
+
+    title: root.window-title;
+    preferred-width: 980px;
+    preferred-height: 680px;
+    min-width: 820px;
+    min-height: 560px;
+    background: Theme.surface;
+    default-font-size: Theme.text-body;
+
+    // A new page starts at its top.
+    changed page => {
+        scroll.offset = 0px;
+        entrance.play();
+    }
+    entrance := Entrance { }
+
+    HorizontalLayout {
+        VerticalLayout {
+            width: 264px;
+            padding: 16px;
+            spacing: 16px;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-top: 8px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon { size: 28px; source: root.logo; colorize: Theme.primary; }
+                }
+                Heading { text: root.heading; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+            PillScroll {
+                vertical-stretch: 1;
+                // Room for the ring around the pill that has the keyboard.
+                VerticalLayout {
+                    padding: 4px;
+                    padding-right: 12px;
+                    PillRail {
+                        tabs: root.pages;
+                        current: root.page;
+                        selected(index) => { root.open(index); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 52px;
+                padding-left: 16px;
+                spacing: 12px;
+                if root.outcome != Kind.idle: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.outcome-icon;
+                        size: 18px;
+                        colorize: Theme.color-of(root.outcome);
+                    }
+                }
+                if root.outcome != Kind.idle: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    Caption {
+                        text: root.outcome-text;
+                        color: root.outcome == Kind.err ? Theme.error : Theme.on-surface-variant;
+                        font-weight: 600;
+                    }
+                    if root.outcome-detail != "": Caption {
+                        text: root.outcome-detail;
+                        max-height: 32px;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+        scroll := PillScroll {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                alignment: center;
+                padding: 24px;
+                padding-left: 8px;
+                Rectangle {
+                    width: min(760px, scroll.width - 32px);
+                    height: content.preferred-height;
+                    content := VerticalLayout {
+                        x: 0;
+                        y: (1 - entrance.progress) * 12px;
+                        spacing: 16px;
+                        opacity: entrance.progress;
+                        Title { text: root.page-title; }
+                        for card in root.cards: M3Card {
+                            title: card.title;
+                            gap: 12px;
+                            for row in card.rows: RowView { line: row; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

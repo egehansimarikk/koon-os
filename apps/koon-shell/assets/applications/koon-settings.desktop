@@ -1,0 +1,31 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon Settings
+Name[tr]=Kōon Ayarları
+GenericName=Settings
+GenericName[tr]=Ayarlar
+Comment=Network, displays, sound, power, appearance and system
+Comment[tr]=Ağ, ekranlar, ses, güç, görünüm ve sistem
+Exec=koon-settings
+Icon=koon-logo
+Terminal=false
+Categories=Settings;System;
+Keywords=settings;preferences;wallpaper;accent;dock;panel;display;keyboard;wifi;bluetooth;sound;power;night light;startup;performance;
+Keywords[tr]=ayarlar;tercihler;duvar kağıdı;vurgu;dock;panel;ekran;klavye;wifi;bluetooth;ses;güç;gece ışığı;başlangıç;performans;
+StartupWMClass=koon-settings
+Actions=Appearance;Network;About;
+
+[Desktop Action Appearance]
+Name=Appearance
+Name[tr]=Görünüm
+Exec=koon-settings --page appearance
+
+[Desktop Action Network]
+Name=Network & Bluetooth
+Name[tr]=Ağ ve Bluetooth
+Exec=koon-settings --page network
+
+[Desktop Action About]
+Name=About Kōon OS
+Name[tr]=Kōon OS Hakkında
+Exec=koon-settings --page about

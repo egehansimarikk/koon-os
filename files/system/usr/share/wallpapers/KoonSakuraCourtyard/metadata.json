@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonSakuraCourtyard",
+        "Name": "Kōon Sakura Courtyard",
+        "Name[tr]": "Kōon Sakura Avlusu",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

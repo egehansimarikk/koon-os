@@ -25,6 +25,9 @@ for number in $(seq -f '%04g' 1 30); do
 done
 
 # More wallpapers. Each is a KDE wallpaper package with its own metadata.json.
+# Not made here: the painted landscapes (KoonCoastalTide, KoonFrostDawn,
+# KoonMeadowMorning, KoonSakuraCourtyard, KoonSunsetValley, KoonTwilightCliff).
+# Their WebP pictures in files/system are the source.
 for metadata in "$work"/*.metadata.json; do
     name="$(basename "$metadata" .metadata.json)"
     package="$share/wallpapers/$name"

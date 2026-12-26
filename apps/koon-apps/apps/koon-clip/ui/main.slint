@@ -1,0 +1,298 @@
+// Kōon Clipboard: the popup with the clipboard history and the quick notes.
+
+import {
+    Banner, ButtonStyle, Caption, Center, FloatingBanner, Heading, Icon, Icons, Kind, M3Input, M3TextArea, PillButton,
+    PillIconButton, PillScroll, PillTabs, Preferences, Scheme, StateLayer, Tab, Theme, Title, ToggleRow, Tr
+} from "@koon/koon.slint";
+
+export { Kind, Preferences, Scheme, Tab, Theme, Tr }
+
+// One entry of the history.
+export struct ClipEntry {
+    id: string,
+    text: string,
+    // What a picture looks like, once it is loaded.
+    preview: image,
+    is-picture: bool,
+    pinned: bool,
+}
+
+export global Clip {
+    in property <string> notice;
+    in property <Kind> notice-kind;
+    in property <bool> no-clipboard;
+
+    // 0 is the history, 1 the notes.
+    in property <int> page;
+    in property <string> query;
+    in property <[Tab]> filters;
+    in property <int> filter;
+    in property <[ClipEntry]> entries;
+    in property <int> selected;
+    // Why the list is empty.
+    in property <string> empty-title;
+    in property <string> empty-text;
+    in property <bool> can-clear;
+    in property <bool> close-after-copy;
+
+    in property <string> notes;
+    in property <string> notes-path;
+    in property <string> notes-state;
+
+    callback choose-page(index: int);
+    callback search(text: string);
+    callback choose-filter(index: int);
+    callback move-selection(by: int);
+    callback copy-selected();
+    callback copy(id: string);
+    callback pin(id: string, on: bool);
+    callback delete(id: string);
+    callback clear();
+    callback set-close-after-copy(on: bool);
+    callback edit-notes(text: string);
+    callback dismiss-notice();
+    callback close();
+
+    // The keys that move in the history from anywhere.
+    public function history-key(event: KeyEvent) -> EventResult {
+        if (root.page != 0) { return EventResult.reject; }
+        if (event.text == Key.DownArrow) {
+            root.move-selection(1);
+            return EventResult.accept;
+        }
+        if (event.text == Key.UpArrow) {
+            root.move-selection(-1);
+            return EventResult.accept;
+        }
+        return EventResult.reject;
+    }
+}
+
+component EntryRow inherits Rectangle {
+    in property <ClipEntry> entry;
+    in property <bool> selected;
+    property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-item;
+    background: root.selected ? Theme.secondary-container : Theme.surface-container;
+    accessible-role: button;
+    accessible-label: root.entry.text;
+    accessible-action-default => { Clip.copy(root.entry.id); }
+    StateLayer {
+        border-radius: parent.border-radius;
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        ink: root.ink;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Clip.copy(root.entry.id); }
+    }
+    HorizontalLayout {
+        padding: 8px;
+        padding-left: 16px;
+        spacing: 12px;
+        Center {
+            Icon {
+                source: root.entry.is-picture ? Icons.picture : Icons.text;
+                colorize: root.selected ? root.ink : Theme.on-surface-variant;
+            }
+        }
+        if root.entry.is-picture: Rectangle {
+            width: 100px;
+            height: 56px;
+            border-radius: Theme.radius-small;
+            background: Theme.surface-container-highest;
+            clip: true;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.entry.preview;
+                image-fit: contain;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            // Long words break instead of making the row wider.
+            min-width: 0px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            Text {
+                text: root.entry.text;
+                color: root.ink;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+        Center {
+            PillIconButton {
+                size: 36px;
+                icon: root.entry.pinned ? Icons.pinned : Icons.pin;
+                ink: root.entry.pinned ? Theme.primary : root.selected ? root.ink : Theme.on-surface-variant;
+                label: root.entry.pinned ? "Unpin" : "Pin";
+                clicked => { Clip.pin(root.entry.id, !root.entry.pinned); }
+            }
+        }
+        Center {
+            PillIconButton {
+                size: 36px;
+                icon: Icons.delete;
+                ink: root.selected ? root.ink : Theme.on-surface-variant;
+                label: "Delete";
+                clicked => { Clip.delete(root.entry.id); }
+            }
+        }
+    }
+}
+
+component HistoryPage inherits VerticalLayout {
+    spacing: 12px;
+    init => { search.focus(); }
+    search := M3Input {
+        value: Clip.query;
+        icon: Icons.search;
+        placeholder: "Search clipboard…";
+        edited(text) => { Clip.search(text); }
+        accepted => { Clip.copy-selected(); }
+        key-pressed(event) => { return Clip.history-key(event); }
+    }
+    PillTabs {
+        tabs: Clip.filters;
+        current: Clip.filter;
+        selected(index) => { Clip.choose-filter(index); }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        list := PillScroll {
+            // Room for the scroll bar and the focus rings.
+            VerticalLayout {
+                padding: 4px;
+                padding-left: 0px;
+                padding-right: 12px;
+                spacing: 8px;
+                for entry[index] in Clip.entries: row := EntryRow {
+                    entry: entry;
+                    selected: index == Clip.selected;
+                    // Keeps the selected entry in view.
+                    changed selected => {
+                        if (self.selected) { list.reveal(self.y - 4px, self.height + 8px); }
+                    }
+                }
+            }
+        }
+        if Clip.empty-title != "": VerticalLayout {
+            alignment: center;
+            padding: 24px;
+            spacing: 8px;
+            HorizontalLayout {
+                alignment: center;
+                Icon { source: Icons.text; size: 32px; }
+            }
+            Heading { text: Clip.empty-title; horizontal-alignment: center; }
+            Caption { text: Clip.empty-text; horizontal-alignment: center; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        ToggleRow {
+            horizontal-stretch: 1;
+            text: "Close after copy";
+            detail: "Esc closes · ↑↓ select · Enter copies";
+            checked: Clip.close-after-copy;
+            toggled(on) => { Clip.set-close-after-copy(on); }
+        }
+        Center {
+            PillButton {
+                text: "Clear";
+                style: ButtonStyle.tonal;
+                enabled: Clip.can-clear;
+                clicked => { Clip.clear(); }
+            }
+        }
+    }
+}
+
+component NotesPage inherits VerticalLayout {
+    spacing: 12px;
+    init => { area.focus(); }
+    area := M3TextArea {
+        vertical-stretch: 1;
+        value: Clip.notes;
+        label: "Quick notes";
+        placeholder: "Quick notes — Markdown welcome…";
+        edited(text) => { Clip.edit-notes(text); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        padding-left: 4px;
+        padding-right: 4px;
+        Caption { text: Clip.notes-path; horizontal-stretch: 1; wrap: no-wrap; overflow: elide; }
+        Caption { text: Clip.notes-state; }
+    }
+}
+
+export component ClipWindow inherits Window {
+    title: "Kōon Clipboard";
+    preferred-width: 480px;
+    preferred-height: 620px;
+    min-width: 380px;
+    min-height: 420px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.surface;
+    default-font-size: 14px;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        // Esc closes the popup from every field.
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Clip.close();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Return && Clip.page == 0) {
+                Clip.copy-selected();
+                return EventResult.accept;
+            }
+            return Clip.history-key(event);
+        }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 12px;
+                Center { Title { text: "Clipboard"; } }
+                Rectangle { horizontal-stretch: 1; }
+                PillTabs {
+                    tabs: [{ text: "History" }, { text: "Notes" }];
+                    tab-width: 96px;
+                    current: Clip.page;
+                    selected(index) => { Clip.choose-page(index); }
+                }
+            }
+            if Clip.no-clipboard: Banner {
+                text: "wl-clipboard is not installed: history cannot be recorded or copied back.";
+                kind: Kind.warn;
+            }
+            if Clip.page == 0: HistoryPage { vertical-stretch: 1; }
+            if Clip.page == 1: NotesPage { vertical-stretch: 1; }
+        }
+    }
+    // The window has no frame that sets it apart from what is behind it.
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+    }
+    FloatingBanner {
+        text: Clip.notice;
+        kind: Clip.notice-kind;
+        lift: 96px;
+        dismissed => { Clip.dismiss-notice(); }
+    }
+}

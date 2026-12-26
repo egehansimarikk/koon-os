@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.egehansimarikk.koondsp</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Kōon DSP</name>
+  <summary>Parametric equalizer with automatic headphone correction</summary>
+  <summary xml:lang="tr">Otomatik kulaklık düzeltmeli parametrik ekolayzer</summary>
+  <developer id="io.github.egehansimarikk">
+    <name>The Kōon DSP contributors</name>
+  </developer>
+  <description>
+    <p>Kōon DSP equalizes everything your computer plays. For headphones and in-ear monitors it compares a measured frequency response with a target curve and computes the filters that close the gap.</p>
+    <p xml:lang="tr">Kōon DSP, bilgisayarınızın çaldığı her sese ekolayzer uygular. Kulaklıklar için ölçülen frekans yanıtını bir hedef eğriyle karşılaştırır ve aradaki farkı kapatan filtreleri hesaplar.</p>
+    <ul>
+      <li>Edit filters directly in the frequency response graph</li>
+      <li xml:lang="tr">Filtreleri doğrudan frekans yanıtı grafiğinde düzenleyin</li>
+      <li>Save profiles and have them applied automatically for each output device</li>
+      <li xml:lang="tr">Profiller kaydedin ve her çıkış aygıtı için otomatik olarak uygulatın</li>
+      <li>Use a 10 or 31 band graphic equalizer, crossfeed, stereo width, bass boost and impulse responses</li>
+      <li xml:lang="tr">10 veya 31 bantlı grafik ekolayzer, çapraz besleme, stereo genişliği, bas güçlendirme ve dürtü yanıtları kullanın</li>
+      <li>Add reverb, tube warmth and a compressor</li>
+      <li xml:lang="tr">Yankılanım, lamba tınısı ve kompresör ekleyin</li>
+      <li>Run effects written as EEL scripts and change their parameters while they play</li>
+      <li xml:lang="tr">EEL betikleri olarak yazılmış efektleri çalıştırın ve parametrelerini çalarken değiştirin</li>
+      <li>Switch profiles from the system tray</li>
+      <li xml:lang="tr">Profilleri sistem tepsisinden değiştirin</li>
+      <li>Import and export Equalizer APO presets, and import JSON, CSV and ViPER-DDC files</li>
+      <li xml:lang="tr">Equalizer APO ayarlarını içe ve dışa aktarın, JSON, CSV ve ViPER-DDC dosyalarını içe aktarın</li>
+    </ul>
+  </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#d9ccff</color>
+    <color type="primary" scheme_preference="dark">#2b2260</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <image type="source" width="1180" height="800">https://raw.githubusercontent.com/egehansimarikk/koondsp/v0.1.2/assets/screenshots/overview.png</image>
+      <caption>All parts of the signal chain at a glance</caption>
+      <caption xml:lang="tr">Sinyal zincirinin tüm parçaları bir bakışta</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="1180" height="800">https://raw.githubusercontent.com/egehansimarikk/koondsp/v0.1.2/assets/screenshots/equalizer.png</image>
+      <caption>Filters in the frequency response graph</caption>
+      <caption xml:lang="tr">Frekans yanıtı grafiğinde filtreler</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="1180" height="800">https://raw.githubusercontent.com/egehansimarikk/koondsp/v0.1.2/assets/screenshots/autoeq.png</image>
+      <caption>Automatic correction of a headphone</caption>
+      <caption xml:lang="tr">Bir kulaklığın otomatik düzeltilmesi</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="1180" height="800">https://raw.githubusercontent.com/egehansimarikk/koondsp/v0.1.2/assets/screenshots/liveprog.png</image>
+      <caption>Effects written as scripts</caption>
+      <caption xml:lang="tr">Betik olarak yazılmış efektler</caption>
+    </screenshot>
+  </screenshots>
+  <launchable type="desktop-id">io.github.egehansimarikk.koondsp.desktop</launchable>
+  <url type="homepage">https://github.com/egehansimarikk/koondsp</url>
+  <url type="bugtracker">https://github.com/egehansimarikk/koondsp/issues</url>
+  <url type="vcs-browser">https://github.com/egehansimarikk/koondsp</url>
+  <provides>
+    <binary>koondsp-ui</binary>
+    <binary>koondsp-daemon</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">1020</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.2" date="2026-12-20">
+      <url type="details">https://github.com/egehansimarikk/koondsp/releases/tag/v0.1.2</url>
+      <description>
+        <p>Sound modes, a speaker calibration, and easier updates.</p>
+        <p xml:lang="tr">Ses modları, hoparlör kalibrasyonu ve daha kolay güncelleme.</p>
+        <ul>
+          <li>Studio Modes for music, movies and games, with sliders for surround, crystalizer, bass and smart volume</li>
+          <li xml:lang="tr">Müzik, film ve oyunlar için Stüdyo Modları; surround, kristalleştirici, bas ve akıllı ses sürgüleriyle</li>
+          <li>Calibration for the built-in speakers of supported laptops that turns itself off for headphones</li>
+          <li xml:lang="tr">Desteklenen dizüstü bilgisayarların dahili hoparlörleri için, kulaklıkta kendiliğinden kapanan kalibrasyon</li>
+          <li>Compare with the original at the same loudness</li>
+          <li xml:lang="tr">Özgün sesle aynı ses yüksekliğinde karşılaştırma</li>
+          <li>A switch for changing profiles automatically with the output device</li>
+          <li xml:lang="tr">Çıkış aygıtıyla birlikte profilin otomatik değişmesi için bir anahtar</li>
+          <li>Load, buffer size and dropouts of the engine in the settings</li>
+          <li xml:lang="tr">Ayarlarda motorun yükü, arabellek boyutu ve ses kesintileri</li>
+          <li>A check for updates on GitHub that can install Debian packages</li>
+          <li xml:lang="tr">GitHub'daki güncellemeleri denetleme ve Debian paketlerini kurabilme</li>
+          <li>A Debian package</li>
+          <li xml:lang="tr">Debian paketi</li>
+          <li>The limiter now leaves 0.5 dB of headroom</li>
+          <li xml:lang="tr">Sınırlayıcı artık 0,5 dB pay bırakıyor</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.1" date="2026-12-13">
+      <url type="details">https://github.com/egehansimarikk/koondsp/releases/tag/v0.1.1</url>
+      <description>
+        <p>The background engine now starts on login and right away after a new installation. You can switch that off in the settings.</p>
+        <p xml:lang="tr">Arka plan motoru artık yeni kurulumdan sonra hemen ve her oturum açılışında başlıyor. Bunu ayarlardan kapatabilirsiniz.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-11">
+      <url type="details">https://github.com/egehansimarikk/koondsp/releases/tag/v0.1.0</url>
+      <description>
+        <p>First release.</p>
+        <p xml:lang="tr">İlk sürüm.</p>
+      </description>
+    </release>
+  </releases>
+</component>

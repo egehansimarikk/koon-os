@@ -1,0 +1,94 @@
+// What every window of these apps shares besides its look.
+
+import { Kind } from "@koon-theme";
+
+// Translations: the app answers `lookup` from koon-i18n. Reading `revision`
+// makes every text follow a language change.
+export global Tr {
+    in property <int> revision: 0;
+    pure callback lookup(key: string, revision: int) -> string;
+    public pure function t(key: string) -> string { return root.lookup(key, root.revision); }
+}
+
+// Choices every window offers in the same way.
+export global Preferences {
+    // Names of the languages in themselves, in `choose-language` order.
+    in property <[string]> languages;
+    in property <int> language: 0;
+    callback choose-language(index: int);
+    callback next-appearance();
+}
+
+export global Icons {
+    out property <image> update: @image-url("icons/update.svg");
+    out property <image> apps: @image-url("icons/apps.svg");
+    out property <image> tools: @image-url("icons/tools.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> download: @image-url("icons/download.svg");
+    out property <image> speed: @image-url("icons/speed.svg");
+    out property <image> system: @image-url("icons/system.svg");
+    out property <image> restart: @image-url("icons/restart.svg");
+    out property <image> rollback: @image-url("icons/rollback.svg");
+    out property <image> headphones: @image-url("icons/headphones.svg");
+    out property <image> game: @image-url("icons/game.svg");
+    out property <image> chip: @image-url("icons/chip.svg");
+    out property <image> memory: @image-url("icons/memory.svg");
+    out property <image> key: @image-url("icons/key.svg");
+    out property <image> tune: @image-url("icons/tune.svg");
+    out property <image> video: @image-url("icons/video.svg");
+    out property <image> certificate: @image-url("icons/certificate.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> refresh: @image-url("icons/refresh.svg");
+    out property <image> expand: @image-url("icons/expand.svg");
+    out property <image> collapse: @image-url("icons/collapse.svg");
+    out property <image> language: @image-url("icons/language.svg");
+    out property <image> dark: @image-url("icons/dark.svg");
+    out property <image> light: @image-url("icons/light.svg");
+    out property <image> auto: @image-url("icons/auto.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> warning: @image-url("icons/warning.svg");
+    out property <image> info: @image-url("icons/info.svg");
+    out property <image> error: @image-url("icons/error.svg");
+    out property <image> flatpak: @image-url("icons/flatpak.svg");
+    out property <image> usb: @image-url("icons/usb.svg");
+    out property <image> volume: @image-url("icons/volume.svg");
+    out property <image> volume-off: @image-url("icons/volume-off.svg");
+    out property <image> microphone: @image-url("icons/microphone.svg");
+    out property <image> screen: @image-url("icons/screen.svg");
+    out property <image> crop: @image-url("icons/crop.svg");
+    out property <image> window: @image-url("icons/window.svg");
+    out property <image> save: @image-url("icons/save.svg");
+    out property <image> pin: @image-url("icons/pin.svg");
+    out property <image> pinned: @image-url("icons/pinned.svg");
+    out property <image> picture: @image-url("icons/picture.svg");
+    out property <image> text: @image-url("icons/text.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> delete: @image-url("icons/delete.svg");
+
+    // Icons the app picks for a row of a list.
+    public pure function named(name: string) -> image {
+        if (name == "headphones") { return root.headphones; }
+        if (name == "game") { return root.game; }
+        if (name == "chip") { return root.chip; }
+        if (name == "memory") { return root.memory; }
+        if (name == "key") { return root.key; }
+        if (name == "tune") { return root.tune; }
+        if (name == "video") { return root.video; }
+        if (name == "system") { return root.system; }
+        if (name == "rollback") { return root.rollback; }
+        if (name == "speed") { return root.speed; }
+        if (name == "flatpak") { return root.flatpak; }
+        if (name == "usb") { return root.usb; }
+        if (name == "tools") { return root.tools; }
+        return root.apps;
+    }
+
+    public pure function for-kind(kind: Kind) -> image {
+        if (kind == Kind.ok) { return root.check; }
+        if (kind == Kind.warn) { return root.warning; }
+        if (kind == Kind.err) { return root.error; }
+        return root.info;
+    }
+}

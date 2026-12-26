@@ -1,0 +1,901 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Turkish translation of Kōon DSP.
+msgid ""
+msgstr ""
+"Project-Id-Version: koondsp-ui\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Measured"
+msgstr "Ölçüm"
+
+msgid "Target"
+msgstr "Hedef"
+
+msgid "Predicted"
+msgstr "Tahmin"
+
+msgid "Equalizer"
+msgstr "Ekolayzer"
+
+msgid "Single filters"
+msgstr "Tek tek filtreler"
+
+msgid "{} dB"
+msgstr "{} dB"
+
+msgid "{} kHz"
+msgstr "{} kHz"
+
+msgid "{} Hz"
+msgstr "{} Hz"
+
+msgid "Band {} of {}"
+msgstr "Bant {} / {}"
+
+msgid "No band selected"
+msgstr "Bant seçilmedi"
+
+msgid "Band enabled"
+msgstr "Bant etkin"
+
+msgid "Remove band"
+msgstr "Bandı kaldır"
+
+msgid "Add band"
+msgstr "Bant ekle"
+
+msgid "Select a numbered point in the graph, or add a band."
+msgstr "Grafikte numaralı bir nokta seçin veya bant ekleyin."
+
+msgid "Type"
+msgstr "Tür"
+
+msgid "Filter type"
+msgstr "Filtre türü"
+
+msgid "Peaking"
+msgstr "Tepe"
+
+msgid "Low shelf"
+msgstr "Alçak raf"
+
+msgid "High shelf"
+msgstr "Yüksek raf"
+
+msgid "Low pass"
+msgstr "Alçak geçiren"
+
+msgid "High pass"
+msgstr "Yüksek geçiren"
+
+msgid "Band pass"
+msgstr "Bant geçiren"
+
+msgid "Notch"
+msgstr "Çentik"
+
+msgid "Frequency"
+msgstr "Frekans"
+
+msgid "Gain"
+msgstr "Kazanç"
+
+msgid "Preamp"
+msgstr "Ön kazanç"
+
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgid "Automatic preamp"
+msgstr "Otomatik ön kazanç"
+
+msgid "Lowers the level just enough that boosts cannot clip."
+msgstr "Yükseltmelerin kırpılmaya yol açmaması için seviyeyi tam gerektiği kadar düşürür."
+
+msgid "Boosts above 0 dB in total may clip."
+msgstr "Toplamda 0 dB üzerindeki yükseltmeler kırpılabilir."
+
+msgid "Import…"
+msgstr "İçe aktar…"
+
+msgid "Export…"
+msgstr "Dışa aktar…"
+
+msgid "Reset to flat"
+msgstr "Düz hale getir"
+
+msgid "Curves"
+msgstr "Eğriler"
+
+msgid "No measurement loaded"
+msgstr "Ölçüm yüklenmedi"
+
+msgid "Demo headphone (synthetic)"
+msgstr "Örnek kulaklık (yapay)"
+
+msgid "Load measurement…"
+msgstr "Ölçüm yükle…"
+
+msgid "Demo"
+msgstr "Demo"
+
+msgid "Target curve"
+msgstr "Hedef eğri"
+
+msgid "Load target curve…"
+msgstr "Hedef eğri yükle…"
+
+msgid "Filters"
+msgstr "Filtre sayısı"
+
+msgid "Maximum boost"
+msgstr "En fazla artış"
+
+msgid "Lowest Q"
+msgstr "En düşük Q"
+
+msgid "Highest Q"
+msgstr "En yüksek Q"
+
+msgid "Align at"
+msgstr "Hizalama"
+
+msgid "Smoothing"
+msgstr "Yumuşatma"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "Fade out above 10 kHz"
+msgstr "10 kHz üzerinde azalt"
+
+msgid "Calculating…"
+msgstr "Hesaplanıyor…"
+
+msgid "Generate equalizer"
+msgstr "Ekolayzer oluştur"
+
+msgid "Deviation from target: {} → {} dB"
+msgstr "Hedeften sapma: {} → {} dB"
+
+msgid "Load a measurement to begin."
+msgstr "Başlamak için bir ölçüm yükleyin."
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Same as Kōon"
+msgstr "Kōon ile aynı"
+
+msgid "Accent color"
+msgstr "Vurgu rengi"
+
+msgid "From theme"
+msgstr "Temadan"
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Closing the window only hides it. Quitting also ends the sound processing."
+msgstr "Pencereyi kapatmak onu yalnızca gizler. Uygulamadan çıkmak ses işlemeyi de sonlandırır."
+
+msgid "This desktop shows no tray icons, so closing the window also ends the sound processing."
+msgstr "Bu masaüstü tepsi simgelerini göstermiyor; bu yüzden pencereyi kapatmak ses işlemeyi de sonlandırır."
+
+msgid "Start background engine on login"
+msgstr "Arka plan motorunu oturum açılışında başlat"
+
+msgid "Your sound is then processed without opening this window first."
+msgstr "Böylece ses, bu pencere açılmadan da işlenir."
+
+msgid "Cannot change the start on login: {}"
+msgstr "Oturum açılışında başlatma ayarı değiştirilemedi: {}"
+
+msgid "Not running. Changes are not saved."
+msgstr "Çalışmıyor. Değişiklikler kaydedilmiyor."
+
+msgid "Running, version {}."
+msgstr "Çalışıyor, sürüm {}."
+
+msgid "Kōon DSP {} · free software under GPL-3.0-or-later"
+msgstr "Kōon DSP {} · GPL-3.0-or-later lisanslı özgür yazılım"
+
+msgid "Imported {}"
+msgstr "{} içe aktarıldı"
+
+msgid "Saved {}"
+msgstr "{} kaydedildi"
+
+msgid "{} contains no equalizer settings"
+msgstr "{} ekolayzer ayarı içermiyor"
+
+msgid "{} is not a usable frequency response"
+msgstr "{} kullanılabilir bir frekans yanıtı değil"
+
+msgid "Cannot read {}"
+msgstr "{} okunamıyor"
+
+msgid "Cannot save {}"
+msgstr "{} kaydedilemiyor"
+
+msgid "No more than {} bands are possible"
+msgstr "En fazla {} bant eklenebilir"
+
+msgid "Dismiss"
+msgstr "Kapat"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Imported {}. {n} line was skipped."
+msgid_plural "Imported {}. {n} lines were skipped."
+msgstr[0] "{} içe aktarıldı. {n} satır atlandı."
+msgstr[1] "{} içe aktarıldı. {n} satır atlandı."
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "No profile"
+msgstr "Profil yok"
+
+msgid "Save…"
+msgstr "Kaydet…"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "Save as new profile"
+msgstr "Yeni profil olarak kaydet"
+
+msgid "Rename profile"
+msgstr "Profili yeniden adlandır"
+
+msgid "Delete profile"
+msgstr "Profili sil"
+
+msgid "Always uses this profile"
+msgstr "Her zaman bu profili kullanır"
+
+msgid "Use this profile for this device"
+msgstr "Bu profili bu aygıt için kullan"
+
+msgid "Delete profile?"
+msgstr "Profil silinsin mi?"
+
+msgid "Discard changes?"
+msgstr "Değişiklikler atılsın mı?"
+
+msgid "“{}” is removed for good, also from the devices that use it."
+msgstr "“{}” kalıcı olarak silinir ve onu kullanan aygıtlardan da kaldırılır."
+
+msgid "The current settings are not saved in a profile and would be lost."
+msgstr "Geçerli ayarlar bir profile kaydedilmedi ve kaybolacak."
+
+msgid "Profile name"
+msgstr "Profil adı"
+
+msgid "This name is already taken."
+msgstr "Bu ad zaten kullanılıyor."
+
+msgid "This replaces the existing profile of that name."
+msgstr "Bu addaki mevcut profilin yerine geçer."
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Discard"
+msgstr "Değişiklikleri at"
+
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgid "Replace"
+msgstr "Değiştir"
+
+msgid "Output devices"
+msgstr "Çıkış aygıtları"
+
+msgid "A device with its own profile switches to it as soon as it is used. All others share one sound."
+msgstr "Kendi profili olan bir aygıt kullanılmaya başlandığında o profile geçilir. Diğerlerinin tümü aynı sesi paylaşır."
+
+msgid "In use"
+msgstr "Kullanımda"
+
+msgid "Connected"
+msgstr "Bağlı"
+
+msgid "Not connected"
+msgstr "Bağlı değil"
+
+msgid "No own profile"
+msgstr "Kendi profili yok"
+
+msgid "Remove assignment"
+msgstr "Atamayı kaldır"
+
+msgid "Running, version {}, but PipeWire is not available."
+msgstr "Çalışıyor, sürüm {}, ancak PipeWire kullanılamıyor."
+
+msgid "This name cannot be used."
+msgstr "Bu ad kullanılamaz."
+
+msgid "This profile or device no longer exists."
+msgstr "Bu profil veya aygıt artık yok."
+
+msgid "The background engine reports: {}"
+msgstr "Arka plan motorunun bildirimi: {}"
+
+msgid "PipeWire is not available"
+msgstr "PipeWire kullanılamıyor"
+
+msgid "Background engine not running"
+msgstr "Arka plan motoru çalışmıyor"
+
+msgid "In"
+msgstr "Giriş"
+
+msgid "Out"
+msgstr "Çıkış"
+
+msgid "Input level"
+msgstr "Giriş düzeyi"
+
+msgid "Output level"
+msgstr "Çıkış düzeyi"
+
+msgid "DSP on"
+msgstr "DSP açık"
+
+msgid "Bypassed"
+msgstr "Devre dışı"
+
+msgid "Graphic equalizer"
+msgstr "Grafik ekolayzer"
+
+msgid "Number of bands"
+msgstr "Bant sayısı"
+
+msgid "10 bands"
+msgstr "10 bant"
+
+msgid "31 bands"
+msgstr "31 bant"
+
+msgid "Editing"
+msgstr "Düzenleme"
+
+msgid "Single"
+msgstr "Tek"
+
+msgid "Linked"
+msgstr "Bağlı"
+
+msgid "Draw"
+msgstr "Çizim"
+
+msgid "Drag a band to change it alone."
+msgstr "Yalnızca o bandı değiştirmek için bir bandı sürükleyin."
+
+msgid "Drag a band, and its neighbours follow smoothly."
+msgstr "Bir bandı sürükleyin, komşuları yumuşakça onu izler."
+
+msgid "Draw the curve you want across the bands."
+msgstr "İstediğiniz eğriyi bantların üzerine çizin."
+
+msgid "Bass boost"
+msgstr "Bas güçlendirme"
+
+msgid "Lifts quiet bass and holds back once it is loud."
+msgstr "Kısık basları yükseltir, bas zaten güçlüyse geri çekilir."
+
+msgid "Slope (Q)"
+msgstr "Eğim (Q)"
+
+msgid "Convolver"
+msgstr "Konvolüsyon"
+
+msgid "Applies the impulse response of a room, device or correction."
+msgstr "Bir odanın, cihazın veya düzeltmenin dürtü yanıtını uygular."
+
+msgid "Impulse response"
+msgstr "Dürtü yanıtı"
+
+msgid "{} is missing"
+msgstr "{} bulunamadı"
+
+msgid "No impulse response"
+msgstr "Dürtü yanıtı yok"
+
+msgid "Delete impulse response"
+msgstr "Dürtü yanıtını sil"
+
+msgid "Delete impulse response?"
+msgstr "Dürtü yanıtı silinsin mi?"
+
+msgid "“{}” is removed for good. Profiles that use it will play without it."
+msgstr "“{}” kalıcı olarak silinir. Onu kullanan profiller onsuz çalar."
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Stereo"
+msgstr "Stereo"
+
+msgid "True stereo"
+msgstr "Gerçek stereo"
+
+msgid "This file cannot be read."
+msgstr "Bu dosya okunamıyor."
+
+msgid "WAV file with 1, 2 or 4 channels"
+msgstr "1, 2 veya 4 kanallı WAV dosyası"
+
+msgid "{} · {} kHz · {} s, end cut off"
+msgstr "{} · {} kHz · {} sn, sonu kesildi"
+
+msgid "{} · {} kHz · {} s"
+msgstr "{} · {} kHz · {} sn"
+
+msgid "Crossfeed"
+msgstr "Çapraz besleme"
+
+msgid "Lets each ear hear some of the other side, as with loudspeakers."
+msgstr "Hoparlörlerdeki gibi her kulağa karşı taraftan da biraz ses verir."
+
+msgid "Preset"
+msgstr "Hazır ayar"
+
+msgid "Default"
+msgstr "Varsayılan"
+
+msgid "Cutoff"
+msgstr "Kesim"
+
+msgid "Feed level"
+msgstr "Besleme"
+
+msgid "Stereo width"
+msgstr "Stereo genişliği"
+
+msgid "0 % is mono, 100 % leaves the sound as it is."
+msgstr "%0 mono demektir, %100 sesi olduğu gibi bırakır."
+
+msgid "Width"
+msgstr "Genişlik"
+
+msgid "Keep running in the tray"
+msgstr "Sistem tepsisinde çalışmaya devam et"
+
+msgid "Closing the window only hides it. The sound is processed either way."
+msgstr "Pencereyi kapatmak onu yalnızca gizler. Ses her durumda işlenir."
+
+msgid "This desktop shows no tray icons, so closing the window quits. The sound is processed either way."
+msgstr "Bu masaüstü tepsi simgesi göstermiyor, bu yüzden pencereyi kapatmak uygulamadan çıkar. Ses her durumda işlenir."
+
+msgid "This impulse response cannot be used: {}"
+msgstr "Bu dürtü yanıtı kullanılamıyor: {}"
+
+msgid "Show window"
+msgstr "Pencereyi göster"
+
+msgid "Hide window"
+msgstr "Pencereyi gizle"
+
+msgid "Quit"
+msgstr "Çık"
+
+msgid "Factory presets"
+msgstr "Hazır ayarlar"
+
+msgid "My profiles"
+msgstr "Profillerim"
+
+msgid "Previous presets"
+msgstr "Önceki hazır ayarlar"
+
+msgid "More presets"
+msgstr "Diğer hazır ayarlar"
+
+msgid "Save copy as user profile"
+msgstr "Kopyasını profil olarak kaydet"
+
+msgid "Reset bands"
+msgstr "Bantları sıfırla"
+
+msgid "{} is a frequency response. Load it under AutoEQ."
+msgstr "{} bir frekans yanıtı. Onu AutoEQ altında yükleyin."
+
+msgid "This file is not a script."
+msgstr "Bu dosya bir betik değil."
+
+msgid "Overview"
+msgstr "Genel bakış"
+
+msgid "Parametric"
+msgstr "Parametrik"
+
+msgid "Parametric / AutoEQ"
+msgstr "Parametrik / AutoEQ"
+
+msgid "Parametric EQ"
+msgstr "Parametrik EQ"
+
+msgid "Graphic EQ"
+msgstr "Grafik EQ"
+
+msgid "Bass & Misc"
+msgstr "Bas ve diğer"
+
+msgid "Sound stage"
+msgstr "Ses sahnesi"
+
+msgid "Reverb"
+msgstr "Yankılanım"
+
+msgid "Open {}"
+msgstr "{} sayfasını aç"
+
+msgid "Limiter"
+msgstr "Sınırlayıcı"
+
+msgid "-0.5 dBFS, always on"
+msgstr "-0,5 dBFS, hep açık"
+
+msgid "Drive {} %"
+msgstr "Doygunluk %{}"
+
+msgid "{} %"
+msgstr "%{}"
+
+msgid "Tube warmth"
+msgstr "Lamba tınısı"
+
+msgid "Adds harmonics like a vacuum tube amplifier."
+msgstr "Lambalı bir amplifikatör gibi harmonikler ekler."
+
+msgid "Drive"
+msgstr "Doygunluk"
+
+msgid "Warmth"
+msgstr "Sıcaklık"
+
+msgid "Output"
+msgstr "Çıkış"
+
+msgid "Compressor"
+msgstr "Kompresör"
+
+msgid "Brings loud and quiet passages closer together."
+msgstr "Yüksek ve kısık bölümleri birbirine yaklaştırır."
+
+msgid "Measures"
+msgstr "Ölçüm"
+
+msgid "Mean level"
+msgstr "Ortalama seviye"
+
+msgid "Peaks"
+msgstr "Tepeler"
+
+msgid "Threshold"
+msgstr "Eşik"
+
+msgid "Ratio"
+msgstr "Oran"
+
+msgid "Knee"
+msgstr "Diz"
+
+msgid "Attack"
+msgstr "Atak"
+
+msgid "Release"
+msgstr "Bırakma"
+
+msgid "Makeup gain"
+msgstr "Telafi"
+
+msgid "Puts the sound into a room that exists only in the computer."
+msgstr "Sesi yalnızca bilgisayarda var olan bir odaya taşır."
+
+msgid "Small room"
+msgstr "Küçük oda"
+
+msgid "Studio booth"
+msgstr "Stüdyo kabini"
+
+msgid "Warm plate"
+msgstr "Sıcak plaka"
+
+msgid "Concert hall"
+msgstr "Konser salonu"
+
+msgid "Ambient space"
+msgstr "Ortam boşluğu"
+
+msgid "Decays in {} s"
+msgstr "Sönüm süresi {} sn"
+
+msgid "Room size"
+msgstr "Oda boyutu"
+
+msgid "Pre-delay"
+msgstr "Ön gecikme"
+
+msgid "Damping"
+msgstr "Tiz sönümü"
+
+msgid "Stereo spread"
+msgstr "Stereo yayılım"
+
+msgid "Low cut"
+msgstr "Alt kesim"
+
+msgid "High cut"
+msgstr "Üst kesim"
+
+msgid "Wet/dry mix"
+msgstr "Islak/kuru"
+
+msgid "Corrects a headphone with the filters of a .vdc file."
+msgstr "Bir .vdc dosyasındaki filtrelerle kulaklığı düzeltir."
+
+msgid "No file loaded"
+msgstr "Dosya yüklenmedi"
+
+msgid "Without a name"
+msgstr "Adsız"
+
+msgid "Remove correction"
+msgstr "Düzeltmeyi kaldır"
+
+msgid "For JamesDSP and ViPER4Android"
+msgstr "JamesDSP ve ViPER4Android dosyaları"
+
+msgid "Scripts"
+msgstr "Betikler"
+
+msgid "Import script…"
+msgstr "Betik içe aktar…"
+
+msgid "Delete script"
+msgstr "Betiği sil"
+
+msgid "Delete script?"
+msgstr "Betik silinsin mi?"
+
+msgid "My scripts"
+msgstr "Betiklerim"
+
+msgid "Included scripts"
+msgstr "Hazır betikler"
+
+msgid "Your scripts are in {}"
+msgstr "Betikleriniz şurada: {}"
+
+msgid "This script no longer exists."
+msgstr "Bu betik artık yok."
+
+msgid "Mistake near “{}”"
+msgstr "“{}” yakınında hata"
+
+msgid "There is no function “{}”"
+msgstr "“{}” adında bir işlev yok"
+
+msgid "Wrong number of arguments for “{}”"
+msgstr "“{}” için yanlış sayıda bağımsız değişken"
+
+msgid "“{}” is not supported"
+msgstr "“{}” desteklenmiyor"
+
+msgid "“{}” calls itself"
+msgstr "“{}” kendini çağırıyor"
+
+msgid "This script is too large."
+msgstr "Bu betik çok büyük."
+
+msgid "This script has no @sample section."
+msgstr "Bu betikte @sample bölümü yok."
+
+msgid "This script was stopped because it takes too long."
+msgstr "Bu betik çok uzun sürdüğü için durduruldu."
+
+msgid "This script was stopped because it yields no valid sound."
+msgstr "Bu betik geçerli ses üretmediği için durduruldu."
+
+msgid "Line {}: {}"
+msgstr "Satır {}: {}"
+
+msgid "No script selected"
+msgstr "Betik seçilmedi"
+
+msgid "Reload"
+msgstr "Yeniden yükle"
+
+msgid "Reset"
+msgstr "Sıfırla"
+
+msgid "Enable script"
+msgstr "Betiği etkinleştir"
+
+msgid "This script has no parameters."
+msgstr "Bu betiğin parametresi yok."
+
+msgid "Choose a script from the list, or import one for JamesDSP."
+msgstr "Listeden bir betik seçin veya JamesDSP için yazılmış birini içe aktarın."
+
+msgid "{n} filter"
+msgid_plural "{n} filters"
+msgstr[0] "{n} filtre"
+msgstr[1] "{n} filtre"
+
+msgid "{n} filter, converted to the sample rate in use"
+msgid_plural "{n} filters, converted to the sample rate in use"
+msgstr[0] "{n} filtre, kullanılan örnekleme hızına çevrilir"
+msgstr[1] "{n} filtre, kullanılan örnekleme hızına çevrilir"
+
+msgid "Bands"
+msgstr "Bantlar"
+
+msgid "Automatic switching is off"
+msgstr "Otomatik geçiş kapalı"
+
+msgid "{} kHz · buffer of {} frames ({} ms)"
+msgstr "{} kHz · {} karelik tampon ({} ms)"
+
+msgid "DSP load {} % · dropped or late buffers: {}"
+msgstr "DSP yükü %{} · atlanan veya geciken tamponlar: {}"
+
+msgid "Idle · dropped or late buffers: {}"
+msgstr "Boşta · atlanan veya geciken tamponlar: {}"
+
+msgid "Switch automatically"
+msgstr "Otomatik geçiş yap"
+
+msgid "All devices share one sound. The profiles chosen here are kept for later."
+msgstr "Tüm aygıtlar tek bir sesi paylaşır. Burada seçilen profiller sonrası için saklanır."
+
+msgid "Compare"
+msgstr "Karşılaştır"
+
+msgid "Original"
+msgstr "Özgün"
+
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgid "Your software center updates the Flatpak."
+msgstr "Flatpak sürümünü yazılım merkeziniz günceller."
+
+msgid "Installed from the Debian package."
+msgstr "Debian paketinden kuruldu."
+
+msgid "Installed from the RPM package."
+msgstr "RPM paketinden kuruldu."
+
+msgid "Running as an AppImage."
+msgstr "AppImage olarak çalışıyor."
+
+msgid "Installed from the archive."
+msgstr "Arşivden kuruldu."
+
+msgid "Part of the operating system, which updates it."
+msgstr "İşletim sisteminin parçası ve onunla birlikte güncellenir."
+
+msgid "Built or copied by hand."
+msgstr "Elle derlendi veya kopyalandı."
+
+msgid "Looking for updates…"
+msgstr "Güncellemeler aranıyor…"
+
+msgid "You have the latest version."
+msgstr "En son sürümü kullanıyorsunuz."
+
+msgid "Version {} is available."
+msgstr "{} sürümü yayımlandı."
+
+msgid "Downloading version {}…"
+msgstr "{} sürümü indiriliyor…"
+
+msgid "Installing. Your password may be asked for."
+msgstr "Kuruluyor. Parolanız istenebilir."
+
+msgid "Version {} is installed. Restart Kōon DSP to use it."
+msgstr "{} sürümü kuruldu. Kullanmak için Kōon DSP'yi yeniden başlatın."
+
+msgid "GitHub is only contacted when you ask."
+msgstr "GitHub'a yalnızca siz istediğinizde bağlanılır."
+
+msgid "Cannot reach GitHub: {}"
+msgstr "GitHub'a ulaşılamıyor: {}"
+
+msgid "The download is damaged or was changed. Nothing was installed."
+msgstr "İndirilen dosya bozuk veya değiştirilmiş. Hiçbir şey kurulmadı."
+
+msgid "Cannot save the download: {}"
+msgstr "İndirilen dosya kaydedilemiyor: {}"
+
+msgid "pkexec is missing. Install the update in a terminal:"
+msgstr "pkexec bulunamadı. Güncellemeyi uçbirimden kurun:"
+
+msgid "Cancelled. You can try again or install it in a terminal:"
+msgstr "İptal edildi. Yeniden deneyebilir veya uçbirimden kurabilirsiniz:"
+
+msgid "Not authorized. Install the update in a terminal:"
+msgstr "Yetki verilmedi. Güncellemeyi uçbirimden kurun:"
+
+msgid "Version {} has no file for this installation yet."
+msgstr "{} sürümünde bu kurulum için henüz bir dosya yok."
+
+msgid "The installation failed: {}"
+msgstr "Kurulum başarısız oldu: {}"
+
+msgid "Command to install the update"
+msgstr "Güncellemeyi kurma komutu"
+
+msgid "Check for updates"
+msgstr "Güncellemeleri denetle"
+
+msgid "Install update"
+msgstr "Güncellemeyi kur"
+
+msgid "Release page"
+msgstr "Sürüm sayfası"
+
+msgid "Restart Kōon DSP"
+msgstr "Kōon DSP'yi yeniden başlat"
+
+msgid "Studio Modes"
+msgstr "Stüdyo Modları"
+
+msgid "An equalizer curve and four effects for each use, tuned for headphones."
+msgstr "Her kullanım için bir ekolayzer eğrisi ve dört efekt; kulaklığa göre ayarlı."
+
+msgid "An equalizer curve and four effects for each use, tuned for speakers."
+msgstr "Her kullanım için bir ekolayzer eğrisi ve dört efekt; hoparlöre göre ayarlı."
+
+msgid "Surround"
+msgstr "Surround"
+
+msgid "Crystalizer"
+msgstr "Kristalleştirici"
+
+msgid "Bass"
+msgstr "Bas"
+
+msgid "Smart Volume"
+msgstr "Akıllı Ses"
+
+msgid "Choosing the mode again brings back its own values."
+msgstr "Modu yeniden seçmek kendi değerlerini geri getirir."
+
+msgid "Speaker FIR Calibration"
+msgstr "Hoparlör FIR Kalibrasyonu"
+
+msgid "T7 V26.2 Tuning Detected"
+msgstr "T7 V26.2 Ayarı Algılandı"
+
+msgid "Corrects the built-in speakers. It turns itself off for headphones and other outputs."
+msgstr "Dahili hoparlörleri düzeltir. Kulaklıkta ve diğer çıkışlarda kendiliğinden kapanır."
+
+msgid "You have turned it off for the built-in speakers."
+msgstr "Dahili hoparlörler için kapattınız."
+
+msgid "You have turned it on, but this output does not seem to be the built-in speakers."
+msgstr "Siz açtınız, ancak bu çıkış dahili hoparlörler gibi görünmüyor."
+
+msgid "Off, because the sound does not go to the built-in speakers."
+msgstr "Kapalı, çünkü ses dahili hoparlörlere gitmiyor."
+
+msgid "Built-in speakers"
+msgstr "Dahili hoparlörler"
+
+msgid "Other output"
+msgstr "Başka çıkış"

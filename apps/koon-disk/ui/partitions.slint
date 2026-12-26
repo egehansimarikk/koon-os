@@ -1,0 +1,617 @@
+import {
+    Body, ButtonStyle, Caption, Heading, Icon, Kind, M3Card, M3Input, M3Progress, M3Select, M3Slider, M3StatusBadge,
+    PillButton, PillIconButton, PillScroll, StateLayer, Theme, Title
+} from "@koon-theme";
+
+// A file system has the same `Theme.series()` colour on the map, in the legend
+// and on its cards.
+export struct LegendItem { fs: string, tint: int }
+
+export struct Segment {
+    pending: bool,
+    offset: float, fraction: float, row: int, gap-index: int, tint: int, title: string,
+}
+
+export struct Preview {
+    mb: string, gb: string, ratio: float, default-gb: bool, feedback: string,
+}
+
+export struct Partition {
+    pending: bool, created: bool,
+    tint: int, usage: string, fraction: float,
+    name: string, size: string, fs: string, label: string, mounts: string,
+    resize-hint: string, mounted: bool, can-mount: bool, can-format: bool, can-delete: bool,
+}
+
+component FileSystem inherits HorizontalLayout {
+    in property <string> name;
+    in property <int> tint;
+    spacing: 6px;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        alignment: center;
+        Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Theme.series(root.tint); }
+    }
+    Text {
+        text: root.name;
+        color: Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+// The disk from its first to its last byte. Pressing free space creates a
+// partition there.
+component DiskMap inherits Rectangle {
+    in property <[Segment]> segments;
+    in property <int> chosen;
+    in property <bool> enabled;
+    in property <bool> can-create;
+    callback choose(row: int);
+    callback create(gap: int);
+    height: 46px;
+    vertical-stretch: 0;
+    for s in root.segments: Rectangle {
+        property <bool> free: s.row < 0;
+        property <bool> current: !self.free && root.chosen == s.row;
+        property <bool> active: root.enabled && (!self.free || root.can-create);
+        function press() {
+            if (self.free) { root.create(s.gap-index); } else { root.choose(s.row); }
+        }
+        x: parent.width * s.offset;
+        width: max(4px, parent.width * s.fraction - 2px);
+        animate x, width { duration: Theme.spring; easing: ease-out; }
+        accessible-role: button;
+        accessible-label: s.title;
+        accessible-enabled: self.active;
+        accessible-action-default => { if (self.active) { self.press(); } }
+        block := Rectangle {
+            y: 0;
+            height: 40px;
+            border-radius: min(Theme.radius-small, self.width / 2);
+            clip: true;
+            background: free ? Theme.surface-container-highest : Theme.series(s.tint);
+            border-width: current ? 3px : 0px;
+            border-color: Theme.on-surface;
+            animate background { duration: Theme.medium; easing: ease-out; }
+            StateLayer {
+                hovered: touch.has-hover;
+                pressed: touch.pressed;
+                ink: free ? Theme.on-surface : Theme.on-series(s.tint);
+                border-radius: parent.border-radius;
+            }
+            if parent.width > 74px: Text {
+                x: 10px;
+                width: parent.width - 20px;
+                text: s.title;
+                color: free ? Theme.on-surface-variant : Theme.on-series(s.tint);
+                font-size: Theme.text-caption;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        // Waits in the queue.
+        if s.pending: Rectangle {
+            y: 43px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: Theme.warning;
+        }
+        touch := TouchArea {
+            enabled: active;
+            mouse-cursor: pointer;
+            clicked => { press(); }
+        }
+    }
+}
+
+component PartitionCard inherits Rectangle {
+    in property <Partition> part;
+    in property <bool> chosen;
+    in property <bool> busy;
+    in property <bool> authorized;
+    callback pressed();
+    callback ask(action: string);
+    callback mount();
+    property <bool> writable: root.authorized && !root.busy;
+    border-radius: Theme.radius-card;
+    background: root.chosen ? Theme.surface-container-high : Theme.surface-container;
+    border-width: root.chosen ? 2px : 0px;
+    border-color: Theme.primary;
+    vertical-stretch: 0;
+    TouchArea { clicked => { root.pressed(); } }
+    HorizontalLayout {
+        padding: 16px;
+        padding-left: 20px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Text {
+                    text: root.part.created ? root.part.name : "/dev/" + root.part.name;
+                    color: Theme.on-surface;
+                    font-size: Theme.text-body;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                FileSystem { name: root.part.fs; tint: root.part.tint; }
+                Text {
+                    text: root.part.size;
+                    color: Theme.on-surface;
+                    font-size: Theme.text-body;
+                    vertical-alignment: center;
+                }
+                if root.part.pending: M3StatusBadge { text: "Bekliyor"; kind: Kind.warn; }
+            }
+            Text {
+                text: root.part.label + "   ·   " + root.part.mounts;
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+                overflow: elide;
+            }
+            if root.part.usage != "": HorizontalLayout {
+                spacing: 12px;
+                Caption { text: root.part.usage; wrap: no-wrap; horizontal-stretch: 0; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    M3Progress {
+                        height: 6px;
+                        value: root.part.fraction;
+                        tint: Theme.series(root.part.tint);
+                        label: "Kullanılan alan";
+                    }
+                }
+            }
+            if !root.part.pending: Text {
+                text: root.part.resize-hint != "" ? root.part.resize-hint
+                    : !root.authorized ? "Boyutlandırmak için yetki alın." : "Yalnızca bölümün sonu değiştirilebilir.";
+                color: Theme.on-surface-variant;
+                font-size: Theme.text-caption;
+                overflow: elide;
+            }
+        }
+        if !root.part.pending: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                PillButton {
+                    compact: true;
+                    style: ButtonStyle.tonal;
+                    text: "Boyutlandır";
+                    enabled: root.writable && root.part.resize-hint == "";
+                    clicked => { root.ask("resize"); }
+                }
+                PillButton {
+                    compact: true;
+                    style: ButtonStyle.tonal;
+                    text: root.part.mounted ? "Ayır" : "Bağla";
+                    enabled: root.part.can-mount && !root.busy;
+                    clicked => { root.mount(); }
+                }
+                PillButton {
+                    compact: true;
+                    style: ButtonStyle.tonal;
+                    text: "Biçimlendir";
+                    enabled: root.writable && root.part.can-format;
+                    clicked => { root.ask("format"); }
+                }
+                PillButton {
+                    compact: true;
+                    style: ButtonStyle.danger;
+                    text: "Sil";
+                    enabled: root.writable && root.part.can-delete;
+                    clicked => { root.ask("delete"); }
+                }
+            }
+        }
+    }
+}
+
+export component PendingBar inherits Rectangle {
+    in property <[string]> items;
+    in property <bool> busy;
+    in property <bool> authorized;
+    callback undo();
+    callback clear();
+    callback apply();
+    property <bool> expanded: true;
+    border-radius: Theme.radius-card;
+    background: Theme.surface-container-high;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 20px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Heading { text: "Bekleyen işlemler"; }
+                Caption { text: root.items.length + " bekleyen işlem"; }
+            }
+            PillIconButton {
+                icon: root.expanded ? @image-url("icons/collapse.svg") : @image-url("icons/expand.svg");
+                label: root.expanded ? "İşlemleri gizle" : "İşlemleri göster";
+                clicked => { root.expanded = !root.expanded; }
+            }
+            PillButton {
+                style: ButtonStyle.plain;
+                text: "Son işlemi geri al";
+                enabled: !root.busy;
+                clicked => { root.undo(); }
+            }
+            PillButton {
+                style: ButtonStyle.plain;
+                text: "Tümünü temizle";
+                enabled: !root.busy;
+                clicked => { root.clear(); }
+            }
+            PillButton {
+                text: "Uygula";
+                enabled: !root.busy && root.authorized;
+                clicked => { root.apply(); }
+            }
+        }
+        if root.expanded: PillScroll {
+            height: min(self.content-height, 116px);
+            VerticalLayout {
+                padding-right: 16px;
+                padding-bottom: 4px;
+                spacing: 6px;
+                for line in root.items: Body { text: line; font-size: 13px; }
+            }
+        }
+    }
+}
+
+export component Partitions inherits VerticalLayout {
+    in property <[Partition]> parts;
+    in property <bool> busy;
+    in property <bool> authorized;
+    in property <bool> usb;
+    in property <bool> can-create;
+    in property <bool> can-eject;
+    in property <string> disk-name;
+    in property <string> info;
+    in property <string> feedback;
+    callback operate(string, string, string, string, string, string);
+    in property <[Segment]> segments;
+    in property <string> free-label;
+    in property <string> disk-total;
+    in property <bool> previewing;
+    in property <[LegendItem]> legend;
+    in property <int> largest;
+    property <int> chosen: -1;
+    changed parts => { root.chosen = -1; }
+    callback ask(string, string, string, int);
+    vertical-stretch: 1;
+    spacing: 12px;
+    M3Card {
+        gap: 12px;
+        vertical-stretch: 0;
+        HorizontalLayout {
+            spacing: 12px;
+            Heading { text: root.disk-total; wrap: no-wrap; vertical-alignment: center; }
+            Caption {
+                text: root.free-label;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                wrap: no-wrap;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if root.previewing: VerticalLayout {
+                alignment: center;
+                M3StatusBadge { text: "Önizleme: “Uygula” denmeden diske yazılmaz"; kind: Kind.warn; }
+            }
+        }
+        if root.segments.length > 0: DiskMap {
+            segments: root.segments;
+            chosen: root.chosen;
+            enabled: !root.busy;
+            can-create: root.can-create;
+            choose(row) => { root.chosen = row; }
+            create(gap) => { root.ask("create", root.disk-name, "", gap); }
+        }
+        if root.legend.length > 0: FlexboxLayout {
+            spacing-horizontal: 20px;
+            spacing-vertical: 6px;
+            for item in root.legend: FileSystem { name: item.fs; tint: item.tint; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Caption {
+                text: root.info;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+            }
+            if root.usb: PillButton {
+                style: ButtonStyle.tonal;
+                icon: @image-url("icons/eject.svg");
+                text: "Güvenli çıkar";
+                enabled: root.can-eject && !root.busy;
+                clicked => { root.operate("eject", root.disk-name, "", "", "", ""); }
+            }
+            PillButton {
+                icon: @image-url("icons/add.svg");
+                text: "Bölüm oluştur";
+                enabled: root.can-create && !root.busy;
+                clicked => { root.ask("create", root.disk-name, "", root.largest); }
+            }
+        }
+    }
+    if root.feedback != "": Rectangle {
+        vertical-stretch: 0;
+        border-radius: Theme.radius-item;
+        background: Theme.error-container;
+        HorizontalLayout {
+            padding: 12px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: @image-url("icons/alert.svg"); colorize: Theme.on-error-container; }
+            }
+            Body {
+                text: root.feedback;
+                color: Theme.on-error-container;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 120px;
+        if root.parts.length == 0: Body {
+            text: "Bu diskte bölüm bulunamadı.";
+            color: Theme.on-surface-variant;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        scroll := PillScroll {
+            // The scroll bar lies in the margin of the window.
+            x: 0;
+            width: parent.width + 14px;
+            VerticalLayout {
+                padding-right: 14px;
+                spacing: 8px;
+                for p[i] in root.parts: PartitionCard {
+                    part: p;
+                    chosen: root.chosen == i;
+                    busy: root.busy;
+                    authorized: root.authorized;
+                    changed chosen => { if (self.chosen) { scroll.reveal(self.y, self.height); } }
+                    pressed => { root.chosen = i; }
+                    ask(action) => { root.ask(action, p.name, p.size, -1); }
+                    mount => { root.operate("mount", p.name, "", "", "", ""); }
+                }
+            }
+        }
+    }
+}
+
+export component PartitionDialog inherits Rectangle {
+    in property <bool> opened;
+    in property <string> action;
+    in property <string> target;
+    in property <string> size;
+    callback close();
+    callback submit(string, string, string, string);
+    pure callback preview(string, bool, float) -> Preview;
+    in property <[string]> gap-choices;
+    in-out property <int> region;
+
+    property <bool> entered;
+    property <bool> creating: action == "create";
+    property <bool> resizing: action == "resize";
+    property <bool> sizing: creating || resizing;
+    property <bool> deleting: action == "delete";
+    property <int> unit-index;
+    property <bool> use-gb: unit-index == 0;
+    property <Preview> full;
+    property <string> maximum: use-gb ? full.gb + " GB" : full.mb + " MB";
+    property <Preview> plan;
+    property <float> position;
+    property <string> input;
+    property <[string]> file-systems: ["ext4", "exFAT", "FAT32", "NTFS", "Btrfs"];
+    property <int> file-system: 0;
+    property <string> label;
+    property <bool> ready: opened && confirm.text == target && (!sizing || plan.mb != "")
+        && (!resizing || plan.mb != preview("", false, -2).mb);
+    function choose(ratio: float) {
+        plan = ratio == 1 ? full : preview("", use-gb, ratio);
+        position = plan.ratio;
+        input = use-gb ? plan.gb : plan.mb;
+    }
+    function select-gap() {
+        full = preview("", false, 1);
+        unit-index = full.default-gb ? 0 : 1;
+        choose(1);
+    }
+    init => {
+        if (creating) { select-gap(); }
+        if (resizing) {
+            full = preview("", false, 1);
+            unit-index = preview("", false, -2).default-gb ? 0 : 1;
+            choose(-2);
+        }
+        confirm.focus();
+    }
+    opacity: root.opened && root.entered ? 1 : 0;
+    animate opacity { duration: Theme.medium; easing: ease-out; }
+    Timer { interval: 16ms; running: !root.entered; triggered => { root.entered = true; } }
+    background: Theme.scrim;
+    // Keeps clicks and keys from the page below.
+    TouchArea { }
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(root.sizing ? 560px : 480px, parent.width - 48px);
+            height: min(box.preferred-height, parent.height - 48px);
+            border-radius: Theme.radius-window;
+            background: Theme.surface-container-high;
+            box := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    Title {
+                        text: root.resizing ? "Yeniden boyutlandır" : root.creating ? "Bölüm oluştur"
+                            : root.deleting ? "Bölümü sil" : "Biçimlendir";
+                        font-size: 22px;
+                    }
+                    Body {
+                        text: "/dev/" + root.target
+                            + (root.creating ? "   ·   Seçilen alan: " + root.maximum : "   ·   " + root.size);
+                        color: Theme.primary;
+                    }
+                }
+                if root.creating && root.gap-choices.length > 1: M3Select {
+                    label: "Ayrılmamış alan";
+                    options: root.gap-choices;
+                    current: root.region;
+                    selected(index) => {
+                        root.region = index;
+                        root.select-gap();
+                        confirm.text = "";
+                    }
+                }
+                Body {
+                    text: root.resizing
+                        ? "Sadece bölümün sonundan büyütme/küçültme desteklenir. "
+                            + "Sol taraftan taşıma henüz desteklenmiyor."
+                        : root.creating
+                        ? "Seçilen alanda yeni bölüm oluşturulup biçimlendirilecek. Boyut tam MiB’ye aşağı yuvarlanır."
+                        : root.deleting ? "Bu bölüm silinecek. Verilere erişim kaybolacak. Bu işlem geri alınamaz."
+                        : "Bu bölümdeki tüm veriler silinecek. Bu işlem geri alınamaz.";
+                    color: root.sizing ? Theme.on-surface-variant : Theme.error;
+                }
+                if root.sizing: HorizontalLayout {
+                    spacing: 12px;
+                    Body { text: "Boyut"; wrap: no-wrap; vertical-alignment: center; horizontal-stretch: 0; }
+                    M3Input {
+                        label: "Boyut";
+                        horizontal-stretch: 1;
+                        value: root.input;
+                        invalid: root.plan.mb == "";
+                        edited(text) => {
+                            root.input = text;
+                            root.plan = root.preview(text, root.use-gb, -1);
+                            root.position = root.plan.ratio;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        M3Select {
+                            width: 120px;
+                            label: "Birim";
+                            options: ["GB", "MB"];
+                            current: root.unit-index;
+                            selected(index) => {
+                                root.unit-index = index;
+                                root.input = root.use-gb ? root.plan.gb : root.plan.mb;
+                            }
+                        }
+                    }
+                }
+                if root.sizing: M3Slider {
+                    label: "Boyut";
+                    minimum: 0;
+                    maximum: 1;
+                    step: 0.001;
+                    value: root.position;
+                    changed(value) => { root.choose(value); }
+                }
+                if root.sizing: HorizontalLayout {
+                    spacing: 8px;
+                    PillButton {
+                        horizontal-stretch: 1;
+                        style: ButtonStyle.tonal;
+                        text: root.resizing ? "En küçük" : "%25";
+                        clicked => { root.choose(root.resizing ? 0 : 0.25); }
+                    }
+                    PillButton {
+                        horizontal-stretch: 1;
+                        style: ButtonStyle.tonal;
+                        text: root.resizing ? "Mevcut" : "%50";
+                        clicked => { root.choose(root.resizing ? -2 : 0.5); }
+                    }
+                    PillButton {
+                        horizontal-stretch: 1;
+                        style: ButtonStyle.tonal;
+                        text: root.resizing ? "En büyük" : "Tümü";
+                        clicked => { root.choose(1); }
+                    }
+                }
+                if root.sizing: Body {
+                    text: root.plan.feedback;
+                    // As tall as the longest one, so that nothing below it jumps.
+                    min-height: root.resizing ? 60px : 20px;
+                    color: root.plan.mb == "" ? Theme.error : Theme.on-surface;
+                }
+                if root.creating: HorizontalLayout {
+                    spacing: 12px;
+                    Body {
+                        text: "Dosya sistemi";
+                        wrap: no-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 0;
+                    }
+                    M3Select {
+                        label: "Dosya sistemi";
+                        options: root.file-systems;
+                        current: root.file-system;
+                        selected(index) => { root.file-system = index; }
+                    }
+                }
+                if root.creating: M3Input {
+                    placeholder: "Etiket (isteğe bağlı)";
+                    edited(text) => { root.label = text; }
+                }
+                if root.resizing: Body {
+                    text: "Boyut tam MiB’ye aşağı yuvarlanır. Önce verilerinizi yedekleyin.";
+                    color: Theme.warning;
+                }
+                Body { text: "Onaylamak için “" + root.target + "” yazın"; font-weight: 600; }
+                confirm := M3Input { placeholder: "Aygıt adı"; }
+                HorizontalLayout {
+                    padding-top: 4px;
+                    spacing: 8px;
+                    alignment: end;
+                    PillButton { style: ButtonStyle.plain; text: "Vazgeç"; clicked => { root.close(); } }
+                    PillButton {
+                        text: "Sıraya ekle";
+                        enabled: root.ready;
+                        clicked => {
+                            root.submit(confirm.text, root.file-systems[root.file-system], root.label, root.plan.mb);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

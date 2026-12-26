@@ -1,0 +1,120 @@
+import { Scheme, Theme } from "@koon-theme";
+import { Cards } from "cards.slint";
+import { Label } from "controls.slint";
+import { Look } from "look.slint";
+import { MenuLayer } from "menus.slint";
+import { Sidebar } from "sidebar.slint";
+import { Menu, State } from "state.slint";
+import { Toolbar } from "toolbar.slint";
+import { FilePane } from "views.slint";
+
+export { Look, Scheme, State, Theme }
+
+component StatusBar inherits HorizontalLayout {
+    height: 28px;
+    padding-left: 12px;
+    padding-right: 20px;
+    spacing: 16px;
+    Label {
+        text: State.status-items;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
+    }
+    Label {
+        horizontal-stretch: 1;
+        text: State.status-selection;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface;
+    }
+    Label {
+        horizontal-alignment: right;
+        text: State.status-space;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
+    }
+}
+
+export component MainWindow inherits Window {
+    in property <string> folder-name;
+
+    title: root.folder-name == "" ? "Kōon Files" : root.folder-name + " — Kōon Files";
+    icon: @image-url("../../../assets/koon-files.svg");
+    // The surface is drawn below; with `blur` its alpha shows what is behind.
+    background: transparent;
+    default-font-size: Theme.text-body;
+    min-width: 760px;
+    min-height: 460px;
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    forward-focus: keys;
+
+    public function focus-view() { keys.focus(); }
+    public function focus-filter() { toolbar.focus-filter(); }
+    public function show-row(index: int) { files.show-row(index); }
+    // Slint has no clipboard API of its own, but its text fields do.
+    public function copy-text(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+    }
+
+    Rectangle {
+        background: Theme.surface-container-low.with-alpha(Look.glass);
+    }
+
+    keys := FocusScope {
+        // Also gets the keys that a focused text field has no use for.
+        key-pressed(event) => {
+            State.key(event.text, event.modifiers.control, event.modifiers.shift,
+                event.modifiers.alt, !self.has-focus) ? accept : reject
+        }
+
+        HorizontalLayout {
+            Sidebar { }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                toolbar := Toolbar { }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding-right: 8px;
+                    files := FilePane { }
+                }
+                StatusBar { }
+            }
+        }
+
+        Cards {
+            x: parent.width - self.width - 20px;
+            y: parent.height - self.height - 28px - 12px;
+            height: self.preferred-height;
+        }
+
+        MenuLayer { }
+    }
+
+    if State.tip != "" && State.menu == Menu.none: Rectangle {
+        x: clamp(State.tip-x - self.width / 2, 4px, root.width - self.width - 4px);
+        y: State.tip-y;
+        width: tip.preferred-width + 24px;
+        height: 28px;
+        border-radius: Look.radius-sm;
+        background: Theme.inverse-surface;
+        tip := Label {
+            text: State.tip;
+            color: Theme.inverse-on-surface;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+        }
+    }
+
+    clipboard := TextInput {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        accessible-role: none;
+        enabled: true;
+    }
+}

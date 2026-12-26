@@ -1,0 +1,670 @@
+import {
+    Body, ButtonStyle, Caption, Heading, Icon, Kind, M3Card, M3Progress, M3TextArea, PillButton, PillRail,
+    PillScroll, PillTabs, Scheme, Tab, Theme, Title
+} from "@koon-theme";
+import {
+    LegendItem, Partition, PartitionDialog, Partitions, PendingBar, Preview, Segment
+} from "partitions.slint";
+export { LegendItem, Partition, Preview, Scheme, Segment, Tab, Theme }
+
+export struct Entry {
+    code: string, label: string, info: string, current: string, worst: string, threshold: string, raw: string,
+}
+export struct Stat { caption: string, value: string }
+export struct Details {
+    title: string, subtitle: string, status: string, note: string, level: int,
+    temp: string, celsius: int, hours: string, cycles: string, capacity: string,
+    loaded: bool, nvme: bool, stats: [Stat],
+    short-time: string, long-time: string, test-status: string,
+}
+
+component Metric inherits M3Card {
+    in property <string> caption;
+    in property <string> reading;
+    in property <image> symbol;
+    in property <Kind> kind: Kind.idle;
+    inset: 16px;
+    gap: 8px;
+    // All four are equally wide.
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        spacing: 8px;
+        Icon {
+            source: root.symbol;
+            size: 18px;
+            colorize: root.kind == Kind.idle ? Theme.on-surface-variant : Theme.color-of(root.kind);
+        }
+        Caption { text: root.caption; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; }
+    }
+    Text {
+        text: root.reading;
+        color: root.kind == Kind.idle ? Theme.on-surface : Theme.color-of(root.kind);
+        font-size: 22px;
+        font-weight: 600;
+        overflow: elide;
+        accessible-label: root.caption + ": " + root.reading;
+    }
+}
+
+component Cell inherits Text {
+    width: 62px;
+    color: Theme.on-surface;
+    font-size: 13px;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+// Over the page: a card in the middle that has to be dealt with first.
+component Overlay inherits Rectangle {
+    in property <length> card-width;
+    background: Theme.scrim;
+    TouchArea { }
+    Rectangle {
+        width: min(root.card-width, root.width - 48px);
+        height: min(box.preferred-height, root.height - 48px);
+        border-radius: Theme.radius-window;
+        background: Theme.surface-container-high;
+        box := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            @children
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Kōon Disk";
+    icon: @image-url("../assets/io.github.egehansimarikk.KoonDisk.svg");
+    min-width: 990px;
+    min-height: 660px;
+    preferred-width: 1120px;
+    preferred-height: 730px;
+    background: Theme.surface;
+    default-font-size: Theme.text-body;
+
+    in property <[Tab]> drives;
+    // For the entries of `drives`, which the program fills in.
+    out property <image> drive-icon: @image-url("icons/disk.svg");
+    in property <[Entry]> rows;
+    in property <Details> details;
+    in property <int> selected: -1;
+    in property <bool> busy;
+    in property <bool> authorized;
+    in property <bool> authorizing;
+    in property <string> auth-error;
+    in property <string> stage;
+    in property <[string]> pending;
+    callback apply-pending();
+    callback undo-pending();
+    callback clear-pending();
+    in-out property <string> progress-title;
+    in property <string> progress-summary;
+    in property <string> progress-log;
+    in property <string> progress-error;
+    in property <string> step;
+    in property <float> progress;
+    callback unlock();
+    in property <string> discovery-error;
+    callback select-drive(int);
+    callback scan();
+    callback read-smart();
+    in property <[Partition]> parts;
+    in property <string> disk-name;
+    in property <string> disk-info;
+    in property <string> feedback;
+    in property <bool> usb;
+    in property <bool> can-eject;
+    in property <bool> can-create;
+    in property <[Segment]> segments;
+    in property <string> free-label;
+    in property <string> disk-total;
+    in property <[LegendItem]> legend;
+    in property <[string]> gap-choices;
+    in property <int> largest;
+    pure callback preview(int, string, bool, float) -> Preview;
+    callback inspect-resize(string);
+    pure callback resize-preview(string, bool, float) -> Preview;
+    callback operate(string, string, string, string, string, string, int);
+    in-out property <string> missing;
+    in property <string> install-command;
+    in-out property <string> update-message;
+    in property <string> update-action;
+    callback recheck();
+
+    property <string> toast;
+    property <bool> showing-toast;
+    public function notify(message: string) {
+        toast = message;
+        showing-toast = true;
+        dismiss.restart();
+    }
+    dismiss := Timer {
+        interval: 2400ms;
+        running: root.showing-toast;
+        triggered => { root.showing-toast = false; }
+    }
+    public function open-resize() {
+        action = "resize";
+        dialog-open = true;
+    }
+    property <int> region: -1;
+    property <string> action;
+    property <string> target;
+    property <string> part-size;
+    property <bool> dialog-open;
+    // Something is under way or lies over the page: nothing on it may be
+    // pressed, with the keyboard neither.
+    property <bool> covered: root.busy || root.action != "" || root.progress-title != "";
+
+    // 0: partitions, 1: health and tests, 2: all SMART values.
+    property <int> page: 1;
+    property <bool> has-table: !root.details.nvme || root.rows.length > 0;
+    changed has-table => { if (!root.has-table && root.page == 2) { root.page = 1; } }
+    property <Kind> health: root.details.level == 3 ? Kind.err : root.details.level == 2 ? Kind.warn
+        : root.details.level == 1 ? Kind.ok : Kind.idle;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 264px;
+            background: Theme.surface-container-low;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 16px;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-top: 8px;
+                    spacing: 12px;
+                    alignment: start;
+                    Icon { source: root.drive-icon; size: 28px; colorize: Theme.primary; }
+                    Text {
+                        text: "Kōon Disk";
+                        color: Theme.on-surface;
+                        font-size: 18px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    Caption { text: "Diskler  ·  " + root.drives.length; font-weight: 600; }
+                }
+                PillScroll {
+                    vertical-stretch: 1;
+                    // The ring of the keyboard's focus lies outside of the rail.
+                    VerticalLayout {
+                        padding: 4px;
+                        PillRail {
+                            tabs: root.drives;
+                            tab-height: 56px;
+                            current: root.selected;
+                            enabled: !root.covered;
+                            selected(index) => {
+                                root.select-drive(index);
+                                if (root.page == 2) { root.page = 1; }
+                            }
+                        }
+                    }
+                }
+                if !root.authorized: M3Card {
+                    inset: 16px;
+                    gap: 12px;
+                    background: Theme.surface-container-high;
+                    vertical-stretch: 0;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Body {
+                            text: root.authorizing ? "Onay bekleniyor…" : "Sınırlı erişim";
+                            color: Theme.warning;
+                            font-weight: 600;
+                        }
+                        Caption {
+                            text: root.auth-error != "" ? root.auth-error + " SMART ve disk yazma kapalı."
+                                : "SMART ve disk yazma için yönetici onayı gerekir.";
+                        }
+                    }
+                    PillButton {
+                        text: "Yetki al";
+                        icon: @image-url("icons/shield.svg");
+                        busy: root.authorizing;
+                        enabled: !root.covered;
+                        clicked => { root.unlock(); }
+                    }
+                }
+                PillButton {
+                    text: "Yeniden tara";
+                    icon: @image-url("icons/refresh.svg");
+                    style: ButtonStyle.tonal;
+                    enabled: !root.covered;
+                    clicked => {
+                        root.scan();
+                        if (root.page == 2) { root.page = 1; }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: 24px;
+            spacing: 16px;
+            if root.missing != "" || root.update-message != "": M3Card {
+                property <bool> warning: root.missing != "";
+                property <string> value: self.warning ? root.install-command : root.update-action;
+                property <color> ink: self.warning ? Theme.on-warning-container : Theme.on-secondary-container;
+                inset: 16px;
+                gap: 12px;
+                vertical-stretch: 0;
+                background: self.warning ? Theme.warning-container : Theme.secondary-container;
+                Body { text: warning ? root.missing : root.update-message; color: ink; font-weight: 600; }
+                command := TextInput {
+                    // Without a command it takes no room.
+                    visible: value != "";
+                    height: value != "" ? self.preferred-height : 0px;
+                    read-only: true;
+                    text: value;
+                    color: ink;
+                    font-family: Theme.mono;
+                    font-size: 13px;
+                    wrap: char-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    PillButton {
+                        style: ButtonStyle.plain;
+                        text: "Kapat";
+                        clicked => {
+                            if (warning) { root.missing = ""; } else { root.update-message = ""; }
+                        }
+                    }
+                    if warning: PillButton {
+                        text: "Yeniden denetle";
+                        icon: @image-url("icons/refresh.svg");
+                        style: ButtonStyle.plain;
+                        clicked => { root.recheck(); }
+                    }
+                    if value != "": PillButton {
+                        text: value.starts-with("https") ? "Bağlantıyı kopyala" : "Komutu kopyala";
+                        icon: @image-url("icons/copy.svg");
+                        clicked => {
+                            command.select-all();
+                            command.copy();
+                        }
+                    }
+                }
+            }
+            if root.selected < 0: Body {
+                text: root.discovery-error;
+                color: Theme.on-surface-variant;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                vertical-stretch: 1;
+            }
+            if root.selected >= 0: HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    horizontal-stretch: 1;
+                    Title { text: root.details.title; wrap: no-wrap; overflow: elide; min-width: 0px; }
+                    Text {
+                        text: root.details.subtitle;
+                        color: Theme.on-surface-variant;
+                        font-size: 13px;
+                        overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    PillButton {
+                        text: root.busy ? "Bekleyin" : "SMART oku";
+                        icon: @image-url("icons/pulse.svg");
+                        busy: root.busy;
+                        enabled: root.authorized && !root.covered;
+                        clicked => { root.read-smart(); }
+                    }
+                }
+            }
+            if root.selected >= 0: HorizontalLayout {
+                alignment: start;
+                PillTabs {
+                    property <[Tab]> all: [{ text: "Bölümler" }, { text: "Öz sınamalar" }, { text: "SMART verileri" }];
+                    property <[Tab]> nvme: [{ text: "Bölümler" }, { text: "Dayanıklılık" }];
+                    property <[Tab]> nvme-all: [
+                        { text: "Bölümler" }, { text: "Dayanıklılık" }, { text: "SMART verileri" }
+                    ];
+                    tabs: !root.details.nvme ? self.all : root.has-table ? self.nvme-all : self.nvme;
+                    tab-width: 148px;
+                    current: root.page;
+                    enabled: root.action == "" && root.progress-title == "";
+                    selected(index) => { root.page = index; }
+                }
+            }
+            if root.selected >= 0 && root.page == 0: Partitions {
+                previewing: root.pending.length > 0;
+                disk-total: root.disk-total;
+                legend: root.legend;
+                segments: root.segments;
+                free-label: root.free-label;
+                largest: root.largest;
+                parts: root.parts;
+                disk-name: root.disk-name;
+                info: root.disk-info;
+                feedback: root.feedback;
+                usb: root.usb;
+                busy: root.covered;
+                authorized: root.authorized;
+                can-create: root.authorized && root.can-create;
+                can-eject: root.can-eject;
+                operate(a, t, c, f, l, g) => { root.operate(a, t, c, f, l, g, -1); }
+                ask(a, t, s, r) => {
+                    root.region = r;
+                    root.target = t;
+                    root.part-size = s;
+                    if (a == "resize") {
+                        root.inspect-resize(t);
+                    } else {
+                        root.action = a;
+                        root.dialog-open = true;
+                    }
+                }
+            }
+            if root.selected >= 0 && root.page == 0 && root.pending.length > 0: PendingBar {
+                items: root.pending;
+                busy: root.covered;
+                authorized: root.authorized;
+                undo => { root.undo-pending(); }
+                clear => { root.clear-pending(); }
+                apply => { root.apply-pending(); }
+            }
+            if root.selected >= 0 && root.page > 0: Rectangle {
+                vertical-stretch: 1;
+                PillScroll {
+                    // The scroll bar lies in the margin of the window.
+                    x: 0;
+                    width: parent.width + 14px;
+                    VerticalLayout {
+                        padding-right: 14px;
+                        spacing: 12px;
+                        M3Card {
+                            HorizontalLayout {
+                                spacing: 20px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 80px;
+                                        height: 80px;
+                                        border-radius: 40px;
+                                        background: Theme.container-of(root.health);
+                                        Icon {
+                                            size: 40px;
+                                            colorize: Theme.on-container-of(root.health);
+                                            source: root.details.level > 1 ? @image-url("icons/alert.svg")
+                                                : root.details.level == 1 ? @image-url("icons/shield.svg")
+                                                : @image-url("icons/pulse.svg");
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    horizontal-stretch: 1;
+                                    Caption { text: "Disk sağlığı"; font-weight: 600; }
+                                    Title {
+                                        text: root.details.status;
+                                        font-size: 28px;
+                                        color: root.health == Kind.idle ? Theme.on-surface
+                                            : Theme.color-of(root.health);
+                                    }
+                                    Body {
+                                        text: root.details.note != "" ? root.details.note
+                                            : root.authorized ? "Sağlık bilgileri için SMART oku düğmesine basın."
+                                            : "SMART için önce “Yetki al” düğmesine basın.";
+                                        color: Theme.on-surface-variant;
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Metric {
+                                caption: "Sıcaklık";
+                                reading: root.details.temp;
+                                symbol: @image-url("icons/temp.svg");
+                                kind: root.details.celsius >= 65 ? Kind.err
+                                    : root.details.celsius >= 50 ? Kind.warn : Kind.idle;
+                            }
+                            Metric {
+                                caption: "Çalışma süresi";
+                                reading: root.details.hours;
+                                symbol: @image-url("icons/clock.svg");
+                            }
+                            Metric {
+                                caption: "Güç döngüsü";
+                                reading: root.details.cycles;
+                                symbol: @image-url("icons/power.svg");
+                            }
+                            Metric {
+                                caption: "Kapasite";
+                                reading: root.details.capacity;
+                                symbol: root.drive-icon;
+                            }
+                        }
+                        if root.page == 1 && root.details.nvme: M3Card {
+                            title: "NVMe dayanıklılığı";
+                            if root.details.stats.length > 0: HorizontalLayout {
+                                spacing: 12px;
+                                for stat in root.details.stats: VerticalLayout {
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Caption { text: stat.caption; }
+                                    Text {
+                                        text: stat.value;
+                                        color: Theme.on-surface;
+                                        font-size: 18px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                            if root.details.stats.length == 0: Body {
+                                text: root.details.loaded ? "Disk dayanıklılık verisi bildirmedi."
+                                    : root.authorized ? "Dayanıklılık verilerini görmek için SMART oku düğmesine basın."
+                                    : "Dayanıklılık verileri için yönetici onayı gerekir.";
+                            }
+                            Caption { text: "ATA öz sınama süreleri NVMe diskler için geçerli değildir."; }
+                        }
+                        if root.page == 1 && !root.details.nvme: M3Card {
+                            title: root.details.loaded ? "Son sınama: " + root.details.test-status
+                                : root.authorized ? "Sınama bilgileri için SMART oku düğmesine basın."
+                                : "Sınama bilgileri için yönetici onayı gerekir.";
+                            gap: 12px;
+                            if root.details.short-time != "" || root.details.long-time != "": HorizontalLayout {
+                                spacing: 20px;
+                                alignment: start;
+                                Body { text: "Tahmini süreler"; wrap: no-wrap; color: Theme.on-surface-variant; }
+                                if root.details.short-time != "": Body { text: root.details.short-time; wrap: no-wrap; }
+                                if root.details.long-time != "": Body { text: root.details.long-time; wrap: no-wrap; }
+                            }
+                            if root.details.loaded && root.details.short-time == ""
+                                && root.details.long-time == "": Body {
+                                text: "Disk tahmini sınama sürelerini bildirmedi.";
+                                color: Theme.on-surface-variant;
+                            }
+                            Caption { text: "Bu bölüm salt okunurdur. Buradan sınama başlatılamaz."; }
+                        }
+                        if root.page == 2: M3Card {
+                            gap: 0px;
+                            if root.rows.length == 0: Body {
+                                text: "Gösterilecek ATA SMART verisi yok.";
+                                color: Theme.on-surface-variant;
+                                horizontal-alignment: center;
+                            }
+                            if root.rows.length > 0: HorizontalLayout {
+                                padding-bottom: 8px;
+                                spacing: 4px;
+                                Cell { width: 40px; text: "ID"; color: Theme.on-surface-variant; }
+                                Caption {
+                                    text: "Öznitelik";
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    horizontal-stretch: 3;
+                                }
+                                Cell { text: "Değer"; color: Theme.on-surface-variant; }
+                                Cell { text: "En kötü"; color: Theme.on-surface-variant; }
+                                Cell { text: "Eşik"; color: Theme.on-surface-variant; }
+                                Caption {
+                                    text: "Ham değer";
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    horizontal-stretch: 2;
+                                }
+                            }
+                            for row in root.rows: VerticalLayout {
+                                Rectangle { height: 1px; background: Theme.outline-variant; }
+                                HorizontalLayout {
+                                    padding-top: 8px;
+                                    padding-bottom: 8px;
+                                    spacing: 4px;
+                                    Cell { width: 40px; text: row.code; color: Theme.primary; font-weight: 600; }
+                                    VerticalLayout {
+                                        min-width: 0px;
+                                        preferred-width: 0px;
+                                        horizontal-stretch: 3;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Body { text: row.label; }
+                                        Caption { text: row.info; }
+                                    }
+                                    Cell { text: row.current; }
+                                    Cell { text: row.worst; }
+                                    Cell { text: row.threshold; }
+                                    Text {
+                                        min-width: 0px;
+                                        preferred-width: 0px;
+                                        horizontal-stretch: 2;
+                                        text: row.raw;
+                                        color: Theme.on-surface;
+                                        font-family: Theme.mono;
+                                        font-size: 13px;
+                                        wrap: char-wrap;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Lets the dialog fade out before it goes.
+    Timer {
+        interval: Theme.medium;
+        running: root.action != "" && !root.dialog-open;
+        triggered => { root.action = ""; }
+    }
+    if root.action != "": PartitionDialog {
+        opened: root.dialog-open;
+        gap-choices: root.gap-choices;
+        region <=> root.region;
+        preview(input, gb, ratio) => {
+            return root.action == "resize" ? root.resize-preview(input, gb, ratio)
+                : root.preview(root.region, input, gb, ratio);
+        }
+        action: root.action;
+        target: root.target;
+        size: root.part-size;
+        close => { root.dialog-open = false; }
+        submit(c, f, l, g) => {
+            if (root.dialog-open && !root.busy) {
+                root.dialog-open = false;
+                root.operate(root.action, root.target, c, f, l, g, root.region);
+            }
+        }
+    }
+    if root.progress-title != "": Overlay {
+        property <bool> expanded;
+        property <bool> failed: root.progress-error != "";
+        card-width: 620px;
+        HorizontalLayout {
+            spacing: 16px;
+            Title { text: root.progress-title; font-size: 20px; horizontal-stretch: 1; }
+            Body {
+                text: root.step;
+                color: Theme.on-surface-variant;
+                wrap: no-wrap;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+        }
+        // Two lines, so that the bar stays where it is.
+        Body { text: root.progress-summary; font-size: 16px; min-height: 44px; }
+        Body {
+            text: failed ? "İşlem durduruldu" : root.stage != "" ? root.stage : "Tüm işlemler tamamlandı";
+            color: failed ? Theme.error : root.stage != "" ? Theme.on-surface-variant : Theme.success;
+            font-weight: 600;
+        }
+        M3Progress {
+            value: root.progress;
+            tint: failed ? Theme.error : Theme.primary;
+            label: root.progress-title;
+        }
+        if failed: M3TextArea {
+            height: 112px;
+            label: "Hata";
+            read-only: true;
+            value: root.progress-error;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            PillButton {
+                text: expanded ? "Ayrıntıları gizle" : "Ayrıntılar";
+                icon: expanded ? @image-url("icons/collapse.svg") : @image-url("icons/expand.svg");
+                style: ButtonStyle.plain;
+                clicked => { expanded = !expanded; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            PillButton {
+                text: "Kapat";
+                enabled: root.stage == "";
+                clicked => { root.progress-title = ""; }
+            }
+        }
+        if expanded: M3TextArea {
+            height: 164px;
+            label: "Ayrıntılar";
+            read-only: true;
+            value: root.progress-log;
+        }
+    }
+    if root.stage != "" && root.progress-title == "": Overlay {
+        card-width: 400px;
+        Heading { text: root.stage; horizontal-alignment: center; }
+        M3Progress { indeterminate: true; label: root.stage; }
+    }
+    // Says that something worked, and goes by itself.
+    Rectangle {
+        property <bool> shown: root.showing-toast && root.stage == "" && root.action == "";
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - (self.shown ? 24px : 12px);
+        width: message.preferred-width + 48px;
+        height: 44px;
+        border-radius: self.height / 2;
+        background: Theme.inverse-surface;
+        opacity: self.shown ? 1 : 0;
+        animate opacity, y { duration: Theme.medium; easing: ease-out; }
+        message := Text {
+            text: root.toast;
+            color: Theme.inverse-on-surface;
+            font-size: Theme.text-body;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

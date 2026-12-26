@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>Kōon Disk</title>
+  <defs>
+    <linearGradient id="panel" x2="0.65" y2="1">
+      <stop stop-color="#244844"/>
+      <stop offset="1" stop-color="#0b111a"/>
+    </linearGradient>
+    <linearGradient id="drive" x2="0.35" y2="1">
+      <stop stop-color="#b4f7df"/>
+      <stop offset="1" stop-color="#61d5c3"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="38" fill="url(#panel)" fill-opacity=".97"/>
+  <rect x="5" y="5" width="118" height="118" rx="37" fill="none"
+        stroke="#84e6d1" stroke-opacity=".24" stroke-width="2"/>
+  <path fill="url(#drive)" d="M22 71 33 38Q35 32 42 32H86Q93 32 95 38L106 71Z"/>
+  <path fill="none" stroke="#113632" stroke-width="5" stroke-linecap="round"
+        stroke-linejoin="round" d="M44 53H55L61 43 68 61 74 53H84"/>
+  <path fill="#84e6d1" d="M22 76H106V87Q106 96 97 96H31Q22 96 22 87Z"/>
+  <circle cx="70" cy="86" r="3" fill="#113632"/>
+  <rect x="80" y="83" width="15" height="6" rx="3" fill="#113632"/>
+</svg>

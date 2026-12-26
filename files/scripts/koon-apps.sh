@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build step (every edition, from common.yml): install Kōon Hub, Kōon Welcome
-# and, in the Shell Edition, the rest of the koon-apps suite from its release.
+# and, in the Shell Edition, the rest of the koon-apps suite, which apps/build.sh
+# compiled from apps/koon-apps (see koon-app-files.sh).
 #
 # koon-hub is the zero-terminal maintenance app (bootc update and rollback,
 # Secure Boot key, the ujust setup recipes) and, with "--watch-errors", the
@@ -12,8 +13,7 @@
 # koon-welcome is the first window after installing: a system overview and setup
 # cards. Every edition gets it too. It opens at login while "Show on startup" is
 # on (org.koon.Welcome.desktop, "koon-welcome --autostart"). It replaced the KDE
-# Edition's Python window and koon-shell's own, whose files koon-shell.sh leaves
-# out.
+# Edition's Python window and koon-shell's own.
 #
 # koon-perf, koon-audio, koon-capture, koon-clip and koon-wall are the Kōon
 # Desktop's utilities and go to the Shell Edition only: koon-shell shows their
@@ -21,28 +21,14 @@
 # koon-shell.yml, and their autostart entries would record the clipboard on
 # the other desktops. The edition comes from /usr/share/koon-os/edition.
 #
-# The archive's install.sh is not run: "--system" installs to /usr/local, which
-# is under /var on this image and so is not updated with it, and it has no
-# prefix option. This script puts the files in /usr/bin,
-# /usr/share/applications, /usr/share/icons/hicolor/scalable/apps and
-# /etc/xdg/autostart. koon-prism.sh, which runs next, refreshes the icon
-# cache for these icons and its own.
+# koon-prism.sh, which runs after this script, refreshes the icon cache for these
+# icons and its own.
 #
 # Wayfire does not run XDG autostart: in the Kōon Desktop, the Wayfire session
 # autostart starts the three programs the autostart entries name (koon-shell's
 # own file starts two; koon-shell.sh appends the error watcher), and koon-shell's
 # start-koon-desktop opens koon-welcome.
-#
-# To update: change the default VERSION and SHA256 together. Both can be set
-# for a one-off build with KOON_APPS_VERSION and KOON_APPS_SHA256; another
-# version needs its own checksum. The recipe passes neither.
 set -euo pipefail
-
-VERSION="${KOON_APPS_VERSION:-v0.2.1}"
-SHA256="${KOON_APPS_SHA256:-67d17f5c35b40b3454f283e844ac2fbc18f19005d8e1adfaf8c2b92f022e89bf}"
-NAME="koon-apps-linux-x86_64"
-ARCHIVE="$NAME.tar.gz"
-URL="https://github.com/egehansimarikk/koon-apps/releases/download/${VERSION}/${ARCHIVE}"
 
 BINS=(koon-audio koon-capture koon-clip koon-hub koon-perf koon-wall
     koon-welcome)
@@ -53,12 +39,16 @@ AUTOSTART=(org.koon.Clip.Daemon.desktop org.koon.Hub.Background.desktop
     org.koon.Hub.Watch.desktop org.koon.Wall.Restore.desktop org.koon.Welcome.desktop)
 ICONS=(org.koon.Audio.svg org.koon.Capture.svg org.koon.Clip.svg
     org.koon.Hub.svg org.koon.Perf.svg org.koon.Wall.svg org.koon.Welcome.svg)
-ICON_DIR=share/icons/hicolor/scalable/apps
+ICON_DIR=usr/share/icons/hicolor/scalable/apps
+LICENSE=usr/share/licenses/koon-apps/LICENSE
 
 fail() {
     echo "koon-apps: $*" >&2
     exit 1
 }
+
+# shellcheck source=files/scripts/koon-app-files.sh
+source "$(dirname "${BASH_SOURCE[0]}")/koon-app-files.sh"
 
 # --- what this edition gets -----------------------------------------------------
 
@@ -83,68 +73,28 @@ case "$edition" in
     *) fail "unknown edition '$edition' in $edition_file" ;;
 esac
 
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# --- check the suite's files ---------------------------------------------------
 
-# --- download and verify -----------------------------------------------------
-
-curl -fsSL --retry 5 -o "$work/$ARCHIVE" "$URL"
-curl -fsSL --retry 5 -o "$work/$ARCHIVE.sha256" "$URL.sha256"
-
-# The .sha256 asset comes from the same place as the archive, so the pinned
-# checksum is the one that counts.
-published="$(awk 'NR == 1 { print $1 }' "$work/$ARCHIVE.sha256")"
-[[ "$published" == "$SHA256" ]] ||
-    fail "the release's .sha256 ($published) does not match the pinned $SHA256"
-(cd "$work" && sha256sum -c "$ARCHIVE.sha256") ||
-    fail "$ARCHIVE does not match its checksum"
-
-# --- check the archive's contents ---------------------------------------------
-
-# As in koon-shell.sh: list once, never "tar -tzf | grep -q".
-files="$work/files"
-tar -tzf "$work/$ARCHIVE" >"$files"
-
-# Only directories and regular files, all under the archive's own folder.
-while read -r type path; do
-    case "$type" in
-        d | -) ;;
-        *) fail "unexpected entry type '$type' for $path" ;;
-    esac
-    [[ "$path" == "$NAME/"* ]] || fail "entry outside $NAME/: $path"
-    [[ "/$path/" != */../* ]] || fail "entry with '..': $path"
-done < <(tar -tvzf "$work/$ARCHIVE" | awk '{ print substr($1, 1, 1), $NF }')
-
-# Exactly these files, in every edition. A release that adds or drops one would
-# otherwise be installed only in part.
+# Exactly these files, for every edition. An app or entry that is added or
+# dropped would otherwise be installed only in part.
 expected="$({
-    printf '%s\n' LICENSE install.sh
-    printf 'bin/%s\n' "${BINS[@]}"
-    printf 'share/applications/%s\n' "${ENTRIES[@]}"
+    printf 'usr/bin/%s\n' "${BINS[@]}"
+    printf 'usr/share/applications/%s\n' "${ENTRIES[@]}"
     printf 'etc/xdg/autostart/%s\n' "${AUTOSTART[@]}"
-    printf '%s\n' "${ICONS[@]/#/$ICON_DIR/}"
-} | sed "s|^|$NAME/|" | LC_ALL=C sort)"
-actual="$(grep -v '/$' "$files" | LC_ALL=C sort)"
+    printf '%s\n' "${ICONS[@]/#/$ICON_DIR/}" "$LICENSE"
+} | LC_ALL=C sort)"
+actual="$(app_files koon-apps)"
 [[ "$actual" == "$expected" ]] ||
-    fail "the archive's files differ from the expected list. Check the new release:
+    fail "koon-apps' files differ from the lists in this script. Update them:
 $actual"
-
-tar -xzf "$work/$ARCHIVE" -C "$work" --no-same-owner
-src="$work/$NAME"
 
 # --- install -------------------------------------------------------------------
 
-# Never replace a file from a package, the base image or koon-shell.
-install_file() { # mode source destination
-    [[ ! -e "$3" && ! -L "$3" ]] || fail "$3 already exists"
-    install -D -m "$1" "$2" "$3"
-}
-
 for name in "${install_bins[@]}"; do
-    install_file 0755 "$src/bin/$name" "/usr/bin/$name"
+    install_app_file koon-apps "usr/bin/$name"
 done
 for name in "${install_entries[@]}"; do
-    install_file 0644 "$src/share/applications/$name" "/usr/share/applications/$name"
+    install_app_file koon-apps "usr/share/applications/$name"
 done
 # Accounts made by older KDE images have the previous welcome window's login entry,
 # ~/.config/autostart/koon-welcome.desktop, which runs the same command. With the
@@ -158,12 +108,12 @@ autostart_target() {
     fi
 }
 for name in "${install_autostart[@]}"; do
-    install_file 0644 "$src/etc/xdg/autostart/$name" "$(autostart_target "$name")"
+    install_app_file koon-apps "etc/xdg/autostart/$name" "$(autostart_target "$name")"
 done
 for name in "${install_icons[@]}"; do
-    install_file 0644 "$src/$ICON_DIR/$name" "/usr/$ICON_DIR/$name"
+    install_app_file koon-apps "$ICON_DIR/$name"
 done
-install_file 0644 "$src/LICENSE" /usr/share/licenses/koon-apps/LICENSE
+install_app_file koon-apps "$LICENSE"
 
 # --- check that they can run ----------------------------------------------------
 
@@ -180,7 +130,7 @@ for cmd in koon-dsp lspci mokutil pkexec flatpak rpm-ostree bootc systemctl jour
 done
 recipes=/usr/share/ublue-os/just/60-koon.just
 [[ -f "$recipes" ]] || fail "$recipes, whose recipes koon-hub runs, is missing"
-# Loaded at run time for the windows.
+# Loaded at run time for the windows, by the other Kōon apps too.
 libs="$(ldconfig -p)"
 for lib in libwayland-client.so.0 libwayland-egl.so.1 libxkbcommon.so.0 libEGL.so.1 libfontconfig.so.1; do
     [[ "$libs" == *"$lib "* ]] || fail "$lib is missing"
@@ -224,9 +174,9 @@ if command -v matchpathcon >/dev/null; then
     for name in "${install_bins[@]}"; do check_type bin_t "/usr/bin/$name"; done
     for name in "${install_entries[@]}"; do check_type usr_t "/usr/share/applications/$name"; done
     for name in "${install_autostart[@]}"; do check_type etc_t "$(autostart_target "$name")"; done
-    for name in "${install_icons[@]}"; do check_type usr_t "/usr/$ICON_DIR/$name"; done
+    for name in "${install_icons[@]}"; do check_type usr_t "/$ICON_DIR/$name"; done
 else
     echo "koon-apps: matchpathcon not found; SELinux types not checked" >&2
 fi
 
-echo "koon-apps ${VERSION} installed for the $edition edition: ${install_bins[*]}"
+echo "koon-apps: installed for the $edition edition: ${install_bins[*]}"

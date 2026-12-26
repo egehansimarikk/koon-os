@@ -1,0 +1,353 @@
+// The bar at the top of the screen: 34 px high, with targets of 28 px.
+
+import { Curve, Icon, Kind, StateLayer, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { Digits } from "@koon-shell/session.slint";
+
+export struct Workspace {
+    id: int,
+    name: string,
+    urgent: bool,
+}
+
+export struct TrayIcon {
+    key: string,
+    title: string,
+    // In the size it is shown in; empty if the program has none.
+    picture: image,
+    attention: bool,
+    // Its menu is open.
+    open: bool,
+}
+
+// A picture, a short text, or both, that says something about the computer.
+export struct Glyph {
+    icon: image,
+    text: string,
+    kind: Kind,
+    // Off, or not known.
+    faint: bool,
+}
+
+// A round button of the bar. It is filled while what it opens is open.
+component Capsule inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    // Filled a little at all times.
+    in property <bool> raised;
+    in property <length> inset: 8px;
+    out property <color> ink: root.active ? Theme.on-secondary-container : Theme.on-surface;
+    callback clicked();
+    callback middle-clicked();
+    callback right-clicked();
+    callback scrolled(up: bool);
+
+    y: 3px;
+    height: 28px;
+    min-width: 28px;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    background: root.active ? Theme.secondary-container : Theme.on-surface.with-alpha(root.raised ? 0.08 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    HorizontalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+        spacing: 8px;
+        alignment: center;
+        @children
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                root.right-clicked();
+            } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.middle) {
+                root.middle-clicked();
+            }
+        }
+        scroll-event(event) => {
+            if (event.delta-y == 0px) { return EventResult.reject; }
+            root.scrolled(event.delta-y > 0px);
+            return EventResult.accept;
+        }
+    }
+}
+
+component BarIcon inherits VerticalLayout {
+    in property <image> source;
+    in property <color> ink;
+    alignment: center;
+    Icon { source: root.source; size: 16px; colorize: root.ink; }
+}
+
+component BarText inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-caption;
+    font-weight: 600;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component Light inherits VerticalLayout {
+    in property <color> color;
+    alignment: center;
+    Rectangle {
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.color;
+    }
+}
+
+// A dot for each workspace, and a pill that glides to the current one.
+component Workspaces inherits Rectangle {
+    in property <[Workspace]> workspaces;
+    // The last one that was active, for as long as none is.
+    in property <int> current;
+    in property <bool> any-active;
+    callback chosen(id: int);
+    y: 3px;
+    width: root.workspaces.length * 28px;
+    height: 28px;
+    accessible-role: tab-list;
+    for workspace[i] in root.workspaces: Rectangle {
+        x: i * 28px;
+        width: 28px;
+        height: 28px;
+        accessible-role: tab;
+        accessible-label: workspace.name;
+        accessible-item-index: i;
+        accessible-item-selected: root.any-active && root.current == i;
+        accessible-action-default => { root.chosen(workspace.id); }
+        StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
+        Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: workspace.urgent ? Theme.warning : Theme.on-surface.with-alpha(0.4);
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.chosen(workspace.id); }
+        }
+    }
+    Rectangle {
+        // The middle of the pill. It does not travel to where it appears.
+        property <length> place: root.current * 28px + 14px;
+        x: self.place - self.width / 2;
+        y: 10px;
+        width: root.any-active ? 20px : 0px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.primary;
+        animate place { duration: self.width < 1px ? 0ms : Theme.spring; easing: Curve.springy; }
+        animate width { duration: Theme.medium; easing: Curve.decelerate; }
+    }
+}
+
+export component BarWindow inherits Window {
+    // --- left ---
+    in property <image> logo;
+    in property <string> logo-label;
+    in property <bool> show-workspaces;
+    in property <[Workspace]> workspaces;
+    in property <int> current-workspace;
+    in property <bool> workspace-active;
+    // Of the window in use.
+    in property <string> window-title;
+    in property <bool> title-faint;
+    // --- middle ---
+    in property <string> date;
+    in property <[string]> time;
+    in property <string> time-text;
+    // --- right ---
+    in property <bool> recording;
+    in property <string> recording-label;
+    in property <[TrayIcon]> tray;
+    in property <string> updates;
+    in property <string> updates-label;
+    in property <bool> show-perf;
+    in property <Glyph> perf;
+    in property <string> perf-label;
+    in property <bool> show-bell;
+    in property <Glyph> bell;
+    in property <string> bell-label;
+    in property <[Glyph]> system;
+    in property <string> system-label;
+    in property <bool> system-open;
+
+    callback open-launcher();
+    callback activate-workspace(id: int);
+    callback open-recorder();
+    callback open-updates();
+    callback open-perf();
+    callback open-notifications();
+    callback open-quick-settings();
+    callback scroll-volume(up: bool);
+    callback tray-clicked(key: string);
+    callback tray-middle-clicked(key: string);
+    callback tray-right-clicked(key: string);
+
+    background: transparent;
+
+    Rectangle {
+        background: Look.glass-surface;
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Look.rim;
+        }
+    }
+    HorizontalLayout {
+        x: 4px;
+        width: middle.x - 16px - self.x;
+        height: 100%;
+        spacing: 4px;
+        Capsule {
+            inset: 6px;
+            label: root.logo-label;
+            clicked => { root.open-launcher(); }
+            BarIcon { source: root.logo; ink: Theme.primary; }
+        }
+        if root.show-workspaces: Workspaces {
+            workspaces: root.workspaces;
+            current: root.current-workspace;
+            any-active: root.workspace-active;
+            chosen(id) => { root.activate-workspace(id); }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.window-title;
+            color: root.title-faint ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    middle := HorizontalLayout {
+        // In the middle of the screen, unless the right side needs the room.
+        x: max(120px, min((root.width - self.width) / 2, right.x - self.width - 16px));
+        width: self.preferred-width;
+        height: 100%;
+        spacing: 8px;
+        if root.date != "": Text {
+            text: root.date;
+            color: Theme.on-surface-variant;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Digits {
+                characters: root.time;
+                text: root.time-text;
+                font-size: Theme.text-caption;
+            }
+        }
+    }
+    right := HorizontalLayout {
+        x: root.width - self.width - 4px;
+        width: self.preferred-width;
+        height: 100%;
+        if root.recording: Capsule {
+            inset: 11px;
+            label: root.recording-label;
+            clicked => { root.open-recorder(); }
+            Light { color: Theme.error; }
+        }
+        for item in root.tray: Capsule {
+            inset: 6px;
+            label: item.title;
+            active: item.open;
+            clicked => { root.tray-clicked(item.key); }
+            middle-clicked => { root.tray-middle-clicked(item.key); }
+            right-clicked => { root.tray-right-clicked(item.key); }
+            Rectangle {
+                width: 16px;
+                height: 100%;
+                if item.picture.width > 0: Image {
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    source: item.picture;
+                    accessible-role: none;
+                }
+                if item.picture.width == 0: Icon {
+                    source: @image-url("../../koon-core/ui/icons/app-fallback.svg");
+                    size: 16px;
+                }
+                if item.attention: Rectangle {
+                    x: parent.width - 4px;
+                    y: 4px;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.warning;
+                }
+            }
+        }
+        if root.updates != "": Capsule {
+            label: root.updates-label;
+            clicked => { root.open-updates(); }
+            HorizontalLayout {
+                spacing: 4px;
+                Light { color: Theme.primary; }
+                BarText { text: root.updates; color: Theme.primary; }
+            }
+        }
+        if root.show-perf: perf := Capsule {
+            property <color> tint: root.perf.kind == Kind.idle ? Theme.on-surface-variant : Theme.color-of(root.perf.kind);
+            label: root.perf-label;
+            clicked => { root.open-perf(); }
+            HorizontalLayout {
+                spacing: 4px;
+                BarIcon { source: root.perf.icon; ink: perf.tint; }
+                if root.perf.text != "": BarText {
+                    text: root.perf.text;
+                    color: perf.tint;
+                    font-weight: 500;
+                }
+            }
+        }
+        if root.show-bell: bell := Capsule {
+            property <color> tint: root.bell.kind == Kind.idle ? bell.ink : Theme.color-of(root.bell.kind);
+            label: root.bell-label;
+            clicked => { root.open-notifications(); }
+            HorizontalLayout {
+                spacing: 4px;
+                BarIcon { source: root.bell.icon; ink: bell.tint; }
+                if root.bell.text != "": BarText { text: root.bell.text; color: bell.tint; }
+            }
+        }
+        // Everything at a glance; Quick Settings has the names and numbers.
+        system := Capsule {
+            raised: true;
+            inset: 10px;
+            active: root.system-open;
+            label: root.system-label;
+            clicked => { root.open-quick-settings(); }
+            scrolled(up) => { root.scroll-volume(up); }
+            for glyph in root.system: HorizontalLayout {
+                property <color> ink: glyph.kind != Kind.idle ? Theme.color-of(glyph.kind)
+                    : glyph.faint ? system.ink.with-alpha(0.55) : system.ink;
+                spacing: 4px;
+                if glyph.icon.width > 0: BarIcon { source: glyph.icon; ink: parent.ink; }
+                if glyph.text != "": BarText {
+                    text: glyph.text;
+                    // The icon says that it charges.
+                    color: glyph.kind == Kind.ok ? system.ink : parent.ink;
+                    font-weight: 500;
+                }
+            }
+        }
+    }
+}

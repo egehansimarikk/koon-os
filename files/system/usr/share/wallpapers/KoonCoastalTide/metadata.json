@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "KoonCoastalTide",
+        "Name": "Kōon Coastal Tide",
+        "Name[tr]": "Kōon Kıyı Gelgiti",
+        "Authors": [
+            {
+                "Name": "Kōon OS"
+            }
+        ]
+    }
+}

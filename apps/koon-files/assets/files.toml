@@ -1,0 +1,62 @@
+# Kōon Files settings: copy to ~/.config/koon/files.toml.
+#
+# Every key is optional and shown with its default. [appearance] falls back to
+# koon-shell's shell.toml in the same folder. A value that can't be used is
+# reported on stderr and the default is used instead.
+
+[appearance]
+# Set this to true if the compositor blurs behind this window; README.md has
+# the rule for Wayfire. The window is then translucent. false = solid, as it
+# also is while koon-shell has `blur = false` or `performance_mode = true`.
+#blur = false
+# Opacity of the glass, 0.50–0.95. Only used with blur = true.
+#glass_opacity = 0.78
+# The colour that the palette is made from: "auto" (that of the wallpaper, set
+# by koon-wall), "sky", "indigo", "emerald", "rose", "amber" or a colour such as
+# "#9c7f63".
+#accent = "auto"
+# Folder icons. Leave it out to use the accent.
+#folder = "#dbc2ac"
+# Font family. Empty = Inter, or the first installed fallback.
+#font = ""
+
+# "#rrggbb" or "#rrggbbaa". All colours come from the palette, so they differ
+# with the wallpaper; these are the ones without a wallpaper. A colour set here
+# replaces its role while the window is dark. surface-base is for blur = true,
+# surface-opaque for blur = false.
+[colors]
+#surface-base = "#1e1b19"
+#surface-opaque = "#1e1b19"
+#surface-panel = "#151311"
+#surface-elevated = "#2c2927"
+#surface-interactive = "#373432"
+#border-subtle = "#4a4643"
+#border-strong = "#95908c"
+#text-primary = "#e8e1dd"
+#text-secondary = "#ccc5c2"
+#accent-danger = "#ffb4aa"
+#accent-warning = "#ffb95f"
+
+# Corner radii in pixels: crumbs and tooltips; tiles behind file icons; files,
+# devices and menu rows; the page, menus and cards. Buttons are always capsules.
+[radius]
+#sm = 14
+#tile = 16
+#md = 18
+#lg = 20
+
+# How a new window starts.
+[view]
+# "list" or "grid"
+#layout = "list"
+#show_hidden = false
+# "name", "size" or "modified"
+#sort_by = "name"
+#descending = false
+
+# What the sidebar lists besides ordinary drives.
+[devices]
+# EFI system partitions and /boot
+#show_boot = false
+# Mounted image files
+#show_loop = false

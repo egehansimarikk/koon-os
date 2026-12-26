@@ -1,0 +1,62 @@
+import { FileIcon, PlaceIcon } from "state.slint";
+
+export global Icons {
+    out property <image> back: @image-url("icons/back.svg");
+    out property <image> forward: @image-url("icons/forward.svg");
+    out property <image> up: @image-url("icons/up.svg");
+    out property <image> chevron: @image-url("icons/chevron.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> eye: @image-url("icons/eye.svg");
+    out property <image> eye-off: @image-url("icons/eye-off.svg");
+    out property <image> sort: @image-url("icons/sort.svg");
+    out property <image> list: @image-url("icons/list.svg");
+    out property <image> grid: @image-url("icons/grid.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> open: @image-url("icons/open.svg");
+    out property <image> cut: @image-url("icons/cut.svg");
+    out property <image> copy: @image-url("icons/copy.svg");
+    out property <image> paste: @image-url("icons/paste.svg");
+    out property <image> rename: @image-url("icons/rename.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> new-folder: @image-url("icons/new-folder.svg");
+    out property <image> copy-path: @image-url("icons/copy-path.svg");
+    out property <image> lock: @image-url("icons/lock.svg");
+    out property <image> eject: @image-url("icons/eject.svg");
+    out property <image> alert: @image-url("icons/alert.svg");
+    out property <image> empty: @image-url("icons/empty.svg");
+
+    public pure function file(icon: FileIcon) -> image {
+        if icon == FileIcon.folder { return @image-url("icons/folder.svg"); }
+        if icon == FileIcon.image { return @image-url("icons/file-image.svg"); }
+        if icon == FileIcon.video { return @image-url("icons/file-video.svg"); }
+        if icon == FileIcon.audio { return @image-url("icons/file-audio.svg"); }
+        if icon == FileIcon.document { return @image-url("icons/file-document.svg"); }
+        if icon == FileIcon.text { return @image-url("icons/file-text.svg"); }
+        if icon == FileIcon.code { return @image-url("icons/file-code.svg"); }
+        if icon == FileIcon.archive { return @image-url("icons/file-archive.svg"); }
+        if icon == FileIcon.font { return @image-url("icons/file-font.svg"); }
+        if icon == FileIcon.application { return @image-url("icons/file-app.svg"); }
+        if icon == FileIcon.broken { return @image-url("icons/file-broken.svg"); }
+        return @image-url("icons/file.svg");
+    }
+
+    // A small ring marks a drive that is not mounted.
+    public pure function device(removable: bool, mounted: bool) -> image {
+        if removable && mounted { return @image-url("icons/usb.svg"); }
+        if removable { return @image-url("icons/usb-off.svg"); }
+        if mounted { return @image-url("icons/drive.svg"); }
+        return @image-url("icons/drive-off.svg");
+    }
+
+    public pure function place(icon: PlaceIcon) -> image {
+        if icon == PlaceIcon.home { return @image-url("icons/home.svg"); }
+        if icon == PlaceIcon.desktop { return @image-url("icons/desktop.svg"); }
+        if icon == PlaceIcon.documents { return @image-url("icons/documents.svg"); }
+        if icon == PlaceIcon.downloads { return @image-url("icons/downloads.svg"); }
+        if icon == PlaceIcon.music { return @image-url("icons/music.svg"); }
+        if icon == PlaceIcon.pictures { return @image-url("icons/pictures.svg"); }
+        if icon == PlaceIcon.videos { return @image-url("icons/videos.svg"); }
+        return @image-url("icons/trash.svg");
+    }
+}

@@ -1,0 +1,611 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What Kōon DSP needs beyond the controls of all Kōon apps, in the same look.
+
+import { ButtonStyle, FocusRing, Icon, M3Toggle, PillButton, PillIconButton, PillScroll, StateLayer, Theme } from "@koon-theme";
+
+export { ButtonStyle }
+
+export component Label inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-body;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Most buttons here stand beside others, so tonal is the default.
+export component Button inherits PillButton {
+    style: ButtonStyle.tonal;
+}
+
+export component IconButton inherits PillIconButton { }
+
+export component Switch inherits M3Toggle { }
+
+// Scrolls what does not fit. The bar lies in the margin, so that cards keep their width.
+export component Page inherits Rectangle {
+    min-height: 0px;
+    horizontal-stretch: 1;
+    PillScroll {
+        x: 0;
+        y: 0;
+        width: root.width + 14px;
+        height: root.height;
+        VerticalLayout {
+            padding-right: 14px;
+            @children
+        }
+    }
+}
+
+// M3Slider with a logarithmic scale. `value` only flows in; the owner applies what `edited` reports.
+export component Slider inherits Rectangle {
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <float> step: 0.1;
+    in property <bool> logarithmic;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback edited(value: float);
+
+    property <float> fraction: clamp(root.logarithmic
+        ? Math.log(max(root.value, root.minimum) / root.minimum, 10) / Math.log(root.maximum / root.minimum, 10)
+        : (root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
+    property <length> knob: 20px;
+    property <length> travel: root.width - root.knob;
+    property <length> position: root.knob / 2 + root.fraction * root.travel;
+
+    function submit(raw: float) {
+        root.edited(clamp(Math.round(raw / root.step) * root.step, root.minimum, root.maximum));
+    }
+    function submit-fraction(f: float) {
+        root.submit(root.logarithmic
+            ? root.minimum * Math.pow(root.maximum / root.minimum, clamp(f, 0, 1))
+            : root.minimum + clamp(f, 0, 1) * (root.maximum - root.minimum));
+    }
+    // Keyboard steps are relative on logarithmic scales, where a fixed step would be useless.
+    function nudge(direction: int) {
+        if root.logarithmic {
+            root.submit(root.value + direction * max(root.step, root.value * 0.02));
+        } else {
+            root.submit(root.value + direction * root.step);
+        }
+    }
+
+    height: 36px;
+    min-width: 48px;
+    horizontal-stretch: 1;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-action-increment => { root.nudge(1); }
+    accessible-action-decrement => { root.nudge(-1); }
+    accessible-action-set-value(v) => { if v.is-float() { root.submit(v.to-float()); } }
+
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    Rectangle {
+        x: root.knob / 2 - 4px;
+        width: root.travel + 8px;
+        height: 8px;
+        border-radius: self.height / 2;
+        background: Theme.surface-container-highest;
+        Rectangle {
+            x: 0;
+            width: root.fraction * root.travel + 8px;
+            border-radius: self.height / 2;
+            background: Theme.primary;
+        }
+    }
+    Rectangle {
+        x: root.position - self.width / 2;
+        width: root.knob;
+        height: root.knob;
+        border-radius: self.height / 2;
+        background: Theme.primary;
+        Rectangle {
+            width: parent.width + 16px;
+            height: parent.height + 16px;
+            border-radius: self.height / 2;
+            background: Theme.primary;
+            opacity: touch.pressed ? 0.24 : touch.has-hover ? 0.14 : 0;
+            animate opacity { duration: Theme.fast; easing: ease-out; }
+        }
+        FocusRing { shown: focus.has-focus; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                root.nudge(1);
+                return accept;
+            }
+            if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                root.nudge(-1);
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                    focus.focus();
+                    root.submit-fraction((self.mouse-x - root.knob / 2) / root.travel);
+                }
+            }
+            moved => { root.submit-fraction((self.mouse-x - root.knob / 2) / root.travel); }
+        }
+    }
+}
+
+// Text box for an exact number.
+export component NumberField inherits Rectangle {
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <int> decimals: 1;
+    in property <string> unit;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback edited(value: float);
+
+    property <string> formatted: root.value.to-fixed(root.decimals);
+    function commit() {
+        if input.text.is-float() {
+            root.edited(clamp(input.text.to-float(), root.minimum, root.maximum));
+        }
+        input.text = root.formatted;
+    }
+    changed formatted => { if !input.has-focus { input.text = self.formatted; } }
+
+    width: 92px;
+    height: 36px;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-highest;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline-variant;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 4px;
+        input := TextInput {
+            init => { self.text = root.formatted; }
+            enabled: root.enabled;
+            color: Theme.on-surface.with-alpha(root.enabled ? 1 : Theme.disabled-opacity);
+            selection-background-color: Theme.primary;
+            selection-foreground-color: Theme.on-primary;
+            font-size: Theme.text-body;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            single-line: true;
+            horizontal-stretch: 1;
+            accessible-role: text-input;
+            accessible-label: root.label;
+            accessible-value: self.text;
+            accessible-action-set-value(v) => { self.text = v; root.commit(); }
+            accepted => { root.commit(); self.select-all(); }
+            changed has-focus => {
+                if self.has-focus { self.select-all(); } else { root.commit(); }
+            }
+        }
+        Label {
+            text: root.unit;
+            color: Theme.on-surface-variant;
+            horizontal-stretch: 0;
+        }
+    }
+}
+
+export component SliderRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> unit;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 0.1;
+    in property <int> decimals: 1;
+    in property <bool> logarithmic;
+    in property <bool> enabled: true;
+    in property <length> label-width: 92px;
+    callback edited(value: float);
+
+    spacing: 12px;
+    Label {
+        width: root.label-width;
+        text: root.label;
+        color: Theme.on-surface-variant;
+    }
+    Slider {
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        logarithmic: root.logarithmic;
+        enabled: root.enabled;
+        label: root.label;
+        edited(v) => { root.edited(v); }
+    }
+    NumberField {
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        decimals: root.decimals;
+        unit: root.unit;
+        label: root.label;
+        enabled: root.enabled;
+        edited(v) => { root.edited(v); }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.surface-container;
+    border-radius: Theme.radius-card;
+    animate background { duration: Theme.medium; }
+}
+
+// Toggleable chip with an optional line sample, used as plot legend.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <brush> sample: transparent;
+    in property <bool> dashed;
+    in property <bool> has-sample;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 32px;
+    min-width: content.min-width;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: root.selected ? 0px : 1px;
+    border-color: Theme.outline-variant;
+    background: root.selected ? Theme.secondary-container : transparent;
+    animate background { duration: Theme.medium; }
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    StateLayer {
+        hovered: touch.has-hover && root.enabled;
+        pressed: touch.pressed;
+        ink: Theme.on-surface;
+    }
+    FocusRing { shown: focus.has-focus; }
+    content := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-sample: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: root.dashed ? 3px : 0px;
+                for i in 2: Rectangle {
+                    width: 8px;
+                    height: 3px;
+                    border-radius: root.dashed ? self.height / 2 : 0px;
+                    background: root.sample;
+                    opacity: root.selected ? 1 : 0.5;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// A capsule with two to five exclusive options, like PillTabs, but as wide as their texts.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    in property <string> label;
+    callback selected(index: int);
+
+    height: 36px;
+    min-width: segments.min-width;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-highest;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    segments := HorizontalLayout {
+        padding: 4px;
+        for option[i] in root.options: segment := Rectangle {
+            property <bool> active: i == root.current;
+            min-width: text.min-width + 24px;
+            border-radius: self.height / 2;
+            background: Theme.secondary-container.with-alpha(self.active ? 1 : 0);
+            animate background { duration: Theme.medium; easing: ease-out; }
+            accessible-role: radio-button;
+            accessible-label: option;
+            accessible-checkable: true;
+            accessible-checked: self.active;
+            accessible-action-default => { root.selected(i); }
+            StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: text.color; }
+            FocusRing { shown: focus.has-focus; }
+            text := Text {
+                text: option;
+                font-size: 13px;
+                font-weight: 600;
+                color: segment.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+            }
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        root.selected(i);
+                        return accept;
+                    }
+                    return reject;
+                }
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.selected(i); }
+                }
+            }
+        }
+    }
+}
+
+export component Dropdown inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    in property <string> label;
+    // Shown while `current` is not an option.
+    in property <string> placeholder;
+    // Options from this index on form a second section. Both have a heading then.
+    in property <int> split: -1;
+    in property <string> first-heading;
+    in property <string> second-heading;
+    in property <bool> enabled: true;
+    callback selected(index: int);
+
+    property <length> list-height: root.options.length * 38px + 12px
+        + (root.split < 0 ? 0px : root.split == 0 ? 30px : 60px);
+    property <bool> has-current: root.current >= 0 && root.current < root.options.length;
+    property <string> shown: root.has-current ? root.options[root.current] : root.placeholder;
+
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    height: 40px;
+    min-width: 140px;
+    border-radius: self.height / 2;
+    background: Theme.surface-container-highest;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.shown;
+    accessible-enabled: root.enabled;
+    accessible-expandable: true;
+    accessible-action-default => { if root.enabled { menu.show(); } }
+
+    StateLayer {
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+        ink: Theme.on-surface;
+    }
+    FocusRing { shown: focus.has-focus; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        Label {
+            text: root.shown;
+            color: root.has-current ? Theme.on-surface : Theme.on-surface-variant;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: @image-url("icons/chevron.svg"); size: 20px; }
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                menu.show();
+                return accept;
+            }
+            if event.text == Key.DownArrow && root.current + 1 < root.options.length {
+                root.selected(root.current + 1);
+                return accept;
+            }
+            if event.text == Key.UpArrow && root.current > 0 {
+                root.selected(root.current - 1);
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { menu.show(); }
+        }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(root.list-height, 316px);
+        Rectangle {
+            background: Theme.surface-container-high;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            clip: true;
+            Flickable {
+                content-height: root.list-height;
+                VerticalLayout {
+                    padding: 6px;
+                    for option[i] in root.options: VerticalLayout {
+                        if root.split >= 0 && (i == 0 || i == root.split): HorizontalLayout {
+                            height: 30px;
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            Label {
+                                text: i == root.split ? root.second-heading : root.first-heading;
+                                color: Theme.primary;
+                                font-size: Theme.text-caption;
+                                font-weight: 600;
+                            }
+                        }
+                        Rectangle {
+                            height: 38px;
+                            border-radius: self.height / 2;
+                            background: i == root.current ? Theme.secondary-container : transparent;
+                            StateLayer {
+                                hovered: item-touch.has-hover;
+                                pressed: item-touch.pressed;
+                                ink: Theme.on-surface;
+                            }
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                Label {
+                                    text: option;
+                                    color: i == root.current ? Theme.on-secondary-container : Theme.on-surface;
+                                }
+                            }
+                            item-touch := TouchArea { clicked => { root.selected(i); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Stereo peak meter with a scale from -60 to 0 dBFS.
+export component Meter inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> label;
+    in property <float> left: -100;
+    in property <float> right: -100;
+    in property <float> peak: -100;
+    in property <length> bar-width: 96px;
+
+    property <string> reading: root.peak > -60 ? root.peak.to-fixed(1) : "–∞";
+
+    spacing: 8px;
+    horizontal-stretch: 0;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.reading;
+    Label {
+        text: root.text;
+        color: Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        horizontal-stretch: 0;
+    }
+    VerticalLayout {
+        width: root.bar-width;
+        alignment: center;
+        spacing: 3px;
+        for level in [root.left, root.right]: Rectangle {
+            width: root.bar-width;
+            height: 5px;
+            border-radius: self.height / 2;
+            background: Theme.surface-container-highest;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp((level + 60) / 60, 0, 1);
+                border-radius: self.height / 2;
+                background: root.peak > 0 ? Theme.error : Theme.primary;
+            }
+        }
+    }
+    Label {
+        // Keeps the neighbours still while the number changes.
+        width: 52px;
+        text: root.reading + " dB";
+        color: root.peak > 0 ? Theme.error : Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        horizontal-alignment: TextHorizontalAlignment.right;
+    }
+}
+
+// Destination in the navigation rail.
+export component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked;
+
+    height: 56px;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    pill := Rectangle {
+        y: 2px;
+        width: 60px;
+        height: 32px;
+        Rectangle {
+            width: root.active ? parent.width : 24px;
+            height: parent.height;
+            border-radius: self.height / 2;
+            opacity: root.active ? 1 : 0;
+            background: Theme.secondary-container;
+            animate width, opacity { duration: Theme.medium; easing: ease-out; }
+        }
+        StateLayer {
+            hovered: touch.has-hover;
+            pressed: touch.pressed;
+            ink: Theme.on-surface;
+        }
+        FocusRing { shown: focus.has-focus; }
+        Icon {
+            source: root.icon;
+            size: 24px;
+            colorize: root.active ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+    }
+    Text {
+        y: 37px;
+        text: root.text;
+        font-size: Theme.text-caption;
+        font-weight: root.active ? 700 : 500;
+        color: root.active ? Theme.on-surface : Theme.on-surface-variant;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}

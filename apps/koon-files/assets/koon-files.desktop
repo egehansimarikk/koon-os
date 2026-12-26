@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Kōon Files
+Name[tr]=Kōon Dosyalar
+GenericName=File Manager
+GenericName[tr]=Dosya Yöneticisi
+Comment=Browse and organize your files
+Comment[tr]=Dosyalarınıza göz atın ve düzenleyin
+Exec=koon-files %f
+Icon=koon-files
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;explorer;browse;copy;move;trash;
+Keywords[tr]=dosyalar;klasörler;gezgin;gözat;kopyala;taşı;çöp;
+StartupWMClass=koon-files

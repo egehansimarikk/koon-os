@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Runs on the persistent self-hosted VDS runner, which already has Rust (with
+# rustfmt and clippy). The workspace needs no -dev
+# packages or pkg-config: Wayland, xkbcommon and fontconfig are loaded with
+# dlopen when the apps start. Do not add actions that manage ~/.cargo/bin
+# (such as rust-cache): the account is shared with other runners.
+jobs:
+  test:
+    name: Test
+    runs-on: [self-hosted, Linux, X64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add cargo to PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Check the Rust version
+        # Slint 1.19 (koon-hub, koon-welcome) needs Rust 1.95 or newer.
+        run: |
+          rustc --version
+          IFS=. read -r major minor _ <<< "$(rustc --version | cut -d' ' -f2)"
+          if (( major == 1 && minor < 95 )); then
+            echo "::error::Rust 1.95 or newer is needed (Slint 1.19); run 'rustup update stable' on the runner"
+            exit 1
+          fi
+
+      - name: Check the tag, version and release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        # Fail here, not at the end of the release job.
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="$(cargo metadata --no-deps --format-version 1 --locked \
+            | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "koon-hub"))')"
+          if [ "v${version}" != "${tag}" ]; then
+            echo "::error::Tag ${tag} does not match the workspace version ${version} in Cargo.toml"
+            exit 1
+          fi
+          if [ ! -f ".github/release-notes/${tag}.md" ]; then
+            echo "::error::.github/release-notes/${tag}.md is missing"
+            exit 1
+          fi
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  release:
+    name: Build & publish
+    needs: test
+    runs-on: [self-hosted, Linux, X64]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add cargo to PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Check the Rust version
+        # Slint 1.19 (koon-hub, koon-welcome) needs Rust 1.95 or newer.
+        run: |
+          rustc --version
+          IFS=. read -r major minor _ <<< "$(rustc --version | cut -d' ' -f2)"
+          if (( major == 1 && minor < 95 )); then
+            echo "::error::Rust 1.95 or newer is needed (Slint 1.19); run 'rustup update stable' on the runner"
+            exit 1
+          fi
+
+      - name: Build release binaries and package
+        run: make dist
+
+      - name: Verify the archive
+        run: make dist-check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koon-apps-linux-x86_64
+          path: |
+            dist/koon-apps-linux-x86_64.tar.gz
+            dist/koon-apps-linux-x86_64.tar.gz.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/koon-apps-linux-x86_64.tar.gz
+            dist/koon-apps-linux-x86_64.tar.gz.sha256
+          # Curated highlights, followed by GitHub's generated changelog.
+          body_path: .github/release-notes/${{ github.ref_name }}.md
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -1,0 +1,206 @@
+import { Icon, StateLayer, Theme } from "@koon-theme";
+import { FloatingCard, Label } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Look } from "look.slint";
+import { Action, Menu, SortKey, State } from "state.slint";
+
+component MenuRow inherits Rectangle {
+    in property <image> icon;
+    in property <bool> icon-visible: true;
+    in property <string> text;
+    in property <string> shortcut;
+    in property <bool> enabled: true;
+    callback clicked();
+    property <color> off: Theme.on-surface.with-alpha(Theme.disabled-opacity);
+
+    height: 36px;
+    border-radius: Look.radius-md;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    StateLayer {
+        hovered: touch.has-hover && root.enabled;
+        pressed: touch.pressed;
+        border-radius: parent.border-radius;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                size: 16px;
+                source: root.icon;
+                visible: root.icon-visible;
+                colorize: root.enabled ? Theme.on-surface-variant : root.off;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: root.enabled ? Theme.on-surface : root.off;
+        }
+        Label {
+            text: root.shortcut;
+            font-size: Theme.text-caption;
+            color: root.enabled ? Theme.on-surface-variant : root.off;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            State.menu = Menu.none;
+            root.clicked();
+        }
+    }
+}
+
+component MenuDivider inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        height: 1px;
+        width: parent.width - 16px;
+        background: Theme.outline-variant;
+    }
+}
+
+// Fades in; closes at once.
+component Popup inherits FloatingCard {
+    property <bool> shown;
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: Theme.fast; easing: ease-out; }
+    init => { root.shown = true; }
+}
+
+component ContextMenu inherits Popup {
+    width: 248px;
+    height: rows.preferred-height;
+    rows := VerticalLayout {
+        padding: 4px;
+        MenuRow {
+            icon: Icons.open;
+            text: "Open";
+            shortcut: "Enter";
+            enabled: State.can-open;
+            clicked => { State.run(Action.open); }
+        }
+        MenuDivider { }
+        MenuRow {
+            icon: Icons.cut;
+            text: "Cut";
+            shortcut: "Ctrl+X";
+            enabled: State.can-cut;
+            clicked => { State.run(Action.cut); }
+        }
+        MenuRow {
+            icon: Icons.copy;
+            text: "Copy";
+            shortcut: "Ctrl+C";
+            enabled: State.can-copy;
+            clicked => { State.run(Action.copy); }
+        }
+        MenuRow {
+            icon: Icons.paste;
+            text: "Paste";
+            shortcut: "Ctrl+V";
+            enabled: State.can-paste;
+            clicked => { State.run(Action.paste); }
+        }
+        MenuRow {
+            icon: Icons.copy-path;
+            text: "Copy Path";
+            clicked => { State.run(Action.copy-path); }
+        }
+        MenuDivider { }
+        MenuRow {
+            icon: Icons.rename;
+            text: "Rename";
+            shortcut: "F2";
+            enabled: State.can-rename;
+            clicked => { State.run(Action.rename); }
+        }
+        MenuRow {
+            icon: Icons.trash;
+            text: "Move to Trash";
+            shortcut: "Delete";
+            enabled: State.can-trash;
+            clicked => { State.run(Action.trash); }
+        }
+        MenuDivider { }
+        MenuRow {
+            icon: Icons.new-folder;
+            text: "New Folder";
+            shortcut: "Ctrl+Shift+N";
+            enabled: State.can-create;
+            clicked => { State.run(Action.new-folder); }
+        }
+    }
+}
+
+component SortMenu inherits Popup {
+    width: 192px;
+    height: rows.preferred-height;
+    rows := VerticalLayout {
+        padding: 4px;
+        MenuRow {
+            icon: Icons.check;
+            icon-visible: State.sort-key == SortKey.name;
+            text: "Name";
+            clicked => { State.set-sort(SortKey.name); }
+        }
+        MenuRow {
+            icon: Icons.check;
+            icon-visible: State.sort-key == SortKey.size;
+            text: "Size";
+            clicked => { State.set-sort(SortKey.size); }
+        }
+        MenuRow {
+            icon: Icons.check;
+            icon-visible: State.sort-key == SortKey.modified;
+            text: "Modified";
+            clicked => { State.set-sort(SortKey.modified); }
+        }
+        MenuDivider { }
+        MenuRow {
+            icon: Icons.check;
+            icon-visible: !State.descending;
+            text: "Ascending";
+            clicked => { State.set-descending(false); }
+        }
+        MenuRow {
+            icon: Icons.check;
+            icon-visible: State.descending;
+            text: "Descending";
+            clicked => { State.set-descending(true); }
+        }
+    }
+}
+
+// Covers the window while a menu is open; a click beside it closes it.
+export component MenuLayer inherits Rectangle {
+    pure function fit(wanted: length, size: length, available: length) -> length {
+        return max(8px, min(wanted, available - size - 8px));
+    }
+
+    if State.menu != Menu.none: TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                State.menu = Menu.none;
+            }
+        }
+        scroll-event(event) => { accept }
+    }
+    if State.menu == Menu.context: ContextMenu {
+        x: root.fit(State.menu-x, self.width, root.width);
+        y: root.fit(State.menu-y, self.height, root.height);
+    }
+    if State.menu == Menu.sort: SortMenu {
+        x: root.fit(State.menu-x, self.width, root.width);
+        y: root.fit(State.menu-y, self.height, root.height);
+    }
+}

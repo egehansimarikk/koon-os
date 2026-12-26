@@ -1,0 +1,21 @@
+pkgname=koon-disk
+pkgver=0.1.3
+pkgrel=1
+pkgdesc="Turkish SMART viewer and Linux partition manager"
+arch=(x86_64)
+url="https://github.com/egehansimarikk/koon-disk"
+license=('GPL-3.0-or-later')
+depends=(smartmontools parted udisks2 dosfstools e2fsprogs btrfs-progs ntfs-3g
+         exfatprogs util-linux polkit fontconfig libxkbcommon glibc gcc-libs)
+source=("$url/releases/download/v$pkgver/$pkgname-$pkgver-x86_64.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    install -Dm755 koon-disk -t "$pkgdir/usr/bin"
+    install -Dm644 assets/*.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 assets/*.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -Dm644 assets/*.metainfo.xml -t "$pkgdir/usr/share/metainfo"
+    install -Dm644 assets/*.policy -t "$pkgdir/usr/share/polkit-1/actions"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}

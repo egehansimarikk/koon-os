@@ -1,0 +1,18 @@
+import { Theme } from "@koon-theme";
+
+// What `files.toml` can change besides the colours, which are in `Theme`.
+// `ThemeConfig` in `src/theme.rs` sets these.
+export global Look {
+    // Opacity of the window and of the page on it: below 1 only with `blur`.
+    in property <float> glass: 1;
+    in property <float> page: 1;
+    in property <color> folder: Theme.primary;
+    // Crumbs, tooltips, the rename field.
+    in property <length> radius-sm: 14px;
+    // Behind file icons.
+    in property <length> radius-tile: 16px;
+    // Files, devices and menu rows.
+    in property <length> radius-md: 18px;
+    // The page, menus and cards.
+    in property <length> radius-lg: 20px;
+}

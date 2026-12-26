@@ -1,0 +1,36 @@
+[package]
+name = "koon-store"
+description = "Kōon Store: a fast software center for Kōon OS (Kōon apps and Flathub). Rust + Slint, Material You 3."
+version = "0.1.4"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Material You 3 components, theme and runtime, shared with the other Kōon
+# apps, plus the helpers they are built on. koon-m3 also chooses the features
+# of Slint.
+koon-m3.workspace = true
+koon-i18n.workspace = true
+koon-sys.workspace = true
+slint.workspace = true
+tokio.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+# Icons and screenshots are decoded off the UI thread into pixel buffers.
+image = { workspace = true, features = ["webp"] }
+# Checks the download of a Kōon app against the manifest.
+sha2 = "0.10"
+
+[dev-dependencies]
+koon-m3 = { workspace = true, features = ["testing"] }
+
+[build-dependencies]
+slint-build.workspace = true
+
+[lints]
+workspace = true

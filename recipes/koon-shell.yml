@@ -29,8 +29,8 @@ modules:
   # and the administrator prompt are koon-shell's own (koon-notify, koon-lock,
   # koon-greeter, koon-polkit-agent), so mako, swaylock, tuigreet and other
   # polkit agents (lxqt-policykit, polkit-kde) are not installed.
-  # One file manager and one terminal: koon-shell defaults to Nautilus and
-  # kitty, so pcmanfm-qt and foot are not installed.
+  # koon-shell defaults to Nautilus and kitty, so pcmanfm-qt and foot are not
+  # installed. Kōon Files (below) is the only other file manager.
   - type: dnf
     install:
       packages:
@@ -120,6 +120,10 @@ modules:
         - wl-clipboard
         - wlr-randr
         - kanshi
+        # Used by Kōon Disk: partition tables and FAT32 resizing. The base has
+        # its other tools (koon-disk.sh checks them all).
+        - parted
+        - fatresize
         # Used by the koon-apps suite (installed by common.yml), with grim,
         # slurp, wl-clipboard and swaybg above: notify-send
         # (koon-capture's notifications). Not installed, and the apps do
@@ -127,17 +131,22 @@ modules:
         # and wf-recorder (instant replay), supergfxctl (GPU mode switching).
         - libnotify
 
-  # The koon-shell release (panel with system tray, dock, launcher,
-  # notifications, lock and login screens, administrator prompts, Kōon Settings
-  # (koon-settings and its desktop entry), the default Wayfire config, the
-  # login screen's kiosk Wayfire config, the session file,
-  # /etc/pam.d/koon-lock), pinned by version and checksum in the script. It
-  # also adds Kōon Hub's error watcher to the Wayfire autostart (Wayfire runs
-  # no XDG autostart).
-  # The koon-apps suite it works with is installed later, by common.yml.
+  # The Kōon apps only this edition has, compiled from apps/ before the image
+  # build (apps/build.sh, which leaves them in files/apps).
+  # koon-shell: panel with system tray, dock, launcher, notifications, lock and
+  # login screens, administrator prompts, Kōon Settings (koon-settings and its
+  # desktop entry), the default Wayfire config, the login screen's kiosk
+  # Wayfire config, the session file, /etc/pam.d/koon-lock. Its script also
+  # adds Kōon Hub's error watcher to the Wayfire autostart (Wayfire runs no XDG
+  # autostart).
+  # Then Kōon Files, a file manager, and Kōon Disk, disk health and partitions.
+  # The apps every edition has, and the rest of the koon-apps suite koon-shell
+  # works with, are installed later, by common.yml.
   - type: script
     scripts:
       - koon-shell.sh
+      - koon-files.sh
+      - koon-disk.sh
 
   # Shell Edition overlay, copied to /: the greeter and portal settings, the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the

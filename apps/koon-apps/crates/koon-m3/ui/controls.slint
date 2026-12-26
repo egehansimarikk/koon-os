@@ -1,0 +1,551 @@
+// What the Hub, Welcome and the Store build their pages from, on top of the
+// controls of koon-theme.
+
+import {
+    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Card, M3History, M3Input,
+    M3Progress, M3Select, M3Slider, M3StatusBadge, M3TextArea, M3Toggle, PillButton, PillIconButton, PillRail,
+    PillScroll, PillScrollBar, PillTab, PillTabs, Scheme, SettingRow, StateLayer, Tab, Theme, Title, ToggleRow
+} from "@koon-theme";
+import { Icons, Preferences, Tr } from "globals.slint";
+export {
+    Body, ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Icons, Kind, M3Card, M3History,
+    M3Input, M3Progress, M3Select, M3Slider, M3StatusBadge, M3TextArea, M3Toggle, PillButton, PillIconButton,
+    PillRail, PillScroll, PillScrollBar, PillTab, PillTabs, Preferences, Scheme, SettingRow, StateLayer, Tab,
+    Theme, Title, ToggleRow, Tr
+}
+
+// A message across the page.
+export component Banner inherits Rectangle {
+    in property <string> text;
+    in property <Kind> kind;
+    in property <bool> dismissable: false;
+    callback dismissed();
+    property <color> tint: Theme.color-of(root.kind);
+    border-radius: Theme.radius-item;
+    background: root.tint.mix(Theme.surface-container, 0.14);
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.for-kind(root.kind); colorize: root.tint; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Body { text: root.text; }
+        }
+        if root.dismissable: VerticalLayout {
+            alignment: center;
+            PillIconButton {
+                icon: Icons.close;
+                label: Tr.t("common.close");
+                clicked => { root.dismissed(); }
+            }
+        }
+    }
+}
+
+// A message that floats over the bottom of a page, so that it is seen wherever
+// the page is scrolled to. Fills the window and lets everything through. Good
+// news goes away by itself.
+export component FloatingBanner inherits Rectangle {
+    in property <string> text;
+    in property <Kind> kind;
+    // How far it stays away from the bottom.
+    in property <length> lift: 24px;
+    callback dismissed();
+    changed text => { good-news.restart(); }
+    good-news := Timer {
+        interval: 5s;
+        running: root.text != "" && root.kind == Kind.ok;
+        triggered => { root.dismissed(); }
+    }
+    if root.text != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - root.lift;
+        width: min(parent.width - 48px, 640px);
+        height: banner.preferred-height;
+        border-radius: Theme.radius-item;
+        background: Theme.surface-container;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 6px;
+        drop-shadow-color: Theme.shadow;
+        TouchArea { }
+        banner := Banner {
+            text: root.text;
+            kind: root.kind;
+            dismissable: true;
+            dismissed => { root.dismissed(); }
+        }
+    }
+}
+
+// --- containers ---
+
+// A tonal tile inside a card.
+export component Tile inherits Rectangle {
+    in property <length> inset: 14px;
+    background: Theme.surface-container-high;
+    border-radius: Theme.radius-item;
+    VerticalLayout {
+        padding: root.inset;
+        padding-left: 16px;
+        padding-right: 16px;
+        @children
+    }
+}
+
+// Name and detail on the left, anything on the right.
+export component ListRow inherits Tile {
+    in property <string> name;
+    in property <string> detail;
+    in property <string> extra;
+    in property <Kind> extra-kind;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Body { text: root.name; font-weight: 500; }
+            if root.detail != "": Caption { text: root.detail; }
+            if root.extra != "": Caption { text: root.extra; color: Theme.color-of(root.extra-kind); }
+        }
+        @children
+    }
+}
+
+export component Center inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+    @children
+}
+
+// A scrolling page. Its content keeps a readable width on wide windows.
+export component Page inherits Rectangle {
+    in property <length> content-width: 1000px;
+    public function scroll-to-top() { scroll.offset = 0px; }
+    scroll := PillScroll {
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: min(root.width, root.content-width);
+                padding: 24px;
+                spacing: 16px;
+                @children
+            }
+        }
+    }
+}
+
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> accept;
+    in property <bool> dangerous: false;
+    callback accepted();
+    callback dismissed();
+    background: Theme.scrim;
+    // Keeps clicks and keys from the page below.
+    TouchArea { clicked => { root.dismissed(); } }
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismissed();
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    init => { scope.focus(); }
+    Rectangle {
+        width: min(480px, root.width - 48px);
+        height: min(box.preferred-height, root.height - 48px);
+        border-radius: Theme.radius-window;
+        background: Theme.surface-container-high;
+        TouchArea { }
+        box := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            Title { text: root.title; font-size: 20px; }
+            Body { text: root.message; color: Theme.on-surface-variant; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                PillButton {
+                    text: Tr.t("common.cancel");
+                    style: ButtonStyle.plain;
+                    clicked => { root.dismissed(); }
+                }
+                PillButton {
+                    text: root.accept;
+                    style: root.dangerous ? ButtonStyle.danger : ButtonStyle.filled;
+                    clicked => { root.accepted(); }
+                }
+            }
+        }
+    }
+}
+
+// --- log drawer ---
+
+export struct LogRow { text: string, kind: Kind }
+
+export component LogDrawer inherits VerticalLayout {
+    in property <string> summary;
+    in property <string> hidden-note;
+    in property <string> last-line;
+    in property <bool> open;
+    in property <[LogRow]> lines;
+    in property <bool> clearable: true;
+    in property <string> clear-label: Tr.t("hub.log.clear");
+    callback toggled();
+    callback cleared();
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        PillButton {
+            text: root.summary;
+            icon: root.open ? Icons.collapse : Icons.expand;
+            style: ButtonStyle.plain;
+            clicked => { root.toggled(); }
+        }
+        Text {
+            text: root.open ? "" : root.last-line;
+            color: Theme.on-surface-variant;
+            font-size: 12px;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+        }
+        if root.clearable && root.open && root.lines.length > 0: PillButton {
+            text: root.clear-label;
+            style: ButtonStyle.plain;
+            clicked => { root.cleared(); }
+        }
+    }
+    if root.open: Rectangle {
+        height: 220px;
+        border-radius: Theme.radius-item;
+        background: Theme.surface-container-lowest;
+        list := Flickable {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            height: parent.height - 20px;
+            mouse-drag-pan-enabled: false;
+            content-height: max(rows.preferred-height, self.height);
+            // Follow the output unless the user scrolled up.
+            property <length> content: rows.preferred-height;
+            property <bool> follow: true;
+            changed content => {
+                if (self.follow) { self.content-y = min(0px, self.height - self.content); }
+            }
+            init => { self.content-y = min(0px, self.height - self.content); }
+            flicked => { self.follow = self.content-y <= self.height - self.content + 24px; }
+            rows := VerticalLayout {
+                alignment: start;
+                if root.hidden-note != "": Caption { text: root.hidden-note; }
+                if root.lines.length == 0: Caption { text: Tr.t("hub.log.empty"); }
+                for line in root.lines: Text {
+                    text: line.text;
+                    color: line.kind == Kind.idle ? Theme.on-surface-variant : Theme.color-of(line.kind);
+                    font-family: Theme.mono;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+// --- navigation ---
+
+// Light, dark or like the system.
+export component AppearanceButton inherits PillIconButton {
+    icon: Theme.appearance == 1 ? Icons.light : Theme.appearance == 2 ? Icons.dark : Icons.auto;
+    label: Theme.appearance == 1 ? Tr.t("ui.appearance_light")
+        : Theme.appearance == 2 ? Tr.t("ui.appearance_dark") : Tr.t("ui.appearance_system");
+    clicked => { Preferences.next-appearance(); }
+}
+
+export component LanguageButton inherits Rectangle {
+    // Opens the menu above the button (for the bottom of a window).
+    in property <bool> menu-above: false;
+    width: 40px;
+    height: 40px;
+    PillIconButton {
+        icon: Icons.language;
+        label: Tr.t("ui.language");
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        x: root.menu-above ? 0px : 40px - self.width;
+        y: root.menu-above ? -self.height - 4px : 44px;
+        width: 184px;
+        height: Preferences.languages.length * 40px + 16px;
+        Rectangle {
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            background: Theme.surface-container-high;
+            VerticalLayout {
+                padding: 8px;
+                for name[index] in Preferences.languages: Rectangle {
+                    height: 40px;
+                    border-radius: self.height / 2;
+                    background: index == Preferences.language ? Theme.secondary-container : transparent;
+                    accessible-role: button;
+                    accessible-label: name;
+                    accessible-action-default => { Preferences.choose-language(index); }
+                    StateLayer { hovered: area.has-hover; pressed: area.pressed; }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 12px;
+                        Body {
+                            text: name;
+                            color: index == Preferences.language ? Theme.on-secondary-container : Theme.on-surface;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            accessible-role: none;
+                        }
+                        if index == Preferences.language: Center {
+                            Icon { source: Icons.check; size: 18px; colorize: Theme.on-secondary-container; }
+                        }
+                    }
+                    area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { Preferences.choose-language(index); menu.close(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component PreferenceButtons inherits HorizontalLayout {
+    in property <bool> menu-above: false;
+    spacing: 4px;
+    alignment: center;
+    Center { AppearanceButton { } }
+    Center { LanguageButton { menu-above: root.menu-above; } }
+}
+
+// --- data-driven rows ---
+
+// A button the app describes: `id` comes back through `act`. An empty label
+// hides it.
+export struct Act {
+    label: string,
+    id: int,
+    style: ButtonStyle,
+    enabled: bool,
+    busy: bool,
+}
+
+export struct Item {
+    name: string,
+    detail: string,
+    extra: string,
+    extra-kind: Kind,
+    badge: string,
+    badge-kind: Kind,
+    badge-busy: bool,
+    // An `Icons.named` name; empty for none.
+    icon: string,
+    a: Act,
+    b: Act,
+    // A switch, when its label is set; `checked` is its state.
+    toggle: Act,
+    checked: bool,
+}
+
+export component ActButton inherits PillButton {
+    in property <Act> act;
+    callback act-pressed(id: int);
+    visible: root.act.label != "";
+    text: root.act.label;
+    style: root.act.style;
+    enabled: root.act.enabled;
+    busy: root.act.busy;
+    clicked => { root.act-pressed(root.act.id); }
+}
+
+component ItemText inherits VerticalLayout {
+    in property <Item> item;
+    in property <bool> badge-here: false;
+    alignment: center;
+    spacing: 3px;
+    horizontal-stretch: 1;
+    if root.item.name != "" || root.badge-here: HorizontalLayout {
+        spacing: 8px;
+        Body { text: root.item.name; font-weight: 600; horizontal-stretch: 1; }
+        if root.badge-here && root.item.badge != "": Center {
+            M3StatusBadge { text: root.item.badge; kind: root.item.badge-kind; busy: root.item.badge-busy; }
+        }
+    }
+    if root.item.detail != "": Caption { text: root.item.detail; }
+    if root.item.extra != "": Caption { text: root.item.extra; color: Theme.color-of(root.item.extra-kind); }
+}
+
+// A row: icon, name and details, then badge, buttons and switch.
+export component ItemRow inherits Tile {
+    in property <Item> item;
+    callback act(id: int);
+    HorizontalLayout {
+        spacing: 12px;
+        if root.item.icon != "": Center {
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.secondary-container;
+                Icon { source: Icons.named(root.item.icon); size: 20px; colorize: Theme.on-secondary-container; }
+            }
+        }
+        ItemText { item: root.item; }
+        if root.item.badge != "": Center {
+            M3StatusBadge { text: root.item.badge; kind: root.item.badge-kind; busy: root.item.badge-busy; }
+        }
+        if root.item.a.label != "": Center {
+            ActButton { act: root.item.a; act-pressed(id) => { root.act(id); } }
+        }
+        if root.item.b.label != "": Center {
+            ActButton { act: root.item.b; act-pressed(id) => { root.act(id); } }
+        }
+        if root.item.toggle.label != "": Center {
+            M3Toggle {
+                checked: root.item.checked;
+                enabled: root.item.toggle.enabled;
+                label: root.item.toggle.label;
+                toggled => { root.act(root.item.toggle.id); }
+            }
+        }
+    }
+}
+
+// A tile for grids: text on top, buttons at the bottom.
+export component ItemTile inherits Rectangle {
+    in property <Item> item;
+    callback act(id: int);
+    background: Theme.surface-container-high;
+    border-radius: Theme.radius-item;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            if root.item.icon != "": VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: Theme.secondary-container;
+                    Icon { source: Icons.named(root.item.icon); size: 20px; colorize: Theme.on-secondary-container; }
+                }
+            }
+            ItemText { item: root.item; badge-here: true; alignment: start; }
+        }
+        // Pushes the buttons of shorter tiles to the bottom.
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            if root.item.b.label != "": ActButton { act: root.item.b; act-pressed(id) => { root.act(id); } }
+            if root.item.a.label != "": ActButton { act: root.item.a; act-pressed(id) => { root.act(id); } }
+            if root.item.toggle.label != "": Center {
+                M3Toggle {
+                    checked: root.item.checked;
+                    enabled: root.item.toggle.enabled;
+                    label: root.item.toggle.label;
+                    toggled => { root.act(root.item.toggle.id); }
+                }
+            }
+        }
+    }
+}
+
+// Tiles two by two.
+export component ItemGrid inherits VerticalLayout {
+    in property <[Item]> items;
+    callback act(id: int);
+    spacing: 12px;
+    for row in ceil(root.items.length / 2): HorizontalLayout {
+        spacing: 12px;
+        // The same sizes and stretch make both columns equal.
+        ItemTile {
+            item: root.items[row * 2];
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            act(id) => { root.act(id); }
+        }
+        if row * 2 + 1 < root.items.length: ItemTile {
+            item: root.items[row * 2 + 1];
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            act(id) => { root.act(id); }
+        }
+        if row * 2 + 1 >= root.items.length: Rectangle { preferred-width: 0px; horizontal-stretch: 1; }
+    }
+}
+
+export component ItemList inherits VerticalLayout {
+    in property <[Item]> items;
+    callback act(id: int);
+    spacing: 8px;
+    for item in root.items: ItemRow { item: item; act(id) => { root.act(id); } }
+}
+
+// The state of a log drawer; its lines are a model of their own.
+export struct LogView {
+    summary: string,
+    hidden-note: string,
+    last-line: string,
+    open: bool,
+    toggle: int,
+    clear: int,
+}
+
+export component Log inherits LogDrawer {
+    in property <LogView> view;
+    callback act(id: int);
+    summary: root.view.summary;
+    hidden-note: root.view.hidden-note;
+    last-line: root.view.last-line;
+    open: root.view.open;
+    toggled => { root.act(root.view.toggle); }
+    cleared => { root.act(root.view.clear); }
+}
+
+// A statistic in large type.
+export component Stat inherits VerticalLayout {
+    // With the stretch factors, these make the columns of several rows line up.
+    min-width: 0px;
+    preferred-width: 0px;
+    in property <string> label;
+    in property <string> value;
+    in property <image> icon;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 6px;
+        Center { Icon { source: root.icon; size: 16px; } }
+        Caption { text: root.label; horizontal-stretch: 1; }
+    }
+    Text {
+        text: root.value;
+        color: Theme.on-surface;
+        font-size: 22px;
+        font-weight: 600;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-label: root.label + ": " + root.value;
+    }
+}

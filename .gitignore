@@ -7,3 +7,7 @@ cosign.private
 # Local BlueBuild output
 /Containerfile
 /.bluebuild-scripts_*
+
+# Kōon apps: Cargo's output, and the files apps/build.sh stages for the image
+/apps/target/
+/files/apps/

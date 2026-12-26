@@ -1,0 +1,231 @@
+// What the programs of the desktop shell share: `import { Look } from
+// "@koon-shell/shell.slint";`. The controls are in `@koon-theme`.
+
+import { Curve, Icon, Kind, StateLayer, Theme } from "@koon-theme";
+
+// The surfaces of the shell. `koon_core::ui_bindings!` sets the numbers.
+export global Look {
+    // Opacity over a blurred background (panel, dock, launcher, login card),
+    // and without one (menus, popups, dialogs).
+    in property <float> glass: 0.78;
+    in property <float> solid: 0.94;
+    // No motion that is only decoration.
+    in property <bool> calm: false;
+
+    out property <color> glass-surface: Theme.surface.with-alpha(root.glass);
+    out property <color> raised-surface: Theme.surface-container.with-alpha(root.solid);
+    // The outline of a surface, for windows of the same colour behind it.
+    out property <color> rim: Theme.on-surface.with-alpha(0.13);
+    // Over everything that a dialog keeps from being used.
+    out property <color> scrim: Theme.scrim;
+}
+
+// How far something is that slides into its place.
+export component Entrance {
+    // 0 at the start, 1 when it is there.
+    out property <float> progress: root.open ? 1 : 0;
+    property <bool> open: true;
+    property <float> start;
+    animate progress { duration: root.open ? Theme.medium : 0ms; easing: Curve.decelerate; }
+    // Goes back to the start. The motion begins with the next frame, however
+    // long that takes: a new surface has to wait for the compositor.
+    public function play() {
+        root.open = false;
+        // An animation starts at the last value that was read.
+        root.start = root.progress;
+        root.open = true;
+    }
+}
+
+// How far a popover is out of its edge: it comes when it opens and goes back
+// before its surface does (`koon_core::ui::Popover`).
+export component Slide {
+    in property <bool> open;
+    out property <float> progress: root.open ? 1 : 0;
+    animate progress {
+        duration: root.open ? Theme.medium : Theme.fast;
+        easing: Curve.decelerate;
+    }
+    // An animation starts at the last value that was read.
+    property <float> start;
+    init => { root.start = root.progress; }
+}
+
+// A menu: rows in a card whose corners follow theirs. The height is
+// `MenuCard.padding` twice and 32 px for each row.
+export component MenuCard inherits Rectangle {
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Look.rim;
+    background: Look.raised-surface;
+    accessible-role: list;
+    // A click beside the rows is not one beside the menu.
+    TouchArea { }
+    VerticalLayout {
+        padding: 4px;
+        @children
+    }
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    // A row that is on or off has a check mark, or the room for one.
+    in property <bool> checkable;
+    in property <bool> checked;
+    // For the rows below a `MenuHeading`.
+    in property <int> depth;
+    // For what cannot be undone.
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked();
+    property <color> ink: root.danger ? Theme.error : Theme.on-surface;
+    height: 32px;
+    border-radius: self.height / 2;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    HorizontalLayout {
+        padding-left: 12px + root.depth * 16px;
+        padding-right: 12px;
+        spacing: 8px;
+        if root.checkable || root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                visible: !root.checkable || root.checked;
+                source: root.checkable ? @image-url("icons/check.svg") : root.icon;
+                size: 16px;
+                colorize: root.checkable ? Theme.primary : root.danger ? Theme.error : Theme.on-surface-variant;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.label;
+            color: root.enabled ? root.ink : root.ink.with-alpha(Theme.disabled-opacity);
+            font-size: Theme.text-body;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The name of the rows below it, as high as they are.
+export component MenuHeading inherits Rectangle {
+    in property <string> label;
+    in property <int> depth;
+    height: 32px;
+    Text {
+        x: 12px + root.depth * 16px;
+        width: root.width - self.x - 12px;
+        height: 100%;
+        text: root.label;
+        color: Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// A line between rows, 9 px high.
+export component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        x: 12px;
+        width: root.width - 24px;
+        height: 1px;
+        background: Theme.on-surface.with-alpha(0.13);
+    }
+}
+
+// The shake of a wrong password, each time `count` goes up by one.
+export component Shake {
+    in property <int> count: 0;
+    out property <length> offset:
+        root.phase >= root.count ? 0px : sin(root.phase * 1080deg) * (root.count - root.phase) * 8px;
+    property <float> phase: root.count;
+    animate phase { duration: Theme.spring; }
+}
+
+// The line below a password field: the error, else that Caps Lock is on, else
+// what PAM has to say. Its height is reserved, so nothing jumps.
+export component AuthStatus inherits HorizontalLayout {
+    in property <string> error;
+    // Empty while Caps Lock is off. Shown beside an error too, as its likely
+    // cause.
+    in property <string> caps-lock;
+    in property <string> info;
+    property <bool> quiet: root.error == "" && root.caps-lock == "";
+    property <color> ink:
+        root.error != "" ? Theme.error : root.caps-lock != "" ? Theme.warning : Theme.on-surface-variant;
+    height: 20px;
+    padding-left: 4px;
+    padding-right: 4px;
+    spacing: 8px;
+    accessible-role: text;
+    accessible-label: root.error != "" ? root.error : root.caps-lock != "" ? root.caps-lock : root.info;
+    VerticalLayout {
+        alignment: center;
+        Icon {
+            visible: !root.quiet || root.info != "";
+            source: root.quiet ? @image-url("icons/info.svg") : @image-url("icons/alert.svg");
+            size: 14px;
+            colorize: root.ink;
+        }
+    }
+    Text {
+        horizontal-stretch: root.error != "" && root.caps-lock != "" ? 0 : 1;
+        text: root.error != "" ? root.error : root.caps-lock != "" ? root.caps-lock : root.info;
+        color: root.ink;
+        font-size: Theme.text-caption;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.error != "" && root.caps-lock != "": Text {
+        horizontal-stretch: 1;
+        text: "· " + root.caps-lock;
+        color: root.ink;
+        font-size: Theme.text-caption;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Who someone is: their picture, which is round already, or their initial.
+export component Avatar inherits Rectangle {
+    in property <image> picture;
+    in property <string> initial;
+    in property <length> size: 36px;
+    width: self.size;
+    height: self.size;
+    border-radius: self.height / 2;
+    background: root.picture.width > 0 ? transparent : Theme.primary-container;
+    if root.picture.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.picture;
+    }
+    if root.picture.width == 0: Text {
+        width: 100%;
+        height: 100%;
+        text: root.initial;
+        color: Theme.on-primary-container;
+        font-size: root.size * 0.42;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}

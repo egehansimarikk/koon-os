@@ -1,0 +1,354 @@
+// Kōon Audio: the devices, the volume of each app, and the equalizer.
+
+import {
+    AppearanceButton, Banner, Body, ButtonStyle, Caption, Center, FloatingBanner, Icon, Icons, Kind, LogDrawer,
+    LogRow, LogView, M3Card, M3Input, M3Select, M3Slider, M3StatusBadge, Page, PillButton, PillIconButton,
+    PillTabs, Preferences, Scheme, SettingRow, Tab, Theme, Title, ToggleRow, Tr
+} from "@koon/koon.slint";
+
+export { Kind, LogRow, LogView, Preferences, Scheme, Tab, Theme, Tr }
+
+export struct Badge { text: string, kind: Kind, busy: bool }
+
+// The volume of a device or an app, in percent.
+export struct Volume { id: int, name: string, percent: int, muted: bool }
+
+// One band of the equalizer. The gain is in dB.
+export struct Band { gain: float, freq: string, q: string, filter: string }
+
+export global Audio {
+    in property <[Badge]> badges;
+    in property <string> notice;
+    in property <Kind> notice-kind;
+    in property <string> graph-error;
+
+    // --- devices ---
+    in property <Badge> output-badge;
+    // Why there is no output to show.
+    in property <string> output-note;
+    in property <[string]> outputs;
+    in property <int> output;
+    in property <Volume> volume;
+    // Where the sound goes from the equalizer.
+    in property <string> route;
+    in property <string> input;
+    in property <string> input-format;
+
+    // --- apps ---
+    in property <string> apps-badge;
+    in property <[Volume]> apps;
+
+    // --- equalizer ---
+    in property <Badge> eq-badge;
+    in property <bool> eq-busy;
+    in property <bool> eq-editable;
+    in property <bool> eq-enabled;
+    in property <bool> eq-bypass;
+    in property <string> eq-file;
+    in property <[Tab]> presets;
+    in property <int> preset;
+    in property <[string]> eq-outputs;
+    in property <int> eq-output;
+    in property <float> gain-minimum;
+    in property <float> gain-maximum;
+    in property <float> preamp-minimum;
+    in property <float> preamp-maximum;
+    in property <float> preamp;
+    in property <[Band]> bands;
+    in property <string> hint;
+    in property <string> apply-label;
+    in property <LogView> log;
+    in property <[LogRow]> log-lines;
+
+    callback dismiss-notice();
+    callback choose-output(index: int);
+    // While a slider moves, and once when it is let go.
+    callback move-volume(id: int, percent: int);
+    callback set-volume();
+    callback set-muted(id: int, muted: bool);
+    callback enable-eq(on: bool);
+    callback bypass-eq(on: bool);
+    callback choose-preset(index: int);
+    callback choose-eq-output(index: int);
+    callback set-preamp(db: float);
+    callback set-gain(band: int, db: float);
+    callback edit-freq(band: int, text: string);
+    callback edit-q(band: int, text: string);
+    callback next-filter(band: int);
+    callback apply();
+    callback toggle-log();
+    callback clear-log();
+
+    public pure function signed(db: float) -> string { (db >= 0 ? "+" : "") + db.to-fixed(1) }
+}
+
+// For numbers that change: every digit is as wide as the others.
+component Number inherits Text {
+    color: Theme.on-surface;
+    font-family: Theme.mono;
+    font-size: 13px;
+    vertical-alignment: center;
+}
+
+component VolumeRow inherits HorizontalLayout {
+    in property <Volume> volume;
+    spacing: 8px;
+    PillIconButton {
+        icon: root.volume.muted ? Icons.volume-off : Icons.volume;
+        ink: root.volume.muted ? Theme.error : Theme.on-surface-variant;
+        label: (root.volume.muted ? "Unmute " : "Mute ") + root.volume.name;
+        clicked => { Audio.set-muted(root.volume.id, !root.volume.muted); }
+    }
+    M3Slider {
+        label: "Volume of " + root.volume.name;
+        maximum: 150;
+        value: root.volume.percent;
+        changed(value) => { Audio.move-volume(root.volume.id, value); }
+        released => { Audio.set-volume(); }
+    }
+    Number { text: root.volume.percent + "%"; width: 48px; horizontal-alignment: right; }
+}
+
+component OutputCard inherits M3Card {
+    title: "Output";
+    badge: Audio.output-badge.text;
+    badge-kind: Audio.output-badge.kind;
+    gap: 12px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    if Audio.output-note != "": Caption { text: Audio.output-note; }
+    if Audio.output-note == "": VerticalLayout {
+        spacing: 12px;
+        M3Select {
+            label: "Default output";
+            options: Audio.outputs;
+            current: Audio.output;
+            selected(index) => { Audio.choose-output(index); }
+        }
+        VolumeRow { volume: Audio.volume; }
+        if Audio.route != "": Caption { text: Audio.route; }
+    }
+    if Audio.input != "": HorizontalLayout {
+        spacing: 12px;
+        padding-left: 10px;
+        Center { Icon { source: Icons.microphone; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Body { text: Audio.input; }
+            Caption { text: "Default input · " + Audio.input-format; }
+        }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component AppsCard inherits M3Card {
+    title: "Applications";
+    badge: Audio.apps-badge;
+    badge-kind: Kind.info;
+    gap: 12px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    if Audio.apps.length == 0: Caption { text: "No applications are playing audio."; }
+    for app in Audio.apps: VerticalLayout {
+        Body { text: app.name; wrap: no-wrap; overflow: elide; }
+        VolumeRow { volume: app; }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+// The heights of a band's parts, so that the labels at the left line up.
+global BandRows {
+    out property <length> value: 20px;
+    out property <length> slider: 168px;
+    out property <length> field: 32px;
+}
+
+component BandColumn inherits Rectangle {
+    in property <Band> band;
+    in property <int> index;
+    border-radius: Theme.radius-item;
+    background: Theme.surface-container-high;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 6px;
+        padding-top: 10px;
+        spacing: 8px;
+        Number {
+            height: BandRows.value;
+            text: Audio.signed(root.band.gain);
+            horizontal-alignment: center;
+        }
+        M3Slider {
+            height: BandRows.slider;
+            label: "Gain at " + root.band.freq + " Hz";
+            vertical: true;
+            minimum: Audio.gain-minimum;
+            maximum: Audio.gain-maximum;
+            origin: 0;
+            step: 0.5;
+            value: root.band.gain;
+            changed(db) => { Audio.set-gain(root.index, db); }
+        }
+        M3Input {
+            height: BandRows.field;
+            compact: true;
+            label: "Frequency of band " + (root.index + 1);
+            value: root.band.freq;
+            edited(text) => { Audio.edit-freq(root.index, text); }
+        }
+        M3Input {
+            height: BandRows.field;
+            compact: true;
+            label: "Q of band " + (root.index + 1);
+            value: root.band.q;
+            edited(text) => { Audio.edit-q(root.index, text); }
+        }
+        PillButton {
+            height: BandRows.field;
+            compact: true;
+            style: ButtonStyle.tonal;
+            text: root.band.filter;
+            horizontal-stretch: 1;
+            clicked => { Audio.next-filter(root.index); }
+        }
+    }
+}
+
+component EqualizerCard inherits M3Card {
+    title: "Parametric equalizer";
+    icon: Icons.tune;
+    badge: Audio.eq-badge.text;
+    badge-kind: Audio.eq-badge.kind;
+    badge-busy: Audio.eq-badge.busy;
+    gap: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        ToggleRow {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            text: "System-wide equalizer";
+            detail: "Filter-chain sink in " + Audio.eq-file;
+            checked: Audio.eq-enabled;
+            enabled: Audio.eq-editable;
+            toggled(on) => { Audio.enable-eq(on); }
+        }
+        ToggleRow {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            text: "Bypass";
+            detail: "Instantly pass audio through unchanged (no restart)";
+            checked: Audio.eq-bypass;
+            enabled: Audio.eq-editable && Audio.eq-enabled;
+            toggled(on) => { Audio.bypass-eq(on); }
+        }
+    }
+    SettingRow {
+        text: "Equalizer output";
+        detail: "The device the equalizer plays to";
+        M3Select {
+            width: 320px;
+            label: "Equalizer output";
+            placeholder: "Default device";
+            options: Audio.eq-outputs;
+            current: Audio.eq-output;
+            selected(index) => { Audio.choose-eq-output(index); }
+        }
+    }
+    PillTabs {
+        tabs: Audio.presets;
+        current: Audio.preset;
+        enabled: Audio.eq-editable;
+        selected(index) => { Audio.choose-preset(index); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Body { text: "Preamp"; vertical-alignment: center; horizontal-stretch: 0; }
+        M3Slider {
+            label: "Preamp";
+            minimum: Audio.preamp-minimum;
+            maximum: Audio.preamp-maximum;
+            origin: 0;
+            step: 0.5;
+            value: Audio.preamp;
+            changed(db) => { Audio.set-preamp(db); }
+        }
+        Number { text: Audio.signed(Audio.preamp) + " dB"; width: 72px; horizontal-alignment: right; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            padding-top: 10px;
+            padding-bottom: 6px;
+            spacing: 8px;
+            Caption { text: "dB"; height: BandRows.value; vertical-alignment: center; }
+            Rectangle { height: BandRows.slider; }
+            Caption { text: "Hz"; height: BandRows.field; vertical-alignment: center; }
+            Caption { text: "Q"; height: BandRows.field; vertical-alignment: center; }
+            Caption { text: "Filter"; height: BandRows.field; vertical-alignment: center; }
+        }
+        for band[index] in Audio.bands: BandColumn { band: band; index: index; }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Caption { text: Audio.hint; vertical-alignment: center; horizontal-stretch: 1; }
+        PillButton {
+            text: Audio.apply-label;
+            busy: Audio.eq-busy;
+            enabled: Audio.eq-editable;
+            clicked => { Audio.apply(); }
+        }
+    }
+    LogDrawer {
+        summary: Audio.log.summary;
+        hidden-note: Audio.log.hidden-note;
+        last-line: Audio.log.last-line;
+        open: Audio.log.open;
+        lines: Audio.log-lines;
+        toggled => { Audio.toggle-log(); }
+        cleared => { Audio.clear-log(); }
+    }
+}
+
+export component AudioWindow inherits Window {
+    title: "Kōon Audio";
+    preferred-width: 1100px;
+    preferred-height: 900px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Theme.surface;
+    default-font-size: 14px;
+
+    Page {
+        content-width: 1280px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Title { text: "Audio"; }
+                Caption { text: "Devices, app volumes and system-wide parametric EQ"; }
+            }
+            for badge in Audio.badges: Center { M3StatusBadge { text: badge.text; kind: badge.kind; } }
+            Center { AppearanceButton { } }
+        }
+        if Audio.graph-error != "": Banner { text: Audio.graph-error; kind: Kind.err; }
+        HorizontalLayout {
+            spacing: 16px;
+            OutputCard { }
+            AppsCard { }
+        }
+        EqualizerCard { }
+    }
+    FloatingBanner {
+        text: Audio.notice;
+        kind: Audio.notice-kind;
+        dismissed => { Audio.dismiss-notice(); }
+    }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "koondsp-autoeq"
+description = "Fits parametric equalizers that turn a measured frequency response into a target curve"
+version = "0.1.2"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["The Kōon DSP contributors"]
+repository = "https://github.com/egehansimarikk/koondsp"
+
+[dependencies]
+koondsp-core.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

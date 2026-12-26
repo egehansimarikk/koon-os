@@ -1,0 +1,29 @@
+name: Device compatibility report
+description: Report USB–SATA bridge or NVMe SMART compatibility
+body:
+  - type: input
+    id: hardware
+    attributes:
+      label: Drive model, connection and bridge chipset or USB VID/PID
+      description: Omit serial numbers.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Kōon Disk, Linux distribution, kernel and smartmontools versions
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What works or fails?
+      description: Include the detected device type or working smartctl -d option if known.
+    validations:
+      required: true
+  - type: textarea
+    id: smart
+    attributes:
+      label: Redacted smartctl -j -a output
+      description: Share only relevant fields. Remove serial_number, wwn, EUI, NGUID, UUIDs, hostnames and private paths before posting.
+      render: json
