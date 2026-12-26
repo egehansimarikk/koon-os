@@ -1,5 +1,5 @@
 import {
-    Body, ButtonStyle, Caption, Heading, Icon, Kind, M3Card, M3Progress, M3TextArea, PillButton, PillRail,
+    Body, ButtonStyle, Caption, Heading, Icon, Kind, KoonWindow, M3Card, M3Progress, M3TextArea, PillButton, PillRail,
     PillScroll, PillTabs, Scheme, Tab, Theme, Title
 } from "@koon-theme";
 import {
@@ -74,14 +74,14 @@ component Overlay inherits Rectangle {
     }
 }
 
-export component MainWindow inherits Window {
+export component MainWindow inherits KoonWindow {
+    side-width: 264px;
     title: "Kōon Disk";
     icon: @image-url("../assets/io.github.egehansimarikk.KoonDisk.svg");
     min-width: 990px;
-    min-height: 660px;
+    min-height: 660px + root.frame-height;
     preferred-width: 1120px;
-    preferred-height: 730px;
-    background: Theme.surface;
+    preferred-height: 730px + root.frame-height;
     default-font-size: Theme.text-body;
 
     in property <[Tab]> drives;
@@ -167,7 +167,8 @@ export component MainWindow inherits Window {
 
     HorizontalLayout {
         Rectangle {
-            width: 264px;
+            width: root.side-width;
+            border-bottom-left-radius: root.corner;
             background: Theme.surface-container-low;
             VerticalLayout {
                 padding: 16px;

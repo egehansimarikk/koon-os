@@ -1,8 +1,8 @@
 // The error dialog (`koon-hub --alert`).
 
 import {
-    Act, ActButton, Banner, Body, ButtonStyle, Caption, Center, Dialog, Kind, LogDrawer, LogRow,
-    M3StatusBadge, Page, PillButton, Theme, Title, Tr
+    Act, ActButton, Banner, Body, ButtonStyle, Caption, Center, Dialog, Kind, KoonWindow, LogDrawer,
+    LogRow, M3StatusBadge, Page, PillButton, Theme, Title, Tr
 } from "@koon/koon.slint";
 
 export global Alert {
@@ -36,15 +36,15 @@ export global Alert {
     callback confirm-cancelled();
 }
 
-export component AlertWindow inherits Window {
+export component AlertWindow inherits KoonWindow {
+    dialog: true;
     title: "Kōon Hub — " + Alert.title;
     preferred-width: 640px;
-    preferred-height: 600px;
+    preferred-height: 600px + root.frame-height;
     min-width: 520px;
-    min-height: 420px;
+    min-height: 420px + root.frame-height;
     // Wayland compositors may ignore this; the notification covers that.
     always-on-top: true;
-    background: Theme.surface;
     default-font-size: 14px;
 
     Page {

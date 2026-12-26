@@ -1,5 +1,5 @@
 import {
-    Caption, Heading, Icon, Kind, M3Card, PillRail, PillScroll, Scheme, Tab, Theme, Title
+    Caption, Heading, Icon, Kind, KoonWindow, M3Card, PillRail, PillScroll, Scheme, Tab, Theme, Title
 } from "@koon-theme";
 import { Entrance, Look } from "@koon-shell/shell.slint";
 import { Act, Choice, Controls, Row, RowKind, RowView } from "rows.slint";
@@ -13,7 +13,7 @@ export struct Card {
     rows: [Row],
 }
 
-export component SettingsWindow inherits Window {
+export component SettingsWindow inherits KoonWindow {
     in property <string> window-title;
     in property <string> heading;
     in property <image> logo;
@@ -30,10 +30,9 @@ export component SettingsWindow inherits Window {
 
     title: root.window-title;
     preferred-width: 980px;
-    preferred-height: 680px;
+    preferred-height: 680px + root.frame-height;
     min-width: 820px;
-    min-height: 560px;
-    background: Theme.surface;
+    min-height: 560px + root.frame-height;
     default-font-size: Theme.text-body;
 
     // A new page starts at its top.

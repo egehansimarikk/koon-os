@@ -116,12 +116,21 @@ several lies on a soft `secondary-container` pill that slides to it.
 
 | Component | For |
 |---|---|
+| `KoonWindow` | the window itself |
 | `PillRail`, `PillTabs`, `PillTab` | navigation down a side, a few views of one page, one tab alone |
 | `PillButton`, `PillIconButton` | actions: filled, tonal, outlined, plain, danger |
 | `M3Toggle`, `M3Slider`, `M3Select`, `M3Input`, `M3TextArea` | settings and text |
 | `SettingRow`, `ToggleRow` | a setting with its name, and the control at the right |
 | `M3Card`, `M3StatusBadge`, `M3Progress`, `M3History` | content |
 | `PillScroll`, `PillScrollBar` | scrolling, with a thin capsule as the bar |
+
+Every window but Kōon Clipboard's popup is a `KoonWindow`. On the Kōon Desktop
+(`XDG_CURRENT_DESKTOP`, read by `apply_theme`) it asks the compositor for no
+title bar, which would repeat the header of the page, and draws a 36 px strip
+with the buttons, rounded corners and edges to resize it by. Other desktops keep
+their own title bars, and other programs keep Wayfire's. Give heights `+
+root.frame-height`, and a side bar the width `root.side-width` and the
+`border-bottom-left-radius` `root.corner`.
 
 Text is set in the system's font, or in Inter where it is installed; numbers
 that change, paths and logs use JetBrains Mono or the system's monospace font

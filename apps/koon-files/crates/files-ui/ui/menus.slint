@@ -187,6 +187,9 @@ export component MenuLayer inherits Rectangle {
         return max(8px, min(wanted, available - size - 8px));
     }
 
+    // The menus' places are those in the window.
+    property <length> top: root.absolute-position.y;
+
     if State.menu != Menu.none: TouchArea {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
@@ -197,10 +200,10 @@ export component MenuLayer inherits Rectangle {
     }
     if State.menu == Menu.context: ContextMenu {
         x: root.fit(State.menu-x, self.width, root.width);
-        y: root.fit(State.menu-y, self.height, root.height);
+        y: root.fit(State.menu-y - root.top, self.height, root.height);
     }
     if State.menu == Menu.sort: SortMenu {
         x: root.fit(State.menu-x, self.width, root.width);
-        y: root.fit(State.menu-y, self.height, root.height);
+        y: root.fit(State.menu-y - root.top, self.height, root.height);
     }
 }

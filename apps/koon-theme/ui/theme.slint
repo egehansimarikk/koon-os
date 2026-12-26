@@ -239,6 +239,12 @@ export global Theme {
     out property <length> text-title: 24px;
     // Every digit is as wide as the others. Rust gives the name of the font.
     in property <string> mono;
+    // Windows draw their own frame, see `KoonWindow`; its buttons are called so.
+    in property <bool> own-frame;
+    in property <string> minimize-label: "Minimize";
+    in property <string> maximize-label: "Maximize";
+    in property <string> restore-label: "Restore";
+    in property <string> close-label: "Close";
 
     // --- motion: hover and press, things that open, the sliding pill ---
     // Below 1 everything moves faster, for people who want less motion. Never

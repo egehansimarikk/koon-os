@@ -1,7 +1,7 @@
 // Kōon Wallpapers: the pictures, and what the chosen one does to the colours.
 
 import {
-    AppearanceButton, Banner, Body, ButtonStyle, Caption, Center, Dots, FocusRing, Icons, Kind, M3Card,
+    AppearanceButton, Banner, Body, ButtonStyle, Caption, Center, Dots, FocusRing, Icons, Kind, KoonWindow, M3Card,
     M3StatusBadge, PillButton, PillScroll, Preferences, Scheme, StateLayer, Theme, Title, Tr
 } from "@koon/koon.slint";
 
@@ -252,13 +252,12 @@ component Sidebar inherits PillScroll {
     }
 }
 
-export component WallWindow inherits Window {
+export component WallWindow inherits KoonWindow {
     title: "Kōon Wallpapers";
     preferred-width: 1180px;
-    preferred-height: 760px;
+    preferred-height: 760px + root.frame-height;
     min-width: 760px;
-    min-height: 520px;
-    background: Theme.surface;
+    min-height: 520px + root.frame-height;
     default-font-size: 14px;
 
     VerticalLayout {

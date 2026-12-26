@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { FocusRing, M3Input, Scheme, StateLayer, Theme } from "@koon-theme";
+import { FocusRing, KoonWindow, M3Input, Scheme, StateLayer, Theme } from "@koon-theme";
 import { Backend, Band, Device, Dialog, GraphicBand, Impulse, InstallKind, Level, Tick, Readout, Notice, ScriptParam, ScriptProblem, ThemePreview, TrayTexts, UpdateProblem, UpdateStatus } from "backend.slint";
 import { UpdateCard } from "updates.slint";
 import { Button, ButtonStyle, Card, Chip, Dropdown, IconButton, Label, Meter, NavItem, Page, Segmented, SliderRow, Switch } from "widgets.slint";
@@ -962,7 +962,8 @@ component Snackbar inherits Rectangle {
     }
 }
 
-export component AppWindow inherits Window {
+export component AppWindow inherits KoonWindow {
+    side-width: 92px;
     // Overview, parametric, graphic, bass, stage, reverb, convolver, Liveprog, sound modes, settings
     in-out property <int> page;
     // Whether the parametric page shows AutoEQ instead of the filters
@@ -971,10 +972,9 @@ export component AppWindow inherits Window {
     title: "Kōon DSP";
     icon: @image-url("../../../assets/icons/io.github.egehansimarikk.koondsp.svg");
     preferred-width: 1180px;
-    preferred-height: 800px;
+    preferred-height: 800px + root.frame-height;
     min-width: 1020px;
-    min-height: 684px;
-    background: Theme.surface;
+    min-height: 684px + root.frame-height;
 
     // Leaves room for the title in a small window.
     property <length> meter-width: root.width < 1120px ? 56px : 96px;
@@ -985,7 +985,8 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
         Rectangle {
-            width: 92px;
+            width: root.side-width;
+            border-bottom-left-radius: root.corner;
             background: Theme.surface-container-low;
             animate background { duration: Theme.medium; }
             VerticalLayout {

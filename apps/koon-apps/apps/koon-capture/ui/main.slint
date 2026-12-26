@@ -1,7 +1,7 @@
 // Kōon Capture: screenshots, and the instant replay buffer.
 
 import {
-    AppearanceButton, Caption, Center, FloatingBanner, Icons, Kind, LogDrawer, LogRow, LogView, M3Card, M3StatusBadge,
+    AppearanceButton, Caption, Center, FloatingBanner, Icons, Kind, LogDrawer, LogRow, LogView, KoonWindow, M3Card, M3StatusBadge,
     Page, PillButton, PillTabs, Preferences, Scheme, Tab, Theme, Title, ToggleRow, Tr
 } from "@koon/koon.slint";
 
@@ -130,13 +130,12 @@ component ReplayCard inherits M3Card {
     Caption { text: "Hotkey: koon-capture --save-replay"; }
 }
 
-export component CaptureWindow inherits Window {
+export component CaptureWindow inherits KoonWindow {
     title: "Kōon Capture";
     preferred-width: 1040px;
-    preferred-height: 640px;
+    preferred-height: 640px + root.frame-height;
     min-width: 760px;
-    min-height: 480px;
-    background: Theme.surface;
+    min-height: 480px + root.frame-height;
     default-font-size: 14px;
 
     // The two cards stand below each other.

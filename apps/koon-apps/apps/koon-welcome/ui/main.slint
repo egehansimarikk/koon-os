@@ -1,7 +1,7 @@
 // Kōon Welcome: a system overview and quick setup cards.
 
 import {
-    Act, ActButton, Banner, Caption, Center, Icon, Icons, Item, ItemGrid, Kind, Log, LogRow, LogView, M3Card,
+    Act, ActButton, Banner, Caption, Center, Icon, Icons, Item, ItemGrid, Kind, Log, LogRow, LogView, KoonWindow, M3Card,
     M3Toggle, Page, PreferenceButtons, Preferences, Scheme, Stat, Theme, Title, Tr
 } from "@koon/koon.slint";
 
@@ -49,13 +49,12 @@ component Facts inherits VerticalLayout {
     Stat { label: Tr.t("welcome.gpu"); value: Welcome.gpu; icon: Icons.video; }
 }
 
-export component WelcomeWindow inherits Window {
+export component WelcomeWindow inherits KoonWindow {
     title: Tr.t("welcome.window_title");
     preferred-width: 880px;
-    preferred-height: 780px;
+    preferred-height: 780px + root.frame-height;
     min-width: 600px;
-    min-height: 480px;
-    background: Theme.surface;
+    min-height: 480px + root.frame-height;
     default-font-size: 14px;
 
     VerticalLayout {
@@ -115,6 +114,8 @@ export component WelcomeWindow inherits Window {
         // Footer.
         Rectangle {
             background: Theme.surface-container;
+            border-bottom-left-radius: root.corner;
+            border-bottom-right-radius: root.corner;
             HorizontalLayout {
                 padding: 16px;
                 padding-left: 24px;

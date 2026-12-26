@@ -662,7 +662,7 @@ koon-shell/
 
 - Panel ve dock şimdilik yalnızca **etkin monitörde** açılır. Belirli bir monitör için `koon-panel --output <ad>` kullanılabilir. Çoklu monitör desteği planlanıyor.
 - Kilit ve giriş ekranı duvar kâğıdını koyu bir katmanın altında gösterir (oturum kilidi ve giriş ekranı yüzeyleri compositor blur'u almaz).
-- Wayfire 0.11'de `ext-workspace-v1` olmadığından Kōon oturumunda panelin çalışma alanı hapları gizlidir. Çekirdek `decoration` eklentisi yuvarlak köşe çizmez; bunun için `pixdecor` kurun.
+- Wayfire 0.11'de `ext-workspace-v1` olmadığından Kōon oturumunda panelin çalışma alanı hapları gizlidir. Çekirdek `decoration` eklentisi yuvarlak köşe çizmez; bunun için `pixdecor` kurun. Kōon uygulamaları çerçevelerini, yuvarlak köşelerle, kendileri çizer.
 - Bildirim ve albüm görselleri yalnızca yerel dosyalardan yüklenir. `http(s)` adresli görsellerin yerine yer tutucu gösterilir.
 - Giriş ekranı klavye düzenini gösterir ama henüz değiştiremez. Düzeni `XKB_DEFAULT_LAYOUT` veya `localectl` ile ayarlayın.
 - Tepsi menüsü ikonun altında değil, sağ üst köşede açılır; alt menüler iç içe (girintili) gösterilir. XEmbed tepsi ikonları (eski X11 uygulamaları) desteklenmez.

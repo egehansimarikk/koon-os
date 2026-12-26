@@ -2,7 +2,7 @@
 
 import {
     AppearanceButton, Banner, Body, ButtonStyle, Caption, Center, FloatingBanner, Icon, Icons, Kind, LogDrawer,
-    LogRow, LogView, M3Card, M3Input, M3Select, M3Slider, M3StatusBadge, Page, PillButton, PillIconButton,
+    LogRow, LogView, KoonWindow, M3Card, M3Input, M3Select, M3Slider, M3StatusBadge, Page, PillButton, PillIconButton,
     PillTabs, Preferences, Scheme, SettingRow, Tab, Theme, Title, ToggleRow, Tr
 } from "@koon/koon.slint";
 
@@ -316,13 +316,12 @@ component EqualizerCard inherits M3Card {
     }
 }
 
-export component AudioWindow inherits Window {
+export component AudioWindow inherits KoonWindow {
     title: "Kōon Audio";
     preferred-width: 1100px;
-    preferred-height: 900px;
+    preferred-height: 900px + root.frame-height;
     min-width: 900px;
-    min-height: 600px;
-    background: Theme.surface;
+    min-height: 600px + root.frame-height;
     default-font-size: 14px;
 
     Page {

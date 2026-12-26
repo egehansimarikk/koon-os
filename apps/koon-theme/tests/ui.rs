@@ -47,6 +47,25 @@ slint::slint! {
 }
 koon_theme::theme_bindings!();
 
+mod framed {
+    slint::slint! {
+        #[edition = "1.19"]
+        #[style = "fluent"]
+        import { KoonWindow, Theme } from "../ui/koon-theme.slint";
+
+        export component Framed inherits KoonWindow {
+            in property <bool> own-frame <=> Theme.own-frame;
+            in property <bool> small;
+            out property <length> strip: root.frame-height;
+            out property <length> page-height: page.height;
+            dialog: root.small;
+            preferred-width: 400px;
+            height: 300px;
+            page := Rectangle { }
+        }
+    }
+}
+
 mod fields {
     slint::slint! {
         #[edition = "1.19"]
@@ -308,6 +327,45 @@ fn a_setting_can_be_pressed_anywhere() {
     key(&ui, Key::Return);
     key(&ui, "b");
     assert_eq!(ui.get_notes(), "a\nb");
+}
+
+#[test]
+fn a_window_draws_its_frame_only_where_the_desktop_does_not() {
+    use framed::Framed;
+    init_no_event_loop();
+    let ui = Framed::new().unwrap();
+    ui.show().unwrap();
+    let labels = ["Minimize", "Maximize", "Close"];
+    let shown =
+        |ui: &Framed, label: &str| ElementHandle::find_by_accessible_label(ui, label).next().is_some();
+    assert!(!labels.iter().any(|label| shown(&ui, label)));
+    assert_eq!((ui.get_strip(), ui.get_page_height()), (0.0, 300.0));
+
+    ui.set_own_frame(true);
+    assert!(labels.iter().all(|label| shown(&ui, label)));
+    assert_eq!((ui.get_strip(), ui.get_page_height()), (36.0, 264.0));
+    click(&ui, "Maximize");
+    assert!(ui.window().is_maximized() && shown(&ui, "Restore"));
+    click(&ui, "Restore");
+    assert!(!ui.window().is_maximized());
+    click(&ui, "Minimize");
+    assert!(ui.window().is_minimized());
+    // Nobody says when it is back, and the button has to work again then.
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(250));
+    assert!(!ui.window().is_minimized());
+
+    // The app is asked, as by the compositor's button.
+    let asked = Rc::new(Cell::new(false));
+    let note = asked.clone();
+    ui.window().on_close_requested(move || {
+        note.set(true);
+        slint::CloseRequestResponse::HideWindow
+    });
+    click(&ui, "Close");
+    assert!(asked.get());
+
+    ui.set_small(true);
+    assert!(shown(&ui, "Close") && !shown(&ui, "Minimize") && !shown(&ui, "Maximize"));
 }
 
 #[test]

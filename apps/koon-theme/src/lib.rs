@@ -13,6 +13,7 @@
 pub mod accent;
 pub mod file;
 pub mod fonts;
+pub mod frame;
 pub mod scheme;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -85,6 +86,13 @@ macro_rules! theme_bindings {
             theme.set_light_scheme(palette.light.into());
             theme.set_appearance(mode.index());
             theme.set_mono($crate::fonts::mono());
+            // Tests look the same on every desktop.
+            theme.set_own_frame(!cfg!(test) && $crate::frame::is_ours());
+            let [minimize, maximize, restore, close] = $crate::frame::labels();
+            theme.set_minimize_label(minimize.into());
+            theme.set_maximize_label(maximize.into());
+            theme.set_restore_label(restore.into());
+            theme.set_close_label(close.into());
         }
     };
 }

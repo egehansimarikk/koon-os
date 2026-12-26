@@ -5,7 +5,7 @@
 // does. Every sentence is `Strings.t("key")`, from src/strings.rs.
 
 import {
-    Banner, Body, ButtonStyle, Caption, Center, Dialog, Dots, Heading, Icon, Icons, Kind, M3Card, M3Input,
+    Banner, Body, ButtonStyle, Caption, Center, Dialog, Dots, Heading, Icon, Icons, Kind, KoonWindow, M3Card, M3Input,
     M3Progress, M3StatusBadge, M3Toggle, Page, PillButton, PillIconButton, PillRail, PillTabs, Preferences,
     Scheme, Theme, Title, Tr
 } from "@koon/koon.slint";
@@ -772,14 +772,14 @@ component TaskDrawer inherits Rectangle {
 
 // --- the window ---
 
-export component StoreWindow inherits Window {
+export component StoreWindow inherits KoonWindow {
     property <bool> narrow: root.width < 960px;
+    side-width: root.narrow ? 72px : 224px;
     title: Strings.t("app.title");
     preferred-width: 1120px;
-    preferred-height: 720px;
+    preferred-height: 720px + root.frame-height;
     min-width: 720px;
-    min-height: 480px;
-    background: Theme.surface;
+    min-height: 480px + root.frame-height;
     default-font-size: 14px;
 
     // Ctrl+<letter>. Slint reports the letter itself (upper case with Shift), never a control code.
@@ -827,7 +827,8 @@ export component StoreWindow inherits Window {
             width: 100%;
             height: 100%;
             Rectangle {
-                width: root.narrow ? 72px : 224px;
+                width: root.side-width;
+                border-bottom-left-radius: root.corner;
                 background: Theme.surface-container-low;
                 VerticalLayout {
                     padding: 16px;

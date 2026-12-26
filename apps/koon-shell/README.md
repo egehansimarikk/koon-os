@@ -662,7 +662,7 @@ koon-shell/
 
 - The panel and dock open only on the **active monitor** (pin with `koon-panel --output <name>`). Multi-monitor support is planned.
 - The lock screen and greeter draw the wallpaper under a dark scrim (session-lock and greeter surfaces get no compositor blur).
-- Wayfire 0.11 lacks `ext-workspace-v1`, so the panel's workspace pills are hidden in the Kōon session. The core `decoration` plugin has no rounded corners; install `pixdecor` for them.
+- Wayfire 0.11 lacks `ext-workspace-v1`, so the panel's workspace pills are hidden in the Kōon session. The core `decoration` plugin has no rounded corners; install `pixdecor` for them. The Kōon apps draw their own frame, with rounded corners.
 - Notification and album art only load from local files. Images from `http(s)` URLs show a placeholder.
 - The greeter shows the keyboard layout but can't switch it yet. Set the layout with `XKB_DEFAULT_LAYOUT` or `localectl`.
 - The tray menu opens in the top-right corner, not under its icon, and submenus are shown inline (indented). XEmbed tray icons (old X11 apps) aren't supported.
