@@ -34,6 +34,7 @@ koon-ipc = { path = "koon-apps/crates/koon-ipc" }
 koon-m3 = { path = "koon-apps/crates/koon-m3" }
 koon-sys = { path = "koon-apps/crates/koon-sys" }
 koon-ui = { path = "koon-apps/crates/koon-ui" }
+koon-wayland = { path = "koon-shell/crates/koon-wayland" }
 koondsp-autoeq = { path = "koon-dsp/crates/koondsp-autoeq" }
 koondsp-core = { path = "koon-dsp/crates/koondsp-core" }
 koondsp-ipc = { path = "koon-dsp/crates/koondsp-ipc" }
@@ -68,6 +69,7 @@ slint = { version = "1.19", default-features = false, features = [
 slint-build = "1.19"
 # Tied to the exact Slint version.
 i-slint-backend-testing = "=1.19.1"
+i-slint-core = "=1.19.1"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1.54", features = [
@@ -119,6 +121,13 @@ iced_sessionlock = { version = "0.19", default-features = false }
 winit-core = "=0.31.0-beta.2"
 winit-common = "=0.31.0-beta.2"
 wayland-client = "0.31"
+# koon-wayland: Slint on layer-shell and session-lock surfaces.
+smithay-client-toolkit = "0.20"
+calloop = "0.14"
+calloop-wayland-source = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+# The virtual keyboard of koon-wayland's tests.
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # ext-workspace-v1 (staging) for the panel's workspace indicator.
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }

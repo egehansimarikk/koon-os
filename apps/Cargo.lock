@@ -3842,6 +3842,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "koon-wayland"
+version = "0.1.12"
+dependencies = [
+ "bytemuck",
+ "calloop 0.14.5",
+ "calloop-wayland-source 0.4.2",
+ "env_logger",
+ "i-slint-core",
+ "log",
+ "rustix 1.1.7",
+ "slint",
+ "smithay-client-toolkit 0.20.0",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-misc",
+ "wayland-protocols-wlr",
+]
+
+[[package]]
 name = "koon-welcome"
 version = "0.2.1"
 dependencies = [
