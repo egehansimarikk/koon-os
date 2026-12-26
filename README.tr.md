@@ -53,6 +53,7 @@ Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görse
 - **Yeni Secure Boot anahtarı:** çekirdek ve NVIDIA modülleri artık BlueBuild'in anahtarıyla değil, Kōon OS'un kendi anahtarıyla imzalıdır. **Secure Boot açıksa güncellemeyle yeniden başlatmadan önce anahtarı kaydedin**, yoksa yeni sistem başlamaz. Bkz. [Secure Boot](#1-secure-boot). Yalnızca sertifikayı taşıyan imajı almış sistemlerde bir bildirim bunu hatırlatır ve arka plan güncellemeleri duraklatılır.
 - **Kōon Karşılama ve Kōon Hub (koon-apps `v0.2.0`):** ikisi de yeni bir Material You arayüzü kullanır. Kōon Karşılama artık dört sürümde de aynı penceredir; KDE Sürümü'nün önceki penceresinin ve koon-shell'inkinin yerini alır. Shell Sürümü'nde klavye düzeni Kōon Ayarları'ndadır, oturum dili `~/.config/koon/wayfire/environment` dosyasındaki `LANG=` satırıdır.
 - **EasyEffects ve JamesDSP'nin yerini Kōon DSP aldı.** İmajın parçasıdır, dock ve panellerde yer alır; `ujust koon-audio-eq` onu açar. Önceki imajların kurduğu iki Flatpak, güncellemeden sonraki ilk açılışta bir kez kaldırılır (`koon-dsp-migration.service`). Ön ayarları `~/.var/app/` içinde kalır, yalnızca kendi hesabınıza kurduğunuz (`--user`) kopyalara dokunulmaz, birini yeniden kurarsanız da silinmez; onu Kōon DSP ile birlikte çalıştırmayın.
+- **Shell Sürümü'nde Kōon Audio'nun yerini de Kōon DSP aldı.** Hızlı Ayarlar'daki *Advanced audio settings* onu açar. Kōon Audio'nun açtığı ekolayzır, artık onu kapatabilecek bir şey olmadığı için bir sonraki girişte kaldırılır; ayarları `~/.config/koon/audio-eq.json` dosyasında kalır.
 - **Turing öncesi NVIDIA kartları** (GTX 10 serisi ve öncesi) artık kendiliğinden `nouveau`'ya geçer: ilk açılış bunu ayarlar, sonraki yeniden başlatmadan itibaren çalışır. `ujust enable-nouveau` ve `ujust disable-nouveau` aynısını elle yapar. Bkz. [NVIDIA](#nvidia).
 - **KDE Sürümü: macOS 26 Koyu ve Açık iyileştirildi.** Bkz. [Görünüm](#görünüm).
   - **Cam pencereler:** iki tema da MacTahoe Kvantum bileşenlerini kullanır (koyu temada MacTahoe Dark); pencereler hafif saydam ve arkası bulanıktır.
@@ -290,14 +291,13 @@ Kōon uygulamaları bu depodan ([`apps/`](apps/AGENTS.md)) derlenir ve sistem im
 |---|---|
 | **Kōon Hub** (`koon-hub`) | [Sistem bakımı ve hata uyarıları](#kōon-hub-bakım-ve-hata-uyarıları) ile düğme olarak `ujust` kurulum komutları |
 | **Kōon Performance** (`koon-perf`) | Güç profili ve canlı sistem ölçümleri |
-| **Kōon Audio** (`koon-audio`) | Çıkış aygıtları, uygulama başına ses düzeyi ve sistem geneli 10 bantlı ekolayzer |
 | **Kōon Capture** (`koon-capture`) | Ekran görüntüsü |
 | **Kōon Clipboard** (`koon-clip`) | Pano geçmişi ve hızlı notlar. **Super+V** ile açılır; başlatıcıda girdisi yoktur |
 | **Kōon Wallpapers** (`koon-wall`) | Duvar kâğıdı galerisi; kabuğun vurgu rengi duvar kâğıdını izler |
 | **Kōon Dosyalar** (`koon-files`) | Liste ve ızgara görünümlü, hızlı bir dosya yöneticisi. Penceresi İngilizcedir. Klasörlerin varsayılanı Nautilus olarak kalır |
 | **Kōon Disk** (`koon-disk`) | Disk sağlığı (SMART) ile bölüm oluşturma, biçimlendirme ve yeniden boyutlandırma. Penceresi Türkçedir |
 
-Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon Audio açılır.
+Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon DSP (*Advanced audio settings*) açılır.
 
 Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık tekrar (**Super+Shift+R**) ve `supergfxctl` gerektiren GPU modu değiştirme. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, Wayfire'da çalışmaz.
 

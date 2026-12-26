@@ -294,6 +294,22 @@ if (( ! from_source )); then
     fi
 fi
 
+# koon-audio is gone; its equalizer was a PipeWire drop-in that nothing could
+# switch off any more, and Kōon DSP would process the sound a second time. Its
+# settings stay in ~/.config/koon/audio-eq.json.
+retire_koon_audio() {
+    local drop_in="${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d/90-koon-eq.conf"
+    local first=""
+    [[ -f "$drop_in" ]] && command -v koondsp-ui >/dev/null 2>&1 || return 0
+    IFS= read -r first <"$drop_in" || true
+    [[ "$first" == "# Managed by koon-audio."* ]] || return 0
+    rm -f "$drop_in" || return 0
+    log "removed the equalizer of koon-audio; Kōon DSP replaces it"
+    systemctl --user try-restart pipewire.service pipewire-pulse.service ||
+        log "warning: the old equalizer runs until the next login"
+}
+(( from_source )) || retire_koon_audio
+
 # kitty: give new users the Kōon look (never overwrite an existing config;
 # a source checkout leaves $HOME alone).
 if (( ! from_source )) && [[ -f "$KOON_SHARE/kitty/kitty.conf" ]]; then

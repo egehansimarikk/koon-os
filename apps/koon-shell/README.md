@@ -423,12 +423,13 @@ The shell works with the [koon-apps](https://github.com/egehansimarikk/koon-apps
 | Service | What the shell shows | Click opens |
 |---|---|---|
 | `org.koon.Perf` | power profile and GPU mode badge in the bar (warning colour while a restart is pending) and a *Graphics* row in Quick Settings | `koon-perf` |
-| `org.koon.Audio` | volume and mute follow it, `EQ` tag while the equalizer is on; Quick Settings has *Advanced audio settings* | `koon-audio` |
 | `org.koon.Hub` | badge with the number of pending updates | `koon-hub` |
 | `org.koon.Capture` | red dot while the instant replay buffer records | `koon-capture` |
 | `koon-wall` | the palette of the whole shell with `accent = "auto"`, from the wallpaper's colour in `~/.config/koon/theme.toml` | |
 
-`koon-perf`, `koon-audio` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
+`koon-perf` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
+
+*Advanced audio settings* in Quick Settings opens Kōon DSP (`koondsp`), or the sound page of Kōon Settings where it is not installed.
 
 Wayfire does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
 

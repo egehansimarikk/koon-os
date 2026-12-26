@@ -423,12 +423,13 @@ Kabuk [koon-apps](https://github.com/egehansimarikk/koon-apps) paketiyle birlikt
 | Servis | Kabuğun gösterdiği | Tıklayınca açılan |
 |---|---|---|
 | `org.koon.Perf` | çubukta güç profili ve GPU modu rozeti (yeniden başlatma beklerken uyarı renginde) ve Quick Settings'te *Graphics* satırı | `koon-perf` |
-| `org.koon.Audio` | ses ve sessize alma bunu izler, ekolayzır açıkken `EQ` etiketi; Quick Settings'te *Advanced audio settings* | `koon-audio` |
 | `org.koon.Hub` | bekleyen güncelleme sayısını gösteren rozet | `koon-hub` |
 | `org.koon.Capture` | anlık tekrar arabelleği kayıttayken kırmızı nokta | `koon-capture` |
 | `koon-wall` | `accent = "auto"` iken tüm kabuğun paleti, duvar kâğıdının `~/.config/koon/theme.toml` dosyasındaki renginden | |
 
-`koon-perf`, `koon-audio` ve `koon-hub` D-Bus servisini yalnızca pencereleri açıkken sunar; rozetleri de o zaman görünür (`koon-hub` kapandıktan sonra son güncelleme sayısı kalır). GPU modu `koon-perf` içinden değiştirilir; kabuk yalnızca gösterir.
+`koon-perf` ve `koon-hub` D-Bus servisini yalnızca pencereleri açıkken sunar; rozetleri de o zaman görünür (`koon-hub` kapandıktan sonra son güncelleme sayısı kalır). GPU modu `koon-perf` içinden değiştirilir; kabuk yalnızca gösterir.
+
+Quick Settings'teki *Advanced audio settings* Kōon DSP'yi (`koondsp`) açar; kurulu değilse Kōon Settings'in ses sayfasını açar.
 
 Wayfire XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
 

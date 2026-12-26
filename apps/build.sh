@@ -83,7 +83,7 @@ for app in "$@"; do
                 koon-greeter koon-polkit-agent koon-settings
             ;;
         koon-apps)
-            build koon-hub koon-welcome koon-perf koon-audio koon-capture \
+            build koon-hub koon-welcome koon-perf koon-capture \
                 koon-clip koon-wall
             ;;
         *)

@@ -12,14 +12,13 @@ use tracing::{debug, warn};
 use zbus::object_server::Interface;
 use zbus::{Connection, connection};
 
-use crate::audio::{AUDIO_BUS_NAME, AUDIO_OBJECT_PATH, AudioProxy, AudioService};
 use crate::capture::{CAPTURE_BUS_NAME, CAPTURE_OBJECT_PATH, CaptureProxy, CaptureService};
 use crate::clip::{CLIP_BUS_NAME, CLIP_OBJECT_PATH, ClipProxy, ClipService};
 use crate::hub::{HUB_BUS_NAME, HUB_OBJECT_PATH, HubProxy, HubService};
 use crate::perf::{PERF_BUS_NAME, PERF_OBJECT_PATH, PerfProxy, PerfService};
 use crate::types::{
-    AudioRequest, AudioState, CaptureRequest, ClipRequest, GpuMode, HubRequest, PerfState, PowerProfile,
-    ReplayStatus, SystemStatus, ThemePalette,
+    CaptureRequest, ClipRequest, GpuMode, HubRequest, PerfState, PowerProfile, ReplayStatus, SystemStatus,
+    ThemePalette,
 };
 use crate::wall::{WALL_BUS_NAME, WALL_OBJECT_PATH, WallProxy, WallService};
 
@@ -40,7 +39,7 @@ async fn export<I: Interface>(name: &str, path: &str, iface: I) -> Option<Connec
     }
 }
 
-/// Item of a service stream (see [`AudioHandle::serve_stream`]): first the
+/// Item of a service stream (see [`CaptureHandle::serve_stream`]): first the
 /// handle once the export attempt finished, then incoming control requests.
 #[derive(Debug, Clone)]
 pub enum ServiceEvent<H, R> {
@@ -230,73 +229,6 @@ impl HubHandle {
         }
         service.busy = busy;
         service.busy_changed(iface.signal_emitter()).await
-    }
-}
-
-/// Handle to the `org.koon.Audio` service exported by `koon-audio`.
-#[derive(Debug, Clone, Default)]
-pub struct AudioHandle {
-    conn: Option<Connection>,
-}
-
-impl AudioHandle {
-    /// Exports `org.koon.Audio`; control requests arrive on the receiver.
-    /// Falls back to a no-op handle (whose receiver never yields).
-    pub async fn serve(initial: AudioState) -> (Self, UnboundedReceiver<AudioRequest>) {
-        let (tx, rx) = unbounded_channel();
-        let conn = export(AUDIO_BUS_NAME, AUDIO_OBJECT_PATH, AudioService::new(initial, Some(tx))).await;
-        (Self { conn }, rx)
-    }
-
-    /// [`serve`](Self::serve) as a stream, convenient for `koon-m3`'s `Task::run`.
-    pub fn serve_stream(
-        initial: AudioState,
-    ) -> impl Stream<Item = ServiceEvent<Self, AudioRequest>> + Send + 'static {
-        service_stream(Self::serve(initial))
-    }
-
-    pub fn disabled() -> Self {
-        Self { conn: None }
-    }
-
-    /// Wraps a connection that already serves an [`AudioService`] at [`AUDIO_OBJECT_PATH`].
-    pub fn from_connection(conn: Connection) -> Self {
-        Self { conn: Some(conn) }
-    }
-
-    pub fn is_active(&self) -> bool {
-        self.conn.is_some()
-    }
-
-    /// Replaces the published state and notifies subscribers if it changed.
-    pub async fn publish_state(&self, state: AudioState) {
-        if let Err(err) = self.try_publish_state(state).await {
-            warn!("failed to publish audio state: {err}");
-        }
-    }
-
-    async fn try_publish_state(&self, state: AudioState) -> zbus::Result<()> {
-        let Some(conn) = &self.conn else { return Ok(()) };
-        let iface = conn.object_server().interface::<_, AudioService>(AUDIO_OBJECT_PATH).await?;
-        let emitter = iface.signal_emitter();
-        let mut service = iface.get_mut().await;
-        let old = std::mem::replace(&mut service.state, state.clone());
-        if old == state {
-            return Ok(());
-        }
-        if old.sink_name != state.sink_name {
-            service.sink_name_changed(emitter).await?;
-        }
-        if old.volume_percent != state.volume_percent {
-            service.volume_changed(emitter).await?;
-        }
-        if old.muted != state.muted {
-            service.muted_changed(emitter).await?;
-        }
-        if old.eq_enabled != state.eq_enabled {
-            service.eq_enabled_changed(emitter).await?;
-        }
-        AudioService::state_changed(emitter, state).await
     }
 }
 
@@ -608,13 +540,6 @@ pub fn theme_updates() -> impl Stream<Item = ThemePalette> + Send + 'static {
     .filter_map(|signal| std::future::ready(signal.args().ok().map(|a| a.palette)))
 }
 
-/// One-shot query of `org.koon.Audio`; `None` when unavailable.
-pub async fn query_audio_state() -> Option<AudioState> {
-    let conn = Connection::session().await.ok()?;
-    let proxy = AudioProxy::new(&conn).await.ok()?;
-    proxy.get_state().await.ok()
-}
-
 /// One-shot query of `org.koon.Capture`; `None` when unavailable.
 pub async fn query_replay_status() -> Option<ReplayStatus> {
     let conn = Connection::session().await.ok()?;
@@ -670,7 +595,6 @@ mod tests {
         perf.publish_profile(PowerProfile::Performance).await;
         perf.publish_gpu_mode(GpuMode::Hybrid, true).await;
 
-        AudioHandle::disabled().publish_state(AudioState::default()).await;
         CaptureHandle::disabled().publish_status(ReplayStatus::default()).await;
         CaptureHandle::disabled().publish_saved("x").await;
         ClipHandle::disabled().publish_changed(3).await;
@@ -712,32 +636,6 @@ mod tests {
             }
         );
         assert!(proxy.action_required().await.unwrap());
-    }
-
-    #[tokio::test]
-    async fn audio_publish_and_requests() {
-        let (tx, mut rx) = unbounded_channel();
-        let (server, client) =
-            p2p_pair(AUDIO_OBJECT_PATH, AudioService::new(AudioState::default(), Some(tx))).await;
-        let handle = AudioHandle::from_connection(server);
-        let proxy = AudioProxy::builder(&client).cache_properties(CacheProperties::No).build().await.unwrap();
-
-        let mut signals = proxy.receive_state_changed().await.unwrap();
-        let state =
-            AudioState { sink_name: "USB DAC".into(), volume_percent: 55, muted: false, eq_enabled: true };
-        handle.publish_state(state.clone()).await;
-        assert_eq!(signals.next().await.unwrap().args().unwrap().state, state);
-        assert_eq!(proxy.volume().await.unwrap(), 55);
-        assert_eq!(proxy.sink_name().await.unwrap(), "USB DAC");
-        assert!(proxy.eq_enabled().await.unwrap());
-        assert_eq!(proxy.get_state().await.unwrap(), state);
-
-        proxy.set_volume(400).await.unwrap();
-        proxy.set_muted(true).await.unwrap();
-        proxy.set_eq_enabled(false).await.unwrap();
-        assert_eq!(rx.recv().await, Some(AudioRequest::SetVolume(150)));
-        assert_eq!(rx.recv().await, Some(AudioRequest::SetMuted(true)));
-        assert_eq!(rx.recv().await, Some(AudioRequest::SetEqEnabled(false)));
     }
 
     #[tokio::test]
@@ -834,12 +732,12 @@ mod tests {
     #[tokio::test]
     async fn service_stream_yields_ready_then_requests() {
         let (tx, rx) = unbounded_channel();
-        tx.send(AudioRequest::SetMuted(true)).unwrap();
+        tx.send(CaptureRequest::SaveReplay).unwrap();
         drop(tx);
         let events: Vec<_> =
-            service_stream(std::future::ready((AudioHandle::disabled(), rx))).collect().await;
+            service_stream(std::future::ready((CaptureHandle::disabled(), rx))).collect().await;
         assert!(
-            matches!(events.as_slice(), [ServiceEvent::Ready(h), ServiceEvent::Request(AudioRequest::SetMuted(true))] if !h.is_active())
+            matches!(events.as_slice(), [ServiceEvent::Ready(h), ServiceEvent::Request(CaptureRequest::SaveReplay)] if !h.is_active())
         );
     }
 

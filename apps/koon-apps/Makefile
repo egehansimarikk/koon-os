@@ -6,7 +6,7 @@
 #   make dist-check            verify the tarball against the koon-dist manifest
 #   make install [PREFIX=/usr/local] [DESTDIR=]
 #   make uninstall
-BINS := koon-hub koon-welcome koon-perf koon-audio koon-capture koon-clip koon-wall
+BINS := koon-hub koon-welcome koon-perf koon-capture koon-clip koon-wall
 # The workspace in .. has the other Kōon apps too.
 CRATES := $(addprefix -p ,$(notdir $(wildcard apps/* crates/*)))
 

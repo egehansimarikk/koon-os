@@ -1,6 +1,6 @@
 //! Release manifest for the Kōon apps.
 //!
-//! The single source of truth for what ships: the seven binaries, their
+//! The single source of truth for what ships: the six binaries, their
 //! desktop entries and icons, the autostart entries and the release tarball
 //! layout.
 //! Tests check `assets/`, the `Makefile`, the workspace and the release
@@ -21,11 +21,10 @@ pub struct App {
     pub no_display: bool,
 }
 
-pub const APPS: [App; 7] = [
+pub const APPS: [App; 6] = [
     App { binary: "koon-hub", app_id: "org.koon.Hub", no_display: false },
     App { binary: "koon-welcome", app_id: "org.koon.Welcome", no_display: false },
     App { binary: "koon-perf", app_id: "org.koon.Perf", no_display: false },
-    App { binary: "koon-audio", app_id: "org.koon.Audio", no_display: false },
     App { binary: "koon-capture", app_id: "org.koon.Capture", no_display: false },
     App { binary: "koon-clip", app_id: "org.koon.Clip", no_display: true },
     App { binary: "koon-wall", app_id: "org.koon.Wall", no_display: false },

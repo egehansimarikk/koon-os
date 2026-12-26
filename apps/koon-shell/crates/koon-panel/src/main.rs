@@ -11,9 +11,8 @@
 //! popover is open is filled.
 //!
 //! The koon-apps services ([`koon_core::dbus::apps`]) add a recording dot
-//! (replay buffer), the pending update count, a power profile / GPU mode
-//! badge and an `EQ` tag next to the volume. Clicking a dot or badge opens
-//! its app.
+//! (replay buffer), the pending update count and a power profile / GPU mode
+//! badge. Clicking a dot or badge opens its app.
 //!
 //! Nothing here polls: the clock ticks when its text changes
 //! ([`koon_core::clock`]), and volume, network, battery, tray, notifications
@@ -84,7 +83,6 @@ pub(crate) const IPC_NAME: &str = "panel";
 
 /// UI strings.
 mod strings {
-    pub const EQ: &str = "EQ";
     /// Title without a focused window.
     pub const DESKTOP: &str = "Desktop";
     // Names of what has only a picture.
@@ -263,10 +261,11 @@ pub(crate) enum Message {
     /// koon-apps services (`None`: not running).
     Perf(Option<apps::Perf>),
     Updates(Option<u32>),
-    AppAudio(Option<apps::Audio>),
     Replay(Option<bool>),
     /// Start a koon-apps program and close the popovers.
     Launch(&'static str),
+    /// Kōon DSP, or what there is instead.
+    OpenAudio,
     Ipc(String),
     /// Result of a key command: show the OSD with the new level.
     Osd(OsdKind, Option<u8>, bool),
@@ -393,7 +392,6 @@ impl Panel {
             Task::run(notify_center::stream(), Message::Center),
             Task::run(apps::perf_stream(), Message::Perf),
             Task::run(apps::updates_stream(), Message::Updates),
-            Task::run(apps::audio_stream(), Message::AppAudio),
             Task::run(apps::replay_stream(), Message::Replay),
             Task::run(koon_core::dbus::shell::reload_stream(), |()| {
                 Message::ReloadConfig
@@ -557,14 +555,14 @@ impl Panel {
                 }
                 Task::none()
             }
-            Message::AppAudio(audio) => {
-                self.apply_app_audio(audio);
-                Task::none()
-            }
             Message::Replay(active) => {
                 self.replay = active.unwrap_or(false);
                 Task::none()
             }
+            Message::OpenAudio => match self.qs.audio_app() {
+                Some(program) => self.update(Message::Launch(program)),
+                None => Task::none(),
+            },
             Message::Launch(program) => {
                 if let Err(err) = koon_core::launch::spawn_shell(program, None) {
                     log::error!("cannot start {program}: {err}");
@@ -654,22 +652,6 @@ impl Panel {
         }
     }
 
-    /// Volume, mute and EQ state from koon-audio. A slider being dragged
-    /// keeps its own value.
-    fn apply_app_audio(&mut self, audio: Option<apps::Audio>) {
-        self.qs.set_eq(audio.is_some_and(|a| a.eq_enabled));
-        let Some(audio) = audio else {
-            return;
-        };
-        if !self.qs.volume_drag_idle() {
-            return;
-        }
-        self.set_volume(Some(Volume {
-            percent: audio.volume.min(150) as u8,
-            muted: audio.muted,
-        }));
-    }
-
     // -----------------------------------------------------------------------
     // Bar
     // -----------------------------------------------------------------------
@@ -757,13 +739,6 @@ impl Panel {
                 faint: volume.muted,
                 ..Glyph::default()
             });
-            if self.qs.eq() {
-                items.push(Glyph {
-                    text: strings::EQ.into(),
-                    kind: Kind::Info,
-                    ..Glyph::default()
-                });
-            }
         }
         if let Some(battery) = status.battery {
             let (icon, kind) = battery_look(battery);
@@ -944,11 +919,6 @@ pub(crate) mod tests {
         ui.send(Message::Updates(Some(12)));
         ui.send(Message::Updates(None));
         ui.send(Message::Replay(Some(true)));
-        ui.send(Message::AppAudio(Some(apps::Audio {
-            volume: 130,
-            muted: false,
-            eq_enabled: true,
-        })));
         ui.send(Message::Network(NetworkStatus::Wifi {
             ssid: "Home".into(),
             strength: 80,

@@ -53,6 +53,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **New Secure Boot key:** the kernel and NVIDIA modules are now signed with Kōon OS's own key instead of BlueBuild's. **With Secure Boot on, enrol it before you restart into the update**, or the new system does not start. See [Secure Boot](#1-secure-boot). A notification reminds you, and background updates pause, on systems that received the image carrying only the certificate.
 - **Kōon Welcome and Kōon Hub (koon-apps `v0.2.0`):** both use a new Material You interface. Kōon Welcome is now the same window in all four editions; it replaces the KDE Edition's earlier one and koon-shell's. In the Shell Edition, the keyboard layout is in Kōon Settings and the session language is `LANG=` in `~/.config/koon/wayfire/environment`.
 - **Kōon DSP replaces EasyEffects and JamesDSP.** It is part of the image, in the docks and panels, and `ujust koon-audio-eq` turns it on. The two Flatpaks that earlier images installed are removed once, at the first boot after the update (`koon-dsp-migration.service`). Their presets stay in `~/.var/app/`, copies you installed for your account only (`--user`) are left alone, and if you install one again it stays; do not run it together with Kōon DSP.
+- **Kōon DSP also replaces Kōon Audio** in the Shell Edition. *Advanced audio settings* in Quick Settings opens it. An equalizer that Kōon Audio had switched on is removed at the next login, because nothing could switch it off any more; its settings stay in `~/.config/koon/audio-eq.json`.
 - **NVIDIA cards older than Turing** (GTX 10 series and earlier) now switch to `nouveau` by themselves: the first boot sets it up and it works from the next reboot. `ujust enable-nouveau` and `ujust disable-nouveau` do it by hand. See [NVIDIA](#nvidia).
 - **KDE Edition: macOS 26 Dark and Light, polished.** See [Look and feel](#look-and-feel).
   - **Glass windows:** both themes use the MacTahoe Kvantum widgets (MacTahoe Dark for the dark theme), with see-through, blurred windows.
@@ -290,14 +291,13 @@ The Kōon apps are built from this repository ([`apps/`](apps/AGENTS.md)) and up
 |---|---|
 | **Kōon Hub** (`koon-hub`) | [System maintenance and error alerts](#kōon-hub-maintenance-and-error-alerts), and `ujust` setup recipes as buttons |
 | **Kōon Performance** (`koon-perf`) | Power profile and live system readings |
-| **Kōon Audio** (`koon-audio`) | Output devices, per-app volume and a system-wide 10-band equaliser |
 | **Kōon Capture** (`koon-capture`) | Screenshots |
 | **Kōon Clipboard** (`koon-clip`) | Clipboard history and quick notes. Opened with **Super+V**; it has no launcher entry |
 | **Kōon Wallpapers** (`koon-wall`) | Wallpaper gallery; the shell's accent colour follows the wallpaper |
 | **Kōon Files** (`koon-files`) | A fast file manager with list and grid views. Its window is in English. Nautilus stays the default for folders |
 | **Kōon Disk** (`koon-disk`) | Drive health (SMART), and creating, formatting and resizing partitions. Its window is in Turkish |
 
-The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon Audio.
+The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon DSP (*Advanced audio settings*).
 
 Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl`. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
 

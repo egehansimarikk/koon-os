@@ -250,8 +250,8 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   (`koon-lock`); the screen-off time is `[idle] dpms_timeout`.
 - koon-apps (`../koon-apps`) is optional. `dbus::apps` keeps its own thin
   clients (no `koon-ipc` dependency); a service exists only while its app
-  runs, `org.koon.Perf` has no setters, and koon-audio/koon-perf publish a
-  placeholder before their first query (empty sink name / GPU `Unknown`).
+  runs, `org.koon.Perf` has no setters, and koon-perf publishes a
+  placeholder before its first query (GPU `Unknown`).
 - `[appearance].accent = "auto"` takes the seed of `theme.toml` (`koon-wall` and Kōon
   Settings write it, inotify reports it); names and `#rrggbb` replace the seed.
   The greeter takes it from its wallpaper.

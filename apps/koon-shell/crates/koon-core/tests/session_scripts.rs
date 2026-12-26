@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const TOOLS: [&str; 11] = [
-    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp",
+const TOOLS: [&str; 12] = [
+    "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp", "rm",
 ];
 
 /// A directory with a compositor socket and a `PATH` of its own.
@@ -340,6 +340,37 @@ fn an_account_without_ctrl_print_gets_it_at_login() {
     for kept in [elsewhere, off, removed] {
         assert_eq!(login(&kept), kept);
     }
+}
+
+/// The equalizer that koon-audio left in PipeWire's configuration goes, but
+/// only when Kōon DSP is there and the file is koon-audio's own.
+#[test]
+fn the_equalizer_of_koon_audio_is_removed_at_login() {
+    let mut session = Session::new("koon-audio");
+    session.program("wayfire", "");
+    session.program("systemctl", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let folder = session.dir.join(".config/pipewire/pipewire.conf.d");
+    std::fs::create_dir_all(&folder).unwrap();
+    let drop_in = folder.join("90-koon-eq.conf");
+    let mut login = |text: &str, dsp: bool| {
+        if dsp {
+            session.program("koondsp-ui", "");
+        }
+        std::fs::write(&drop_in, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        (drop_in.exists(), session.starts("systemctl").len())
+    };
+    let ours = "# Managed by koon-audio. Changes made here are overwritten.\n";
+    assert_eq!(login(ours, false), (true, 0), "nothing replaces it");
+    assert_eq!(login("# my own\n", true), (true, 0));
+    assert_eq!(login("", true), (true, 0));
+    assert_eq!(login(ours, true), (false, 1));
 }
 
 #[test]

@@ -2869,24 +2869,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
-name = "koon-audio"
-version = "0.2.1"
-dependencies = [
- "koon-i18n",
- "koon-ipc",
- "koon-m3",
- "koon-sys",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "thiserror 2.0.24",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "koon-capture"
 version = "0.2.1"
 dependencies = [

@@ -9,12 +9,11 @@ Native desktop utilities for **Kōon OS**, written in Rust with [Slint](https://
 | `koon-hub` | System updates and rollback (`bootc`), Flatpak updates, setup recipes, game launchers, gaming stack, media and codec status for Prism, error alerts | `org.koon.Hub` | `--tab updates\|apps\|tools`, `--install-pick ID`, `--alert`, `--watch-errors`, `--background`, `--dry-run`, `--webhid-access VVVV:PPPP` | |
 | `koon-welcome` | First-start window: system overview (OS, kernel, CPU, GPU, RAM), quick setup for Kōon DSP, gaming tools and the graphics driver, "Show on startup" | `org.koon.Welcome` | `--autostart`, `--status` | |
 | `koon-perf` | Power profiles, GPU mode, live system telemetry | `org.koon.Perf` | none | |
-| `koon-audio` | Output devices, per-app volume, system-wide 10-band parametric EQ | `org.koon.Audio` | none | |
 | `koon-capture` | Screenshots and instant replay | `org.koon.Capture` | `--fullscreen`, `--region`, `--window`, `--no-clipboard`, `--copy`, `--save-replay`, `--replay-start [SECS]`, `--replay-stop`, `--daemon [SECS]` | `PrintScreen` → `koon-capture --region` |
 | `koon-clip` | Clipboard history and quick notes | `org.koon.Clip` | `--daemon`, `--toggle`, `--show`, `--hide`, `--clear`, `--clear-all` | `Super+V` → `koon-clip --toggle` |
 | `koon-wall` | Wallpaper gallery; the colours of all Kōon apps come from its choice | `org.koon.Wall` | `--set PATH`, `--restore`, `--reset`, `--palette PATH` | |
 
-`koon-hub`, `koon-welcome`, `koon-capture`, `koon-clip` and `koon-wall` also accept `-h`/`--help` and `-V`/`--version`. Run any of the seven without arguments to open its window.
+`koon-hub`, `koon-welcome`, `koon-capture`, `koon-clip` and `koon-wall` also accept `-h`/`--help` and `-V`/`--version`. Run any of the six without arguments to open its window.
 
 `koon-capture --region` freezes the screens and dims what is not selected. Drag to select, drag inside to move, use the arrow keys for single pixels (with `Shift` for the size). `Enter` or a double click saves and copies, `Ctrl+C` only copies, `Ctrl+S` only saves, `Space` switches to the whole screen and back, `Esc` or a right click cancels.
 
@@ -77,7 +76,7 @@ The strings are in `crates/koon-i18n/locales/`; a test checks that every languag
 
 All names are on the session bus, with object paths of the form `/org/koon/<Name>`. A name is available only while its owner is running:
 
-- `org.koon.Hub`, `org.koon.Perf`, `org.koon.Audio`, `org.koon.Wall`: the app itself.
+- `org.koon.Hub`, `org.koon.Perf`, `org.koon.Wall`: the app itself.
 - `org.koon.Welcome`: the welcome window; its `Activate` method brings it forward.
 - `org.koon.Hub.Watch`: the error watcher (`koon-hub --watch-errors`).
 - `org.koon.Hub.Background`: the tray and update notifier (`koon-hub --background`); its `Quit` method stops it.
@@ -118,7 +117,7 @@ Opening a device from a browser needs read and write access to its `/dev/hidraw*
 | `crates/koon-ipc` | D-Bus services, client proxies and shared types (`org.koon.*`) |
 | `crates/koon-sys` | Process execution, XDG paths, atomic writes, `pkexec` elevation (no GUI dependency) |
 | `crates/koon-dist` | Release manifest: binaries, desktop entries, icons and tarball layout, checked by tests |
-| `apps/koon-*` | The seven applications |
+| `apps/koon-*` | The six applications |
 
 ## Runtime dependencies
 
@@ -126,7 +125,6 @@ The apps call external tools. Install the ones for the features you use.
 
 | Used by | Dependencies |
 | --- | --- |
-| `koon-audio` | `pipewire` (`pw-dump`, `pw-cli`), WirePlumber (`wpctl`), `pactl` |
 | `koon-capture` screenshots | `grim`, `wl-clipboard`, `notify-send` (notifications); a compositor with `wlr-layer-shell` (region) |
 | `koon-capture` window capture | Hyprland, Sway or niri |
 | `koon-capture` replay | `gpu-screen-recorder`, or `wf-recorder` with `ffmpeg` |
