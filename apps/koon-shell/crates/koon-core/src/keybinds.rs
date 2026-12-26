@@ -139,7 +139,7 @@ fn pretty_token(token: &str) -> String {
 
 /// Friendly text for a `[command]` command line.
 fn describe_command(cmd: &str) -> String {
-    const KNOWN: [(&str, &str); 16] = [
+    const KNOWN: [(&str, &str); 17] = [
         ("koon-launcher", "Open the launcher"),
         ("koon-lock", "Lock the screen"),
         ("koon-panel --ctl quick-settings", "Toggle Quick Settings"),
@@ -156,6 +156,10 @@ fn describe_command(cmd: &str) -> String {
         ("TERMINAL", "Open a terminal"),
         ("nautilus", "Open the file manager"),
         ("--save-replay", "Save the instant replay"),
+        (
+            "koon-capture --fullscreen --copy",
+            "Copy a picture of the whole screen",
+        ),
         (
             "koon-capture --fullscreen",
             "Screenshot of the whole screen",

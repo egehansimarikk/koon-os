@@ -1,18 +1,21 @@
 //! Kōon Capture — Wayland screenshots and an instant-replay clip buffer.
 //!
 //! Hotkey-friendly CLI modes (`--region`, `--fullscreen`, `--window`,
-//! `--save-replay`, …) run on a bare tokio runtime without opening a window.
+//! `--save-replay`, …) run on a bare tokio runtime without opening a window;
+//! only `--region` shows one, over the whole screen.
 
 mod app;
 mod cli;
 mod daemon;
 mod replay;
+mod select;
+mod selection;
 mod shot;
 
 use std::process::ExitCode;
 use std::time::Duration;
 
-use cli::Mode;
+use cli::{Mode, ShotKind};
 use koon_i18n::Lang;
 use koon_ipc::{CaptureRequest, SaveReplayError};
 use koon_m3::appearance::Shared;
@@ -61,7 +64,15 @@ fn main() -> ExitCode {
                     return ExitCode::from(EXIT_FAILURE);
                 }
             };
-            ExitCode::from(runtime.block_on(run_headless(headless)))
+            ExitCode::from(match headless {
+                // Slint's event loop needs this thread to itself for a while.
+                Mode::Shot { kind: ShotKind::Region, target } => {
+                    let tools = shot::Tools::detect();
+                    let result = select::take(&runtime, target, tools);
+                    runtime.block_on(report(result, tools))
+                }
+                other => runtime.block_on(run_headless(other)),
+            })
         }
     }
 }
@@ -83,30 +94,39 @@ fn fail(msg: impl std::fmt::Display) -> u8 {
     EXIT_FAILURE
 }
 
+/// Tells the terminal and the desktop what became of a screenshot.
+async fn report(result: Result<shot::Shot, shot::ShotError>, tools: shot::Tools) -> u8 {
+    match result {
+        Ok(shot) => {
+            if let Some(path) = &shot.path {
+                println!("{}", path.display());
+            }
+            if let Some(err) = &shot.clipboard_error {
+                eprintln!("{}{err}", shot::NOT_COPIED);
+            } else if shot.copied {
+                eprintln!("{}", shot::COPIED);
+            }
+            let (summary, body) = match &shot.path {
+                None => ("Screenshot copied", "It is on the clipboard, ready to paste.".into()),
+                Some(path) if shot.copied => ("Screenshot saved", format!("{} (copied)", path.display())),
+                Some(path) => ("Screenshot saved", path.display().to_string()),
+            };
+            shot::notify_with(tools, summary, &body, shot.path.as_deref()).await;
+            0
+        }
+        Err(shot::ShotError::Cancelled) => EXIT_CANCELLED,
+        Err(err) => {
+            shot::notify(tools, "Screenshot failed", &err.to_string()).await;
+            fail(err)
+        }
+    }
+}
+
 async fn run_headless(mode: Mode) -> u8 {
     match mode {
-        Mode::Shot { kind, clipboard } => {
+        Mode::Shot { kind, target } => {
             let tools = shot::Tools::detect();
-            match shot::take(kind, clipboard, tools, shot::Compositor::detect()).await {
-                Ok(s) => {
-                    println!("{}", s.path.display());
-                    if let Some(err) = &s.clipboard_error {
-                        eprintln!("koon-capture: not copied to clipboard: {err}");
-                    }
-                    let body = if s.copied {
-                        format!("{} (copied)", s.path.display())
-                    } else {
-                        s.path.display().to_string()
-                    };
-                    shot::notify(tools, "Screenshot saved", &body).await;
-                    0
-                }
-                Err(shot::ShotError::Cancelled) => EXIT_CANCELLED,
-                Err(err) => {
-                    shot::notify(tools, "Screenshot failed", &err.to_string()).await;
-                    fail(err)
-                }
-            }
+            report(shot::take(kind, target, tools, shot::Compositor::detect()).await, tools).await
         }
         Mode::SaveReplay => match koon_ipc::request_save_replay().await {
             Ok(()) => {

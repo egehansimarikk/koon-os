@@ -10,11 +10,13 @@ Native desktop utilities for **Kōon OS**, written in Rust with [Slint](https://
 | `koon-welcome` | First-start window: system overview (OS, kernel, CPU, GPU, RAM), quick setup for Kōon DSP, gaming tools and the graphics driver, "Show on startup" | `org.koon.Welcome` | `--autostart`, `--status` | |
 | `koon-perf` | Power profiles, GPU mode, live system telemetry | `org.koon.Perf` | none | |
 | `koon-audio` | Output devices, per-app volume, system-wide 10-band parametric EQ | `org.koon.Audio` | none | |
-| `koon-capture` | Screenshots and instant replay | `org.koon.Capture` | `--fullscreen`, `--region`, `--window`, `--no-clipboard`, `--save-replay`, `--replay-start [SECS]`, `--replay-stop`, `--daemon [SECS]` | `PrintScreen` → `koon-capture --region` |
+| `koon-capture` | Screenshots and instant replay | `org.koon.Capture` | `--fullscreen`, `--region`, `--window`, `--no-clipboard`, `--copy`, `--save-replay`, `--replay-start [SECS]`, `--replay-stop`, `--daemon [SECS]` | `PrintScreen` → `koon-capture --region` |
 | `koon-clip` | Clipboard history and quick notes | `org.koon.Clip` | `--daemon`, `--toggle`, `--show`, `--hide`, `--clear`, `--clear-all` | `Super+V` → `koon-clip --toggle` |
 | `koon-wall` | Wallpaper gallery; the colours of all Kōon apps come from its choice | `org.koon.Wall` | `--set PATH`, `--restore`, `--reset`, `--palette PATH` | |
 
 `koon-hub`, `koon-welcome`, `koon-capture`, `koon-clip` and `koon-wall` also accept `-h`/`--help` and `-V`/`--version`. Run any of the seven without arguments to open its window.
+
+`koon-capture --region` freezes the screens and dims what is not selected. Drag to select, drag inside to move, use the arrow keys for single pixels (with `Shift` for the size). `Enter` or a double click saves and copies, `Ctrl+C` only copies, `Ctrl+S` only saves, `Space` switches to the whole screen and back, `Esc` or a right click cancels.
 
 **Hotkeys are not registered by the apps.** Bind them in your compositor or desktop settings. For example, in Hyprland:
 
@@ -125,7 +127,7 @@ The apps call external tools. Install the ones for the features you use.
 | Used by | Dependencies |
 | --- | --- |
 | `koon-audio` | `pipewire` (`pw-dump`, `pw-cli`), WirePlumber (`wpctl`), `pactl` |
-| `koon-capture` screenshots | `grim`, `slurp` (region), `wl-clipboard`, `notify-send` (notifications) |
+| `koon-capture` screenshots | `grim`, `wl-clipboard`, `notify-send` (notifications); a compositor with `wlr-layer-shell` (region) |
 | `koon-capture` window capture | Hyprland, Sway or niri |
 | `koon-capture` replay | `gpu-screen-recorder`, or `wf-recorder` with `ffmpeg` |
 | `koon-clip` | `wl-clipboard` |

@@ -1,4 +1,5 @@
-//! Wayland screenshots via `grim` / `slurp` / `wl-copy`.
+//! Wayland screenshots via `grim` and `wl-copy`. The region is chosen in
+//! [`crate::select`].
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -6,21 +7,22 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use chrono::NaiveDateTime;
-use koon_sys::{SysError, home_dir, run, which};
+use koon_sys::{SysError, home_dir, run, runtime_dir, which};
 use serde_json::Value;
 use tokio::process::Command;
 
-use crate::cli::ShotKind;
+use crate::cli::{ShotKind, Target};
 
 const TOOL_TIMEOUT: Duration = Duration::from_secs(10);
-/// Region selection waits for the user.
-const SELECT_TIMEOUT: Duration = Duration::from_secs(300);
+/// What `koon-capture --region` reports on stderr after its messages' prefix;
+/// the window reads it.
+pub const COPIED: &str = "koon-capture: copied to the clipboard";
+pub const NOT_COPIED: &str = "koon-capture: not copied to the clipboard: ";
 
 /// Optional tools, probed once.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Tools {
     pub grim: bool,
-    pub slurp: bool,
     pub wl_copy: bool,
     pub notify_send: bool,
 }
@@ -29,7 +31,6 @@ impl Tools {
     pub fn detect() -> Self {
         Self {
             grim: which("grim").is_some(),
-            slurp: which("slurp").is_some(),
             wl_copy: which("wl-copy").is_some(),
             notify_send: which("notify-send").is_some(),
         }
@@ -41,7 +42,6 @@ impl Tools {
             return Some("grim");
         }
         match kind {
-            ShotKind::Region if !self.slurp => Some("slurp"),
             ShotKind::Window => compositor.ipc_tool().filter(|t| which(t).is_none()),
             _ => None,
         }
@@ -100,7 +100,7 @@ pub struct Geometry {
 }
 
 impl fmt::Display for Geometry {
-    /// The `X,Y WxH` format understood by `grim -g` and printed by `slurp`.
+    /// The `X,Y WxH` format understood by `grim -g`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{},{} {}x{}", self.x, self.y, self.w, self.h)
     }
@@ -115,14 +115,6 @@ impl Geometry {
             h: h.round() as u32,
         })
     }
-}
-
-/// Parses `slurp` output (`"10,20 300x200"`).
-pub fn parse_slurp(out: &str) -> Option<Geometry> {
-    let (pos, size) = out.trim().split_once(' ')?;
-    let (x, y) = pos.split_once(',')?;
-    let (w, h) = size.split_once('x')?;
-    Geometry::new(x.parse().ok()?, y.parse().ok()?, w.parse().ok()?, h.parse().ok()?)
 }
 
 fn pair(v: &Value) -> Option<(f64, f64)> {
@@ -226,16 +218,6 @@ impl From<SysError> for ShotError {
     }
 }
 
-async fn select_region() -> Result<Geometry, ShotError> {
-    let out = run("slurp", &[], SELECT_TIMEOUT).await?;
-    if !out.success() {
-        // slurp exits 1 when the selection is cancelled with Escape.
-        return Err(ShotError::Cancelled);
-    }
-    parse_slurp(&out.stdout)
-        .ok_or_else(|| ShotError::Failed(format!("unexpected slurp output: {}", out.stdout.trim())))
-}
-
 async fn json_of(program: &str, args: &[&str]) -> Result<String, ShotError> {
     let out = run(program, args, TOOL_TIMEOUT).await?;
     if out.success() {
@@ -295,19 +277,47 @@ pub async fn copy_to_clipboard(path: &Path) -> Result<(), ShotError> {
 }
 
 /// Outcome of a successful capture.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Shot {
-    pub path: PathBuf,
+    /// `None` if it went to the clipboard only.
+    pub path: Option<PathBuf>,
     /// `Some(err)` if saving worked but copying to the clipboard did not.
     pub clipboard_error: Option<String>,
     pub copied: bool,
 }
 
-/// Takes a screenshot, saves it under [`screenshot_dir`] and optionally
-/// copies it to the clipboard.
+/// The file a screenshot is written to; one for the clipboard only is
+/// removed again by [`deliver`].
+pub async fn new_file(target: Target) -> Result<PathBuf, ShotError> {
+    let failed = |e: std::io::Error, path: &Path| ShotError::Failed(format!("{}: {e}", path.display()));
+    if !target.saves() {
+        return Ok(runtime_dir().join(format!("koon-capture-{}.png", std::process::id())));
+    }
+    let dir = screenshot_dir();
+    tokio::fs::create_dir_all(&dir).await.map_err(|e| failed(e, &dir))?;
+    Ok(screenshot_path(&dir, chrono::Local::now().naive_local(), |p| p.exists()))
+}
+
+/// Brings the picture in `path`, a [`new_file`], to where `target` says.
+pub async fn deliver(path: PathBuf, target: Target, tools: Tools) -> Result<Shot, ShotError> {
+    let copied = match target {
+        Target::File => return Ok(Shot { path: Some(path), ..Shot::default() }),
+        _ if !tools.wl_copy => Err(ShotError::MissingTool("wl-copy")),
+        _ => copy_to_clipboard(&path).await,
+    };
+    if target.saves() {
+        let clipboard_error = copied.err().map(|e| e.to_string());
+        return Ok(Shot { path: Some(path), copied: clipboard_error.is_none(), clipboard_error });
+    }
+    // wl-copy has read it by now.
+    let _ = tokio::fs::remove_file(&path).await;
+    copied.map(|()| Shot { copied: true, ..Shot::default() })
+}
+
+/// Takes a screenshot of all screens or of the focused window.
 pub async fn take(
     kind: ShotKind,
-    clipboard: bool,
+    target: Target,
     tools: Tools,
     compositor: Compositor,
 ) -> Result<Shot, ShotError> {
@@ -316,44 +326,66 @@ pub async fn take(
     }
     let geometry = match kind {
         ShotKind::Fullscreen => None,
-        ShotKind::Region => Some(select_region().await?),
+        ShotKind::Region => return region_in_own_process().await,
         ShotKind::Window => Some(focused_window(compositor).await?),
     };
-    let dir = screenshot_dir();
-    tokio::fs::create_dir_all(&dir)
-        .await
-        .map_err(|e| ShotError::Failed(format!("{}: {e}", dir.display())))?;
-    let path = screenshot_path(&dir, chrono::Local::now().naive_local(), |p| p.exists());
+    let path = new_file(target).await?;
     let args = grim_args(geometry, &path);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = run("grim", &args, TOOL_TIMEOUT).await?;
     if !out.success() {
         return Err(ShotError::Failed(format!("grim failed: {}", out.detail())));
     }
+    deliver(path, target, tools).await
+}
 
-    let mut shot = Shot { path, clipboard_error: None, copied: false };
-    if clipboard {
-        if !tools.wl_copy {
-            shot.clipboard_error = Some("wl-copy is not installed".into());
-        } else {
-            match copy_to_clipboard(&shot.path).await {
-                Ok(()) => shot.copied = true,
-                Err(e) => shot.clipboard_error = Some(e.to_string()),
-            }
+/// `koon-capture --region` for a process that already has windows: the
+/// selection is drawn on layer surfaces, which need Slint for themselves.
+async fn region_in_own_process() -> Result<Shot, ShotError> {
+    let failed = |e: std::io::Error| ShotError::Failed(format!("koon-capture --region: {e}"));
+    let program = std::env::current_exe().map_err(failed)?;
+    let mut command = Command::new(program);
+    command.arg("--region").stdin(Stdio::null()).kill_on_drop(true);
+    let out = command.output().await.map_err(failed)?;
+    region_result(
+        out.status.code(),
+        &String::from_utf8_lossy(&out.stdout),
+        &String::from_utf8_lossy(&out.stderr),
+    )
+}
+
+/// Reads what `koon-capture --region` printed.
+fn region_result(code: Option<i32>, stdout: &str, stderr: &str) -> Result<Shot, ShotError> {
+    match code {
+        Some(0) => {
+            let path = stdout.trim();
+            Ok(Shot {
+                path: (!path.is_empty()).then(|| path.into()),
+                copied: stderr.lines().any(|l| l == COPIED),
+                clipboard_error: stderr.lines().find_map(|l| l.strip_prefix(NOT_COPIED)).map(Into::into),
+            })
+        }
+        Some(130) => Err(ShotError::Cancelled),
+        _ => {
+            let reason = stderr.lines().rev().find_map(|l| l.strip_prefix("koon-capture: "));
+            Err(ShotError::Failed(reason.unwrap_or("the selection ended unexpectedly").into()))
         }
     }
-    Ok(shot)
 }
 
 /// Fire-and-forget desktop notification (ignored when unavailable).
 pub async fn notify(tools: Tools, summary: &str, body: &str) {
+    notify_with(tools, summary, body, None).await;
+}
+
+/// The same with a picture.
+pub async fn notify_with(tools: Tools, summary: &str, body: &str, picture: Option<&Path>) {
     if tools.notify_send {
-        let _ = run(
-            "notify-send",
-            &["--app-name=Kōon Capture", "--icon=camera-photo", summary, body],
-            TOOL_TIMEOUT,
-        )
-        .await;
+        let picture = picture.map(|p| format!("--hint=string:image-path:{}", p.display()));
+        let mut args = vec!["--app-name=Kōon Capture", "--icon=camera-photo"];
+        args.extend(picture.as_deref());
+        args.extend(["--", summary, body]);
+        let _ = run("notify-send", &args, TOOL_TIMEOUT).await;
     }
 }
 
@@ -389,14 +421,6 @@ mod tests {
         assert_eq!(grim_args(None, p), ["/tmp/a.png"]);
         let g = Geometry { x: -1920, y: 0, w: 800, h: 600 };
         assert_eq!(grim_args(Some(g), p), ["-g", "-1920,0 800x600", "/tmp/a.png"]);
-    }
-
-    #[test]
-    fn slurp_parsing() {
-        assert_eq!(parse_slurp("10,20 300x200\n"), Some(Geometry { x: 10, y: 20, w: 300, h: 200 }));
-        assert_eq!(parse_slurp("-5,0 1x1"), Some(Geometry { x: -5, y: 0, w: 1, h: 1 }));
-        assert_eq!(parse_slurp("10,20 0x0"), None);
-        assert_eq!(parse_slurp("garbage"), None);
     }
 
     #[test]
@@ -438,6 +462,18 @@ mod tests {
     }
 
     #[test]
+    fn region_output_is_understood() {
+        let read = |code, out: &str, err: &str| region_result(Some(code), out, err);
+        let saved = Shot { path: Some("/p/a b.png".into()), copied: true, clipboard_error: None };
+        assert_eq!(read(0, "/p/a b.png\n", &format!("a log line\n{COPIED}\n")), Ok(saved));
+        assert_eq!(read(0, "", COPIED), Ok(Shot { copied: true, ..Shot::default() }));
+        let error = read(0, "/p/a.png", &format!("{NOT_COPIED}`wl-copy` is not installed")).unwrap();
+        assert_eq!(error.clipboard_error.as_deref(), Some("`wl-copy` is not installed"));
+        assert_eq!(read(130, "", ""), Err(ShotError::Cancelled));
+        assert_eq!(read(1, "", "koon-capture: no screen\n"), Err(ShotError::Failed("no screen".into())));
+    }
+
+    #[test]
     fn compositor_detection() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {
             move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| (*v).to_owned())
@@ -460,8 +496,8 @@ mod tests {
         let none = Tools::default();
         assert_eq!(none.missing_for(ShotKind::Fullscreen, Compositor::Unknown), Some("grim"));
         let grim = Tools { grim: true, ..none };
+        assert_eq!(grim.missing_for(ShotKind::Region, Compositor::Unknown), None);
         assert_eq!(grim.missing_for(ShotKind::Fullscreen, Compositor::Unknown), None);
-        assert_eq!(grim.missing_for(ShotKind::Region, Compositor::Unknown), Some("slurp"));
         assert_eq!(grim.missing_for(ShotKind::Window, Compositor::Unknown), None);
     }
 }

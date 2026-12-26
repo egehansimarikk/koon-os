@@ -529,7 +529,7 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 | `Ctrl+Alt`+drag | Rotate the workspace cube |
 | Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
 | Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
-| `Print` / `Shift+Print` | Region / full-screen screenshot (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
+| `Print` / `Shift+Print` / `Ctrl+Print` | Region / full-screen screenshot / full screen to the clipboard only (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Clipboard history (`koon-clip --toggle`; without it a `cliphist` picker in fuzzel / wofi / bemenu) |
 | `Super+Shift+R` | Save the instant replay (`koon-capture --save-replay`; the replay buffer must be running) |
 

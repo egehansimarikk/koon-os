@@ -303,7 +303,7 @@ pub const KOFI: &str = "Ko-fi";
 pub const KREOSUS: &str = "Kreosus";
 
 /// Turkish for the shortcut descriptions of [`koon_core::keybinds`].
-const ACTIONS: [(&str, &str); 46] = [
+const ACTIONS: [(&str, &str); 47] = [
     ("Open the launcher", "Başlatıcıyı aç"),
     ("Lock the screen", "Ekranı kilitle"),
     ("Toggle Quick Settings", "Hızlı Ayarlar'ı aç/kapat"),
@@ -324,6 +324,10 @@ const ACTIONS: [(&str, &str); 46] = [
     (
         "Screenshot of the whole screen",
         "Tüm ekranın görüntüsünü al",
+    ),
+    (
+        "Copy a picture of the whole screen",
+        "Tüm ekranın görüntüsünü panoya kopyala",
     ),
     ("Clipboard history", "Pano geçmişi"),
     ("Close the window", "Pencereyi kapat"),

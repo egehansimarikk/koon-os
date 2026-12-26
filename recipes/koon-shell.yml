@@ -125,7 +125,7 @@ modules:
         - parted
         - fatresize
         # Used by the koon-apps suite (installed by common.yml), with grim,
-        # slurp, wl-clipboard and swaybg above: notify-send
+        # wl-clipboard and swaybg above: notify-send
         # (koon-capture's notifications). Not installed, and the apps do
         # without them: swww (swaybg sets the wallpaper), gpu-screen-recorder
         # and wf-recorder (instant replay), supergfxctl (GPU mode switching).

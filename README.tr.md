@@ -271,7 +271,7 @@ Shell Sürümü **Kōon Masaüstü**'nü çalıştırır: [Wayfire](https://wayf
 | Arşivler | File Roller (Nautilus ile); zip, unzip ve 7-Zip ile |
 | Sistem izleyici | qps (grafik) ve btop (terminalde) |
 | Duvar kâğıdı | Kōon OS duvar kâğıdıyla swaybg. Giriş ve kilit ekranları aynı resmi, açılış ekranının gece rengi üzerinde gösterir. Kendi resminiz için `~/.config/koon/wayfire/environment` dosyasına `KOON_WALLPAPER=/resmin/yolu` yazın. **Kōon Wallpapers**'ta seçilen duvar kâğıdı her girişte bunun yerini alır ve vurgu rengini belirler |
-| Ekran görüntüsü | **Print** bir alan seçer, **Shift+Print** tüm ekranı alır (grim ve slurp ile Kōon Capture); `~/Pictures/Screenshots` klasörüne kaydedilir |
+| Ekran görüntüsü | **Print** ekranı dondurur ve bir alan seçtirir: **Enter** kaydedip kopyalar, **Ctrl+C** yalnızca kopyalar, **Ctrl+S** yalnızca kaydeder, **Boşluk** tüm ekranı alır, **Esc** vazgeçer. **Shift+Print** tüm ekranı hemen kaydedip kopyalar, **Ctrl+Print** yalnızca kopyalar (Kōon Capture); `~/Pictures/Screenshots` klasörüne kaydedilir |
 | Pano geçmişi | **Super+V** (Kōon Clipboard) |
 | Gece ışığı | Varsayılan olarak kapalıdır. **Kōon Ayarları > Ekran ve Gece Işığı** sayfasından açın: wlsunset ekranı gün batımından gün doğumuna kadar ya da tüm gün ısıtır. Batı Türkiye'de bir konum kullanır; kendi konumunuzu `~/.config/koon/wayfire/environment` dosyasına `KOON_LATITUDE=` ve `KOON_LONGITUDE=` olarak yazın |
 | Pencereler ve çalışma alanları | **Alt+Tab** 3B pencere değiştirici, **Super+Tab** tüm çalışma alanları, **Super+W** bu çalışma alanındaki tüm pencereler, **Super+1…4** çalışma alanı değiştirir (**Super+Shift+1…4** pencereyi de götürür), **Super+oklar** yarım ekrana yerleştirir veya büyütür, **Super+Q** kapatır |

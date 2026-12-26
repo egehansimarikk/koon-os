@@ -227,6 +227,18 @@ update_default() {
         log "warning: cannot update $1"
 }
 
+# Ctrl+Print, for accounts from before it was shipped: the two lines of the
+# shipped wayfire.ini, unless the shortcut or its keys are already in use, or
+# the screenshot shortcuts were taken out.
+add_screenshot_copy() {
+    local shipped="$KOON_SHARE/wayfire/wayfire.ini"
+    [[ -f "$shipped" ]] || return 0
+    [[ "$(<"$1")" =~ _screenshot_copy\ *=|\<ctrl\>\ *KEY_(SYSRQ|PRINT) ]] && return 0
+    sed -n '/^\(binding\|command\)_screenshot_copy = /p' "$shipped" |
+        sed -i --follow-symlinks '/^command_screenshot_full = /r /dev/stdin' "$1" ||
+        log "warning: cannot update $1"
+}
+
 # KEY=value lines of the environment file, exported verbatim (no shell
 # evaluation, so values like `wayland;xcb` need no quoting).
 load_environment() {
@@ -263,6 +275,7 @@ else
         'title_height = 30' 'title_height = 24'
     update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
         'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
+    add_screenshot_copy "$config_dir/wayfire.ini"
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it

@@ -2891,10 +2891,12 @@ name = "koon-capture"
 version = "0.2.1"
 dependencies = [
  "chrono",
+ "image",
  "koon-i18n",
  "koon-ipc",
  "koon-m3",
  "koon-sys",
+ "koon-wayland",
  "serde_json",
  "slint",
  "slint-build",

@@ -300,6 +300,48 @@ fn untouched_defaults_are_updated_at_login() {
     }
 }
 
+/// Ctrl+Print came later: accounts get it once, unless it would be in the way.
+#[test]
+fn an_account_without_ctrl_print_gets_it_at_login() {
+    let mut session = Session::new("ctrl-print");
+    session.program("wayfire", "");
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let ini = config.join("wayfire.ini");
+    let mut login = |text: &str| {
+        std::fs::write(&ini, text).unwrap();
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none");
+        session.run(command);
+        std::fs::read_to_string(&ini).unwrap()
+    };
+
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    let new = |line: &&str| line.contains("_screenshot_copy = ");
+    assert_eq!(shipped.lines().filter(new).count(), 2);
+    let old: String = shipped
+        .lines()
+        .filter(|line| !new(line))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert_eq!(login(&old), shipped);
+
+    let elsewhere = format!("{old}\n[expo]\ntoggle = <ctrl> KEY_PRINT\n");
+    let off = old.replacen(
+        "[command]\n",
+        "[command]\nbinding_screenshot_copy = none\n",
+        1,
+    );
+    let removed = "[command]\nbinding_terminal = <super> KEY_ENTER\n".to_string();
+    for kept in [elsewhere, off, removed] {
+        assert_eq!(login(&kept), kept);
+    }
+}
+
 #[test]
 fn login_screen_comes_back_until_the_compositor_ends() {
     let mut session = Session::new("greeter");

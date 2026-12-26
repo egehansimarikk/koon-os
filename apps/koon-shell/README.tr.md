@@ -529,7 +529,7 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 | `Ctrl+Alt`+sürükle | Çalışma alanı küpünü döndür |
 | Ses ve parlaklık tuşları | `koon-panel --ctl …`: seviyeyi değiştirir, OSD gösterir |
 | Mikrofon tuşu | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
-| `Print` / `Shift+Print` | Seçili alan / tam ekran görüntüsü (`koon-capture`; yoksa `Print` = `grim -g "$(slurp)" - \| satty -f -`) |
+| `Print` / `Shift+Print` / `Ctrl+Print` | Seçili alan / tam ekran görüntüsü / tam ekran yalnızca panoya (`koon-capture`; yoksa `Print` = `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Pano geçmişi (`koon-clip --toggle`; yoksa fuzzel / wofi / bemenu ile `cliphist` seçici) |
 | `Super+Shift+R` | Anlık tekrarı kaydet (`koon-capture --save-replay`; tekrar arabelleği çalışıyor olmalı) |
 
