@@ -1,0 +1,279 @@
+import { Curve, Icon, Scheme, StateLayer, Theme } from "@koon-theme";
+import { Look, MenuCard, MenuRow, Slide } from "@koon-shell/shell.slint";
+
+export { Look, Scheme, Theme }
+
+// An app on the dock.
+export struct Slot {
+    key: int,
+    name: string,
+    // For `DockSizes.picture`; 0 if it has none, -1 while it is looked for.
+    picture: int,
+    // Left edge of its cell inside the card.
+    x: length,
+    running: bool,
+    focused: bool,
+    // How often it has been started from here.
+    launches: int,
+}
+
+export struct Action {
+    text: string,
+    danger: bool,
+}
+
+// The sizes are those of `src/layout.rs`.
+export global DockSizes {
+    in property <length> icon: 42px;
+    in property <length> card-x;
+    in property <length> card-width;
+    in property <length> card-height;
+    // Distance between two neighbours.
+    in property <length> pitch: 50px;
+    // Below the card.
+    in property <length> gap;
+    in property <length> tip-height;
+    in property <length> tip-gap;
+    in property <length> menu-width;
+    in property <length> menu-gap;
+    // Icons grow near the pointer.
+    in property <bool> magnification;
+    // A picture as a square with this many pixels.
+    pure callback picture(id: int, pixels: int) -> image;
+    // How much an icon grows, 0 to 1, that is this many cells from the pointer.
+    pure callback falloff(cells: float) -> float;
+}
+
+// One place on the dock: an icon that grows out of its lower edge.
+component Cell inherits Rectangle {
+    in property <string> label;
+    // Where the pointer is, from the middle of the cell.
+    in property <length> pointer;
+    in property <bool> pointer-over;
+    in property <int> launches;
+    // The size of the icon in pixels of the screen, so that it is never
+    // stretched.
+    out property <int> pixels: round(DockSizes.icon * (1 + 0.16 * root.wave) / 1phx);
+    // The place of the icon.
+    out property <length> icon-size: root.pixels * 1phx;
+    out property <length> icon-x: (root.width - root.icon-size) / 2;
+    out property <length> icon-y: root.height - 3px - root.icon-size - root.hop;
+    callback clicked();
+    callback middle-clicked();
+    callback menu();
+
+    property <bool> grows: DockSizes.magnification && !Look.calm;
+    property <float> wave: root.grows && root.pointer-over ? DockSizes.falloff(root.pointer / DockSizes.pitch) : 0;
+    animate wave { duration: root.pointer-over ? Theme.fast : Theme.medium; easing: Curve.decelerate; }
+    // One hop and a flash after a start.
+    property <float> started: root.launches;
+    animate started { duration: Theme.spring; }
+    property <float> rest: Look.calm ? 0 : clamp(root.launches - root.started, 0, 1);
+    property <length> hop: root.rest == 0 ? 0px : sin(root.rest * 180deg) * 6px;
+
+    width: DockSizes.icon + 6px;
+    height: self.width;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    if root.rest > 0: Rectangle {
+        border-radius: Theme.radius-item;
+        background: Theme.primary.with-alpha(0.3 * root.rest * root.rest);
+    }
+    // The hover fill stands in for the wave when there is none.
+    StateLayer {
+        border-radius: Theme.radius-item;
+        hovered: touch.has-hover && !root.grows;
+        pressed: touch.pressed;
+    }
+    @children
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                if (event.button == PointerEventButton.middle) {
+                    root.middle-clicked();
+                } else if (event.button == PointerEventButton.right) {
+                    root.menu();
+                }
+            }
+        }
+    }
+}
+
+export component DockWindow inherits Window {
+    in property <[Slot]> slots;
+    // The middles of the lines between the cells.
+    in property <[length]> dividers;
+    in property <string> apps;
+    in property <length> apps-x;
+    // The dock has slid off the screen.
+    in property <bool> hidden;
+    // The name of the app under the pointer, above the middle of its cell.
+    in property <bool> tip-shown;
+    in property <string> tip;
+    in property <length> tip-x;
+    in property <bool> menu-open;
+    in property <length> menu-x;
+    in property <[Action]> menu;
+    // The pointer is on the surface.
+    callback hover(inside: bool);
+    // Where the pointer is on the card.
+    callback pointer(x: length);
+    callback pointer-left();
+    // Those of the app with this key.
+    callback clicked(key: int);
+    callback middle-clicked(key: int);
+    callback show-menu(key: int);
+    callback act(index: int);
+    callback show-apps();
+    callback beside();
+    title: root.apps;
+    background: transparent;
+
+    // The pointer is in here wherever it is on the surface.
+    TouchArea {
+        clicked => { root.beside(); }
+        changed has-hover => { root.hover(self.has-hover); }
+
+        card := Rectangle {
+            property <length> shift: root.hidden ? root.height - self.rest + 8px : 0px;
+            property <length> rest: root.height - DockSizes.gap - self.height;
+            animate shift { duration: Theme.spring; easing: Curve.decelerate; }
+            x: DockSizes.card-x;
+            y: self.rest + self.shift;
+            width: DockSizes.card-width;
+            height: DockSizes.card-height;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Look.rim;
+            background: Look.glass-surface;
+            accessible-role: list;
+
+            // Below the cells, so it also knows the pointer between them.
+            over := TouchArea {
+                property <bool> inside: self.has-hover && !root.hidden;
+                changed mouse-x => { if (self.has-hover) { root.pointer(self.mouse-x); } }
+                changed has-hover => {
+                    if (self.has-hover) { root.pointer(self.mouse-x); } else { root.pointer-left(); }
+                }
+
+                for slot in root.slots: cell := Cell {
+                    x: slot.x;
+                    y: (parent.height - self.height) / 2;
+                    label: slot.name;
+                    pointer: over.mouse-x - slot.x - self.width / 2;
+                    pointer-over: over.inside;
+                    launches: slot.launches;
+                    clicked => { root.clicked(slot.key); }
+                    middle-clicked => { root.middle-clicked(slot.key); }
+                    menu => { root.show-menu(slot.key); }
+                    if slot.picture > 0: Image {
+                        x: cell.icon-x;
+                        y: cell.icon-y;
+                        width: cell.icon-size;
+                        height: cell.icon-size;
+                        source: DockSizes.picture(slot.picture, cell.pixels);
+                        accessible-role: none;
+                    }
+                    if slot.picture == 0: Icon {
+                        x: cell.icon-x;
+                        y: cell.icon-y;
+                        size: cell.icon-size;
+                        source: @image-url("../../koon-core/ui/icons/app-fallback.svg");
+                        colorize: Theme.on-surface-variant;
+                    }
+                    // A dot for an app with windows, wider for the one in use.
+                    Rectangle {
+                        property <float> shown: slot.running ? 1 : 0;
+                        animate shown { duration: Theme.fast; }
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - 2px;
+                        width: slot.focused ? 16px : 4px;
+                        height: 3px;
+                        border-radius: self.height / 2;
+                        opacity: self.shown;
+                        background: slot.focused ? Theme.primary : Theme.on-surface-variant;
+                        animate width { duration: Theme.medium; easing: Curve.decelerate; }
+                        animate background { duration: Theme.medium; }
+                    }
+                }
+                for middle in root.dividers: Rectangle {
+                    x: middle - self.width / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 1px;
+                    height: round(DockSizes.icon * 0.6 / 1px) * 1px;
+                    // Not an opaque one: the wallpaper is behind the glass.
+                    background: Theme.on-surface.with-alpha(0.24);
+                }
+                all := Cell {
+                    x: root.apps-x;
+                    y: (parent.height - self.height) / 2;
+                    label: root.apps;
+                    pointer: over.mouse-x - root.apps-x - self.width / 2;
+                    pointer-over: over.inside;
+                    clicked => { root.show-apps(); }
+                    Rectangle {
+                        // As large as the artwork of most app icons, which leave
+                        // a margin.
+                        property <length> margin: round(all.pixels * 0.06) * 1phx;
+                        x: all.icon-x + self.margin;
+                        y: all.icon-y + self.margin;
+                        width: all.icon-size - 2 * self.margin;
+                        height: self.width;
+                        border-radius: self.height / 2;
+                        background: Theme.secondary-container;
+                        Icon {
+                            source: @image-url("../../koon-core/ui/icons/apps.svg");
+                            size: round(DockSizes.icon * 0.42 / 1px) * 1px;
+                            colorize: Theme.on-secondary-container;
+                        }
+                    }
+                }
+            }
+        }
+
+        tip := Rectangle {
+            property <float> shown: root.tip-shown ? 1 : 0;
+            // It moves from icon to icon, but not to the first one.
+            property <length> middle: root.tip-x;
+            animate shown { duration: Theme.fast; easing: ease-out; }
+            animate middle { duration: self.shown > 0 ? Theme.medium : 0ms; easing: Curve.decelerate; }
+            // Reads the place even while it is not seen, or it would not know
+            // where to start from.
+            visible: self.middle >= 0px && self.shown > 0;
+            x: self.middle - self.width / 2;
+            y: card.rest - DockSizes.tip-gap - self.height + (1 - self.shown) * 4px;
+            width: label.preferred-width + 24px;
+            height: DockSizes.tip-height;
+            border-radius: self.height / 2;
+            border-width: 1px;
+            border-color: Look.rim;
+            background: Look.raised-surface;
+            opacity: self.shown;
+            label := Text {
+                text: root.tip;
+                color: Theme.on-surface;
+                font-size: Theme.text-caption;
+                font-weight: 500;
+                accessible-role: none;
+            }
+        }
+
+        slide := Slide { open: root.menu-open; }
+        if slide.progress > 0: MenuCard {
+            x: root.menu-x;
+            y: card.rest - DockSizes.menu-gap - self.height + (1 - slide.progress) * 8px;
+            width: DockSizes.menu-width;
+            height: self.preferred-height;
+            opacity: slide.progress;
+            for action[index] in root.menu: MenuRow {
+                label: action.text;
+                danger: action.danger;
+                clicked => { if (root.menu-open) { root.act(index); } }
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 //! The dock's geometry (`DESIGN.md` § 4), without any widgets.
 //!
-//! The view is built from these numbers and so are the layer surface's
+//! The window is built from these numbers and so are the layer surface's
 //! size, exclusive zone and input region; keep them the only source.
 //!
 //! ```text
@@ -12,43 +12,57 @@
 //! fills and click targets some room; the card's own padding is what is left
 //! of the 6 × 8 px around the icons.
 
-use koon_core::theme::metrics;
+use koon_wayland::Rect;
 
 /// Space between an icon and the card's edge.
 const PAD_Y: f32 = 6.0;
-const PAD_X: f32 = metrics::SPACE_2;
+const PAD_X: f32 = 8.0;
 /// How far a cell reaches beyond its icon.
-pub const CELL_PAD: f32 = 3.0;
+const CELL_PAD: f32 = 3.0;
 /// Padding of the card around the cells.
-pub const CARD_PAD_X: f32 = PAD_X - CELL_PAD;
-pub const CARD_PAD_Y: f32 = PAD_Y - CELL_PAD;
+const CARD_PAD_X: f32 = PAD_X - CELL_PAD;
 /// Gap between two cells (icons are 8 px apart).
-pub const CELL_GAP: f32 = metrics::SPACE_2 - 2.0 * CELL_PAD;
+const CELL_GAP: f32 = 8.0 - 2.0 * CELL_PAD;
 /// Width of a divider with its breathing room.
-pub const DIVIDER: f32 = 9.0;
+const DIVIDER: f32 = 9.0;
 /// Gap between the card and the screen edge (inside the surface).
-pub const BOTTOM_GAP: f32 = metrics::DOCK_MARGIN as f32;
+pub const BOTTOM_GAP: f32 = 8.0;
 /// Transparent room left and right of the card for the name bubbles of the
 /// outer icons.
 const SIDE_ROOM: f32 = 64.0;
 /// Closest the menu gets to the surface's side edges.
-pub const EDGE: f32 = 4.0;
+const EDGE: f32 = 4.0;
 
 /// Name bubble: height and gap above the card.
 pub const TIP_HEIGHT: f32 = 28.0;
 pub const TIP_GAP: f32 = 12.0;
 /// Context menu.
 pub const MENU_WIDTH: f32 = 200.0;
-pub const MENU_ROW: f32 = 32.0;
-pub const MENU_PADDING: f32 = metrics::SPACE_1;
-pub const MENU_GAP: f32 = metrics::SPACE_2;
+const MENU_ROW: f32 = 32.0;
+const MENU_PADDING: f32 = 4.0;
+pub const MENU_GAP: f32 = 8.0;
 const MENU_MAX_ROWS: usize = 3;
 
 /// Pointer strip at the screen edge that brings a hidden dock back.
 const REVEAL_STRIP: f32 = 2.0;
 
-pub fn menu_height(rows: usize) -> f32 {
+/// The height of `MenuCard` in koon-core's `ui/shell.slint`.
+fn menu_height(rows: usize) -> f32 {
     2.0 * MENU_PADDING + rows as f32 * MENU_ROW
+}
+
+/// How much an icon grows whose centre is `distance` cells from the pointer: 1
+/// under it, ½ one cell away, ⅙ two cells away and 0 from three cells on. It is
+/// smooth everywhere, so the wave rolls without kinks as the pointer moves.
+pub fn falloff(distance: f32) -> f32 {
+    // (1 + c·d²)^-p fitted through d = 1 → ½ and d = 2 → ⅙ …
+    const C: f32 = 0.62;
+    const P: f32 = 1.437;
+    let d = distance.abs();
+    let core = (1.0 + C * d * d).powf(-P);
+    // … then tapered to zero between two and three cells.
+    let t = (d - 2.0).clamp(0.0, 1.0);
+    core * (1.0 - t * t * (3.0 - 2.0 * t))
 }
 
 /// What takes pointer input right now.
@@ -62,9 +76,6 @@ pub enum Input {
     /// Slid away: only the strip at the screen edge.
     Strip,
 }
-
-/// A rectangle in surface coordinates (x, y, width, height).
-pub type Region = (i32, i32, i32, i32);
 
 /// Icon size and slot counts; everything else follows.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,7 +99,7 @@ impl Layout {
 
     /// Left edge of slot `pos` inside the card; `slots` is the "all apps"
     /// button.
-    fn slot_x(&self, pos: usize) -> f32 {
+    pub fn slot_x(&self, pos: usize) -> f32 {
         let pitch = self.cell() + CELL_GAP;
         let mut dividers = 0.0;
         if self.split().is_some_and(|at| pos >= at) {
@@ -98,6 +109,25 @@ impl Layout {
             dividers += 1.0;
         }
         CARD_PAD_X + pos as f32 * pitch + dividers * (DIVIDER + CELL_GAP)
+    }
+
+    /// Middle of the dividers inside the card.
+    pub fn dividers(&self) -> Vec<f32> {
+        let end = (self.slots > 0).then_some(self.slots);
+        let before = |pos| self.slot_x(pos) - CELL_GAP - DIVIDER / 2.0;
+        self.split().into_iter().chain(end).map(before).collect()
+    }
+
+    /// The slot at `x` inside the card.
+    pub fn slot_at(&self, x: f32) -> Option<usize> {
+        let near = |&pos: &usize| (x - self.center(pos)).abs() <= self.pitch() / 2.0;
+        (0..=self.slots).find(near)
+    }
+
+    /// Left edge of the menu of slot `pos` in the surface.
+    pub fn menu_x(&self, pos: usize) -> f32 {
+        let x = self.card_x() + self.center(pos) - MENU_WIDTH / 2.0;
+        x.clamp(EDGE, self.surface().0 - MENU_WIDTH - EDGE)
     }
 
     /// Horizontal centre of slot `pos` inside the card.
@@ -140,7 +170,7 @@ impl Layout {
         self.card_height() + BOTTOM_GAP
     }
 
-    pub fn region(&self, input: Input) -> Region {
+    pub fn region(&self, input: Input) -> Rect {
         let (width, height) = self.surface();
         let top = height - self.exclusive_zone();
         let (x, y, w, h) = match input {
@@ -156,12 +186,12 @@ impl Layout {
                 )
             }
         };
-        (
-            x.floor() as i32,
-            y.floor() as i32,
-            w.ceil() as i32,
-            h.ceil() as i32,
-        )
+        Rect {
+            x: x.floor() as i32,
+            y: y.floor() as i32,
+            width: w.ceil() as i32,
+            height: h.ceil() as i32,
+        }
     }
 }
 
@@ -213,21 +243,48 @@ mod tests {
     }
 
     #[test]
+    fn dividers_are_between_the_cells_beside_them() {
+        let [split, end] = DEFAULT.dividers()[..] else {
+            panic!("two dividers")
+        };
+        assert_eq!(split, (DEFAULT.center(3) + DEFAULT.center(4)) / 2.0);
+        assert_eq!(end, (DEFAULT.center(5) + DEFAULT.center(6)) / 2.0);
+    }
+
+    #[test]
+    fn finds_the_slot_under_the_pointer() {
+        for pos in 0..=6 {
+            assert_eq!(DEFAULT.slot_at(DEFAULT.center(pos)), Some(pos));
+        }
+        let [split, _] = DEFAULT.dividers()[..] else {
+            panic!("two dividers")
+        };
+        assert_eq!(DEFAULT.slot_at(split), None);
+        assert_eq!(DEFAULT.slot_at(-10.0), None);
+    }
+
+    #[test]
+    fn the_wave_ends_after_two_cells() {
+        assert!((falloff(0.0) - 1.0).abs() < 1e-6);
+        assert!((falloff(1.0) - 0.5).abs() < 0.01);
+        assert!((falloff(-2.0) - 1.0 / 6.0).abs() < 0.01);
+        assert_eq!((falloff(3.0), falloff(7.5)), (0.0, 0.0));
+        let steps: Vec<f32> = (0..=60).map(|i| falloff(i as f32 / 20.0)).collect();
+        assert!(steps.is_sorted_by(|a, b| a >= b));
+    }
+
+    #[test]
     fn only_the_card_takes_input() {
         let (width, height) = DEFAULT.surface();
-        let (x, y, w, h) = DEFAULT.region(Input::Card { gap: false });
-        assert_eq!((w, h), (DEFAULT.card_width() as i32, 54));
-        assert_eq!(y + h, height as i32 - 8);
-        assert_eq!(x, DEFAULT.card_x().floor() as i32);
-        let (.., with_gap) = DEFAULT.region(Input::Card { gap: true });
-        assert_eq!(with_gap, 62);
-        assert_eq!(
-            DEFAULT.region(Input::Strip),
-            (0, height as i32 - 2, width as i32, 2)
-        );
-        assert_eq!(
-            DEFAULT.region(Input::Surface),
-            (0, 0, width as i32, height as i32)
-        );
+        let card = DEFAULT.region(Input::Card { gap: false });
+        assert_eq!(card.width, DEFAULT.card_width() as i32);
+        assert_eq!(card.height, 54);
+        assert_eq!(card.y + card.height, height as i32 - 8);
+        assert_eq!(card.x, DEFAULT.card_x().floor() as i32);
+        assert_eq!(DEFAULT.region(Input::Card { gap: true }).height, 62);
+        let strip = DEFAULT.region(Input::Strip);
+        assert_eq!((strip.y, strip.height), (height as i32 - 2, 2));
+        let all = DEFAULT.region(Input::Surface);
+        assert_eq!((all.width, all.height), (width as i32, height as i32));
     }
 }

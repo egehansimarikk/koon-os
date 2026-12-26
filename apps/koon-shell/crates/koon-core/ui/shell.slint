@@ -1,7 +1,7 @@
 // What the programs of the desktop shell share: `import { Look } from
 // "@koon-shell/shell.slint";`. The controls are in `@koon-theme`.
 
-import { Curve, Icon, Kind, Theme } from "@koon-theme";
+import { Curve, Icon, Kind, StateLayer, Theme } from "@koon-theme";
 
 // The surfaces of the shell. `koon_core::ui_bindings!` sets the numbers.
 export global Look {
@@ -49,6 +49,55 @@ export component Slide {
     // An animation starts at the last value that was read.
     property <float> start;
     init => { root.start = root.progress; }
+}
+
+// A menu: rows in a card whose corners follow theirs. The height is
+// `MenuCard.padding` twice and 32 px for each row.
+export component MenuCard inherits Rectangle {
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Look.rim;
+    background: Look.raised-surface;
+    accessible-role: list;
+    // A click beside the rows is not one beside the menu.
+    TouchArea { }
+    VerticalLayout {
+        padding: 4px;
+        @children
+    }
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> label;
+    // For what cannot be undone.
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked();
+    property <color> ink: root.danger ? Theme.error : Theme.on-surface;
+    height: 32px;
+    border-radius: self.height / 2;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.label;
+            color: root.enabled ? root.ink : root.ink.with-alpha(Theme.disabled-opacity);
+            font-size: Theme.text-body;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 // The shake of a wrong password, each time `count` goes up by one.

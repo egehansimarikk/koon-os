@@ -3612,10 +3612,14 @@ version = "0.2.1"
 name = "koon-dock"
 version = "0.1.12"
 dependencies = [
- "iced",
- "iced_layershell",
+ "i-slint-backend-testing",
  "koon-core",
+ "koon-m3",
+ "koon-theme",
+ "koon-wayland",
  "log",
+ "slint",
+ "slint-build",
  "tokio",
 ]
 
