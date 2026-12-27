@@ -176,28 +176,140 @@ pub async fn set_volume(percent: u8) {
     }
 }
 
-/// An audio output device (DAC, headphones, HDMI, speakers…).
+/// An audio output (DAC, headphones, HDMI, speakers…): a device, or one port of
+/// a device that has several.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sink {
-    /// `wpctl` node id or `pactl` sink name; pass to [`set_default_sink`].
+    /// `wpctl` node id or `pactl` sink name, and the port if it is one; pass to
+    /// [`set_default_sink`].
     pub key: String,
     /// Human-readable description.
     pub name: String,
     pub default: bool,
+    /// `false` for a port with nothing plugged in. It can be chosen all the same:
+    /// not every jack reports its plug.
+    pub plugged: bool,
 }
 
-/// All output devices, default first.
+/// Between the parts of the [`Sink::key`] of a port: the key of its device,
+/// the device's name for `pactl`, and the port's.
+const PORT: char = '\u{1f}';
+
+/// The ports of an output device, from `pactl list sinks`.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Ports {
+    /// `object.id`, which `wpctl` calls the device by.
+    id: String,
+    sink: String,
+    active: String,
+    list: Vec<Port>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Port {
+    name: String,
+    description: String,
+    plugged: bool,
+}
+
+/// All outputs, default first.
 pub async fn sinks() -> Vec<Sink> {
-    let mut list = match output("wpctl", &["status"]).await {
+    let (status, ports) = futures::join!(
+        output("wpctl", &["status"]),
+        output("pactl", &["list", "sinks"]),
+    );
+    let list = match status {
         Some(status) => parse_wpctl_sinks(&status),
         None => pactl_sinks().await,
     };
+    let mut list = with_ports(list, &parse_ports(&ports.unwrap_or_default()));
     list.sort_by_key(|s| !s.default);
     list
 }
 
+/// Parse the ports in `pactl list sinks`:
+/// `<name>: <description> (type: …, priority: …, not available)`.
+fn parse_ports(list: &str) -> Vec<Ports> {
+    let mut sinks: Vec<Ports> = Vec::new();
+    let mut in_ports = false;
+    for line in list.lines() {
+        if line.starts_with("Sink #") {
+            sinks.push(Ports::default());
+            in_ports = false;
+            continue;
+        }
+        let Some(sink) = sinks.last_mut() else {
+            continue;
+        };
+        if in_ports && let Some(port) = line.strip_prefix("\t\t") {
+            if let Some((name, rest)) = port.split_once(": ")
+                && let Some((description, details)) = rest.rsplit_once(" (type: ")
+            {
+                sink.list.push(Port {
+                    name: name.into(),
+                    description: description.into(),
+                    plugged: !details.ends_with("not available)"),
+                });
+            }
+            continue;
+        }
+        let line = line.trim();
+        in_ports = line == "Ports:";
+        if let Some(name) = line.strip_prefix("Name: ") {
+            sink.sink = name.into();
+        } else if let Some(port) = line.strip_prefix("Active Port: ") {
+            sink.active = port.into();
+        } else if let Some(id) = line.strip_prefix("object.id = ") {
+            sink.id = id.trim_matches('"').into();
+        }
+    }
+    sinks
+}
+
+/// `sinks` with each device that has several ports replaced by them. A laptop's
+/// speakers and its headphone jack are often one device.
+fn with_ports(sinks: Vec<Sink>, ports: &[Ports]) -> Vec<Sink> {
+    let mut out: Vec<Sink> = Vec::new();
+    let mut devices = Vec::new();
+    for sink in sinks {
+        let of = |p: &&Ports| p.id == sink.key || p.sink == sink.key;
+        let Some(ports) = ports.iter().find(of).filter(|p| p.list.len() > 1) else {
+            devices.push(None);
+            out.push(sink);
+            continue;
+        };
+        for port in &ports.list {
+            let active = port.name == ports.active;
+            devices.push(Some(sink.name.clone()));
+            out.push(Sink {
+                key: [&*sink.key, &ports.sink, &port.name].join(&PORT.to_string()),
+                name: port.description.clone(),
+                default: sink.default && active,
+                plugged: port.plugged,
+            });
+        }
+    }
+    // Two sound cards can both have "Speakers".
+    let names: Vec<String> = out.iter().map(|s| s.name.clone()).collect();
+    for (sink, device) in out.iter_mut().zip(devices) {
+        if let Some(device) = device
+            && names.iter().filter(|n| **n == sink.name).count() > 1
+        {
+            sink.name = format!("{} · {device}", sink.name);
+        }
+    }
+    out
+}
+
 /// Make `key` (from [`Sink::key`]) the default output.
 pub async fn set_default_sink(key: &str) -> Result<(), String> {
+    let mut parts = key.split(PORT);
+    let key = parts.next().unwrap_or(key);
+    if let (Some(sink), Some(port)) = (parts.next(), parts.next()) {
+        output("pactl", &["set-sink-port", sink, port])
+            .await
+            .ok_or_else(|| format!("cannot switch {sink} to {port}"))?;
+    }
     if key.parse::<u32>().is_ok() && output("wpctl", &["set-default", key]).await.is_some() {
         return Ok(());
     }
@@ -254,6 +366,7 @@ fn parse_wpctl_devices(status: &str, section: &str) -> Vec<Sink> {
             key: id.trim().to_string(),
             name: name.to_string(),
             default,
+            plugged: true,
         });
     }
     sinks
@@ -284,6 +397,7 @@ fn parse_pactl_sinks(list: &str, default: &str) -> Vec<Sink> {
                 default: key == default,
                 name: desc.trim().to_string(),
                 key,
+                plugged: true,
             });
         }
     }
@@ -591,12 +705,14 @@ Video
                 Sink {
                     key: "47".into(),
                     name: "Built-in Audio Analog Stereo".into(),
-                    default: true
+                    default: true,
+                    plugged: true
                 },
                 Sink {
                     key: "52".into(),
                     name: "FiiO K3 DAC".into(),
-                    default: false
+                    default: false,
+                    plugged: true
                 },
             ]
         );
@@ -608,6 +724,99 @@ Video
         assert_eq!(sources.len(), 1);
         assert_eq!(sources[0].key, "48");
         assert!(sources[0].default);
+    }
+
+    /// Of a laptop whose speakers and headphone jack are one device.
+    const PACTL_SINKS: &str = "Sink #35
+\tState: SUSPENDED
+\tName: koondsp
+\tDescription: koondsp
+\tProperties:
+\t\tobject.id = \"35\"
+\tFormats:
+\t\tpcm
+Sink #365
+\tName: alsa_output.pci-0000_00_1f.3.analog-stereo
+\tDescription: Built-in Audio Analog Stereo
+\tProperties:
+\t\tobject.id = \"47\"
+\t\tspa.object.id = \"2\"
+\tPorts:
+\t\tanalog-output-speaker: Speakers (type: Speaker, priority: 10000, availability group: Legacy 3, availability unknown)
+\t\tanalog-output-headphones: Headphones (type: Headphones, priority: 9900, availability group: Legacy 2, not available)
+\tActive Port: analog-output-speaker
+\tFormats:
+\t\tpcm
+Sink #52
+\tName: alsa_output.usb-FiiO
+\tDescription: FiiO K3 DAC
+\tProperties:
+\t\tobject.id = \"52\"
+\tPorts:
+\t\tanalog-output: Analog Output (type: Analog, priority: 9900, availability unknown)
+\tActive Port: analog-output
+";
+
+    #[test]
+    fn a_device_with_several_ports_is_listed_by_port() {
+        let list = |pactl: &str| with_ports(parse_wpctl_sinks(WPCTL_STATUS), &parse_ports(pactl));
+        let show = |sinks: &[Sink]| -> Vec<(String, bool, bool)> {
+            (sinks.iter().map(|s| (s.name.clone(), s.default, s.plugged))).collect()
+        };
+        let sinks = list(PACTL_SINKS);
+        assert_eq!(
+            show(&sinks),
+            [
+                ("Speakers".into(), true, true),
+                ("Headphones".into(), false, false),
+                ("FiiO K3 DAC".into(), false, true),
+            ]
+        );
+        assert_eq!(
+            sinks[1].key.split(PORT).collect::<Vec<_>>(),
+            [
+                "47",
+                "alsa_output.pci-0000_00_1f.3.analog-stereo",
+                "analog-output-headphones"
+            ]
+        );
+        assert_eq!(sinks[2].key, "52");
+
+        // Headphones plugged in and in use.
+        let plugged = PACTL_SINKS
+            .replace("Legacy 2, not available", "Legacy 2, available")
+            .replace(
+                "Active Port: analog-output-speaker",
+                "Active Port: analog-output-headphones",
+            );
+        assert_eq!(
+            show(&list(&plugged))[..2],
+            [
+                ("Speakers".into(), false, true),
+                ("Headphones".into(), true, true),
+            ]
+        );
+        // Without `pactl` the devices are all there is.
+        assert_eq!(list(""), parse_wpctl_sinks(WPCTL_STATUS));
+    }
+
+    #[test]
+    fn ports_of_the_same_name_say_whose_they_are() {
+        let second = PACTL_SINKS.replace(
+            "\t\tanalog-output: Analog Output (type: Analog",
+            "\t\tline: Line Out (type: Line)\n\t\tspk: Speakers (type: Speaker",
+        );
+        let sinks = with_ports(parse_wpctl_sinks(WPCTL_STATUS), &parse_ports(&second));
+        let names: Vec<&str> = sinks.iter().map(|s| &*s.name).collect();
+        assert_eq!(
+            names,
+            [
+                "Speakers · Built-in Audio Analog Stereo",
+                "Headphones",
+                "Line Out",
+                "Speakers · FiiO K3 DAC"
+            ]
+        );
     }
 
     #[test]

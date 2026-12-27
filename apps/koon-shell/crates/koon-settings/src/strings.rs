@@ -176,6 +176,7 @@ strings! {
     SOUND_VOLUME: "Volume", "Ses düzeyi";
     MUTED: "Mute", "Sessiz";
     NO_OUTPUT: "No output device", "Çıkış aygıtı yok";
+    UNPLUGGED: "Not plugged in", "Takılı değil";
     NO_INPUT: "No input device", "Giriş aygıtı yok";
     BUFFER: "Audio buffer (PipeWire)", "Ses tamponu (PipeWire)";
     BUFFER_HINT: "Choose a larger buffer if audio stutters while a browser is open. Applied at once and kept after a restart.", "Tarayıcı açıkken ses kesiliyorsa daha büyük bir tampon seçin. Hemen uygulanır, yeniden başlatınca da korunur.";

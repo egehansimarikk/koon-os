@@ -246,7 +246,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Battery | UPower (`DisplayDevice`) |
 | Power profile | power-profiles-daemon (`org.freedesktop.UPower.PowerProfiles`, falling back to `net.hadess.PowerProfiles`), else TuneD (`com.redhat.tuned`, then `tuned-adm`) |
 | Suspend, restart, shut down | systemd-logind (polkit) |
-| Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
+| Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. A device with several ports, such as a laptop's speakers and headphone jack, is listed by port (`pactl set-sink-port`). PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
 | Sound buffer | `pw-metadata` sets PipeWire's quantum now; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` keeps it |
 | Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `wayfire.ini` |
 | Startup apps | a marked section at the end of `~/.config/koon/wayfire/autostart`; your own lines stay |

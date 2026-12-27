@@ -1964,6 +1964,7 @@ mod tests {
             key: name.into(),
             name: name.into(),
             default,
+            plugged: name != "Headphones",
         };
         let mut ui = ui(Page::Sound);
         ui.assert_shows(strings::LOADING.get());
@@ -1972,13 +1973,18 @@ mod tests {
                 percent: 40,
                 muted: false,
             }),
-            sinks: vec![sink("Speakers", true), sink("HDMI", false)],
+            sinks: vec![
+                sink("Speakers", true),
+                sink("Headphones", false),
+                sink("HDMI", false),
+            ],
             quantum: Some(None),
             ..Sound::default()
         };
         ui.send(Message::System(SystemMessage::Sound(0, Box::new(sound))));
         ui.shot("settings-sound", 980.0, 900.0);
         ui.assert_shows(strings::NO_INPUT.get());
+        ui.assert_shows("Headphones");
         ui.click("512");
         assert_eq!(ui.app.sound.quantum, Some(Some(512)));
         let sent = ui.press("HDMI");

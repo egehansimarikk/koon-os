@@ -59,6 +59,8 @@ mod strings {
     pub const OFF: &str = "Off";
     pub const UNAVAILABLE: &str = "Unavailable";
     pub const NOT_CONNECTED: &str = "Not connected";
+    /// An output with nothing in its jack.
+    pub const UNPLUGGED: &str = "not plugged in";
     pub const NO_NETWORKS: &str = "No networks found";
     pub const NO_DEVICES: &str = "No paired devices";
     pub const MY_DEVICES: &str = "My Devices";
@@ -1011,7 +1013,11 @@ impl Panel {
         ui.set_output_rate(rate.unwrap_or_default().into());
         let outputs = d.sinks.iter().map(|s| Output {
             key: s.key.as_str().into(),
-            name: text(&s.name),
+            name: if s.plugged {
+                text(&s.name)
+            } else {
+                text(&format!("{} ({})", s.name, strings::UNPLUGGED))
+            },
             chosen: s.default,
         });
         ui.set_outputs(refreshed(ui.get_outputs(), outputs.collect()));
@@ -1279,6 +1285,7 @@ mod tests {
             key: key.into(),
             name: name.into(),
             default,
+            plugged: true,
         }
     }
 
@@ -1311,7 +1318,14 @@ mod tests {
                 available: PowerProfile::ALL.into(),
                 tuned: None,
             }),
-            sinks: vec![sink("42", "Speakers", true), sink("43", "HDMI", false)],
+            sinks: vec![
+                sink("42", "Speakers", true),
+                Sink {
+                    plugged: false,
+                    ..sink("44", "Headphones", false)
+                },
+                sink("43", "HDMI", false),
+            ],
             sample_rate: Some(48_000),
             volume: Some(Volume {
                 percent: 40,
@@ -1384,7 +1398,7 @@ mod tests {
         let folded = height(&ui);
         ui.shot("quick-settings", 380.0, folded);
         ui.click("Output");
-        assert_eq!(height(&ui), folded + 64.0, "a row for each output");
+        assert_eq!(height(&ui), folded + 96.0, "a row for each output");
         ui.click("Power Menu");
         let open = height(&ui);
         ui.shot("quick-settings-open", 380.0, open);
@@ -1624,7 +1638,7 @@ mod tests {
         let data = &ui.app.0.qs.data;
         assert_eq!(data.volume.map(|v| v.percent), Some(40));
         assert_eq!(data.brightness, Some(70));
-        assert_eq!(data.sinks.len(), 2);
+        assert_eq!(data.sinks.len(), 3);
         assert_eq!(height(&ui), before);
     }
 
