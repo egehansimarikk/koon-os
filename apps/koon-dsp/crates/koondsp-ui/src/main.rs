@@ -12,6 +12,8 @@ mod plot;
 mod settings;
 #[cfg(feature = "snapshot")]
 mod snapshot;
+#[cfg(test)]
+mod test_program;
 mod theme;
 mod tray;
 mod update;

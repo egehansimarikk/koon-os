@@ -374,7 +374,7 @@ fn request_background(autostart: bool) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::test_program;
 
     /// Imitates systemctl. `global` is the state without any settings of the user.
     fn systemd(dir: &Path, global: &str) -> Systemd {
@@ -393,8 +393,7 @@ mod tests {
              esac\n",
             dir.display()
         );
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        test_program::write(&path, &script);
         Systemd(path)
     }
 
@@ -515,8 +514,7 @@ mod tests {
     fn errors_of_the_service_manager_are_passed_on() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("systemctl");
-        fs::write(&path, "#!/bin/sh\necho 'No such thing' >&2\nexit 1\n").unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        test_program::write(&path, "#!/bin/sh\necho 'No such thing' >&2\nexit 1\n");
         let error = Systemd(path).set(true, true).unwrap_err();
         assert_eq!(error.to_string(), "No such thing");
     }

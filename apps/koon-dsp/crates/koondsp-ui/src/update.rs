@@ -533,7 +533,7 @@ pub fn print_check(program: &Path) -> Result<(), UpdateError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::test_program;
 
     /// Detects with these answers of the package managers.
     fn detect(program: &str, dpkg: Option<&str>, rpm: Option<&str>) -> InstallMethod {
@@ -721,8 +721,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let script = |name: &str, text: &str| {
             let path = dir.path().join(name);
-            fs::write(&path, format!("#!/bin/sh\n{text}\n")).unwrap();
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            test_program::write(&path, &format!("#!/bin/sh\n{text}\n"));
             path
         };
         let log = dir.path().join("log");

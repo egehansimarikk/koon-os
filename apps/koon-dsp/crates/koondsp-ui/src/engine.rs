@@ -138,7 +138,8 @@ impl Drop for Process {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, os::unix::fs::PermissionsExt, os::unix::net::UnixListener};
+    use crate::test_program;
+    use std::{fs, os::unix::net::UnixListener};
 
     /// Program that writes down when it starts and when its input is closed.
     fn program(dir: &Path, rest: &str) -> PathBuf {
@@ -148,8 +149,7 @@ mod tests {
             "#!/bin/sh\necho \"start $1\" >> '{0}'\n{rest}\necho end >> '{0}'\n",
             log.display()
         );
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        test_program::write(&path, &script);
         path
     }
 
