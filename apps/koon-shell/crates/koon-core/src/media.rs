@@ -1,16 +1,15 @@
 //! What plays, for the `MediaCard` (`ui/media.slint`) of the panel and of the
 //! lock screen.
 
-use std::path::PathBuf;
-
 use slint::Image;
 
-use crate::dbus::mpris::{MediaInfo, PlaybackStatus};
-use crate::pictures::{self, Pixels, Scalable};
+use crate::art::{self, Request, Source};
+use crate::dbus::mpris::{ArtUrl, MediaInfo, PlaybackStatus};
+use crate::pictures::{Cover, Pixels};
 use crate::ui::truncate;
 
 /// Size of the album art in the card, and the radius of its corners.
-const ART: u32 = 52;
+const ART: f32 = 52.0;
 const RADIUS: f32 = 8.0;
 /// More of a title is never seen.
 const LONGEST: usize = 200;
@@ -23,9 +22,6 @@ pub mod strings {
     pub const NEXT: &str = "Next";
 }
 
-/// The picture of a track: players write the next one to the same file.
-type Source = (PathBuf, String);
-
 /// Album art that has been read, and for what.
 #[derive(Debug, Clone)]
 pub struct Art(Source, Option<Pixels>);
@@ -35,10 +31,21 @@ pub struct Art(Source, Option<Pixels>);
 pub struct NowPlaying {
     info: Option<MediaInfo>,
     source: Option<Source>,
-    art: Option<Scalable>,
+    art: Option<Cover>,
+    request: Request,
+    offline: bool,
 }
 
 impl NowPlaying {
+    /// One that shows only pictures on this computer, for the lock screen: it
+    /// loads nothing from the network.
+    pub fn offline() -> Self {
+        Self {
+            offline: true,
+            ..Self::default()
+        }
+    }
+
     pub fn info(&self) -> Option<&MediaInfo> {
         self.info.as_ref()
     }
@@ -49,39 +56,46 @@ impl NowPlaying {
         &mut self,
         info: Option<MediaInfo>,
     ) -> Option<impl Future<Output = Art> + Send + use<>> {
-        let source = info
-            .as_ref()
-            .and_then(|i| Some((i.art.clone()?, format!("{}\n{}", i.album, i.title))));
+        let source = info.as_ref().and_then(|i| match i.art.clone()? {
+            // Players write the next picture to the same file.
+            ArtUrl::File(path) => Some(Source::File(path, format!("{}\n{}", i.album, i.title))),
+            ArtUrl::Remote(_) if self.offline => None,
+            ArtUrl::Remote(url) => Some(Source::Remote(url)),
+        });
         self.info = info;
         if source == self.source {
             return None;
         }
-        // The old picture stays until the new one is there.
-        if source.is_none() {
+        // What was asked for before is not wanted any more.
+        let ticket = self.request.next();
+        self.source.clone_from(&source);
+        // The old picture stays until a file is read. The network may take
+        // seconds, in which it would be that of another track.
+        if !matches!(source, Some(Source::File(..))) {
             self.art = None;
         }
-        self.source.clone_from(&source);
         let source = source?;
+        if let Source::Remote(url) = &source
+            && let Some(picture) = art::cached(url)
+        {
+            self.art = Some(Cover::new(&picture, ART, RADIUS));
+            return None;
+        }
         Some(async move {
-            let path = source.0.clone();
-            let size = ART * 2;
-            let draw = move || {
-                let picture = pictures::read(&path)?;
-                Some(pictures::rounded(&picture, size, size, RADIUS * 2.0))
-            };
-            let drawn = tokio::task::spawn_blocking(draw).await;
-            Art(source, drawn.ok().flatten())
+            let picture = art::load(&source, ticket).await;
+            Art(source, picture)
         })
     }
 
     pub fn show(&mut self, Art(source, picture): Art) {
         if self.source.as_ref() == Some(&source) {
-            self.art = picture.as_ref().map(Scalable::new);
+            self.art = picture.as_ref().map(|p| Cover::new(p, ART, RADIUS));
         }
     }
 
-    pub fn art(&self, scale: f32) -> Image {
-        let art = self.art.as_ref().map(|art| art.at(ART as f32, scale));
+    /// The picture and its size in logical pixels. Without one, both are empty.
+    pub fn art(&self, scale: f32) -> (Image, f32) {
+        let art = self.art.as_ref().map(|art| art.at(scale));
         art.unwrap_or_default()
     }
 
@@ -112,6 +126,7 @@ macro_rules! media_bindings {
             use $crate::media::strings;
             let (title, detail) = playing.texts();
             let is_playing = playing.is_playing();
+            let (art, art_size) = playing.art(scale);
             let toggle = if is_playing {
                 strings::PAUSE
             } else {
@@ -120,7 +135,8 @@ macro_rules! media_bindings {
             Media {
                 title: title.into(),
                 detail: detail.into(),
-                art: playing.art(scale),
+                art,
+                art_size,
                 playing: is_playing,
                 has_previous: playing.info().is_some_and(|i| i.can_go_previous),
                 has_next: playing.info().is_some_and(|i| i.can_go_next),
@@ -143,7 +159,7 @@ mod tests {
             title: title.into(),
             artist: artist.into(),
             album: String::new(),
-            art: art.map(Into::into),
+            art: art.map(|path| ArtUrl::File(path.into())),
             status: PlaybackStatus::Playing,
             can_go_previous: false,
             can_go_next: true,
@@ -175,12 +191,46 @@ mod tests {
         );
         // One that was read for a track before comes too late.
         let picture = Pixels::new(4, 4);
-        let old = ("/art.png".into(), "\nOne".into());
-        playing.show(Art(old, Some(picture.clone())));
-        assert_eq!(playing.art(1.0).size().width, 0);
-        playing.show(Art(("/art.png".into(), "\nTwo".into()), Some(picture)));
-        assert_eq!(playing.art(1.0).size().width, ART);
+        let art = |title: &str| Source::File("/art.png".into(), format!("\n{title}"));
+        playing.show(Art(art("One"), Some(picture.clone())));
+        assert_eq!(playing.art(1.0).0.size().width, 0);
+        playing.show(Art(art("Two"), Some(picture)));
+        assert_eq!(playing.art(1.0).0.size().width, 4, "not enlarged");
         assert!(playing.set(Some(track("Three", "", None))).is_none());
-        assert_eq!(playing.art(1.0).size().width, 0);
+        assert_eq!(playing.art(1.0).0.size().width, 0);
+    }
+
+    #[test]
+    fn a_track_without_a_picture_shows_the_note() {
+        let mut playing = NowPlaying::default();
+        let _ = playing.set(Some(track("One", "", Some("/art.png"))));
+        let source = |title: &str| Source::File("/art.png".into(), format!("\n{title}"));
+        playing.show(Art(source("One"), Some(Pixels::new(80, 80))));
+        assert_eq!(playing.art(1.0).1, 52.0);
+        // The next one cannot be read.
+        let _ = playing.set(Some(track("Two", "", Some("/art.png"))));
+        playing.show(Art(source("Two"), None));
+        assert_eq!(playing.art(1.0).1, 0.0);
+    }
+
+    #[test]
+    fn a_remote_picture_never_belongs_to_another_track() {
+        let remote = |url: &str| {
+            let mut info = track("Song", "", None);
+            info.art = Some(ArtUrl::Remote(url.into()));
+            Some(info)
+        };
+        let mut playing = NowPlaying::default();
+        assert!(playing.set(remote("http://a.test/1")).is_some());
+        let first = Source::Remote("http://a.test/1".into());
+        playing.show(Art(first.clone(), Some(Pixels::new(80, 80))));
+        assert_eq!(playing.art(1.0).1, 52.0);
+        assert!(playing.set(remote("http://a.test/2")).is_some());
+        assert_eq!(playing.art(1.0).1, 0.0, "not the old one while it loads");
+        playing.show(Art(first, Some(Pixels::new(80, 80))));
+        assert_eq!(playing.art(1.0).1, 0.0, "too late");
+
+        let mut locked = NowPlaying::offline();
+        assert!(locked.set(remote("http://a.test/1")).is_none());
     }
 }

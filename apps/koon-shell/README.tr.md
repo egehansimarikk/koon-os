@@ -246,7 +246,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Pil | UPower, sistem D-Bus'ı (`DisplayDevice`) |
 | Güç profili | power-profiles-daemon (`org.freedesktop.UPower.PowerProfiles`, yoksa `net.hadess.PowerProfiles`), o da yoksa TuneD (`com.redhat.tuned`, ardından `tuned-adm`) |
 | Askıya alma / yeniden başlatma / kapatma | systemd-logind (yetkiyi polkit verir) |
-| Ses seviyesi, sessize alma, çıkış cihazları | PipeWire `wpctl`, yoksa PulseAudio `pactl`. PipeWire'ın standart bir D-Bus ses API'si olmadığı için bu kısım D-Bus kullanmaz. Panel değişiklikleri `pactl subscribe` ile izler |
+| Ses seviyesi, sessize alma, çıkış cihazları | PipeWire `wpctl`, yoksa PulseAudio `pactl`. Dizüstünün hoparlörü ve kulaklık girişi gibi birden çok bağlantı noktası olan bir aygıt, bağlantı noktalarına göre listelenir (`pactl set-sink-port`). PipeWire'ın standart bir D-Bus ses API'si olmadığı için bu kısım D-Bus kullanmaz. Panel değişiklikleri `pactl subscribe` ile izler |
 | Ses tamponu | `pw-metadata` PipeWire quantum değerini hemen ayarlar; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` kalıcı kılar |
 | Gece ışığı | `wlsunset`; Kōon Ayarları'nda açılana kadar kapalıdır, `wayfire.ini` `[autostart]` bölümündeki `nightlight` ile başlar |
 | Başlangıç uygulamaları | `~/.config/koon/wayfire/autostart` sonunda işaretli bir bölüm; kendi satırlarınız korunur |
@@ -314,6 +314,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | ekran görüntüsü, pano geçmişi, tekrar kaydı, panel rozetleri, duvar kâğıdı vurgu rengi ([ayrıntılar](#koon-apps-entegrasyonu)) | isteğe bağlı |
 | `wl-clipboard` (`wl-copy`) | başlatıcıda hesap sonucunu kopyalama | isteğe bağlı |
 | `brightnessctl` | logind izin vermezse parlaklık için yedek | isteğe bağlı |
+| `playerctl` | oynat, duraklat, durdur, sonraki ve önceki tuşları | isteğe bağlı |
 | `ujust` (Universal Blue tabanlı imajlar) | `koon-settings` içinde Secure Boot anahtarı kaydı (yoksa buton devre dışıdır) | isteğe bağlı |
 | `wlr-randr` | `koon-settings` içinde monitör çözünürlüğü, yenileme hızı ve ölçek | isteğe bağlı |
 | `zenity` veya `kdialog` | `koon-settings` içinde duvar kağıdı için **Choose file…** (yol her zaman elle yazılabilir) | isteğe bağlı |
@@ -403,6 +404,7 @@ greetd, `wayfire -c /etc/greetd/wayfire-greeter.ini` komutunu (`KOON_WAYFIRE_PID
 /usr/bin/start-koon-desktop
 /usr/share/wayland-sessions/koon-shell.desktop
 /usr/share/xdg-desktop-portal/koon-portals.conf
+/usr/lib/systemd/user/koon-session.target   # portalların başlamasını sağlar
 /usr/share/koon-shell/wayfire/{wayfire.ini,autostart,environment}
 /usr/share/koon-shell/shell.toml
 /usr/share/koon-shell/greeter/greetd.toml
@@ -530,6 +532,7 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 | `Ctrl+Alt`+sürükle | Çalışma alanı küpünü döndür |
 | Ses ve parlaklık tuşları | `koon-panel --ctl …`: seviyeyi değiştirir, OSD gösterir |
 | Mikrofon tuşu | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
+| Oynat / Duraklat / Durdur / Sonraki / Önceki tuşları | Çalan oynatıcıyı denetler (`playerctl`) |
 | `Print` / `Shift+Print` / `Ctrl+Print` | Seçili alan / tam ekran görüntüsü / tam ekran yalnızca panoya (`koon-capture`; yoksa `Print` = `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Pano geçmişi (`koon-clip --toggle`; yoksa fuzzel / wofi / bemenu ile `cliphist` seçici) |
 | `Super+Shift+R` | Anlık tekrarı kaydet (`koon-capture --save-replay`; tekrar arabelleği çalışıyor olmalı) |
@@ -612,6 +615,7 @@ koon-shell/
 │   │   ├── pictures.rs           # yazılım çizicisi için ölçeklenen resimler
 │   │   ├── session_screen.rs     # giriş ve kilit ekranının saati, duvar kâğıdı ve durumu
 │   │   ├── media.rs              # medya kartı için çalan parça
+│   │   ├── art.rs                # dosyadan ve webden albüm kapakları
 │   │   ├── icons.rs              # sembolik SVG'ler, ikon teması araması
 │   │   ├── desktop.rs            # .desktop keşfi/ayrıştırma/bulanık arama
 │   │   ├── history.rs            # başlatıcı frecency geçmişi
@@ -649,7 +653,7 @@ koon-shell/
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
 │   └── koon-settings/src/{main,pages,strings,system,datetime}.rs, pages/{sound,power,datetime,startup}.rs
 ├── assets/
-│   ├── session/{start-koon-desktop,koon-shell.desktop}
+│   ├── session/{start-koon-desktop,koon-session.target,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
 │   ├── applications/koon-settings.desktop
 │   ├── wayfire/{wayfire.ini,autostart,environment}

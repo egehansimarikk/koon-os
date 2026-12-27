@@ -25,7 +25,7 @@ crates/koon-wayland   lib: Slint on layer-shell and session-lock surfaces
 crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
                       overlays, popovers), `ui/*.slint` (parts the programs
                       share: shell, session = login and lock screen, media),
-                      `pictures`, `session_screen`, `media`, icons,
+                      `pictures`, `session_screen`, `media`, `art`, icons,
                       .desktop/session parsing + fuzzy search,
                       launcher history (frecency) + calc,
                       launching, config (+ `save_patch`, toml_edit), IPC,
@@ -330,6 +330,9 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   late `SUCCESS` of an old one can't authorise anything. Test the UI with
   `--demo`, the D-Bus side with a mock authority on a private bus
   (`DBUS_SYSTEM_BUS_ADDRESS`).
+- Album art (`art`, `pictures::Cover`): the lock screen never loads a picture
+  from the web (`NowPlaying::offline`). A cover is scaled once, to the pixels
+  of the output, and never enlarged.
 - Avatars go through `pictures::avatar` (decoded by content): AccountsService icons
   have no extension.
 - `autostart` and the PipeWire quantum file: `koon_core::autostart` rewrites

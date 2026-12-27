@@ -57,8 +57,11 @@ session=/usr/share/wayland-sessions/koon-shell.desktop
 # to the "login" service. PAM reads it as root, from a file root owns; it must
 # not be writable by anyone else.
 pam=/etc/pam.d/koon-lock
+# Brings up graphical-session.target; without it no portal starts, so Flatpak
+# apps and Steam have no file dialogs.
+target=/usr/lib/systemd/user/koon-session.target
 for file in "$greeter_ini" "$wayfire_dir/wayfire.ini" "$autostart" \
-    "$wayfire_dir/environment" "$settings_desktop" "$session" "$pam"; do
+    "$wayfire_dir/environment" "$settings_desktop" "$session" "$pam" "$target"; do
     [[ -f "$file" ]] || fail "$file is missing. Check apps/koon-shell/scripts/install.sh"
     [[ "$(stat -c '%a %U' "$file")" == '644 root' ]] || fail "$file is not root's with mode 0644"
 done
@@ -186,7 +189,7 @@ sh -n "$autostart" || fail "$autostart is not valid sh"
 # The session script and its helpers. koon-notify, koon-lock and
 # koon-greeter replace mako, swaylock and tuigreet; swayidle starts koon-lock
 # when the session is idle, and Wayfire also hosts the greeter.
-for cmd in wayfire swaybg swayidle kitty greetd pkexec; do
+for cmd in wayfire swaybg swayidle kitty greetd pkexec playerctl; do
     command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
 done
 # The binaries link to libxkbcommon and load the others at run time (libpam for

@@ -34,6 +34,8 @@
 #   KOON_SUPERVISOR          the same, set only by scripts that know
 #                            --supervise: the user's Wayfire files may be
 #                            newer than this script (image rollback)
+#   KOON_OWNS_SESSION        set unless this session runs in a window of another
+#                            one, whose graphical-session.target it must leave
 #   KOON_POLKIT_AGENT        the polkit agent, for wayfire.ini's [autostart];
 #                            set it in the environment file to use another
 
@@ -117,9 +119,27 @@ check_portal() {
     log "warning: $backend.portal not found. Install xdg-desktop-portal-$backend for $2."
 }
 
+# Tell systemd --user that a graphical session is there, and its display. The
+# portals start only then (Fedora: Requisite=graphical-session.target), and
+# without them Flatpak apps and Steam have no file dialogs, and Flatpak apps not
+# the desktop's settings. D-Bus starts services through systemd, so it needs no
+# dbus-update-activation-environment (Wayfire's 0_env), which may be missing.
+open_graphical_session() {
+    local name
+    local -a names=()
+    [[ -n "${KOON_OWNS_SESSION:-}" ]] && command -v systemctl >/dev/null 2>&1 || return 0
+    for name in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP; do
+        [[ -n "${!name:-}" ]] && names+=("$name")
+    done
+    # What is left of an earlier session would keep its display.
+    systemctl --user stop koon-session.target graphical-session.target || true
+    systemctl --user import-environment "${names[@]}" || true
+    systemctl --user start koon-session.target ||
+        log "warning: cannot start koon-session.target; file dialogs and screen sharing will not work"
+}
+
 if [[ "${1:-}" == "--components" ]]; then
-    # Wayfire's 0_env imports WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP into
-    # D-Bus and systemd --user once the compositor has created its socket.
+    open_graphical_session &
     check_portal wlr "screen sharing and screenshots"
     check_portal gtk "file dialogs and settings"
 
@@ -153,6 +173,11 @@ fi
 # ---------------------------------------------------------------------------
 # Session environment
 # ---------------------------------------------------------------------------
+if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    unset KOON_OWNS_SESSION
+else
+    export KOON_OWNS_SESSION=1
+fi
 export XDG_CURRENT_DESKTOP=Koon
 export XDG_SESSION_DESKTOP=koon
 export XDG_SESSION_TYPE=wayland
@@ -227,15 +252,17 @@ update_default() {
         log "warning: cannot update $1"
 }
 
-# Ctrl+Print, for accounts from before it was shipped: the two lines of the
-# shipped wayfire.ini, unless the shortcut or its keys are already in use, or
-# the screenshot shortcuts were taken out.
-add_screenshot_copy() {
+# Shortcuts for accounts from before they were shipped: the lines of the shipped
+# wayfire.ini whose names match NAMES go below the one that starts with AFTER.
+# Not if IN_USE (the shortcuts or their keys) is in the file already, or if the
+# line above was taken out. NAMES and IN_USE are extended regular expressions.
+#   add_shortcuts FILE NAMES AFTER IN_USE
+add_shortcuts() {
     local shipped="$KOON_SHARE/wayfire/wayfire.ini"
     [[ -f "$shipped" ]] || return 0
-    [[ "$(<"$1")" =~ _screenshot_copy\ *=|\<ctrl\>\ *KEY_(SYSRQ|PRINT) ]] && return 0
-    sed -n '/^\(binding\|command\)_screenshot_copy = /p' "$shipped" |
-        sed -i --follow-symlinks '/^command_screenshot_full = /r /dev/stdin' "$1" ||
+    [[ "$(<"$1")" =~ $4 ]] && return 0
+    sed -En "/^(binding|command)_($2) = /p" "$shipped" |
+        sed -i --follow-symlinks "/^$3 = /r /dev/stdin" "$1" ||
         log "warning: cannot update $1"
 }
 
@@ -275,7 +302,10 @@ else
         'title_height = 30' 'title_height = 24'
     update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
         'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
-    add_screenshot_copy "$config_dir/wayfire.ini"
+    add_shortcuts "$config_dir/wayfire.ini" screenshot_copy command_screenshot_full \
+        '_screenshot_copy *=|<ctrl> *KEY_(SYSRQ|PRINT)'
+    add_shortcuts "$config_dir/wayfire.ini" 'media_[a-z]+' command_brightness_down \
+        '_media_play *=|playerctl|KEY_(PLAYPAUSE|PLAYCD|NEXTSONG|PREVIOUSSONG)'
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it

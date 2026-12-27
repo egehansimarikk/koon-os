@@ -42,7 +42,12 @@ fn device(page: &mut Form, none: &str, level: Level, volume: Option<Volume>, dev
     }
     let options = devices.iter().map(|device| {
         let message = Message::System(M::Device(level, device.key.clone()));
-        option(&device.name, device.default, message)
+        let option = option(&device.name, device.default, message);
+        if device.plugged {
+            option
+        } else {
+            option.detail(strings::UNPLUGGED.get())
+        }
     });
     page.choose(RowKind::List, "", options);
 }

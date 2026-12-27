@@ -79,6 +79,14 @@ where
         ElementHandle::find_by_accessible_label(&self.window, label).next().is_some()
     }
 
+    /// Where the first control labelled `label` is: x, y, width and height.
+    pub fn bounds(&self, label: &str) -> [f32; 4] {
+        let targets = self.targets(label);
+        let target = targets.first().unwrap_or_else(|| panic!("no {label:?}"));
+        let (at, size) = (target.absolute_position(), target.size());
+        [at.x, at.y, size.width, size.height]
+    }
+
     /// Shows the app's state after a change made directly to it.
     pub fn sync(&self) {
         self.app.sync(&self.window);

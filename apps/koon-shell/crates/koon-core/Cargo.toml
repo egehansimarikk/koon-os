@@ -33,6 +33,8 @@ chrono = { workspace = true, features = ["unstable-locales"] }
 libc.workspace = true
 libloading.workspace = true
 log.workspace = true
+# Album art that players have only on the web.
+ureq.workspace = true
 env_logger.workspace = true
 
 [dev-dependencies]

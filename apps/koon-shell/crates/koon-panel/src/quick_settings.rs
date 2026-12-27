@@ -59,6 +59,8 @@ mod strings {
     pub const OFF: &str = "Off";
     pub const UNAVAILABLE: &str = "Unavailable";
     pub const NOT_CONNECTED: &str = "Not connected";
+    /// An output with nothing in its jack.
+    pub const UNPLUGGED: &str = "not plugged in";
     pub const NO_NETWORKS: &str = "No networks found";
     pub const NO_DEVICES: &str = "No paired devices";
     pub const MY_DEVICES: &str = "My Devices";
@@ -1011,7 +1013,11 @@ impl Panel {
         ui.set_output_rate(rate.unwrap_or_default().into());
         let outputs = d.sinks.iter().map(|s| Output {
             key: s.key.as_str().into(),
-            name: text(&s.name),
+            name: if s.plugged {
+                text(&s.name)
+            } else {
+                text(&format!("{} ({})", s.name, strings::UNPLUGGED))
+            },
             chosen: s.default,
         });
         ui.set_outputs(refreshed(ui.get_outputs(), outputs.collect()));
@@ -1219,6 +1225,7 @@ mod tests {
 
     use super::*;
     use crate::tests::panel;
+    use koon_core::dbus::mpris::ArtUrl;
 
     const PAD: f32 = 32.0;
     const GAP: f32 = 12.0;
@@ -1279,6 +1286,7 @@ mod tests {
             key: key.into(),
             name: name.into(),
             default,
+            plugged: true,
         }
     }
 
@@ -1311,7 +1319,14 @@ mod tests {
                 available: PowerProfile::ALL.into(),
                 tuned: None,
             }),
-            sinks: vec![sink("42", "Speakers", true), sink("43", "HDMI", false)],
+            sinks: vec![
+                sink("42", "Speakers", true),
+                Sink {
+                    plugged: false,
+                    ..sink("44", "Headphones", false)
+                },
+                sink("43", "HDMI", false),
+            ],
             sample_rate: Some(48_000),
             volume: Some(Volume {
                 percent: 40,
@@ -1384,7 +1399,7 @@ mod tests {
         let folded = height(&ui);
         ui.shot("quick-settings", 380.0, folded);
         ui.click("Output");
-        assert_eq!(height(&ui), folded + 64.0, "a row for each output");
+        assert_eq!(height(&ui), folded + 96.0, "a row for each output");
         ui.click("Power Menu");
         let open = height(&ui);
         ui.shot("quick-settings-open", 380.0, open);
@@ -1403,6 +1418,43 @@ mod tests {
             ui.press("Wi-Fi · Details")[..],
             [Message::WifiOpen]
         ));
+    }
+
+    /// The size of the cover in the card, for a track with this art.
+    fn art_size(ui: &mut Ui<Card>, title: &str, art: Option<ArtUrl>) -> f32 {
+        let mut song = song();
+        song.title = title.into();
+        song.art = art;
+        let mut playing = NowPlaying::default();
+        let loading = playing.set(Some(song.clone()));
+        ui.send(snapshot(Snapshot {
+            media: Some(song),
+            ..full()
+        }));
+        if let Some(loading) = loading {
+            let runtime = tokio::runtime::Runtime::new().unwrap();
+            let art = runtime.block_on(loading);
+            ui.send(Message::QsArt(art));
+        }
+        ui.window.get_media().art_size
+    }
+
+    #[test]
+    fn the_cover_is_in_the_card_or_a_note() {
+        let mut ui = card();
+        let folder = std::env::temp_dir().join(format!("koon-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = |name: &str| Some(ArtUrl::File(folder.join(name)));
+        // 16:9, in a file whose name needs no decoding any more.
+        let wide = koon_core::pictures::DynamicImage::new_rgb8(320, 180);
+        wide.save(folder.join("Müzik ♪.png")).unwrap();
+        assert_eq!(art_size(&mut ui, "a", file("Müzik ♪.png")), 52.0);
+        let shown = ui.window.get_media().art.size();
+        assert_eq!(shown.width, shown.height);
+        assert_eq!(art_size(&mut ui, "b", file("missing.png")), 0.0);
+        assert_eq!(art_size(&mut ui, "c", file("Müzik ♪.png")), 52.0);
+        assert_eq!(art_size(&mut ui, "d", None), 0.0);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
@@ -1624,7 +1676,7 @@ mod tests {
         let data = &ui.app.0.qs.data;
         assert_eq!(data.volume.map(|v| v.percent), Some(40));
         assert_eq!(data.brightness, Some(70));
-        assert_eq!(data.sinks.len(), 2);
+        assert_eq!(data.sinks.len(), 3);
         assert_eq!(height(&ui), before);
     }
 

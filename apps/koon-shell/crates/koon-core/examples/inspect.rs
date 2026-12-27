@@ -54,4 +54,5 @@ async fn main() {
     println!("network: {:?}", dbus::network::status().await);
     println!("battery: {:?}", dbus::battery::status().await);
     println!("volume:  {:?}", audio::get().await);
+    println!("outputs: {:#?}", audio::sinks().await);
 }

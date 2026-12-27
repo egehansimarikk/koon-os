@@ -19,7 +19,7 @@ use koon_core::ui::{Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Task};
 use slint::{Image, PlatformError};
 
-use crate::{ICON_SIZE, MenuLine, Message, Panel, TrayIcon, TrayMenuWindow, apply_look};
+use crate::{MenuLine, Message, Panel, TRAY_PICTURE, TrayIcon, TrayMenuWindow, apply_look};
 
 /// More of a title is never seen.
 const LONGEST: usize = 120;
@@ -62,7 +62,7 @@ impl Tray {
             title: truncate(&item.title, LONGEST).into(),
             picture: picture
                 .as_ref()
-                .map_or_else(Image::default, |p| p.at(ICON_SIZE, scale)),
+                .map_or_else(Image::default, |p| p.at(TRAY_PICTURE, scale)),
             attention: item.status == tray::ItemStatus::NeedsAttention,
             open: self.is_open(&item.key),
         };
@@ -237,6 +237,10 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
+    use koon_core::audio::Volume;
+    use koon_core::dbus::battery::Battery;
+    use koon_core::dbus::network::NetworkStatus;
+    use koon_core::dbus::notify_center::CenterState;
     use koon_core::dbus::tray::{ItemStatus, TrayItem};
     use koon_core::pictures::Pixels;
     use koon_m3::App;
@@ -363,6 +367,48 @@ mod tests {
         assert!(ui.app.0.tray.menu.is_some(), "still seen while it closes");
         ui.send(Message::TrayMenuGone);
         assert!(ui.app.0.tray.menu.is_none());
+    }
+
+    /// The tray, the bell and the system capsule are one row of equal targets.
+    #[test]
+    fn the_right_side_is_one_row() {
+        let mut ui = bar(panel());
+        let icon = Some(Pixels::clone_from_slice(
+            &[90_u8, 110, 240, 255].repeat(64 * 64),
+            64,
+            64,
+        ));
+        let with_icon = |key| TrayItem {
+            icon: icon.clone(),
+            ..item(key)
+        };
+        ui.send(items(vec![with_icon("one"), item("two")]));
+        ui.send(Message::Center(Some(CenterState {
+            dnd: false,
+            count: 0,
+        })));
+        ui.send(Message::Network(NetworkStatus::Wired {
+            name: "Wired".into(),
+        }));
+        ui.send(Message::Volume(Some(Volume {
+            percent: 40,
+            muted: false,
+        })));
+        ui.send(Message::Battery(Some(Battery {
+            percent: 82,
+            charging: true,
+        })));
+        ui.shot("bar-right", 1280.0, 34.0);
+        let row = ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
+        for pair in row.windows(2) {
+            assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
+        }
+        for [_, y, _, height] in row {
+            assert_eq!((y, height), (3.0, 28.0));
+        }
+        for [_, _, width, _] in &row[..3] {
+            assert_eq!(*width, 28.0, "a target for each icon");
+        }
     }
 
     #[test]

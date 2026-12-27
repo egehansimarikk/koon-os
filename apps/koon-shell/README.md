@@ -246,7 +246,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Battery | UPower (`DisplayDevice`) |
 | Power profile | power-profiles-daemon (`org.freedesktop.UPower.PowerProfiles`, falling back to `net.hadess.PowerProfiles`), else TuneD (`com.redhat.tuned`, then `tuned-adm`) |
 | Suspend, restart, shut down | systemd-logind (polkit) |
-| Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
+| Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. A device with several ports, such as a laptop's speakers and headphone jack, is listed by port (`pactl set-sink-port`). PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
 | Sound buffer | `pw-metadata` sets PipeWire's quantum now; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` keeps it |
 | Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `wayfire.ini` |
 | Startup apps | a marked section at the end of `~/.config/koon/wayfire/autostart`; your own lines stay |
@@ -314,6 +314,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | screenshots, clipboard history, replay, panel badges, wallpaper accent ([details](#koon-apps-integration)) | optional |
 | `wl-clipboard` (`wl-copy`) | copying calculator results in the launcher | optional |
 | `brightnessctl` | brightness fallback if logind refuses | optional |
+| `playerctl` | play, pause, stop, next and previous keys | optional |
 | `ujust` (Universal Blue based images) | Secure Boot key enrolment in `koon-settings` (the button is disabled without it) | optional |
 | `wlr-randr` | monitor resolution, refresh rate and scale in `koon-settings` | optional |
 | `zenity` or `kdialog` | **Choose file…** for the wallpaper in `koon-settings` (a path can always be typed) | optional |
@@ -403,6 +404,7 @@ With `--prefix /usr`, `scripts/install.sh` installs:
 /usr/bin/start-koon-desktop
 /usr/share/wayland-sessions/koon-shell.desktop
 /usr/share/xdg-desktop-portal/koon-portals.conf
+/usr/lib/systemd/user/koon-session.target   # lets the portals start
 /usr/share/koon-shell/wayfire/{wayfire.ini,autostart,environment}
 /usr/share/koon-shell/shell.toml
 /usr/share/koon-shell/greeter/greetd.toml
@@ -530,6 +532,7 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 | `Ctrl+Alt`+drag | Rotate the workspace cube |
 | Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
 | Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
+| Play / Pause / Stop / Next / Previous keys | Control the player that is playing (`playerctl`) |
 | `Print` / `Shift+Print` / `Ctrl+Print` | Region / full-screen screenshot / full screen to the clipboard only (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Clipboard history (`koon-clip --toggle`; without it a `cliphist` picker in fuzzel / wofi / bemenu) |
 | `Super+Shift+R` | Save the instant replay (`koon-capture --save-replay`; the replay buffer must be running) |
@@ -612,6 +615,7 @@ koon-shell/
 │   │   ├── pictures.rs           # pictures scaled for the software renderer
 │   │   ├── session_screen.rs     # clock, wallpaper and status of login and lock screen
 │   │   ├── media.rs              # what plays, for the media card
+│   │   ├── art.rs                # album art, from files and the web
 │   │   ├── icons.rs              # symbolic SVGs, icon-theme lookup
 │   │   ├── desktop.rs            # .desktop discovery/parsing/fuzzy search
 │   │   ├── history.rs            # launcher frecency history
@@ -649,7 +653,7 @@ koon-shell/
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
 │   └── koon-settings/src/{main,pages,strings,system,datetime}.rs, pages/{sound,power,datetime,startup}.rs
 ├── assets/
-│   ├── session/{start-koon-desktop,koon-shell.desktop}
+│   ├── session/{start-koon-desktop,koon-session.target,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
 │   ├── applications/koon-settings.desktop
 │   ├── wayfire/{wayfire.ini,autostart,environment}

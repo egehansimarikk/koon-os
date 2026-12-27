@@ -300,10 +300,11 @@ fn untouched_defaults_are_updated_at_login() {
     }
 }
 
-/// Ctrl+Print came later: accounts get it once, unless it would be in the way.
+/// Shortcuts that came later: accounts get them once, unless they would be in
+/// the way.
 #[test]
-fn an_account_without_ctrl_print_gets_it_at_login() {
-    let mut session = Session::new("ctrl-print");
+fn an_account_without_the_newer_shortcuts_gets_them_at_login() {
+    let mut session = Session::new("shortcuts");
     session.program("wayfire", "");
     let script = session.dir.join("bin/start-koon-desktop");
     std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
@@ -321,24 +322,53 @@ fn an_account_without_ctrl_print_gets_it_at_login() {
     };
 
     let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
-    let new = |line: &&str| line.contains("_screenshot_copy = ");
-    assert_eq!(shipped.lines().filter(new).count(), 2);
-    let old: String = shipped
-        .lines()
-        .filter(|line| !new(line))
-        .flat_map(|line| [line, "\n"])
-        .collect();
-    assert_eq!(login(&old), shipped);
+    for (name, count, first, key) in [
+        (
+            "_screenshot_copy = ",
+            2,
+            "screenshot_copy",
+            "<ctrl> KEY_PRINT",
+        ),
+        ("_media_", 10, "media_play", "KEY_PLAYPAUSE"),
+    ] {
+        let new = |line: &&str| line.contains(name) && !line.starts_with('#');
+        assert_eq!(shipped.lines().filter(new).count(), count);
+        let old: String = shipped
+            .lines()
+            .filter(|line| !new(line))
+            .flat_map(|line| [line, "\n"])
+            .collect();
+        assert_eq!(login(&old), shipped);
 
-    let elsewhere = format!("{old}\n[expo]\ntoggle = <ctrl> KEY_PRINT\n");
-    let off = old.replacen(
-        "[command]\n",
-        "[command]\nbinding_screenshot_copy = none\n",
-        1,
-    );
-    let removed = "[command]\nbinding_terminal = <super> KEY_ENTER\n".to_string();
-    for kept in [elsewhere, off, removed] {
-        assert_eq!(login(&kept), kept);
+        let elsewhere = format!("{old}\n[expo]\ntoggle = {key}\n");
+        let off = format!("[command]\nbinding_{first} = none\n");
+        let off = old.replacen("[command]\n", &off, 1);
+        let removed = "[command]\nbinding_terminal = <super> KEY_ENTER\n".to_string();
+        for kept in [elsewhere, off, removed] {
+            assert_eq!(login(&kept), kept);
+        }
+    }
+}
+
+/// The playback keys control the player that is playing, not the first one.
+#[test]
+fn playback_keys_choose_the_playing_player() {
+    let mut session = Session::new("playback");
+    session.program("head", "read -r line && echo \"$line\"");
+    let ini = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    let command = |key: &str| koon_core::wayfire::get(&ini, "command", key).unwrap();
+    for (players, chosen) in [
+        ("Paused firefox.instance1\\nPlaying mpv", "-p mpv "),
+        ("Paused firefox.instance1\\nStopped mpv", ""),
+        ("", ""),
+    ] {
+        let body = format!("case \"$*\" in *status) printf '{players}\\n';; esac");
+        session.program("playerctl", &body);
+        for (key, action) in [("play", "play-pause"), ("next", "next"), ("stop", "stop")] {
+            session.run(session.command(&command(&format!("command_media_{key}"))));
+            let last = session.starts("playerctl").pop().unwrap();
+            assert_eq!(last, format!("{chosen}{action}"));
+        }
     }
 }
 
@@ -371,6 +401,47 @@ fn the_equalizer_of_koon_audio_is_removed_at_login() {
     assert_eq!(login("# my own\n", true), (true, 0));
     assert_eq!(login("", true), (true, 0));
     assert_eq!(login(ours, true), (false, 1));
+}
+
+/// The portals start only in a graphical session that systemd knows of. One in
+/// a window of another desktop must not end that desktop's.
+#[test]
+fn systemd_learns_of_the_session_unless_it_is_nested() {
+    let mut session = Session::new("target");
+    for name in ["systemctl", "koon-notify", "koon-panel", "koon-dock"] {
+        session.program(name, "");
+    }
+    session.program(
+        "wayfire",
+        r#"WAYLAND_DISPLAY=wayland-t exec "$KOON_SESSION_SCRIPT" --components"#,
+    );
+    // A checkout would start its own programs.
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let mut login = |outer: Option<&str>| {
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("KOON_WAYFIRE_DIR", &session.dir)
+            .env("WLR_DRM_DEVICES", "none")
+            // As in a terminal of a Kōon session.
+            .env("KOON_OWNS_SESSION", "1")
+            .env_remove("WAYLAND_DISPLAY");
+        if let Some(display) = outer {
+            command.env("WAYLAND_DISPLAY", display);
+        }
+        session.run(command);
+        session.starts("systemctl")
+    };
+    assert!(login(Some("wayland-0")).is_empty());
+    assert_eq!(
+        login(None),
+        [
+            "--user stop koon-session.target graphical-session.target",
+            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP",
+            "--user start koon-session.target",
+        ]
+    );
 }
 
 #[test]

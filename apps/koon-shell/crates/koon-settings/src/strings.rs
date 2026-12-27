@@ -176,6 +176,7 @@ strings! {
     SOUND_VOLUME: "Volume", "Ses düzeyi";
     MUTED: "Mute", "Sessiz";
     NO_OUTPUT: "No output device", "Çıkış aygıtı yok";
+    UNPLUGGED: "Not plugged in", "Takılı değil";
     NO_INPUT: "No input device", "Giriş aygıtı yok";
     BUFFER: "Audio buffer (PipeWire)", "Ses tamponu (PipeWire)";
     BUFFER_HINT: "Choose a larger buffer if audio stutters while a browser is open. Applied at once and kept after a restart.", "Tarayıcı açıkken ses kesiliyorsa daha büyük bir tampon seçin. Hemen uygulanır, yeniden başlatınca da korunur.";
@@ -303,7 +304,7 @@ pub const KOFI: &str = "Ko-fi";
 pub const KREOSUS: &str = "Kreosus";
 
 /// Turkish for the shortcut descriptions of [`koon_core::keybinds`].
-const ACTIONS: [(&str, &str); 47] = [
+const ACTIONS: [(&str, &str); 52] = [
     ("Open the launcher", "Başlatıcıyı aç"),
     ("Lock the screen", "Ekranı kilitle"),
     ("Toggle Quick Settings", "Hızlı Ayarlar'ı aç/kapat"),
@@ -315,6 +316,11 @@ const ACTIONS: [(&str, &str); 47] = [
     ("Volume down", "Sesi azalt"),
     ("Mute / unmute", "Sesi kapat/aç"),
     ("Mute / unmute the microphone", "Mikrofonu kapat/aç"),
+    ("Play / pause", "Oynat/duraklat"),
+    ("Pause", "Duraklat"),
+    ("Stop playing", "Oynatmayı durdur"),
+    ("Next track", "Sonraki parça"),
+    ("Previous track", "Önceki parça"),
     ("Brightness up", "Parlaklığı artır"),
     ("Brightness down", "Parlaklığı azalt"),
     ("Open a terminal", "Terminal aç"),

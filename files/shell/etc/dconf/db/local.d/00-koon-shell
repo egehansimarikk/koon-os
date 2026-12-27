@@ -1,8 +1,13 @@
 # Kōon OS Shell Edition: dark defaults for GTK apps (GTK 3 through adw-gtk3,
-# GTK 4 and libadwaita through the colour scheme) and Papirus icons. Defaults
+# GTK 4 and libadwaita through the colour scheme) and Papirus icons, and all
+# three window buttons on the right, as in the shell's own windows. Defaults
 # only: GNOME Tweaks, gsettings or an app's own settings still change them per
 # account. Compiled into /etc/dconf/db/local by "dconf update" (koon-shell.yml).
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 gtk-theme='adw-gtk3-dark'
 icon-theme='Papirus-Dark'
+
+# GNOME's own default is 'appmenu:close', which Firefox follows too.
+[org/gnome/desktop/wm/preferences]
+button-layout=':minimize,maximize,close'

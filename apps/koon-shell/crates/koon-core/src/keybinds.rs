@@ -125,6 +125,11 @@ fn pretty_token(token: &str) -> String {
         "MICMUTE" => "Mic Mute".into(),
         "BRIGHTNESSUP" => "Brightness Up".into(),
         "BRIGHTNESSDOWN" => "Brightness Down".into(),
+        "PLAYPAUSE" | "PLAY" | "PLAYCD" => "Play".into(),
+        "PAUSECD" => "Media Pause".into(),
+        "STOPCD" => "Stop".into(),
+        "NEXTSONG" => "Next Track".into(),
+        "PREVIOUSSONG" => "Previous Track".into(),
         n if n.len() == 1 => n.into(),
         n => {
             let lower = n.to_ascii_lowercase();
@@ -139,7 +144,7 @@ fn pretty_token(token: &str) -> String {
 
 /// Friendly text for a `[command]` command line.
 fn describe_command(cmd: &str) -> String {
-    const KNOWN: [(&str, &str); 17] = [
+    const KNOWN: [(&str, &str); 22] = [
         ("koon-launcher", "Open the launcher"),
         ("koon-lock", "Lock the screen"),
         ("koon-panel --ctl quick-settings", "Toggle Quick Settings"),
@@ -153,6 +158,11 @@ fn describe_command(cmd: &str) -> String {
         ("@DEFAULT_AUDIO_SOURCE@", "Mute / unmute the microphone"),
         ("koon-panel --ctl brightness-up", "Brightness up"),
         ("koon-panel --ctl brightness-down", "Brightness down"),
+        ("} play-pause", "Play / pause"),
+        ("} pause", "Pause"),
+        ("} stop", "Stop playing"),
+        ("} next", "Next track"),
+        ("} previous", "Previous track"),
         ("TERMINAL", "Open a terminal"),
         ("nautilus", "Open the file manager"),
         ("--save-replay", "Save the instant replay"),
@@ -408,6 +418,10 @@ mod tests {
             }
         }
         assert!(list.iter().any(|k| k.key == "<super>" && k.on_release));
+        let action = |key: &str| &list.iter().find(|k| k.key.contains(key)).unwrap().action;
+        assert_eq!(action("KEY_PLAYPAUSE"), "Play / pause");
+        assert_eq!(action("KEY_PAUSECD"), "Pause");
+        assert_eq!(action("KEY_NEXTSONG"), "Next track");
     }
 
     #[test]

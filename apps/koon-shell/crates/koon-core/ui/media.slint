@@ -8,8 +8,11 @@ export struct Media {
     title: string,
     // The artist, or the player.
     detail: string,
-    // Its corners are cut already. Without one there is a note.
+    // Has a pixel for each of the screen's, and its corners are cut already.
+    // Without one there is a note.
     art: image,
+    // Smaller than its place if there is no larger one: never enlarged.
+    art-size: length,
     playing: bool,
     has-previous: bool,
     has-next: bool,
@@ -37,14 +40,20 @@ export component MediaCard inherits Rectangle {
             width: 52px;
             height: 52px;
             border-radius: Theme.radius-small;
-            background: root.media.art.width > 0 ? transparent : Theme.secondary-container;
-            if root.media.art.width > 0: Image {
-                width: 100%;
-                height: 100%;
+            background: root.media.art-size >= self.width ? transparent : Theme.secondary-container;
+            if root.media.art-size > 0: Image {
+                width: root.media.art-size;
+                height: root.media.art-size;
                 source: root.media.art;
                 accessible-role: none;
             }
-            if root.media.art.width == 0: Icon {
+            // Parts a cover from a card of the same colour.
+            if root.media.art-size > 0: Rectangle {
+                border-radius: parent.border-radius;
+                border-width: 1px;
+                border-color: Theme.on-surface.with-alpha(12%);
+            }
+            if root.media.art-size == 0: Icon {
                 source: @image-url("icons/music.svg");
                 size: 24px;
                 colorize: Theme.on-secondary-container;
