@@ -404,6 +404,7 @@ greetd, `wayfire -c /etc/greetd/wayfire-greeter.ini` komutunu (`KOON_WAYFIRE_PID
 /usr/bin/start-koon-desktop
 /usr/share/wayland-sessions/koon-shell.desktop
 /usr/share/xdg-desktop-portal/koon-portals.conf
+/usr/lib/systemd/user/koon-session.target   # portalların başlamasını sağlar
 /usr/share/koon-shell/wayfire/{wayfire.ini,autostart,environment}
 /usr/share/koon-shell/shell.toml
 /usr/share/koon-shell/greeter/greetd.toml
@@ -651,7 +652,7 @@ koon-shell/
 │   ├── koon-polkit-agent/src/{main,agent,helper,request}.rs
 │   └── koon-settings/src/{main,pages,strings,system,datetime}.rs, pages/{sound,power,datetime,startup}.rs
 ├── assets/
-│   ├── session/{start-koon-desktop,koon-shell.desktop}
+│   ├── session/{start-koon-desktop,koon-session.target,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
 │   ├── applications/koon-settings.desktop
 │   ├── wayfire/{wayfire.ini,autostart,environment}

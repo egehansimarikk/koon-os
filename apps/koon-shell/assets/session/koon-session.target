@@ -1,0 +1,8 @@
+# The Kōon Desktop, for systemd: brings up graphical-session.target, which the
+# desktop portals (file dialogs, screen sharing) need to start, and which cannot
+# be started by itself. `start-koon-desktop --components` starts it.
+[Unit]
+Description=Kōon Desktop session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

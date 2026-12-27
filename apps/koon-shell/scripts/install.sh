@@ -42,6 +42,7 @@ binaries=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter 
 manifest=(
     "assets/session/start-koon-desktop|bin/start-koon-desktop|755"
     "assets/session/koon-shell.desktop|share/wayland-sessions/koon-shell.desktop|644"
+    "assets/session/koon-session.target|lib/systemd/user/koon-session.target|644"
     "assets/portals/koon-portals.conf|share/xdg-desktop-portal/koon-portals.conf|644"
     "assets/wayfire/wayfire.ini|share/koon-shell/wayfire/wayfire.ini|644"
     "assets/wayfire/autostart|share/koon-shell/wayfire/autostart|644"

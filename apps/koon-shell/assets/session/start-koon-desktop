@@ -34,6 +34,8 @@
 #   KOON_SUPERVISOR          the same, set only by scripts that know
 #                            --supervise: the user's Wayfire files may be
 #                            newer than this script (image rollback)
+#   KOON_OWNS_SESSION        set unless this session runs in a window of another
+#                            one, whose graphical-session.target it must leave
 #   KOON_POLKIT_AGENT        the polkit agent, for wayfire.ini's [autostart];
 #                            set it in the environment file to use another
 
@@ -117,9 +119,27 @@ check_portal() {
     log "warning: $backend.portal not found. Install xdg-desktop-portal-$backend for $2."
 }
 
+# Tell systemd --user that a graphical session is there, and its display. The
+# portals start only then (Fedora: Requisite=graphical-session.target), and
+# without them Flatpak apps and Steam have no file dialogs, and Flatpak apps not
+# the desktop's settings. D-Bus starts services through systemd, so it needs no
+# dbus-update-activation-environment (Wayfire's 0_env), which may be missing.
+open_graphical_session() {
+    local name
+    local -a names=()
+    [[ -n "${KOON_OWNS_SESSION:-}" ]] && command -v systemctl >/dev/null 2>&1 || return 0
+    for name in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP; do
+        [[ -n "${!name:-}" ]] && names+=("$name")
+    done
+    # What is left of an earlier session would keep its display.
+    systemctl --user stop koon-session.target graphical-session.target || true
+    systemctl --user import-environment "${names[@]}" || true
+    systemctl --user start koon-session.target ||
+        log "warning: cannot start koon-session.target; file dialogs and screen sharing will not work"
+}
+
 if [[ "${1:-}" == "--components" ]]; then
-    # Wayfire's 0_env imports WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP into
-    # D-Bus and systemd --user once the compositor has created its socket.
+    open_graphical_session &
     check_portal wlr "screen sharing and screenshots"
     check_portal gtk "file dialogs and settings"
 
@@ -153,6 +173,11 @@ fi
 # ---------------------------------------------------------------------------
 # Session environment
 # ---------------------------------------------------------------------------
+if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    unset KOON_OWNS_SESSION
+else
+    export KOON_OWNS_SESSION=1
+fi
 export XDG_CURRENT_DESKTOP=Koon
 export XDG_SESSION_DESKTOP=koon
 export XDG_SESSION_TYPE=wayland

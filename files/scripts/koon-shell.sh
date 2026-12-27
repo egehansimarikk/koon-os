@@ -57,8 +57,11 @@ session=/usr/share/wayland-sessions/koon-shell.desktop
 # to the "login" service. PAM reads it as root, from a file root owns; it must
 # not be writable by anyone else.
 pam=/etc/pam.d/koon-lock
+# Brings up graphical-session.target; without it no portal starts, so Flatpak
+# apps and Steam have no file dialogs.
+target=/usr/lib/systemd/user/koon-session.target
 for file in "$greeter_ini" "$wayfire_dir/wayfire.ini" "$autostart" \
-    "$wayfire_dir/environment" "$settings_desktop" "$session" "$pam"; do
+    "$wayfire_dir/environment" "$settings_desktop" "$session" "$pam" "$target"; do
     [[ -f "$file" ]] || fail "$file is missing. Check apps/koon-shell/scripts/install.sh"
     [[ "$(stat -c '%a %U' "$file")" == '644 root' ]] || fail "$file is not root's with mode 0644"
 done

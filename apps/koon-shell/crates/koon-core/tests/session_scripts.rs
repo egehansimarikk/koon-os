@@ -403,6 +403,47 @@ fn the_equalizer_of_koon_audio_is_removed_at_login() {
     assert_eq!(login(ours, true), (false, 1));
 }
 
+/// The portals start only in a graphical session that systemd knows of. One in
+/// a window of another desktop must not end that desktop's.
+#[test]
+fn systemd_learns_of_the_session_unless_it_is_nested() {
+    let mut session = Session::new("target");
+    for name in ["systemctl", "koon-notify", "koon-panel", "koon-dock"] {
+        session.program(name, "");
+    }
+    session.program(
+        "wayfire",
+        r#"WAYLAND_DISPLAY=wayland-t exec "$KOON_SESSION_SCRIPT" --components"#,
+    );
+    // A checkout would start its own programs.
+    let script = session.dir.join("bin/start-koon-desktop");
+    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    let mut login = |outer: Option<&str>| {
+        let mut command = session.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("KOON_WAYFIRE_DIR", &session.dir)
+            .env("WLR_DRM_DEVICES", "none")
+            // As in a terminal of a Kōon session.
+            .env("KOON_OWNS_SESSION", "1")
+            .env_remove("WAYLAND_DISPLAY");
+        if let Some(display) = outer {
+            command.env("WAYLAND_DISPLAY", display);
+        }
+        session.run(command);
+        session.starts("systemctl")
+    };
+    assert!(login(Some("wayland-0")).is_empty());
+    assert_eq!(
+        login(None),
+        [
+            "--user stop koon-session.target graphical-session.target",
+            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP",
+            "--user start koon-session.target",
+        ]
+    );
+}
+
 #[test]
 fn login_screen_comes_back_until_the_compositor_ends() {
     let mut session = Session::new("greeter");
