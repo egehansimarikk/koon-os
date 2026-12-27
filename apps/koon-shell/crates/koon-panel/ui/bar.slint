@@ -84,8 +84,9 @@ component Capsule inherits Rectangle {
 component BarIcon inherits VerticalLayout {
     in property <image> source;
     in property <color> ink;
+    in property <length> size: 16px;
     alignment: center;
-    Icon { source: root.source; size: 16px; colorize: root.ink; }
+    Icon { source: root.source; size: root.size; colorize: root.ink; }
 }
 
 component BarText inherits Text {
@@ -212,9 +213,11 @@ export component BarWindow inherits Window {
         height: 100%;
         spacing: 4px;
         Capsule {
+            // Its bars run together in 16px.
+            inset: 4px;
             label: root.logo-label;
             clicked => { root.open-launcher(); }
-            BarIcon { source: root.logo; ink: Theme.primary; }
+            BarIcon { source: root.logo; ink: Theme.primary; size: 20px; }
         }
         if root.show-workspaces: Workspaces {
             workspaces: root.workspaces;

@@ -1,10 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="27 34 458 458" fill="url(#mark)">
+  <!-- The mark of koon-os-logo.svg (branding/generate.py), cropped to it. The
+       shell draws it in one colour. -->
   <defs>
-    <linearGradient id="koon" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#6366f1"/>
+    <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="90" y1="460" x2="430" y2="60">
+      <stop offset="0" stop-color="#8f6bff"/>
+      <stop offset="1" stop-color="#3fd4e8"/>
     </linearGradient>
   </defs>
-  <path d="M19.5 7.5A9 9 0 1 0 19.5 16.5" stroke="url(#koon)" stroke-width="2.6" stroke-linecap="round"/>
-  <circle cx="12" cy="12" r="3.4" fill="url(#koon)"/>
+  <rect x="136" y="34" width="240" height="44" rx="22"/>
+  <circle cx="256" cy="300" r="170" fill="none" stroke="url(#mark)" stroke-width="44"/>
+  <rect x="160" y="274" width="24" height="52" rx="12"/>
+  <rect x="202" y="241" width="24" height="118" rx="12"/>
+  <rect x="244" y="206" width="24" height="188" rx="12"/>
+  <rect x="286" y="241" width="24" height="118" rx="12"/>
+  <rect x="328" y="274" width="24" height="52" rx="12"/>
 </svg>

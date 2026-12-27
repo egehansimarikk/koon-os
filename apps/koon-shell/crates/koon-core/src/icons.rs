@@ -23,7 +23,7 @@ pub mod symbolic {
         };
     }
 
-    /// Kōon logo: an open ring around a bright core.
+    /// The Kōon OS logo.
     pub const LOGO: &[u8] = include_bytes!("../../../assets/icons/koon-logo.svg");
 
     pub const VOLUME: &[u8] = icon!("volume");
