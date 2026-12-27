@@ -53,18 +53,51 @@ pub fn opaque(picture: &DynamicImage, width: u32, height: u32) -> Opaque {
 /// size makes a disc.
 pub fn rounded(picture: &DynamicImage, width: u32, height: u32, radius: f32) -> Pixels {
     let mut cut = cover(picture, width, height);
-    let (columns, rows) = (width as f32, height as f32);
-    let radius = radius.min(columns / 2.0).min(rows / 2.0);
     for (i, pixel) in cut.make_mut_slice().iter_mut().enumerate() {
         let i = i as u32;
-        let (x, y) = ((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
-        // From the nearest point of the inner rectangle that has no corners.
-        let dx = x - x.clamp(radius, columns - radius);
-        let dy = y - y.clamp(radius, rows - radius);
-        let inside = (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0);
+        let inside = inside((i % width, i / width), (width, height), radius);
         pixel.a = (f32::from(pixel.a) * inside).round() as u8;
     }
     cut
+}
+
+/// How much of a pixel is left when the corners of a picture are cut off.
+fn inside((x, y): (u32, u32), (width, height): (u32, u32), radius: f32) -> f32 {
+    let (columns, rows) = (width as f32, height as f32);
+    let radius = radius.min(columns / 2.0).min(rows / 2.0);
+    let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+    // From the nearest point of the inner rectangle that has no corners.
+    let dx = x - x.clamp(radius, columns - radius);
+    let dy = y - y.clamp(radius, rows - radius);
+    (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0)
+}
+
+/// The square in the middle of a picture, at most `most` pixels wide. Never
+/// enlarged. Its colours are premultiplied.
+pub fn middle(picture: &DynamicImage, most: u32) -> Option<Pixels> {
+    let (width, height) = (picture.width(), picture.height());
+    let side = width.min(height);
+    if side == 0 {
+        return None;
+    }
+    let square = picture.crop_imm((width - side) / 2, (height - side) / 2, side, side);
+    let square = premultiplied(square.into_rgba8());
+    Some(pixels(&if side > most {
+        shrunk(&square, most.max(1))
+    } else {
+        square
+    }))
+}
+
+/// A premultiplied square with sides of `side` pixels, as sharp as it gets.
+fn shrunk(square: &RgbaImage, side: u32) -> RgbaImage {
+    let mut small = imageops::resize(square, side, side, FilterType::Lanczos3);
+    // The filter overshoots at hard edges.
+    for pixel in small.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        pixel.0 = [r.min(a), g.min(a), b.min(a), a];
+    }
+    small
 }
 
 /// The disc with the picture at `path` for an `Avatar` of `size` logical
@@ -182,6 +215,66 @@ impl Scalable {
     }
 }
 
+/// A square picture with round corners (a cover) that is shown in one size, on
+/// outputs of any scale. Scaled once from the best there is to exactly the
+/// pixels it covers, and never enlarged: a smaller one stays small.
+pub struct Cover {
+    source: RgbaImage,
+    size: f32,
+    radius: f32,
+    made: RefCell<Vec<(u32, Image)>>,
+}
+
+impl Cover {
+    /// From a [`middle`], for `size` logical pixels.
+    pub fn new(source: &Pixels, size: f32, radius: f32) -> Self {
+        let bytes = source.as_bytes().to_vec();
+        let source = RgbaImage::from_raw(source.width(), source.height(), bytes);
+        Self {
+            source: source.unwrap_or_default(),
+            size,
+            radius,
+            made: RefCell::default(),
+        }
+    }
+
+    /// The picture, one of its pixels for each of the output's, and its size
+    /// in logical pixels.
+    pub fn at(&self, scale: f32) -> (Image, f32) {
+        let target = ((self.size * scale).round() as u32).max(1);
+        let mut side = target.min(self.source.width());
+        // With the same space on both sides, it is between no two pixels.
+        side -= (target - side) % 2;
+        if side == 0 {
+            return Default::default();
+        }
+        let logical = if side == target {
+            self.size
+        } else {
+            side as f32 / scale
+        };
+        let mut made = self.made.borrow_mut();
+        if let Some((_, image)) = made.iter().find(|(s, _)| *s == side) {
+            return (image.clone(), logical);
+        }
+        let mut picture = if side < target {
+            imageops::crop_imm(&self.source, 0, 0, side, side).to_image()
+        } else if side < self.source.width() {
+            shrunk(&self.source, side)
+        } else {
+            self.source.clone()
+        };
+        let radius = self.radius * side as f32 / self.size;
+        for (x, y, pixel) in picture.enumerate_pixels_mut() {
+            let inside = inside((x, y), (side, side), radius);
+            pixel.0 = pixel.0.map(|c| (f32::from(c) * inside).round() as u8);
+        }
+        let image = Image::from_rgba8_premultiplied(pixels(&picture));
+        made.push((side, image.clone()));
+        (image, logical)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -215,6 +308,81 @@ mod tests {
         assert_eq!((small.size().width, small.size().height), (15, 15));
         assert_eq!(small, sized.at(15.0, 1.0), "made once");
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_wide_cover_is_cropped_and_not_squeezed() {
+        // 16:9, with a green square in the middle of red.
+        let video = |x: u32, _| {
+            image::Rgba(if (280..1000).contains(&x) {
+                [0, 200, 0, 255]
+            } else {
+                [200, 0, 0, 255]
+            })
+        };
+        let video = DynamicImage::ImageRgba8(RgbaImage::from_fn(1280, 720, video));
+        let square = middle(&video, 312).unwrap();
+        assert_eq!((square.width(), square.height()), (312, 312));
+        let green = Rgba8Pixel::new(0, 200, 0, 255);
+        assert!(
+            square.as_slice().iter().all(|p| *p == green),
+            "red is cut off"
+        );
+        let tall = middle(&video.rotate90(), 312).unwrap();
+        assert!(tall.as_slice().iter().all(|p| *p == green));
+        assert!(middle(&DynamicImage::new_rgba8(0, 9), 312).is_none());
+    }
+
+    #[test]
+    fn a_cover_has_a_pixel_for_each_of_the_output() {
+        let lines = |x: u32, _| {
+            image::Rgba(if x.is_multiple_of(2) {
+                [255; 4]
+            } else {
+                [0, 0, 0, 255]
+            })
+        };
+        let cover = |side: u32| {
+            let picture = DynamicImage::ImageRgba8(RgbaImage::from_fn(side, side, lines));
+            Cover::new(&middle(&picture, 312).unwrap(), 52.0, 8.0)
+        };
+        let large = cover(640);
+        for (scale, side) in [
+            (1.0, 52),
+            (1.25, 65),
+            (1.5, 78),
+            (1.75, 91),
+            (2.0, 104),
+            (3.0, 156),
+        ] {
+            let (image, logical) = large.at(scale);
+            assert_eq!((image.size().width, image.size().height), (side, side));
+            assert_eq!(logical, 52.0);
+            let bytes = image.to_rgba8_premultiplied().unwrap();
+            let at = |x: u32, y: u32| bytes.as_slice()[(y * side + x) as usize];
+            assert_eq!(
+                (at(0, 0).a, at(side - 1, side - 1).a),
+                (0, 0),
+                "round corners"
+            );
+            assert_eq!((at(side / 2, 0).a, at(side / 2, side / 2).a), (255, 255));
+            assert!(bytes.as_slice().iter().all(|p| p.r <= p.a));
+        }
+        assert_eq!(large.at(1.5).0, large.at(1.5).0, "made once");
+
+        // A small one keeps its own pixels.
+        let small = cover(64);
+        let (image, logical) = small.at(2.0);
+        assert_eq!((image.size().width, logical), (64, 32.0));
+        let bytes = image.to_rgba8_premultiplied().unwrap();
+        let row: Vec<u8> = bytes.as_slice()[64 * 32..][..4]
+            .iter()
+            .map(|p| p.r)
+            .collect();
+        assert_eq!(row, [255, 0, 255, 0]);
+        assert_eq!(small.at(1.0).0.size().width, 52);
+        // 33 of 52 pixels would be half a pixel off.
+        assert_eq!(cover(33).at(1.0).0.size().width, 32);
     }
 
     #[test]

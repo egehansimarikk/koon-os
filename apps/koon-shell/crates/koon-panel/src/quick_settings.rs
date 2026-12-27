@@ -1225,6 +1225,7 @@ mod tests {
 
     use super::*;
     use crate::tests::panel;
+    use koon_core::dbus::mpris::ArtUrl;
 
     const PAD: f32 = 32.0;
     const GAP: f32 = 12.0;
@@ -1417,6 +1418,43 @@ mod tests {
             ui.press("Wi-Fi · Details")[..],
             [Message::WifiOpen]
         ));
+    }
+
+    /// The size of the cover in the card, for a track with this art.
+    fn art_size(ui: &mut Ui<Card>, title: &str, art: Option<ArtUrl>) -> f32 {
+        let mut song = song();
+        song.title = title.into();
+        song.art = art;
+        let mut playing = NowPlaying::default();
+        let loading = playing.set(Some(song.clone()));
+        ui.send(snapshot(Snapshot {
+            media: Some(song),
+            ..full()
+        }));
+        if let Some(loading) = loading {
+            let runtime = tokio::runtime::Runtime::new().unwrap();
+            let art = runtime.block_on(loading);
+            ui.send(Message::QsArt(art));
+        }
+        ui.window.get_media().art_size
+    }
+
+    #[test]
+    fn the_cover_is_in_the_card_or_a_note() {
+        let mut ui = card();
+        let folder = std::env::temp_dir().join(format!("koon-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = |name: &str| Some(ArtUrl::File(folder.join(name)));
+        // 16:9, in a file whose name needs no decoding any more.
+        let wide = koon_core::pictures::DynamicImage::new_rgb8(320, 180);
+        wide.save(folder.join("Müzik ♪.png")).unwrap();
+        assert_eq!(art_size(&mut ui, "a", file("Müzik ♪.png")), 52.0);
+        let shown = ui.window.get_media().art.size();
+        assert_eq!(shown.width, shown.height);
+        assert_eq!(art_size(&mut ui, "b", file("missing.png")), 0.0);
+        assert_eq!(art_size(&mut ui, "c", file("Müzik ♪.png")), 52.0);
+        assert_eq!(art_size(&mut ui, "d", None), 0.0);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

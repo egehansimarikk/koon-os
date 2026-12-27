@@ -6,7 +6,9 @@
 //! is cached between calls.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures::stream::{self, BoxStream};
@@ -40,6 +42,29 @@ impl PlaybackStatus {
     }
 }
 
+/// Where the album art of a track is (`mpris:artUrl`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArtUrl {
+    File(PathBuf),
+    /// `http://` or `https://`.
+    Remote(String),
+}
+
+impl ArtUrl {
+    fn parse(url: &str) -> Option<Self> {
+        let url = url.trim();
+        let scheme = url.split_once("://").map(|(s, _)| s.to_ascii_lowercase());
+        match scheme.as_deref() {
+            Some("http" | "https") => Some(Self::Remote(url.to_string())),
+            Some(_) => file_url_to_path(url).map(Self::File),
+            // Against the specification, but some players send a plain path.
+            None => Some(PathBuf::from(url))
+                .filter(|p| p.is_absolute())
+                .map(Self::File),
+        }
+    }
+}
+
 /// What the active player is doing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MediaInfo {
@@ -50,8 +75,7 @@ pub struct MediaInfo {
     pub title: String,
     pub artist: String,
     pub album: String,
-    /// Local album art (only `file://` art URLs are supported).
-    pub art: Option<PathBuf>,
+    pub art: Option<ArtUrl>,
     pub status: PlaybackStatus,
     pub can_go_previous: bool,
     pub can_go_next: bool,
@@ -156,6 +180,10 @@ async fn query(player: &str) -> Option<MediaInfo> {
         Err(_) => String::new(),
     };
     let meta = Metadata::from_map(&metadata);
+    let art = match meta.art_url.as_deref().and_then(ArtUrl::parse) {
+        Some(ArtUrl::File(path)) => Some(ArtUrl::File(outside(conn, player, path).await)),
+        art => art,
+    };
     Some(MediaInfo {
         player: player.to_string(),
         identity: if identity.is_empty() {
@@ -166,11 +194,54 @@ async fn query(player: &str) -> Option<MediaInfo> {
         title: meta.title,
         artist: meta.artist,
         album: meta.album,
-        art: meta.art_url.as_deref().and_then(file_url_to_path),
+        art,
         status: PlaybackStatus::parse(&status),
         can_go_previous,
         can_go_next,
     })
+}
+
+/// The file that a player calls `path`. A Flatpak app has a `/tmp` of its own
+/// (Chromium-based browsers put their covers there), and folders of its home
+/// that are elsewhere outside of its sandbox.
+async fn outside(conn: &zbus::Connection, player: &str, path: PathBuf) -> PathBuf {
+    if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+        return path;
+    }
+    let find = async || {
+        let dbus = zbus::fdo::DBusProxy::new(conn).await.ok()?;
+        // Of its D-Bus proxy, which is in the same control group.
+        let pid = dbus
+            .get_connection_unix_process_id(player.try_into().ok()?)
+            .await
+            .ok()?;
+        let cgroup = tokio::fs::read_to_string(format!("/proc/{pid}/cgroup")).await;
+        let app = flatpak_app(&cgroup.ok()?)?;
+        let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+        let home = PathBuf::from(std::env::var_os("HOME")?);
+        let real = outside_flatpak(&path, &app, &runtime, &home)?;
+        tokio::fs::try_exists(&real).await.ok()?.then_some(real)
+    };
+    find().await.unwrap_or(path)
+}
+
+/// The Flatpak app of a process, from its `/proc/PID/cgroup`:
+/// `…/app-flatpak-org.mozilla.firefox-1527959946.scope`.
+fn flatpak_app(cgroup: &str) -> Option<String> {
+    let scope = cgroup.trim_end().rsplit('/').next()?;
+    let name = scope.strip_prefix("app-flatpak-")?.strip_suffix(".scope")?;
+    let (app, _instance) = name.rsplit_once('-')?;
+    let app = app.replace("\\x2d", "-");
+    let valid = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
+    (app.contains('.') && !app.contains("..") && app.chars().all(valid)).then_some(app)
+}
+
+fn outside_flatpak(path: &Path, app: &str, runtime: &Path, home: &Path) -> Option<PathBuf> {
+    if let Ok(rest) = path.strip_prefix("/tmp") {
+        return Some(runtime.join(".flatpak").join(app).join("tmp").join(rest));
+    }
+    let rest = path.strip_prefix(home).ok()?;
+    Some(home.join(".var/app").join(app).join(rest))
 }
 
 /// Send a transport command to `player`.
@@ -226,9 +297,13 @@ impl Metadata {
 }
 
 /// `file:///home/u/My%20Art.png` → `/home/u/My Art.png`. Other schemes
-/// (http art from streaming services) return `None`.
+/// return `None`.
 pub fn file_url_to_path(url: &str) -> Option<PathBuf> {
-    let rest = url.strip_prefix("file://")?;
+    let (scheme, rest) = url.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("file") {
+        return None;
+    }
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
     let bytes = rest.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -244,7 +319,7 @@ pub fn file_url_to_path(url: &str) -> Option<PathBuf> {
             i += 1;
         }
     }
-    let path = PathBuf::from(String::from_utf8(out).ok()?);
+    let path = PathBuf::from(OsString::from_vec(out));
     path.is_absolute().then_some(path)
 }
 
@@ -265,6 +340,62 @@ mod tests {
         );
         assert_eq!(file_url_to_path("https://i.scdn.co/image/abc"), None);
         assert_eq!(file_url_to_path("file://relative"), None);
+        let path = |url| file_url_to_path(url).unwrap();
+        let art = Path::new("/home/u/Müzik/Kōon ♪ 100%.png");
+        assert_eq!(
+            path("file:///home/u/M%C3%BCzik/K%C5%8Don%20%E2%99%AA%20100%25.png"),
+            art
+        );
+        assert_eq!(path("file:///home/u/Müzik/Kōon ♪ 100%.png"), art);
+        assert_eq!(path("FILE://localhost/a%2Fb"), Path::new("/a/b"));
+        assert_eq!(path("file:///a%"), Path::new("/a%"));
+    }
+
+    #[test]
+    fn album_art_is_a_file_or_remote() {
+        let file = |p: &str| Some(ArtUrl::File(p.into()));
+        assert_eq!(ArtUrl::parse("file:///tmp/a%20b.png"), file("/tmp/a b.png"));
+        assert_eq!(ArtUrl::parse("/tmp/a%20b.png"), file("/tmp/a%20b.png"));
+        for url in ["https://i.scdn.co/image/abc", "HTTP://127.0.0.1:80/c?id=1"] {
+            assert_eq!(ArtUrl::parse(url), Some(ArtUrl::Remote(url.into())));
+        }
+        for url in [
+            "",
+            " ",
+            "cover.png",
+            "ftp://a/b.png",
+            "data:image/png;base64,AA",
+        ] {
+            assert_eq!(ArtUrl::parse(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn the_files_of_a_flatpak_app_are_found() {
+        let app = |scope: &str| flatpak_app(&format!("0::/user.slice/app.slice/{scope}\n"));
+        assert_eq!(
+            app("app-flatpak-org.mozilla.firefox-1527959946.scope").as_deref(),
+            Some("org.mozilla.firefox")
+        );
+        assert_eq!(
+            app("app-flatpak-io.github.a\\x2db.App-7.scope").as_deref(),
+            Some("io.github.a-b.App")
+        );
+        assert_eq!(app("app-org.kde.elisa-7.scope"), None);
+        assert_eq!(app("app-flatpak-..-7.scope"), None);
+        let real = |path: &str| {
+            let (runtime, home) = (Path::new("/run/user/1000"), Path::new("/home/u"));
+            outside_flatpak(Path::new(path), "org.a.B", runtime, home)
+        };
+        assert_eq!(
+            real("/tmp/.org.chromium.x/c.png"),
+            Some("/run/user/1000/.flatpak/org.a.B/tmp/.org.chromium.x/c.png".into())
+        );
+        assert_eq!(
+            real("/home/u/.cache/c.png"),
+            Some("/home/u/.var/app/org.a.B/.cache/c.png".into())
+        );
+        assert_eq!(real("/usr/share/c.png"), None);
     }
 
     #[test]

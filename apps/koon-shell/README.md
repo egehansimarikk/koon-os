@@ -615,6 +615,7 @@ koon-shell/
 │   │   ├── pictures.rs           # pictures scaled for the software renderer
 │   │   ├── session_screen.rs     # clock, wallpaper and status of login and lock screen
 │   │   ├── media.rs              # what plays, for the media card
+│   │   ├── art.rs                # album art, from files and the web
 │   │   ├── icons.rs              # symbolic SVGs, icon-theme lookup
 │   │   ├── desktop.rs            # .desktop discovery/parsing/fuzzy search
 │   │   ├── history.rs            # launcher frecency history

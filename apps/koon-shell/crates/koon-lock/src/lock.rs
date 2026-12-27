@@ -134,7 +134,7 @@ impl Lock {
             info: None,
             error: (!pam::available()).then(|| strings::NO_PAM.to_string()),
             caps: false,
-            playing: NowPlaying::default(),
+            playing: NowPlaying::offline(),
             armed: None,
             failures: 0,
             prompts: 0,

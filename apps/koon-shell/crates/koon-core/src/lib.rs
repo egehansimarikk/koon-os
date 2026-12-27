@@ -38,6 +38,7 @@
 //! | [`display`]    | Monitors: modes and scale via `wlr-randr`                   |
 //! | [`sysinfo`]    | OS / CPU / GPU / memory summary for the About page          |
 
+pub mod art;
 pub mod audio;
 pub mod autostart;
 pub mod brightness;

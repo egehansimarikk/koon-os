@@ -615,6 +615,7 @@ koon-shell/
 │   │   ├── pictures.rs           # yazılım çizicisi için ölçeklenen resimler
 │   │   ├── session_screen.rs     # giriş ve kilit ekranının saati, duvar kâğıdı ve durumu
 │   │   ├── media.rs              # medya kartı için çalan parça
+│   │   ├── art.rs                # dosyadan ve webden albüm kapakları
 │   │   ├── icons.rs              # sembolik SVG'ler, ikon teması araması
 │   │   ├── desktop.rs            # .desktop keşfi/ayrıştırma/bulanık arama
 │   │   ├── history.rs            # başlatıcı frecency geçmişi
