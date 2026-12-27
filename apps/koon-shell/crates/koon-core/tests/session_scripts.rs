@@ -85,6 +85,26 @@ impl Session {
         }
     }
 
+    /// Log in with this wayfire.ini in the home directory, in Turkish where
+    /// that locale is installed: its `[a-z]` has no `i`. Returns the file.
+    fn login(&mut self, ini: &str) -> String {
+        self.program("wayfire", "");
+        // Outside a checkout the script uses the config in the home directory.
+        let script = self.dir.join("bin/start-koon-desktop");
+        std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+        let config = self.dir.join(".config/koon/wayfire");
+        std::fs::create_dir_all(&config).unwrap();
+        let path = config.join("wayfire.ini");
+        std::fs::write(&path, ini).unwrap();
+        let mut command = self.command("exec start-koon-desktop");
+        command
+            .env("KOON_SHARE", asset(""))
+            .env("WLR_DRM_DEVICES", "none")
+            .env("LC_ALL", "tr_TR.UTF-8");
+        self.run(command);
+        std::fs::read_to_string(&path).unwrap()
+    }
+
     fn lines(&self, file: &str) -> Vec<String> {
         std::fs::read_to_string(self.dir.join(file))
             .unwrap_or_default()
@@ -260,28 +280,15 @@ fn an_untouched_night_light_is_switched_off_at_login() {
 /// gets the new one, and nothing that was changed is touched.
 #[test]
 fn untouched_defaults_are_updated_at_login() {
-    const OLD: [(&str, &str); 3] = [
-        ("animate", "squeezimize_duration = 240ms circle"),
+    const OLD: [(&str, &str); 4] = [
+        ("animate", "minimize_animation = squeezimize"),
+        ("animate", "duration = 200ms circle"),
         ("decoration", "title_height = 30"),
         ("decoration", "font = sans bold 10"),
     ];
 
     let mut session = Session::new("defaults");
-    session.program("wayfire", "");
-    let script = session.dir.join("bin/start-koon-desktop");
-    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
-    let config = session.dir.join(".config/koon/wayfire");
-    std::fs::create_dir_all(&config).unwrap();
-    let ini = config.join("wayfire.ini");
-    let mut login = |text: &str| {
-        std::fs::write(&ini, text).unwrap();
-        let mut command = session.command("exec start-koon-desktop");
-        command
-            .env("KOON_SHARE", asset(""))
-            .env("WLR_DRM_DEVICES", "none");
-        session.run(command);
-        std::fs::read_to_string(&ini).unwrap()
-    };
+    let mut login = |text: &str| session.login(text);
 
     let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
     assert_eq!(login(&shipped), shipped);
@@ -300,26 +307,29 @@ fn untouched_defaults_are_updated_at_login() {
     }
 }
 
+/// In light mode the animation is off, and its value is in a file of
+/// koon-panel's until light mode ends.
+#[test]
+fn the_animation_saved_by_light_mode_is_updated_at_login() {
+    let mut session = Session::new("light");
+    let folder = session.dir.join(".local/state/koon-shell");
+    std::fs::create_dir_all(&folder).unwrap();
+    let saved = folder.join("wayfire-light.ini");
+    let off = "[animate]\nminimize_animation = none\n";
+    for (before, after) in [("squeezimize", "zoom"), ("none", "none"), ("fade", "fade")] {
+        let text = |value| format!("[animate]\nminimize_animation = {value}\n");
+        std::fs::write(&saved, text(before)).unwrap();
+        assert_eq!(session.login(off), off);
+        assert_eq!(std::fs::read_to_string(&saved).unwrap(), text(after));
+    }
+}
+
 /// Shortcuts that came later: accounts get them once, unless they would be in
 /// the way.
 #[test]
 fn an_account_without_the_newer_shortcuts_gets_them_at_login() {
     let mut session = Session::new("shortcuts");
-    session.program("wayfire", "");
-    let script = session.dir.join("bin/start-koon-desktop");
-    std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
-    let config = session.dir.join(".config/koon/wayfire");
-    std::fs::create_dir_all(&config).unwrap();
-    let ini = config.join("wayfire.ini");
-    let mut login = |text: &str| {
-        std::fs::write(&ini, text).unwrap();
-        let mut command = session.command("exec start-koon-desktop");
-        command
-            .env("KOON_SHARE", asset(""))
-            .env("WLR_DRM_DEVICES", "none");
-        session.run(command);
-        std::fs::read_to_string(&ini).unwrap()
-    };
+    let mut login = |text: &str| session.login(text);
 
     let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
     for (name, count, first, key) in [
@@ -347,6 +357,34 @@ fn an_account_without_the_newer_shortcuts_gets_them_at_login() {
         for kept in [elsewhere, off, removed] {
             assert_eq!(login(&kept), kept);
         }
+    }
+}
+
+/// In Turkish, logins used to add every playback key but the previous one.
+#[test]
+fn an_account_without_the_previous_key_gets_it_at_login() {
+    let mut session = Session::new("previous");
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    let previous = |line: &&str| line.contains("_media_previous = ");
+    assert_eq!(shipped.lines().filter(previous).count(), 2);
+    let without: String = shipped
+        .lines()
+        .filter(|line| !previous(line))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert!(without.contains("\ncommand_media_next = "));
+    let updated = session.login(&without);
+    assert_eq!(updated, shipped, "below command_media_next");
+    assert_eq!(session.login(&updated), shipped, "only once");
+
+    // Switched off, changed, or its key used for something else.
+    for own in [
+        "binding_media_previous = none",
+        "binding_media_previous = <super> KEY_COMMA\ncommand_media_previous = mine",
+        "binding_mine = KEY_PREVIOUSSONG\ncommand_mine = mine",
+    ] {
+        let kept = without.replacen("[command]\n", &format!("[command]\n{own}\n"), 1);
+        assert_eq!(session.login(&kept), kept);
     }
 }
 

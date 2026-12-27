@@ -128,8 +128,8 @@ modules:
   # script reads /usr/share/koon-os/edition). Keep after the dnf module above
   # (just, for ujust) and after the edition's overlay and modules.
   # Kōon Store, the software center.
-  # Prism, the default web browser, in every edition, from its release RPM,
-  # pinned by version and checksum in the script. It replaces Kōon Browser. It is
+  # Prism, the default web browser, in every edition, from the RPM of its latest
+  # release at build time. It replaces Kōon Browser. It is
   # last, so its icon-cache and desktop-database refresh covers the Kōon icons and
   # entries.
   - type: script
@@ -137,6 +137,13 @@ modules:
       - koon-apps.sh
       - koon-store.sh
       - koon-prism.sh
+  # Kōon Store can put a newer Prism in an account's home folder, over the
+  # image's. This removes it at login once the image has the same version, so an
+  # old copy never hides the image's security fixes.
+  - type: systemd
+    user:
+      enabled:
+        - koon-store-tidy.service
 
   # Secure Boot: puts Kōon OS's certificate (etc/pki/akmods/certs/koon-os.der,
   # from the files module) in place of the base's, and opens the folder, which

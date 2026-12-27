@@ -512,7 +512,7 @@ mod tests {
         animations: false,
     };
     const ANIMATE: &str = "[animate]\nopen_animation = zoom\nclose_animation = zoom\n\
-                           minimize_animation = squeezimize\n";
+                           minimize_animation = zoom\n";
 
     #[test]
     fn joins_continued_values() {

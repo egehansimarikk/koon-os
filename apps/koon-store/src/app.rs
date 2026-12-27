@@ -688,9 +688,18 @@ impl App {
             let info = InstalledInfo { version: app.version.clone(), update: None };
             return (koon_state(Some(&info), entry.version.as_deref()), app.version.clone());
         }
-        // The system updates its own copy; there is nothing to offer here.
         if let Some(app) = self.system_copy(entry) {
-            return (InstallState::Installed, app.version.clone());
+            // The system updates its own copy, so there is nothing to offer,
+            // except for an app that may be newer in the home folder.
+            let over = builtin::find(&entry.id).is_some_and(|spec| spec.over_system);
+            let archive = entry.pick_asset(self.env.arch).is_some_and(|a| a.kind != AssetKind::Rpm);
+            let info = InstalledInfo { version: app.version.clone(), update: None };
+            let state = if over && archive {
+                koon_state(Some(&info), entry.version.as_deref())
+            } else {
+                InstallState::Installed
+            };
+            return (state, app.version.clone());
         }
         match self.flatpak_id_of(entry).and_then(|id| self.flatpak_info(id)) {
             Some(app) if self.flatpak_update(&app.id).is_some() => (InstallState::UpdateAvailable, app.version.clone()),
@@ -699,9 +708,14 @@ impl App {
         }
     }
 
+    /// Whether a newer release of `entry` can go over the system's copy.
+    pub(crate) fn updates_system_copy(&self, entry: &AppEntry) -> bool {
+        self.system_copy(entry).is_some() && self.install_state(entry).0 == InstallState::UpdateAvailable
+    }
+
     /// How `entry` would be installed here, or why it cannot be.
     pub(crate) fn install_route(&self, entry: &AppEntry) -> Result<Backend, &'static str> {
-        if self.system_copy(entry).is_some() {
+        if self.system_copy(entry).is_some() && !self.updates_system_copy(entry) {
             return Err("toast.system_app");
         }
         let flatpak = |id: &str| match &self.availability {
@@ -771,6 +785,13 @@ impl App {
             let Some(entry) = self.find_entry(&key) else { continue };
             if self.install_state(&entry).0 == InstallState::UpdateAvailable
                 && entry.pick_asset(self.env.arch).is_some()
+            {
+                found.push(entry);
+            }
+        }
+        for spec in &builtin::APPS {
+            if let Some(entry) = self.find_entry(&AppKey::new(AppSource::Koon, spec.id))
+                && self.updates_system_copy(&entry)
             {
                 found.push(entry);
             }
@@ -946,7 +967,10 @@ impl App {
             return self.request_install(entry, TaskKind::Update);
         }
         if self.system_copy(&entry).is_some() {
-            return Task::none();
+            return match self.updates_system_copy(&entry) {
+                true => self.request_install(entry, TaskKind::Update),
+                false => Task::none(),
+            };
         }
         match self.flatpak_id_of(&entry).map(str::to_owned) {
             Some(id) => {

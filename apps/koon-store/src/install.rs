@@ -14,6 +14,7 @@
 //! What is installed is listed in `installed.json` in the same folder.
 //! An app with a program also gets a menu entry (`desktop.rs`).
 
+use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -27,8 +28,9 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::desktop::{self, Meta};
 use crate::koon_manifest::{is_safe_id, safe_relative};
-use crate::models::{AppEntry, Asset, AssetKind};
-use crate::{net, worker};
+use crate::models::{AppEntry, Asset, AssetKind, compare_versions};
+use crate::system_apps::SystemApps;
+use crate::{builtin, net, worker};
 
 /// Where things live.
 #[derive(Debug, Clone)]
@@ -465,6 +467,31 @@ pub async fn uninstall(dirs: &Dirs, id: &str) -> Result<(), String> {
     removed
 }
 
+/// Whether the system's copy has caught up with the one in the home folder.
+fn caught_up(app: &InstalledKoon, system: &SystemApps) -> bool {
+    let over = builtin::find(&app.id).filter(|spec| spec.over_system);
+    let version = over.and_then(|spec| system.get(spec.id)).and_then(|s| s.version.as_deref());
+    match (version, app.version.as_deref()) {
+        (Some(system), Some(own)) => compare_versions(system, own) != Ordering::Less,
+        _ => false,
+    }
+}
+
+/// Removes the copies in the home folder that were newer than the system's
+/// (`over_system`) and no longer are, so that an old one never hides the
+/// system's updates. Settings and data stay. Returns what was removed.
+pub async fn tidy(dirs: &Dirs, system: &SystemApps) -> Result<Vec<String>, String> {
+    let file = dirs.registry_file();
+    let mut registry = Registry::load(&file);
+    let old: Vec<String> = registry.apps.iter().filter(|a| caught_up(a, system)).map(|a| a.id.clone()).collect();
+    for id in &old {
+        uninstall(dirs, id).await?;
+        registry.remove(id);
+        registry.save(&file).await?;
+    }
+    Ok(old)
+}
+
 /// Starts an installed app, detached from the store.
 pub fn launch(app: &InstalledKoon) -> Result<(), String> {
     let Some(exec) = &app.exec else { return Err("this app has no program to start".into()) };
@@ -478,6 +505,7 @@ pub fn launch(app: &InstalledKoon) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::cache::testutil::TempDir;
+    use crate::system_apps::SystemApp;
 
     #[test]
     fn the_registry_survives_a_round_trip_and_damage() {
@@ -501,6 +529,47 @@ mod tests {
         let parsed = Registry::parse(r#"{"apps":[{"id":"../../etc"},{"id":"ok"}]}"#);
         assert_eq!(parsed.apps.len(), 1);
         assert_eq!(parsed.apps[0].id, "ok");
+    }
+
+    #[tokio::test]
+    async fn copies_the_system_has_caught_up_with_are_removed() {
+        let tmp = TempDir::new();
+        let share = tmp.path().join("share");
+        let dirs = Dirs {
+            data: share.join("koon-store"),
+            downloads: tmp.path().join("dl"),
+            system_share: Vec::new(),
+            share,
+            refresh_menu: false,
+        };
+        let system = |version: Option<&str>| {
+            let app = |exec: &str| SystemApp { exec: exec.into(), version: version.map(Into::into) };
+            SystemApps::from([("prism", app("/usr/bin/prism")), ("koon-notes", app("/usr/bin/koon-notes"))])
+        };
+        let program = dirs.apps().join("prism/0.1.10/prism");
+        std::fs::create_dir_all(program.parent().expect("a folder")).expect("mkdir");
+        std::fs::write(&program, b"x").expect("write");
+        let mut registry = Registry::default();
+        for id in ["prism", "koon-notes"] {
+            registry.upsert(InstalledKoon {
+                id: id.into(),
+                version: Some("0.1.10".into()),
+                exec: Some(program.clone()),
+            });
+        }
+        registry.save(&dirs.registry_file()).await.expect("saved");
+
+        // Older, or not known: the copy in the home folder stays.
+        for version in [Some("0.1.4"), None] {
+            assert_eq!(tidy(&dirs, &system(version)).await, Ok(vec![]), "{version:?}");
+        }
+        assert_eq!(tidy(&dirs, &SystemApps::new()).await, Ok(vec![]));
+        assert!(program.is_file());
+
+        assert_eq!(tidy(&dirs, &system(Some("0.1.10"))).await, Ok(vec!["prism".to_owned()]));
+        assert!(!program.exists());
+        let left = Registry::load(&dirs.registry_file());
+        assert!(left.get("prism").is_none() && left.get("koon-notes").is_some(), "only what goes over the system's");
     }
 
     #[test]

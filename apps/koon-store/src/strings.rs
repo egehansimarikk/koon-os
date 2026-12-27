@@ -120,6 +120,10 @@ const EN: Table = &[
     ("notice.package", "This is a system package (.rpm). Kōon Store only downloads it; you install it yourself."),
     ("notice.no_asset", "No download is offered for this computer's architecture ({arch})."),
     ("notice.system_app", "This copy is installed system-wide. The system updates it; Kōon Store does not remove it."),
+    (
+        "notice.system_update",
+        "The system has an older version. The update goes to your home folder and is used instead, until the system has it too.",
+    ),
     ("notice.no_flatpak", "Flatpak is not installed, so this app can't be installed yet."),
     ("notice.no_flathub", "Flathub is not set up for the {scope} installation yet."),
     // tasks
@@ -395,6 +399,10 @@ const TR: Table = &[
     ("notice.package", "Bu bir sistem paketi (.rpm). Kōon Mağazası yalnızca indirir; yüklemeyi sen yaparsın."),
     ("notice.no_asset", "Bu bilgisayarın mimarisi ({arch}) için indirme sunulmuyor."),
     ("notice.system_app", "Bu kopya tüm sisteme kurulu. Onu sistem günceller; Kōon Mağazası kaldırmaz."),
+    (
+        "notice.system_update",
+        "Sistemdeki sürüm daha eski. Güncelleme ev klasörüne kurulur ve sistem de o sürüme gelene kadar onun yerine kullanılır.",
+    ),
     ("notice.no_flatpak", "Flatpak yüklü değil, bu yüzden bu uygulama henüz yüklenemiyor."),
     ("notice.no_flathub", "Flathub, {scope} kurulumu için henüz ayarlanmadı."),
     ("task.title", "Etkinlik"),

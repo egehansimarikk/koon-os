@@ -18,7 +18,7 @@ pub enum Launcher {
     Steam,
     Heroic,
     Lutris,
-    ProtonUpQt,
+    ProtonPlus,
     Obs,
     Vesktop,
     Vlc,
@@ -26,14 +26,14 @@ pub enum Launcher {
 
 impl Launcher {
     pub const ALL: [Self; 7] =
-        [Self::Steam, Self::Heroic, Self::Lutris, Self::ProtonUpQt, Self::Obs, Self::Vesktop, Self::Vlc];
+        [Self::Steam, Self::Heroic, Self::Lutris, Self::ProtonPlus, Self::Obs, Self::Vesktop, Self::Vlc];
 
     pub const fn app_id(self) -> &'static str {
         match self {
             Self::Steam => crate::backend::STEAM_FLATPAK,
             Self::Heroic => "com.heroicgameslauncher.hgl",
             Self::Lutris => "net.lutris.Lutris",
-            Self::ProtonUpQt => "net.davidotek.pupgui2",
+            Self::ProtonPlus => "com.vysp3r.ProtonPlus",
             Self::Obs => "com.obsproject.Studio",
             Self::Vesktop => "dev.vencord.Vesktop",
             Self::Vlc => "org.videolan.VLC",
@@ -45,7 +45,7 @@ impl Launcher {
             Self::Steam => "Steam",
             Self::Heroic => "Heroic Games Launcher",
             Self::Lutris => "Lutris",
-            Self::ProtonUpQt => "ProtonUp-Qt",
+            Self::ProtonPlus => "ProtonPlus",
             Self::Obs => "OBS Studio",
             Self::Vesktop => "Vesktop",
             Self::Vlc => "VLC",
@@ -58,7 +58,7 @@ impl Launcher {
             Self::Steam => "hub.launchers.steam",
             Self::Heroic => "hub.launchers.heroic",
             Self::Lutris => "hub.launchers.lutris",
-            Self::ProtonUpQt => "hub.launchers.protonup",
+            Self::ProtonPlus => "hub.launchers.protonplus",
             Self::Obs => "hub.launchers.obs",
             Self::Vesktop => "hub.launchers.vesktop",
             Self::Vlc => "hub.launchers.vlc",
@@ -71,7 +71,7 @@ impl Launcher {
             Self::Steam => &["steam"],
             Self::Heroic => &["heroic"],
             Self::Lutris => &["lutris"],
-            Self::ProtonUpQt => &["protonup-qt", "pupgui2"],
+            Self::ProtonPlus => &["protonplus"],
             Self::Obs => &["obs"],
             Self::Vesktop => &["vesktop"],
             Self::Vlc => &["vlc"],
@@ -279,10 +279,10 @@ mod tests {
         for (installation, flag) in
             [("system", "--system"), ("user", "--user"), ("games", "--installation=games")]
         {
-            let command = Launcher::ProtonUpQt.uninstall_command(installation).display();
+            let command = Launcher::ProtonPlus.uninstall_command(installation).display();
             assert_eq!(
                 command,
-                format!("flatpak uninstall -y --noninteractive {flag} net.davidotek.pupgui2")
+                format!("flatpak uninstall -y --noninteractive {flag} com.vysp3r.ProtonPlus")
             );
             assert!(!command.contains("delete-data"));
         }

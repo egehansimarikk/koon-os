@@ -212,9 +212,8 @@ Flathub's popular apps together, and picks the Kōon list in this order:
    and `.rpm` files, checked against GitHub's SHA-256 digest. A repository
    without a release is still listed.
 
-The hosted manifest carries no digests yet, so downloads it lists are not
-checksum-verified; a `sha256` or GitHub's `digest` field on an asset turns the
-check on.
+A download is checksum-verified when its asset has a `sha256` or GitHub's
+`digest` field, as those of the hosted manifest do.
 
 Answers are cached for 15 minutes in `$XDG_CACHE_HOME/koon-store/api/`. If a
 server cannot be reached, the last saved answer is shown and marked old; for the
@@ -229,6 +228,12 @@ copy, and never updates or removes the system's. It looks for `prism`, `neiro`, 
 and `PATH`, ignoring everything in your home folder. Where there is `rpm`, the owning package gives
 the version, and a program of the same name from another package is ignored. If you also installed
 a copy from the store, that one is shown, so you can remove it.
+
+**Prism is the exception.** A browser must not wait for the next system update, so when the system's
+Prism is older than the latest release, the store offers the update and installs it in your home
+folder. Its menu entry has the same name as the system's (`prism.desktop`), so dock pins and the
+default browser start the newer copy. `koon-store --tidy` removes the copy, but not your profiles,
+once the system's is as new; Kōon OS runs it at every login.
 
 ## `apps-manifest.json`
 

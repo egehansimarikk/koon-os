@@ -8,7 +8,7 @@
 
 Kōon OS için saf Rust ile yazılmış, modüler ve hafif bir Wayland masaüstü kabuğu.
 
-Pencereleri tam animasyonlu, yüzen (floating) bir Wayland compositor olan [Wayfire](https://wayfire.org/) yönetir (zoom açılış/kapanış, squeezimize, Kawase blur, expo, küp ve 3B pencere değiştirici). Panel, dock, uygulama başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı ise `wlr-layer-shell` ve `ext-session-lock-v1` protokolleriyle çalışan, [Slint](https://slint.dev) ile yazılmış bağımsız Rust programlarıdır. Hepsi duvar kâğıdınızdan üretilen tek bir **Material You** paletini ve diğer Kōon uygulamalarının denetimlerini kullanır.
+Pencereleri tam animasyonlu, yüzen (floating) bir Wayland compositor olan [Wayfire](https://wayfire.org/) yönetir (zoom açılış/kapanış/küçültme, Kawase blur, expo, küp ve 3B pencere değiştirici). Panel, dock, uygulama başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı ise `wlr-layer-shell` ve `ext-session-lock-v1` protokolleriyle çalışan, [Slint](https://slint.dev) ile yazılmış bağımsız Rust programlarıdır. Hepsi duvar kâğıdınızdan üretilen tek bir **Material You** paletini ve diğer Kōon uygulamalarının denetimlerini kullanır.
 
 v0.1.1 ile birlikte kabuk dış masaüstü yardımcılarına ihtiyaç duymaz: mako yerine `koon-notify`, swaylock yerine `koon-lock`, SDDM/GDM yerine `koon-greeter` (greetd için) gelir.
 

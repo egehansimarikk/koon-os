@@ -86,7 +86,7 @@ pub const RECIPES: [RecipeDef; 9] = [
     RecipeDef {
         name: "setup-gaming",
         title: text("hub.recipes.gaming_setup"),
-        description: text("hub.recipes.installs_steam_heroic_protonup_qt"),
+        description: text("hub.recipes.installs_steam_heroic_protonplus"),
         confirm: None,
         run: Run::Ujust(&["setup-gaming"]),
         icon: "game",

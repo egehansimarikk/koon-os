@@ -24,7 +24,7 @@ Every edition also has [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (vis
 - **Kōon kernel:** Fedora's kernel with the BORE scheduler, a 1000 Hz tick, full preemption, NTSYNC and `sched_ext`, signed with Kōon OS's own Secure Boot key. See [Kernel](#kernel).
 - **NVIDIA:** open kernel modules built for the image's kernel, for GTX 16 series, RTX 20 series and newer, including RTX 50. Older cards run on the open `nouveau` driver instead, switched to automatically at the first boot. Includes CUDA, VA-API and the 32-bit libraries. `nouveau` is blocked and Wayland modesetting is on. See [NVIDIA](#nvidia).
 - **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where the DAC supports it) and switches from 44.1 to 192 kHz to match what plays, with a switchable 256 or 512 sample buffer. [Kōon DSP](apps/koon-dsp), a system-wide parametric equalizer with headphone correction, is part of the image.
-- **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonUp-Qt and Vesktop and sets it all up in one step.
+- **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonPlus and Vesktop and sets it all up in one step.
 - **Peripherals:** non-root WebHID access for selected mouse and keyboard vendors, including QMK/VIA/Vial, ATK, FGG and Wooting.
 - **Web:** [Prism](#prism), a Chromium-based browser with WebHID for keyboard and mouse configurators, is the default in every edition. It has no Google Safe Browsing. It downloads Widevine for protected video by itself; H.264 and AAC are an optional download.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, C# and Node.js container.
@@ -299,7 +299,9 @@ The Kōon apps are built from this repository ([`apps/`](apps/AGENTS.md)) and up
 
 The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon DSP (*Advanced audio settings*).
 
-Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl` (not packaged for Fedora 45). On laptops with two GPUs the desktop runs on the built-in one and the NVIDIA GPU wakes when an app uses it; some laptops can also switch in their firmware setup. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
+**Instant replay:** switch it on in Kōon Capture, then **Super+Shift+R** saves the last 15, 30 or 60 seconds, with the desktop's sound, to `~/Videos/Clips`. It is off until you switch it on, and off again after a restart. It records one screen, the first; `KOON_CAPTURE_OUTPUT=DP-1` in `~/.config/koon/wayfire/environment` picks another.
+
+Not available in this image: GPU mode switching, which needs `supergfxctl` (not packaged for Fedora 45). On laptops with two GPUs the desktop runs on the built-in one and the NVIDIA GPU wakes when an app uses it; some laptops can also switch in their firmware setup. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
 
 ## GNOME and COSMIC Editions
 
@@ -313,7 +315,7 @@ In both, `ujust koon-defaults`, `layout-deepin` and `layout-default` only print 
 
 ## Prism
 
-Every edition includes **[Prism](https://github.com/egehansimarikk/prism)** 0.1.4 (`prism`, in the application menu or launcher) as the default web browser. It is installed from its release RPM, checked against a pinned SHA-256 when the image is built. It is a Slint interface over Chromium (through CEF), with profiles, a built-in ad, tracker and cookie-banner blocker, Chrome Web Store extensions, an importer for Firefox, Chrome and Brave, resumable downloads, desktop media controls and sites installed as apps. Firefox stays available; you can make it the default again in your desktop's settings.
+Every edition includes **[Prism](https://github.com/egehansimarikk/prism)** (`prism`, in the application menu or launcher) as the default web browser. Each image build installs the RPM of its latest release and checks it against that release's SHA-256 list. It is a Slint interface over Chromium (through CEF), with profiles, a built-in ad, tracker and cookie-banner blocker, Chrome Web Store extensions, an importer for Firefox, Chrome and Brave, resumable downloads, desktop media controls and sites installed as apps. Firefox stays available; you can make it the default again in your desktop's settings.
 
 Prism replaces Kōon Browser. It does not read Kōon Browser's profile (`~/.local/share/koon-browser/`) or `~/.config/koon-browser-flags.conf`, so bookmarks, history and logins do not move over by themselves. Those files are left untouched.
 
@@ -324,7 +326,7 @@ Prism replaces Kōon Browser. It does not read Kōon Browser's profile (`~/.loca
 - **Widevine is downloaded without asking:** Prism does not ship it. Some minutes into a run, its Chromium downloads it from Google into `~/.local/share/prism/WidevineCdm`, and protected video plays from the next start. A copy from an installed Chrome, Brave, Edge, Vivaldi or Chromium is used too. It is Widevine L3, so a service that demands a certified browser may still refuse.
 - **H.264 and AAC are off by default:** the bundled Chromium plays VP9, AV1, Opus, FLAC and MP3, but not these two. **Settings → General → H.264 and AAC → Download…** in Prism fetches a Chromium build that has them (about 120 MB) from `koon-os.duckdns.org`, checks its size and SHA-256 against that host's manifest and uses it after a restart. It is native code that runs inside the browser and is not part of the OS image. **Turn off** and **Remove** undo it.
 
-**Updates** arrive only with the OS image, security fixes included. `prism://settings` can check for a newer Prism release; installing it is the image's job. If an update moves Prism to a newer Chromium (CEF) release, a downloaded H.264 and AAC build is no longer used until you download it again.
+**Updates** come two ways. The OS image is rebuilt every day with the latest Prism release. If you do not want to wait for it, Kōon Store shows a newer release on its **Installed** page and installs it in your home folder, without a restart of the computer. The menu entry, the dock and the default browser then start that copy. It is removed by itself at the first login after the image has caught up, or whenever you remove it in Kōon Store; your profiles stay. Typing `prism` in a terminal, and Kōon Welcome's **Import Browser Data**, start the image's copy; close the newer one first, and avoid using an older Prism on the same profile. If an update moves Prism to a newer Chromium (CEF) release, a downloaded H.264 and AAC build is no longer used until you download it again.
 
 **WebHID** configurators (VIA, QMK, Wooting and others) use Prism's own device chooser. If a device is listed but your user may not open it, the chooser shows a udev rule command to copy and run in a terminal.
 
@@ -356,7 +358,7 @@ Run `ujust` to list every command. Commands marked **KDE** exist only in the KDE
 | `ujust koon-audio status` | Shows the same information without changing anything. `low` and `safe` select a mode directly. |
 | `ujust koon-dev` | Creates a `koon-dev` Distrobox with Rust, .NET (C#) and Node.js. Uses Fedora; `ujust koon-dev arch` uses Arch. Running it again installs missing tools (on Arch it also upgrades the container). |
 | `ujust koon-gaming` | Adds you to the `gamemode` group and writes a MangoHud config if you have none. If the Steam Flatpak is installed, it also sets up its MangoHud layer. |
-| `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. It also checks that `vm.max_map_count` is high enough for Proton. |
+| `ujust setup-gaming` | Gaming in one step: installs the Steam, Heroic (Epic, GOG, Amazon), ProtonPlus (Proton-GE) and Vesktop (Discord) Flatpaks if needed, adds the Flatpak NVIDIA GL/Vulkan extension matching your driver, lets Steam's NVIDIA and Mesa shader caches grow to 10 GB and keep them (fewer stutters from recompiling), then runs `ujust koon-gaming`. Undo the cache settings with `flatpak override --user --reset com.valvesoftware.Steam`. It also checks that `vm.max_map_count` is high enough for Proton. |
 | `ujust setup-audio` | Hi-Res profile for USB DACs: writes `~/.config/pipewire/pipewire.conf.d/99-koon-hifi.conf` (48 kHz clock, switching from 44.1 to 192 kHz to match the music, best resampler) and restarts PipeWire. PipeWire opens the DAC with its best format, 24 or 32 bits. `ujust setup-audio off` removes it, `status` shows it. An account that ran it on an older image keeps its 192 kHz clock until you run it again. |
 | `ujust setup-codecs` | Installs the VLC Flatpak, a media player that brings its own codecs and plays almost any audio or video file. |
 | `ujust setup-gpu` | Read-only GPU check: lists the graphics devices, which GPU each screen is on and which one the firmware started (the desktop renders there), what each GPU decodes in hardware (VA-API: H.264, H.265, VP9, AV1), NVIDIA cards older than Turing and whether `nouveau` drives them, the NVIDIA driver and module signer, `nvidia-drm` options, the NVDEC variables, and on hybrid laptops whether `supergfxctl` or `envycontrol` is installed (neither is in the image; the command prints a PRIME offload line instead of layering packages). Needs no password. |
@@ -467,7 +469,7 @@ Other cards run `ujust` recipes such as `setup-gaming`, `koon-audio`, `setup-cod
 
 **Apps & Gaming** tab:
 
-- installs Steam, Heroic Games Launcher, Lutris and ProtonUp-Qt from Flathub, or uninstalls them after you confirm, and shows how much disk space each uses. Uninstalling keeps games, saves and settings;
+- installs Steam, Heroic Games Launcher, Lutris and ProtonPlus from Flathub, or uninstalls them after you confirm, and shows how much disk space each uses. Uninstalling keeps games, saves and settings;
 - shows, without changing anything, what [Prism](#prism) has for protected video and H.264 and AAC, and which system decoders exist (**Media & Codec Status**).
 
 The **Tools** tab also lists each graphics card, its driver and power state and the graphics profile (**Graphics & GPU Drivers**, read-only).
