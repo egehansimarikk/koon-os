@@ -314,6 +314,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | ekran görüntüsü, pano geçmişi, tekrar kaydı, panel rozetleri, duvar kâğıdı vurgu rengi ([ayrıntılar](#koon-apps-entegrasyonu)) | isteğe bağlı |
 | `wl-clipboard` (`wl-copy`) | başlatıcıda hesap sonucunu kopyalama | isteğe bağlı |
 | `brightnessctl` | logind izin vermezse parlaklık için yedek | isteğe bağlı |
+| `playerctl` | oynat, duraklat, durdur, sonraki ve önceki tuşları | isteğe bağlı |
 | `ujust` (Universal Blue tabanlı imajlar) | `koon-settings` içinde Secure Boot anahtarı kaydı (yoksa buton devre dışıdır) | isteğe bağlı |
 | `wlr-randr` | `koon-settings` içinde monitör çözünürlüğü, yenileme hızı ve ölçek | isteğe bağlı |
 | `zenity` veya `kdialog` | `koon-settings` içinde duvar kağıdı için **Choose file…** (yol her zaman elle yazılabilir) | isteğe bağlı |
@@ -530,6 +531,7 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 | `Ctrl+Alt`+sürükle | Çalışma alanı küpünü döndür |
 | Ses ve parlaklık tuşları | `koon-panel --ctl …`: seviyeyi değiştirir, OSD gösterir |
 | Mikrofon tuşu | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
+| Oynat / Duraklat / Durdur / Sonraki / Önceki tuşları | Çalan oynatıcıyı denetler (`playerctl`) |
 | `Print` / `Shift+Print` / `Ctrl+Print` | Seçili alan / tam ekran görüntüsü / tam ekran yalnızca panoya (`koon-capture`; yoksa `Print` = `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Pano geçmişi (`koon-clip --toggle`; yoksa fuzzel / wofi / bemenu ile `cliphist` seçici) |
 | `Super+Shift+R` | Anlık tekrarı kaydet (`koon-capture --save-replay`; tekrar arabelleği çalışıyor olmalı) |

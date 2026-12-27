@@ -314,6 +314,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | [koon-apps](https://github.com/egehansimarikk/koon-apps) | screenshots, clipboard history, replay, panel badges, wallpaper accent ([details](#koon-apps-integration)) | optional |
 | `wl-clipboard` (`wl-copy`) | copying calculator results in the launcher | optional |
 | `brightnessctl` | brightness fallback if logind refuses | optional |
+| `playerctl` | play, pause, stop, next and previous keys | optional |
 | `ujust` (Universal Blue based images) | Secure Boot key enrolment in `koon-settings` (the button is disabled without it) | optional |
 | `wlr-randr` | monitor resolution, refresh rate and scale in `koon-settings` | optional |
 | `zenity` or `kdialog` | **Choose file…** for the wallpaper in `koon-settings` (a path can always be typed) | optional |
@@ -530,6 +531,7 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 | `Ctrl+Alt`+drag | Rotate the workspace cube |
 | Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
 | Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
+| Play / Pause / Stop / Next / Previous keys | Control the player that is playing (`playerctl`) |
 | `Print` / `Shift+Print` / `Ctrl+Print` | Region / full-screen screenshot / full screen to the clipboard only (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
 | `Super+V` | Clipboard history (`koon-clip --toggle`; without it a `cliphist` picker in fuzzel / wofi / bemenu) |
 | `Super+Shift+R` | Save the instant replay (`koon-capture --save-replay`; the replay buffer must be running) |

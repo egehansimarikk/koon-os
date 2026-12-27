@@ -303,7 +303,7 @@ pub const KOFI: &str = "Ko-fi";
 pub const KREOSUS: &str = "Kreosus";
 
 /// Turkish for the shortcut descriptions of [`koon_core::keybinds`].
-const ACTIONS: [(&str, &str); 47] = [
+const ACTIONS: [(&str, &str); 52] = [
     ("Open the launcher", "Başlatıcıyı aç"),
     ("Lock the screen", "Ekranı kilitle"),
     ("Toggle Quick Settings", "Hızlı Ayarlar'ı aç/kapat"),
@@ -315,6 +315,11 @@ const ACTIONS: [(&str, &str); 47] = [
     ("Volume down", "Sesi azalt"),
     ("Mute / unmute", "Sesi kapat/aç"),
     ("Mute / unmute the microphone", "Mikrofonu kapat/aç"),
+    ("Play / pause", "Oynat/duraklat"),
+    ("Pause", "Duraklat"),
+    ("Stop playing", "Oynatmayı durdur"),
+    ("Next track", "Sonraki parça"),
+    ("Previous track", "Önceki parça"),
     ("Brightness up", "Parlaklığı artır"),
     ("Brightness down", "Parlaklığı azalt"),
     ("Open a terminal", "Terminal aç"),

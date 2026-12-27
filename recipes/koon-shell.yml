@@ -40,6 +40,8 @@ modules:
         - grim
         - slurp
         - brightnessctl
+        # The playback keys (wayfire.ini's binding_media_*).
+        - playerctl
         - polkit
         # Terminal (Super+Enter, shell.toml's terminal = "kitty"). koon-shell
         # seeds ~/.config/kitty/kitty.conf at login when there is none; it

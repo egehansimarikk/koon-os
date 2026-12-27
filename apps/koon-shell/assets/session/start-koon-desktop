@@ -227,15 +227,17 @@ update_default() {
         log "warning: cannot update $1"
 }
 
-# Ctrl+Print, for accounts from before it was shipped: the two lines of the
-# shipped wayfire.ini, unless the shortcut or its keys are already in use, or
-# the screenshot shortcuts were taken out.
-add_screenshot_copy() {
+# Shortcuts for accounts from before they were shipped: the lines of the shipped
+# wayfire.ini whose names match NAMES go below the one that starts with AFTER.
+# Not if IN_USE (the shortcuts or their keys) is in the file already, or if the
+# line above was taken out. NAMES and IN_USE are extended regular expressions.
+#   add_shortcuts FILE NAMES AFTER IN_USE
+add_shortcuts() {
     local shipped="$KOON_SHARE/wayfire/wayfire.ini"
     [[ -f "$shipped" ]] || return 0
-    [[ "$(<"$1")" =~ _screenshot_copy\ *=|\<ctrl\>\ *KEY_(SYSRQ|PRINT) ]] && return 0
-    sed -n '/^\(binding\|command\)_screenshot_copy = /p' "$shipped" |
-        sed -i --follow-symlinks '/^command_screenshot_full = /r /dev/stdin' "$1" ||
+    [[ "$(<"$1")" =~ $4 ]] && return 0
+    sed -En "/^(binding|command)_($2) = /p" "$shipped" |
+        sed -i --follow-symlinks "/^$3 = /r /dev/stdin" "$1" ||
         log "warning: cannot update $1"
 }
 
@@ -275,7 +277,10 @@ else
         'title_height = 30' 'title_height = 24'
     update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
         'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
-    add_screenshot_copy "$config_dir/wayfire.ini"
+    add_shortcuts "$config_dir/wayfire.ini" screenshot_copy command_screenshot_full \
+        '_screenshot_copy *=|<ctrl> *KEY_(SYSRQ|PRINT)'
+    add_shortcuts "$config_dir/wayfire.ini" 'media_[a-z]+' command_brightness_down \
+        '_media_play *=|playerctl|KEY_(PLAYPAUSE|PLAYCD|NEXTSONG|PREVIOUSSONG)'
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it
