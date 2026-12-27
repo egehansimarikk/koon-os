@@ -304,8 +304,12 @@ else
         'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
     add_shortcuts "$config_dir/wayfire.ini" screenshot_copy command_screenshot_full \
         '_screenshot_copy *=|<ctrl> *KEY_(SYSRQ|PRINT)'
-    add_shortcuts "$config_dir/wayfire.ini" 'media_[a-z]+' command_brightness_down \
+    # Not [a-z]: in a Turkish locale that range has no i.
+    add_shortcuts "$config_dir/wayfire.ini" 'media_[[:alpha:]]+' command_brightness_down \
         '_media_play *=|playerctl|KEY_(PLAYPAUSE|PLAYCD|NEXTSONG|PREVIOUSSONG)'
+    # It was [a-z], so Turkish accounts got the others without this one.
+    add_shortcuts "$config_dir/wayfire.ini" media_previous command_media_next \
+        '_media_previous *=|KEY_PREVIOUSSONG'
 fi
 
 # Not inherited from an outer Kōon session; the environment file may set it
