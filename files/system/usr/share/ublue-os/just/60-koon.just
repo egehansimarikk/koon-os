@@ -253,7 +253,7 @@ koon-gaming:
         echo "Log out and back in for the new group to take effect."
     fi
 
-# One step to gaming: Steam, Heroic, ProtonUp-Qt and Vesktop (Flatpaks), NVIDIA Vulkan, GameMode, MangoHud, larger shader caches
+# One step to gaming: Steam, Heroic, ProtonPlus and Vesktop (Flatpaks), NVIDIA Vulkan, GameMode, MangoHud, larger shader caches
 setup-gaming:
     #!/usr/bin/bash
     set -euo pipefail
@@ -284,10 +284,10 @@ setup-gaming:
     fi
     if flatpak info --system "$steam" >/dev/null 2>&1; then scope=--system; else scope=--user; fi
 
-    # Heroic (Epic, GOG, Amazon), ProtonUp-Qt (Proton-GE and other Proton
+    # Heroic (Epic, GOG, Amazon), ProtonPlus (Proton-GE and other Proton
     # builds) and Vesktop (Discord). Apps that are already installed are kept.
     missing=()
-    for app in com.heroicgameslauncher.hgl net.davidotek.pupgui2 dev.vencord.Vesktop; do
+    for app in com.heroicgameslauncher.hgl com.vysp3r.ProtonPlus dev.vencord.Vesktop; do
         if ! flatpak info "$app" >/dev/null 2>&1; then
             missing+=("$app")
         fi
@@ -295,6 +295,12 @@ setup-gaming:
     if (( ${#missing[@]} )); then
         echo "== Installing ${missing[*]} from Flathub (system-wide) =="
         flatpak install -y --system flathub "${missing[@]}"
+    fi
+    # Older images installed ProtonUp-Qt here. It is the user's to remove.
+    if flatpak info net.davidotek.pupgui2 >/dev/null 2>&1; then
+        echo "ProtonPlus replaces ProtonUp-Qt, which is still installed. The Proton builds"
+        echo "it downloaded keep working without it. To remove it:"
+        echo "  flatpak uninstall net.davidotek.pupgui2"
     fi
 
     # Flatpak apps bring their own OpenGL/Vulkan libraries. On NVIDIA they need
