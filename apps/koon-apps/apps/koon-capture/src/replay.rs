@@ -26,6 +26,8 @@ use crate::shot::timestamped_path;
 /// Length of a wf-recorder segment.
 pub const SEGMENT_SECONDS: u32 = 5;
 const SAVE_TIMEOUT: Duration = Duration::from_secs(15);
+/// Drivers whose VAAPI can encode. NVIDIA's only decodes, and has NVENC.
+const VAAPI_DRIVERS: [&str; 4] = ["i915", "xe", "amdgpu", "radeon"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
@@ -94,19 +96,61 @@ pub struct ReplayConfig {
     pub audio: bool,
     /// VAAPI render node for wf-recorder, if present.
     pub vaapi_device: Option<PathBuf>,
+    /// NVIDIA's driver runs a card, so there is NVENC.
+    pub nvidia: bool,
+    /// The screen for wf-recorder, which has to be named if there are several.
+    pub output: Option<String>,
 }
 
 impl ReplayConfig {
     pub fn new(seconds: u32) -> Self {
-        let vaapi = Path::new("/dev/dri/renderD128");
+        let cards = render_nodes(Path::new("/sys/class/drm"));
         Self {
             seconds,
             fps: 60,
             encoder: Encoder::from_env(),
             audio: true,
-            vaapi_device: vaapi.exists().then(|| vaapi.to_owned()),
+            vaapi_device: vaapi_device(&cards),
+            nvidia: cards.iter().any(|(_, driver)| driver == "nvidia"),
+            output: None,
         }
     }
+}
+
+/// The render nodes (`renderD128`) and their drivers, in order.
+fn render_nodes(sys_class: &Path) -> Vec<(String, String)> {
+    let Ok(dir) = std::fs::read_dir(sys_class) else { return Vec::new() };
+    let names = dir.flatten().filter_map(|e| e.file_name().into_string().ok());
+    let mut nodes: Vec<_> = names
+        .filter(|name| name.starts_with("renderD"))
+        .filter_map(|name| {
+            let driver = std::fs::read_link(sys_class.join(&name).join("device/driver")).ok()?;
+            Some((name, driver.file_name()?.to_string_lossy().into_owned()))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+fn vaapi_device(cards: &[(String, String)]) -> Option<PathBuf> {
+    let (node, _) = cards.iter().find(|(_, driver)| VAAPI_DRIVERS.contains(&driver.as_str()))?;
+    Some(Path::new("/dev/dri").join(node))
+}
+
+/// The first screen in what `wf-recorder -L` says:
+/// `1. Name: eDP-1 Description: ...`.
+fn first_output(list: &str) -> Option<String> {
+    let name = list.lines().find_map(|line| line.split_once("Name: "))?.1;
+    name.split_whitespace().next().map(str::to_owned)
+}
+
+/// `KOON_CAPTURE_OUTPUT`, or else the first screen, as gpu-screen-recorder does.
+async fn choose_output() -> Option<String> {
+    if let Some(name) = std::env::var("KOON_CAPTURE_OUTPUT").ok().filter(|v| !v.is_empty()) {
+        return Some(name);
+    }
+    let out = run("wf-recorder", &["-L"], Duration::from_secs(5)).await.ok()?;
+    first_output(&out.stdout)
 }
 
 /// `~/Videos/Clips`.
@@ -142,14 +186,24 @@ pub fn gsr_args(cfg: &ReplayConfig, out_dir: &Path) -> Vec<String> {
 
 /// Arguments for wf-recorder (output appended by the segment pipeline).
 pub fn wf_args(cfg: &ReplayConfig) -> Vec<String> {
-    let mut args = vec!["-r".to_owned(), cfg.fps.to_string()];
+    // -D: also while nothing changes on the screen. Without it no frames come
+    // then, and the buffer has gaps or stays empty. -y: do not ask about stdout.
+    let mut args = ["-y", "-D", "-r"].map(str::to_owned).to_vec();
+    args.push(cfg.fps.to_string());
+    // Segments start at key frames, so there has to be one for each.
+    args.extend(["-p".into(), format!("g={}", cfg.fps)]);
+    if let Some(output) = &cfg.output {
+        args.extend(["-o".into(), output.clone()]);
+    }
     let vaapi = cfg.vaapi_device.as_deref();
     match (cfg.encoder, vaapi) {
+        (Encoder::Auto, None) if cfg.nvidia => args.extend(["-c".into(), "h264_nvenc".into()]),
         (Encoder::Nvenc, _) => args.extend(["-c".into(), "h264_nvenc".into()]),
         (Encoder::Vaapi | Encoder::Auto, Some(dev)) => {
             args.extend(["-c".into(), "h264_vaapi".into(), "-d".into(), dev.to_string_lossy().into_owned()]);
         }
-        _ => args.extend(["-c".into(), "libx264".into(), "-p".into(), "preset=veryfast".into()]),
+        // Few players show what x264 makes of the screen's RGB, 4:4:4.
+        _ => args.extend(["-c", "libx264", "-p", "preset=veryfast", "-x", "yuv420p"].map(str::to_owned)),
     }
     if cfg.audio {
         args.push("--audio=@DEFAULT_MONITOR@".into());
@@ -163,8 +217,10 @@ pub fn segment_wrap(seconds: u32) -> u32 {
 }
 
 /// `sh -c` pipeline: wf-recorder → ffmpeg segment muxer. wf-recorder args are
-/// passed as positional parameters so no quoting is needed.
-const WF_PIPELINE: &str = r#"wf-recorder "$@" -m matroska -f /dev/stdout | ffmpeg -nostdin -loglevel error -i pipe:0 -c copy -f segment -segment_time "$KOON_SEG_TIME" -segment_wrap "$KOON_SEG_WRAP" -reset_timestamps 1 "$KOON_SEG_DIR/seg%03d.mkv""#;
+/// passed as positional parameters so no quoting is needed. The options of the
+/// segments put every quarter of a second on disk: otherwise a clip would lack
+/// all of the segment that is being written, the last seconds before it was saved.
+const WF_PIPELINE: &str = r#"wf-recorder "$@" -m matroska -f /dev/stdout | ffmpeg -nostdin -loglevel error -i pipe:0 -c copy -f segment -segment_time "$KOON_SEG_TIME" -segment_wrap "$KOON_SEG_WRAP" -segment_format_options cluster_time_limit=250:flush_packets=1 -reset_timestamps 1 "$KOON_SEG_DIR/seg%03d.mkv""#;
 
 /// The segments to concatenate: the newest `ceil(seconds/segment)+1`, oldest first.
 pub fn pick_segments(mut segments: Vec<(PathBuf, SystemTime)>, seconds: u32) -> Vec<PathBuf> {
@@ -212,7 +268,7 @@ pub struct Recorder {
 
 impl Recorder {
     /// Spawns the recorder and checks it survives start-up.
-    pub async fn start(backend: Backend, cfg: ReplayConfig) -> Result<Self, String> {
+    pub async fn start(backend: Backend, mut cfg: ReplayConfig) -> Result<Self, String> {
         let out_dir = clips_dir();
         let work = runtime_dir().join("koon-capture");
         let seg_dir = work.join("segments");
@@ -231,6 +287,7 @@ impl Recorder {
                 c
             }
             Backend::WfRecorder => {
+                cfg.output = choose_output().await;
                 let mut c = Command::new("sh");
                 c.arg("-c")
                     .arg(WF_PIPELINE)
@@ -342,12 +399,18 @@ impl Recorder {
     /// Stops gracefully (SIGINT to the process group), then forcefully.
     pub async fn stop(mut self) {
         let Some(mut child) = self.child.take() else { return };
-        if let Some(pgid) = self.pgid.take() {
-            let _ = send_signal("-INT", &format!("-{pgid}")).await;
+        let group = self.pgid.take().map(|pgid| format!("-{pgid}"));
+        if let Some(group) = &group {
+            let _ = send_signal("-INT", group).await;
         }
         if tokio::time::timeout(Duration::from_secs(5), child.wait()).await.is_err() {
             warn!("recorder did not stop on SIGINT; killing");
             let _ = child.kill().await;
+        }
+        // The shell of the wf-recorder pipeline ends before what it started,
+        // which must not go on recording. An error means that nothing is left.
+        if let Some(group) = &group {
+            let _ = send_signal("-KILL", group).await;
         }
         let _ = tokio::fs::remove_dir_all(&self.seg_dir).await;
     }
@@ -453,7 +516,15 @@ mod tests {
     use chrono::NaiveDate;
 
     fn cfg(seconds: u32) -> ReplayConfig {
-        ReplayConfig { seconds, fps: 60, encoder: Encoder::Auto, audio: true, vaapi_device: None }
+        ReplayConfig {
+            seconds,
+            fps: 60,
+            encoder: Encoder::Auto,
+            audio: true,
+            vaapi_device: None,
+            nvidia: false,
+            output: None,
+        }
     }
 
     #[test]
@@ -473,11 +544,41 @@ mod tests {
         let vaapi = ReplayConfig { vaapi_device: Some("/dev/dri/renderD128".into()), ..cfg(15) };
         assert_eq!(
             wf_args(&vaapi).join(" "),
-            "-r 60 -c h264_vaapi -d /dev/dri/renderD128 --audio=@DEFAULT_MONITOR@"
+            "-y -D -r 60 -p g=60 -c h264_vaapi -d /dev/dri/renderD128 --audio=@DEFAULT_MONITOR@"
         );
         let nv = ReplayConfig { encoder: Encoder::Nvenc, audio: false, ..vaapi.clone() };
-        assert_eq!(wf_args(&nv).join(" "), "-r 60 -c h264_nvenc");
-        assert!(wf_args(&cfg(15)).join(" ").contains("-c libx264"));
+        assert_eq!(wf_args(&nv).join(" "), "-y -D -r 60 -p g=60 -c h264_nvenc");
+        assert!(wf_args(&cfg(15)).join(" ").contains("-c libx264 -p preset=veryfast -x yuv420p"));
+        // The built-in GPU of a laptop comes before NVENC, which would wake the
+        // other one.
+        let both = ReplayConfig { nvidia: true, ..vaapi };
+        assert!(wf_args(&both).join(" ").contains("-c h264_vaapi"));
+        let only = ReplayConfig { nvidia: true, output: Some("DP-1".into()), ..cfg(15) };
+        assert!(wf_args(&only).join(" ").contains("-o DP-1 -c h264_nvenc"));
+    }
+
+    #[test]
+    fn the_first_screen_is_recorded() {
+        let list = "1. Name: eDP-1 Description: BOE 0x0A9B (eDP-1)\n2. Name: DP-2 Description: LG\n";
+        assert_eq!(first_output(list).as_deref(), Some("eDP-1"));
+        assert_eq!(first_output("no screens\n"), None);
+    }
+
+    #[test]
+    fn encoding_needs_a_card_that_can() {
+        let dir = std::env::temp_dir().join(format!("koon-capture-drm-{}", std::process::id()));
+        for (node, driver) in [("renderD129", "i915"), ("renderD128", "nvidia")] {
+            let device = dir.join(node).join("device");
+            std::fs::create_dir_all(&device).unwrap();
+            std::os::unix::fs::symlink(format!("../../drivers/{driver}"), device.join("driver")).unwrap();
+        }
+        std::fs::create_dir_all(dir.join("card0")).unwrap();
+        let nodes = render_nodes(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let card = |node: &str, driver: &str| (node.to_owned(), driver.to_owned());
+        assert_eq!(nodes, [card("renderD128", "nvidia"), card("renderD129", "i915")]);
+        assert_eq!(vaapi_device(&nodes), Some("/dev/dri/renderD129".into()));
+        assert_eq!(vaapi_device(&nodes[..1]), None);
     }
 
     #[test]
@@ -525,8 +626,8 @@ mod tests {
         assert_eq!(Backend::detect_with(|_| false), None);
     }
 
-    #[tokio::test]
-    async fn recorder_drop_kills_process_group() {
+    /// A recorder that runs `script`, and the pipe its processes write to.
+    async fn stand_in(script: &str) -> (Recorder, tokio::process::ChildStdout) {
         use tokio::io::AsyncReadExt;
 
         // Stand-in for a recorder pipeline: a shell with a sleeping child. Both
@@ -534,7 +635,7 @@ mod tests {
         // to the group would also find zombies, which stay in containers whose
         // PID 1 does not reap them.
         let mut cmd = Command::new("sh");
-        cmd.args(["-c", "sleep 30 & echo; wait"]).stdout(Stdio::piped()).process_group(0).kill_on_drop(true);
+        cmd.args(["-c", script]).stdout(Stdio::piped()).process_group(0).kill_on_drop(true);
         let mut child = cmd.spawn().unwrap();
         let mut pipe = child.stdout.take().unwrap();
         // The newline comes once the sleeping child exists.
@@ -549,8 +650,28 @@ mod tests {
             seg_dir: PathBuf::from("/nonexistent"),
             log_path: PathBuf::new(),
         };
-        drop(rec);
+        (rec, pipe)
+    }
+
+    async fn all_dead(mut pipe: tokio::process::ChildStdout) -> bool {
+        use tokio::io::AsyncReadExt;
+
         let closed = tokio::time::timeout(Duration::from_secs(5), pipe.read_u8()).await;
-        assert!(closed.is_ok_and(|read| read.is_err()), "process group still alive");
+        closed.is_ok_and(|read| read.is_err())
+    }
+
+    #[tokio::test]
+    async fn recorder_drop_kills_process_group() {
+        let (rec, pipe) = stand_in("sleep 30 & echo; wait").await;
+        drop(rec);
+        assert!(all_dead(pipe).await, "process group still alive");
+    }
+
+    #[tokio::test]
+    async fn nothing_records_after_stop() {
+        // A shell's background jobs ignore SIGINT.
+        let (rec, pipe) = stand_in("sleep 30 & echo; wait").await;
+        rec.stop().await;
+        assert!(all_dead(pipe).await, "a part of the pipeline is still alive");
     }
 }

@@ -311,9 +311,12 @@ pub fn window(app: &App, dispatch: Dispatch<Message>) -> Result<CaptureWindow, s
             (badge(Kind::Ok, b.name()), "60 FPS, hardware encoding (NVENC / VAAPI)")
         }
         Some(b @ Backend::WfRecorder) => {
-            (badge(Kind::Ok, b.name()), "60 FPS via wf-recorder segments (best effort)")
+            (badge(Kind::Ok, b.name()), "60 FPS, the first screen, with the desktop's sound")
         }
-        None => (badge(Kind::Warn, "No recorder"), "Install gpu-screen-recorder to enable instant replay"),
+        None => (
+            badge(Kind::Warn, "No recorder"),
+            "Install gpu-screen-recorder or wf-recorder to enable instant replay",
+        ),
     };
     capture.set_recorder(recorder);
     capture.set_recorder_note(note.into());

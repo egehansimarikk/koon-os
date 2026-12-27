@@ -299,7 +299,9 @@ Kōon uygulamaları bu depodan ([`apps/`](apps/AGENTS.md)) derlenir ve sistem im
 
 Pano geçmişi girişten itibaren kaydedilir ve `~/.local/share/koon-clip/` klasöründe tutulur; `koon-clip --clear` sabitlenmiş girdiler dışında siler. Panel uygulamaların durumunu gösterir; Hızlı Ayarlar'dan Kōon Performance ve Kōon DSP (*Advanced audio settings*) açılır.
 
-Bu imajda olmayanlar: `gpu-screen-recorder` veya `wf-recorder` gerektiren anlık tekrar (**Super+Shift+R**) ve `supergfxctl` gerektiren GPU modu değiştirme (Fedora 45 için paketlenmiyor). İki GPU'lu dizüstülerde masaüstü tümleşik olanda çalışır, NVIDIA GPU bir uygulama kullandığında uyanır; bazı dizüstülerde geçiş BIOS/UEFI ayarlarından da yapılabilir. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, Wayfire'da çalışmaz.
+**Anlık tekrar:** Kōon Capture'da açın; ardından **Super+Shift+R** son 15, 30 veya 60 saniyeyi masaüstünün sesiyle birlikte `~/Videos/Clips` klasörüne kaydeder. Siz açana kadar kapalıdır ve yeniden başlatınca yine kapanır. Tek ekranı, ilkini kaydeder; `~/.config/koon/wayfire/environment` dosyasındaki `KOON_CAPTURE_OUTPUT=DP-1` başka birini seçer.
+
+Bu imajda olmayan: `supergfxctl` gerektiren GPU modu değiştirme (Fedora 45 için paketlenmiyor). İki GPU'lu dizüstülerde masaüstü tümleşik olanda çalışır, NVIDIA GPU bir uygulama kullandığında uyanır; bazı dizüstülerde geçiş BIOS/UEFI ayarlarından da yapılabilir. Tek pencere ekran görüntüsü Hyprland, Sway ve niri'de çalışır, Wayfire'da çalışmaz.
 
 ## GNOME ve COSMIC Sürümleri
 

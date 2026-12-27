@@ -299,7 +299,9 @@ The Kōon apps are built from this repository ([`apps/`](apps/AGENTS.md)) and up
 
 The clipboard history is recorded from login and stored in `~/.local/share/koon-clip/`; `koon-clip --clear` deletes it, except pinned entries. The panel shows the apps' state, and Quick Settings links to Kōon Performance and Kōon DSP (*Advanced audio settings*).
 
-Not available in this image: instant replay (**Super+Shift+R**), which needs `gpu-screen-recorder` or `wf-recorder`, and GPU mode switching, which needs `supergfxctl` (not packaged for Fedora 45). On laptops with two GPUs the desktop runs on the built-in one and the NVIDIA GPU wakes when an app uses it; some laptops can also switch in their firmware setup. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
+**Instant replay:** switch it on in Kōon Capture, then **Super+Shift+R** saves the last 15, 30 or 60 seconds, with the desktop's sound, to `~/Videos/Clips`. It is off until you switch it on, and off again after a restart. It records one screen, the first; `KOON_CAPTURE_OUTPUT=DP-1` in `~/.config/koon/wayfire/environment` picks another.
+
+Not available in this image: GPU mode switching, which needs `supergfxctl` (not packaged for Fedora 45). On laptops with two GPUs the desktop runs on the built-in one and the NVIDIA GPU wakes when an app uses it; some laptops can also switch in their firmware setup. Single-window screenshots work on Hyprland, Sway and niri, not on Wayfire.
 
 ## GNOME and COSMIC Editions
 

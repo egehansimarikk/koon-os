@@ -127,7 +127,7 @@ The apps call external tools. Install the ones for the features you use.
 | --- | --- |
 | `koon-capture` screenshots | `grim`, `wl-clipboard`, `notify-send` (notifications); a compositor with `wlr-layer-shell` (region) |
 | `koon-capture` window capture | Hyprland, Sway or niri |
-| `koon-capture` replay | `gpu-screen-recorder`, or `wf-recorder` with `ffmpeg` |
+| `koon-capture` replay | `gpu-screen-recorder`, or `wf-recorder` with `ffmpeg`. Both record the first screen; for `wf-recorder`, `KOON_CAPTURE_OUTPUT` names another. `KOON_CAPTURE_ENCODER` is `auto`, `nvenc`, `vaapi` or `cpu` |
 | `koon-clip` | `wl-clipboard` |
 | `koon-wall` | `swww` or `swaybg` |
 | `koon-perf` | `power-profiles-daemon`, `supergfxctl` (GPU mode), `nvidia-smi` (NVIDIA telemetry) |

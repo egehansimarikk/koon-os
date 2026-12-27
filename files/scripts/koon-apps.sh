@@ -156,7 +156,7 @@ if [[ "$edition" == shell ]]; then
     # External tools of the other five apps. powerprofilesctl is Kōon OS's own
     # (files/system/usr/bin/powerprofilesctl, for tuned-ppd): Fedora ships it
     # only with power-profiles-daemon, which conflicts with tuned-ppd.
-    for cmd in grim wl-copy wl-paste swaybg notify-send wpctl powerprofilesctl; do
+    for cmd in grim wl-copy wl-paste swaybg notify-send wf-recorder ffmpeg wpctl powerprofilesctl; do
         command -v "$cmd" >/dev/null || fail "$cmd is not installed. Check the recipe"
     done
 fi

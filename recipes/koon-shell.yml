@@ -127,13 +127,16 @@ modules:
         - parted
         - fatresize
         # Used by the koon-apps suite (installed by common.yml), with grim,
-        # wl-clipboard and swaybg above: notify-send
-        # (koon-capture's notifications). Not installed, and the apps do
-        # without them: swww (swaybg sets the wallpaper), gpu-screen-recorder
-        # and wf-recorder (instant replay), supergfxctl (GPU mode switching;
-        # not in Fedora, no Fedora 45 build in its COPR, and it would change
-        # the NVIDIA driver setup of this image).
+        # wl-clipboard and swaybg above: notify-send (koon-capture's
+        # notifications) and wf-recorder (its instant replay, with the base's
+        # ffmpeg). Not installed, and the apps do without them: swww (swaybg
+        # sets the wallpaper), gpu-screen-recorder (not in Fedora, only in
+        # personal COPRs, and its screen capture needs a helper with
+        # cap_sys_admin), supergfxctl (GPU mode switching; not in Fedora, no
+        # Fedora 45 build in its COPR, and it would change the NVIDIA driver
+        # setup of this image).
         - libnotify
+        - wf-recorder
 
   # The Kōon apps only this edition has, compiled from apps/ before the image
   # build (apps/build.sh, which leaves them in files/apps).
