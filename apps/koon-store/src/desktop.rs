@@ -473,11 +473,15 @@ fn launcher_works(text: &str) -> bool {
 }
 
 /// Where the entry goes: `<stem>.desktop`, unless that would replace or hide
-/// somebody else's working launcher.
+/// somebody else's working launcher. An app that goes over the system's copy
+/// (`over_system`) does hide the system's launcher: under the same name, dock
+/// pins and the default browser start the newer copy, and the system's again
+/// once it is removed.
 fn entry_path(dirs: &Dirs, stem: &str, id: &str) -> PathBuf {
     let file = format!("{stem}.desktop");
     let preferred = applications(dirs).join(&file);
-    let system = dirs.system_share.iter().any(|d| d.join("applications").join(&file).exists());
+    let over = builtin::find(id).is_some_and(|spec| spec.over_system);
+    let system = !over && dirs.system_share.iter().any(|d| d.join("applications").join(&file).exists());
     let taken = std::fs::read_to_string(&preferred).is_ok_and(|text| !is_ours(&text, id) && launcher_works(&text));
     if system || taken { applications(dirs).join(format!("koon-store-{id}.desktop")) } else { preferred }
 }
@@ -839,11 +843,37 @@ mod tests {
     async fn a_system_launcher_of_the_same_name_is_not_hidden() {
         let tmp = TempDir::new();
         let dirs = dirs(&tmp);
-        put(&tmp.path().join("system/applications/prism.desktop"), b"[Desktop Entry]\n");
-        let program = dirs.apps().join("prism/1.0-Prism.AppImage");
+        put(&tmp.path().join("system/applications/koon-notes.desktop"), b"[Desktop Entry]\n");
+        let program = dirs.apps().join("koon-notes/1.0-Notes.AppImage");
         put(&program, b"x");
-        add(&dirs, &meta("prism"), &program, None).await.expect("added");
-        assert!(!dirs.share.join("applications/prism.desktop").exists());
-        assert!(has_entry(&dirs, "prism"));
+        add(&dirs, &meta("koon-notes"), &program, None).await.expect("added");
+        assert!(!dirs.share.join("applications/koon-notes.desktop").exists());
+        assert!(has_entry(&dirs, "koon-notes"));
+    }
+
+    /// The dock pin and `mimeapps.list` name `prism.desktop`: the store's copy
+    /// must answer to it, as a browser, and give it back when it is removed.
+    #[tokio::test]
+    async fn a_newer_prism_takes_over_the_systems_launcher() {
+        let tmp = TempDir::new();
+        let dirs = dirs(&tmp);
+        let entry = "[Desktop Entry]\nType=Application\nName=Prism\nExec=prism %u\nTryExec=prism\nIcon=prism\n\
+                     StartupWMClass=prism\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\n";
+        let system = tmp.path().join("system/applications/prism.desktop");
+        put(&system, entry.as_bytes());
+        let root = dirs.apps().join("prism/0.1.10");
+        let program = root.join("prism-0.1.10-linux-x86_64/prism");
+        put(&program, b"#!/bin/sh\n");
+        put(&root.join("prism-0.1.10-linux-x86_64/share/applications/prism.desktop"), entry.as_bytes());
+
+        add(&dirs, &meta("prism"), &program, Some(&root)).await.expect("added");
+        let ours = dirs.share.join("applications/prism.desktop");
+        let text = std::fs::read_to_string(&ours).expect("the same name");
+        assert_eq!(line(&text, "Exec"), Some(format!("\"{}\" %u", program.display()).as_str()));
+        assert_eq!(line(&text, "StartupWMClass"), Some("prism"));
+        assert!(line(&text, "MimeType").is_some_and(|m| m.contains("x-scheme-handler/https;")), "{text}");
+
+        remove(&dirs, "prism").expect("removed");
+        assert!(!ours.exists() && system.is_file());
     }
 }

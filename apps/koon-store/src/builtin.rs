@@ -73,6 +73,10 @@ pub struct Builtin {
     pub commands: &'static [&'static str],
     /// The `rpm` packages that may own them; empty: any.
     pub packages: &'static [&'static str],
+    /// Whether a newer release may be installed in the home folder over the
+    /// system's copy. For an app that is released on its own and must not wait
+    /// for the next system update; the others belong to the system they are in.
+    pub over_system: bool,
 }
 
 /// The Kōon apps, in the order the store lists them.
@@ -87,6 +91,8 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::InFolder("prism"),
         commands: &["prism"],
         packages: &["prism"],
+        // A browser: its Chromium brings security fixes.
+        over_system: true,
     },
     Builtin {
         id: "neiro",
@@ -98,6 +104,7 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::InFolder("neiro"),
         commands: &["neiro"],
         packages: &["neiro"],
+        over_system: false,
     },
     Builtin {
         id: "nocturne",
@@ -110,6 +117,7 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::InFolder("nocturne-deezer"),
         commands: &["nocturne-deezer"],
         packages: &["nocturne-deezer"],
+        over_system: false,
     },
     Builtin {
         id: "koondsp",
@@ -122,6 +130,7 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::Path("usr/bin/koondsp-ui"),
         commands: &["koondsp-ui"],
         packages: &["koondsp"],
+        over_system: false,
     },
     Builtin {
         id: "koon-notes",
@@ -133,6 +142,7 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::InFolder("koon-notes"),
         commands: &["koon-notes"],
         packages: &["koon-notes"],
+        over_system: false,
     },
     Builtin {
         id: "koon-apps",
@@ -145,6 +155,7 @@ pub const APPS: [Builtin; 6] = [
         exec: Exec::InFolder("bin/koon-hub"),
         commands: &["koon-hub"],
         packages: &[],
+        over_system: false,
     },
 ];
 

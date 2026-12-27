@@ -1,0 +1,12 @@
+[Unit]
+Description=Kōon OS: remove the browser copy from Kōon Store that the image has caught up with
+Documentation=https://github.com/egehansimarikk/koon-os
+# Nothing to do for an account that installed nothing from Kōon Store.
+ConditionPathExists=%h/.local/share/koon-store/installed.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/koon-store --tidy
+
+[Install]
+WantedBy=default.target

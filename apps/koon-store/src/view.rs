@@ -181,7 +181,7 @@ impl App {
             };
             return (3, self.t(label), Some(job));
         }
-        if self.system_copy(entry).is_some() {
+        if self.system_copy(entry).is_some() && !self.updates_system_copy(entry) {
             return (5, self.t("action.open"), None);
         }
         match self.install_state(entry).0 {
@@ -220,8 +220,8 @@ impl App {
         let mut push = |entry: AppEntry, installed_version: Option<String>, can_open: bool, update: Option<String>| {
             let job = self.active_job(&entry.key());
             let meta = match (&installed_version, &update) {
-                _ if self.system_copy(&entry).is_some() => self.system_meta(installed_version.as_deref()),
                 (Some(have), Some(new)) => format!("{have} → {new}"),
+                _ if self.system_copy(&entry).is_some() => self.system_meta(installed_version.as_deref()),
                 (Some(have), None) => format!("v{}", have.trim_start_matches(['v', 'V'])),
                 (None, _) => String::new(),
             };
@@ -267,7 +267,8 @@ impl App {
                 && let Some(app) = self.system_copy(&entry)
             {
                 let version = app.version.clone();
-                push(entry, version, true, None);
+                let update = self.updates_system_copy(&entry).then(|| entry.version.clone().unwrap_or_default());
+                push(entry, version, true, update);
             }
         }
         rows.sort_by_key(|r| r.name.to_lowercase());
@@ -386,6 +387,7 @@ impl App {
         let route = self.install_route(entry);
         let package = matches!(&route, Ok(crate::app::Backend::Koon(Some(a))) if a.kind == AssetKind::Rpm);
         let (notice, notice_kind) = match (&route, installed) {
+            _ if self.updates_system_copy(entry) => (self.t("notice.system_update"), Kind::Info),
             _ if system => (self.t("notice.system_app"), Kind::Info),
             (Err("toast.no_asset"), _) => (self.tf("notice.no_asset", &[("arch", self.env.arch)]), Kind::Warn),
             (Err("toast.no_flatpak"), false) => (self.t("notice.no_flatpak"), Kind::Warn),

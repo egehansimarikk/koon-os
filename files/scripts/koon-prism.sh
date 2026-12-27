@@ -9,16 +9,22 @@
 # browser. It parses its own command line and rejects Chromium switches, so do
 # not wrap it to add any.
 #
-# CEF security fixes reach users only through this pin. To update: change the
-# default VERSION and SHA256 together (the release's SHA256SUMS comes from the
-# same place, so it proves nothing by itself). KOON_PRISM_VERSION and
-# KOON_PRISM_SHA256 override both for a one-off build.
+# Nothing is pinned: every build, the daily one too, takes the latest release,
+# because CEF security fixes must not wait for somebody to change this file. The
+# RPM is checked against the release's own SHA256SUMS.txt, which finds a damaged
+# download, not a forged release. A release that fails a check below fails the
+# build, and installed systems keep the image they have.
+# To hold back a bad release, set VERSION (KOON_PRISM_VERSION for a one-off
+# build); SHA256 (KOON_PRISM_SHA256) can then name the checksum to expect.
+#
+# Between images, Kōon Store installs newer releases in the user's home folder
+# (over_system in apps/koon-store/src/builtin.rs). That copy's menu entry has the
+# same name, prism.desktop, so the dock pins and the default browser follow it.
 set -euo pipefail
 
-VERSION="${KOON_PRISM_VERSION:-0.1.4}"
-SHA256="${KOON_PRISM_SHA256:-b0ebff97a7bc9f684c62b674fad6d941bd5df2942387616d74b1e591d6f12459}"
-RPM="prism-${VERSION}-1.x86_64.rpm"
-URL="https://github.com/egehansimarikk/prism/releases/download/v${VERSION}/${RPM}"
+VERSION="${KOON_PRISM_VERSION:-}"
+SHA256="${KOON_PRISM_SHA256:-}"
+RELEASES="https://github.com/egehansimarikk/Prism/releases"
 
 BINARY=/usr/lib/prism/prism
 ENTRY=/usr/share/applications/prism.desktop
@@ -32,8 +38,27 @@ fail() {
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-echo "koon-prism: downloading $URL"
-curl --fail --location --silent --show-error --retry 3 --output "$work/$RPM" "$URL"
+get() { curl --fail --location --silent --show-error --retry 3 "$@"; }
+
+# The page of the latest release redirects to its tag. GitHub's API would tell
+# too, but its limit for anonymous requests is shared by all builds on a runner.
+if [[ -z "$VERSION" ]]; then
+    latest="$(get --head --output /dev/null --write-out '%{url_effective}' "$RELEASES/latest")" ||
+        fail "cannot find out the latest release"
+    VERSION="${latest##*/v}"
+fi
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail "'$VERSION' is not a version"
+
+RPM="prism-${VERSION}-1.x86_64.rpm"
+URL="$RELEASES/download/v${VERSION}"
+if [[ -z "$SHA256" ]]; then
+    get --output "$work/SHA256SUMS.txt" "$URL/SHA256SUMS.txt"
+    SHA256="$(awk -v rpm="$RPM" '$2 == rpm || $2 == "*" rpm { print $1 }' "$work/SHA256SUMS.txt")"
+fi
+[[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || fail "no checksum for $RPM"
+
+echo "koon-prism: downloading $URL/$RPM"
+get --output "$work/$RPM" "$URL/$RPM"
 echo "$SHA256  $work/$RPM" | sha256sum --check --quiet ||
     fail "checksum mismatch for $RPM"
 

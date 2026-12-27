@@ -782,6 +782,41 @@ fn a_system_copy_of_a_koon_app_is_opened_not_installed() {
 }
 
 #[test]
+fn a_newer_prism_can_go_over_the_systems() {
+    let mut rig = rig_with_system(&["prism", "koon-notes"]);
+    let mut system = rig.ui.app.system.clone();
+    for app in system.values_mut() {
+        app.version = Some("0.1.4".into());
+    }
+    rig.send(Message::SystemApps(system));
+    rig.manifest(vec![
+        koon_app("prism", "Prism", vec![asset(AssetKind::TarGz), asset(AssetKind::Rpm)]),
+        koon_app("koon-notes", "Kōon Notes", vec![asset(AssetKind::TarGz)]),
+    ]);
+    let rows: Vec<_> = rig.store().get_featured_koon().iter().collect();
+    assert_eq!((rows[0].action, rows[0].label.as_str()), (2, "Update"));
+    assert_eq!(rows[1].action, 5, "the others are the system's to update");
+    assert_eq!(rig.store().get_updates_count(), 1);
+    rig.send(Message::Navigate(3));
+    let row = rig.store().get_installed().iter().find(|r| r.name == "Prism").expect("listed");
+    assert!(row.can_update && row.can_open && !row.can_uninstall);
+    assert_eq!(row.meta, "0.1.4 → 1.0.0");
+    rig.send(Message::OpenApp("koon:prism".into()));
+    assert!(rig.store().get_detail().notice.contains("home folder"));
+
+    rig.send(Message::UpdateApp("koon:prism".into()));
+    assert_eq!(rig.ui.app.statuses().count(), 1, "no package, so no question");
+
+    // Only a package: there is nothing the store could put in the home folder.
+    let mut rig = rig_with_system(&["prism"]);
+    let mut system = rig.ui.app.system.clone();
+    system.get_mut("prism").expect("found").version = Some("0.1.4".into());
+    rig.send(Message::SystemApps(system));
+    rig.manifest(vec![koon_app("prism", "Prism", vec![asset(AssetKind::Rpm)])]);
+    assert_eq!(rig.store().get_updates_count(), 0);
+}
+
+#[test]
 fn system_copies_are_listed_as_installed_even_without_the_app_list() {
     let mut rig = rig_with_system(&["koon-hub", "koondsp-ui"]);
     rig.send(Message::ManifestLoaded(Err(ManifestError::Net(NetError::Offline))));

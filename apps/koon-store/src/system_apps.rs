@@ -2,7 +2,8 @@
 //! such as Kōon OS, or installed system-wide by a package manager.
 //!
 //! The store only shows and starts these. It never updates or removes them,
-//! and offers no second copy in the home folder.
+//! and offers no second copy in the home folder, except a newer release of an
+//! app marked `over_system` (Prism).
 //!
 //! [`Lookup::find`] looks for each app's program in the system's folders and in
 //! `PATH`, leaving out everything in the home folder (those are the user's own
