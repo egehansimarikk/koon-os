@@ -6,9 +6,9 @@
 //! Centre: date and clock.
 //! Right: system tray icons (StatusNotifierItem, see [`tray`]), the
 //! notification bell and one system capsule with network, volume (scroll to
-//! change it) and battery, which opens **Quick Settings**. Everything is a
-//! 28 px target in the 34 px bar and fills in on hover; the item whose
-//! popover is open is filled.
+//! change it) and battery, which opens **Quick Settings**. They share one pill,
+//! with 28 px from icon to icon. Everything is a 28 px target in the 34 px bar
+//! and fills in on hover; the item whose popover is open is filled.
 //!
 //! The koon-apps services ([`koon_core::dbus::apps`]) add a recording dot
 //! (replay buffer), the pending update count and a power profile / GPU mode
@@ -75,7 +75,8 @@ koon_core::ui_bindings!();
 koon_core::media_bindings!();
 
 const HEIGHT: u32 = 34;
-pub(crate) const ICON_SIZE: f32 = 16.0;
+/// Of a picture in the tray, as in `bar.slint`.
+pub(crate) const TRAY_PICTURE: f32 = 14.0;
 const TITLE_MAX_CHARS: usize = 72;
 /// Between a popover and the bar or the edge of the screen.
 const POPOVER_MARGIN: i32 = 8;
