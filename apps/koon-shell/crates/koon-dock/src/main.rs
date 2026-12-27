@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use koon_core::config::Config;
 use koon_core::desktop::{self, DesktopEntry};
@@ -55,6 +55,9 @@ koon_core::ui_bindings!();
 const TIP_MAX_CHARS: usize = 24;
 /// Delay before the dock slides away once it is no longer in use.
 const HIDE_DELAY: Duration = Duration::from_millis(700);
+/// How long Wayfire takes to minimise or restore a window: `[animate] duration`
+/// in wayfire.ini.
+const MINIMIZE_TIME: Duration = Duration::from_millis(320);
 
 fn main() -> Result<(), Box<dyn Error>> {
     koon_core::init_logging();
@@ -170,6 +173,15 @@ impl Item {
     }
 }
 
+/// What a click on the icon of an app with windows does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Click {
+    Activate(u32),
+    Minimize(u32),
+    /// Nothing: the window is still on its way from the last click.
+    Ignore,
+}
+
 /// Entries of the right-click menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
@@ -272,6 +284,8 @@ struct Dock {
     /// Pinned apps first, then running apps in window order.
     items: Vec<Item>,
     control: Option<ToplevelControl>,
+    /// The window last minimised or restored from here, and when.
+    toggled: Option<(u32, Instant)>,
     ids: HashMap<AppKey, i32>,
     /// The number of each app's icon in `pictures`: 0 if it has none, -1 while
     /// it is read.
@@ -329,6 +343,7 @@ impl Dock {
             placed: false,
             items: Vec::new(),
             control: None,
+            toggled: None,
             ids: HashMap::new(),
             icons: HashMap::new(),
             pictures: Rc::default(),
@@ -797,18 +812,43 @@ impl Dock {
     }
 
     /// Focus, cycle or minimise the app's windows. `false` if it has none.
-    fn activate(&self, windows: &[Toplevel]) -> bool {
-        let Some(control) = self.control.as_ref().filter(|_| !windows.is_empty()) else {
+    fn activate(&mut self, windows: &[Toplevel]) -> bool {
+        if self.control.is_none() || windows.is_empty() {
             return false;
-        };
-        match windows.iter().position(|w| w.activated) {
-            // A single focused window: minimise it (macOS/Windows behaviour).
-            Some(_) if windows.len() == 1 => control.minimize(windows[0].id),
-            // Several windows: cycle to the next one.
-            Some(pos) => control.activate(windows[(pos + 1) % windows.len()].id),
-            None => control.activate(windows[0].id),
+        }
+        let click = self.click(windows, Instant::now());
+        if let Some(control) = &self.control {
+            match click {
+                Click::Activate(id) => control.activate(id),
+                Click::Minimize(id) => control.minimize(id),
+                Click::Ignore => {}
+            }
         }
         true
+    }
+
+    /// `windows` are those of one app, at least one.
+    fn click(&mut self, windows: &[Toplevel], now: Instant) -> Click {
+        let (window, click) = match windows.iter().position(|w| w.activated) {
+            // A single focused window: minimise it (macOS/Windows behaviour).
+            Some(0) if windows.len() == 1 => (&windows[0], Click::Minimize(windows[0].id)),
+            // Several windows: cycle to the next one.
+            Some(pos) => {
+                let next = &windows[(pos + 1) % windows.len()];
+                (next, Click::Activate(next.id))
+            }
+            None => (&windows[0], Click::Activate(windows[0].id)),
+        };
+        if window.minimized || matches!(click, Click::Minimize(_)) {
+            // A double click, or one after the other, would turn the window
+            // round half-way each time, which looks like flicker.
+            let moving = |(id, since)| id == window.id && now < since + MINIMIZE_TIME;
+            if self.toggled.is_some_and(moving) {
+                return Click::Ignore;
+            }
+            self.toggled = Some((window.id, now));
+        }
+        click
     }
 
     // -----------------------------------------------------------------------
@@ -1126,6 +1166,48 @@ mod tests {
         assert_eq!(dock.pinned, [1, 2]);
         let kept = ["gone.desktop", "editor.desktop", "terminal.desktop"];
         assert_eq!(dock.pin_ids, kept);
+    }
+
+    #[test]
+    fn clicks_wait_until_the_window_has_arrived() {
+        let mut dock = dock();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut shown = window(1, "files");
+        shown.activated = true;
+        let mut away = window(1, "files");
+        away.minimized = true;
+
+        assert_eq!(dock.click(&[shown.clone()], at(0)), Click::Minimize(1));
+        for ms in [20, 120, 319] {
+            assert_eq!(dock.click(&[away.clone()], at(ms)), Click::Ignore, "{ms}");
+        }
+        assert_eq!(dock.click(&[away.clone()], at(320)), Click::Activate(1));
+        assert_eq!(dock.click(&[shown.clone()], at(400)), Click::Ignore);
+        assert_eq!(dock.click(&[shown.clone()], at(640)), Click::Minimize(1));
+
+        // Another window does not wait for this one, nor does mere focus.
+        let mut other = window(2, "editor");
+        other.minimized = true;
+        assert_eq!(dock.click(&[other], at(650)), Click::Activate(2));
+        let behind = window(2, "editor");
+        assert_eq!(dock.click(&[behind], at(660)), Click::Activate(2));
+        let next = window(3, "files");
+        for ms in [670, 680] {
+            let click = dock.click(&[shown.clone(), next.clone()], at(ms));
+            assert_eq!(click, Click::Activate(3));
+        }
+    }
+
+    #[test]
+    fn the_wait_is_as_long_as_the_animation() {
+        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        let get = |key| koon_core::wayfire::get(ini, "animate", key).unwrap();
+        // `zoom` takes the general duration; zoom_duration is for
+        // zoom_enabled_for.
+        assert_eq!(get("minimize_animation"), "zoom");
+        let time = format!("{}ms ", MINIMIZE_TIME.as_millis());
+        assert!(get("duration").starts_with(&time), "{}", get("duration"));
     }
 
     #[test]

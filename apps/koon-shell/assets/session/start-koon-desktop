@@ -294,9 +294,16 @@ else
         seed_config "$config_dir"
     fi
     neutral_night_light "$config_dir/wayfire.ini"
-    # Minimising squeezed the window in one frame.
+    # Minimising bent the window into a ribbon. In light mode the animation is
+    # off, and koon-panel puts back what it saved in the second file.
+    for ini in "$config_dir/wayfire.ini" \
+        "${XDG_STATE_HOME:-$HOME/.local/state}/koon-shell/wayfire-light.ini"; do
+        [[ -f "$ini" ]] || continue
+        update_default "$ini" animate \
+            'minimize_animation = squeezimize' 'minimize_animation = zoom'
+    done
     update_default "$config_dir/wayfire.ini" animate \
-        'squeezimize_duration = 240ms circle' 'squeezimize_duration = 240ms linear'
+        'duration = 200ms circle' 'duration = 320ms sigmoid'
     # Slimmer title bars with a lighter font. koon-panel does the colours.
     update_default "$config_dir/wayfire.ini" decoration \
         'title_height = 30' 'title_height = 24'

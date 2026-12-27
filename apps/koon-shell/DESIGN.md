@@ -90,8 +90,9 @@ Short, snappy, and interruptible. Animations must never block input.
   - `fast` `120ms`: hover, press, focus, things that close
   - `medium` `200ms`: popovers, launcher, notifications, login card
   - `spring` `280ms`: the pill that slides to the current item
-  - Window minimize/workspace switch (Wayfire): `200ms – 240ms`
-- **Forbidden:** Animations longer than `300ms` for everyday UI, continuous idle pulsing/breathing animations, and animating `blur_radius` or layout geometry every frame. Animate opacity, colour and position; Slint's software renderer cannot scale or rotate.
+  - Workspace switch (Wayfire): `200ms – 240ms`
+  - Window open/close/minimize (Wayfire): `320ms`, one value for all three; `koon-dock` ignores clicks on a window that is still moving
+- **Forbidden:** Animations longer than `300ms` for everyday UI (Wayfire's window animation is the exception), continuous idle pulsing/breathing animations, and animating `blur_radius` or layout geometry every frame. Animate opacity, colour and position; Slint's software renderer cannot scale or rotate.
 
 ## 8. Performance Rules for Shell Components
 - **Zero idle polling:** No tight loops refreshing system stats faster than `1s` (network/CPU) or `15s` (battery/disk). Pause timers when the widget is hidden or screen is locked.

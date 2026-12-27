@@ -280,8 +280,9 @@ fn an_untouched_night_light_is_switched_off_at_login() {
 /// gets the new one, and nothing that was changed is touched.
 #[test]
 fn untouched_defaults_are_updated_at_login() {
-    const OLD: [(&str, &str); 3] = [
-        ("animate", "squeezimize_duration = 240ms circle"),
+    const OLD: [(&str, &str); 4] = [
+        ("animate", "minimize_animation = squeezimize"),
+        ("animate", "duration = 200ms circle"),
         ("decoration", "title_height = 30"),
         ("decoration", "font = sans bold 10"),
     ];
@@ -303,6 +304,23 @@ fn untouched_defaults_are_updated_at_login() {
         assert_eq!(login(&around(old)), around(new));
         let own = format!("{key} = 7");
         assert_eq!(login(&around(&own)), around(&own));
+    }
+}
+
+/// In light mode the animation is off, and its value is in a file of
+/// koon-panel's until light mode ends.
+#[test]
+fn the_animation_saved_by_light_mode_is_updated_at_login() {
+    let mut session = Session::new("light");
+    let folder = session.dir.join(".local/state/koon-shell");
+    std::fs::create_dir_all(&folder).unwrap();
+    let saved = folder.join("wayfire-light.ini");
+    let off = "[animate]\nminimize_animation = none\n";
+    for (before, after) in [("squeezimize", "zoom"), ("none", "none"), ("fade", "fade")] {
+        let text = |value| format!("[animate]\nminimize_animation = {value}\n");
+        std::fs::write(&saved, text(before)).unwrap();
+        assert_eq!(session.login(off), off);
+        assert_eq!(std::fs::read_to_string(&saved).unwrap(), text(after));
     }
 }
 

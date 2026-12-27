@@ -8,7 +8,7 @@
 
 A modular, lightweight Wayland desktop shell for Kōon OS, written in pure Rust.
 
-[Wayfire](https://wayfire.org/), a fully animated floating Wayland compositor, manages the windows (zoom open/close, squeezimize, Kawase blur, expo, cube and a 3D window switcher). Everything you see around them is a separate Rust program built on the `wlr-layer-shell` and `ext-session-lock-v1` protocols with [Slint](https://slint.dev): the panel, dock, launcher, notification centre, lock screen and login screen. They share one **Material You** palette, made from your wallpaper, and the controls of the other Kōon apps.
+[Wayfire](https://wayfire.org/), a fully animated floating Wayland compositor, manages the windows (zoom open/close/minimise, Kawase blur, expo, cube and a 3D window switcher). Everything you see around them is a separate Rust program built on the `wlr-layer-shell` and `ext-session-lock-v1` protocols with [Slint](https://slint.dev): the panel, dock, launcher, notification centre, lock screen and login screen. They share one **Material You** palette, made from your wallpaper, and the controls of the other Kōon apps.
 
 Since v0.1.1 the shell has no external desktop helpers: `koon-notify` replaces mako, `koon-lock` replaces swaylock, and `koon-greeter` (for greetd) replaces SDDM/GDM.
 
