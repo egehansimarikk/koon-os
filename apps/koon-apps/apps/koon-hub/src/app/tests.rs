@@ -258,7 +258,7 @@ fn built_in_gaming_tools_offer_no_install() {
     ui.send(Message::GamingLoaded(GamingStatus {
         gamemode: status(backend::Install::System),
         mangohud: status(backend::Install::Missing),
-        steam: status(backend::Install::Flatpak),
+        steam: status(backend::Install::Rpm),
     }));
     ui.assert_shows("Built-in");
     ui.assert_shows("Not in system image");
@@ -271,7 +271,8 @@ fn built_in_gaming_tools_offer_no_install() {
 
 fn launcher_statuses() -> Statuses {
     let mut statuses = Statuses::default();
-    statuses[Launcher::Steam.index()] =
+    statuses[Launcher::Steam.index()].native = true;
+    statuses[Launcher::Vesktop.index()] =
         Status { installations: vec!["system".into()], app_bytes: 4_000_000, native: false };
     statuses[Launcher::Lutris.index()] = Status { native: true, ..Status::default() };
     statuses
@@ -282,7 +283,7 @@ fn apps(lang: Lang) -> Ui<App> {
     ui.app.tools = Tools { flatpak: true, ..Tools::default() };
     ui.app.launchers = Some(Ok(launcher_statuses()));
     ui.app.launcher_data =
-        Some([Some(2_500_000_000), Some(7_000_000), Some(0), None, Some(0), Some(0), Some(0)]);
+        Some([Some(0), Some(7_000_000), Some(0), None, Some(0), Some(2_500_000_000), Some(0)]);
     ui.app.curated = Some(Vec::new());
     ui.send(Message::SelectTab(Tab::Apps));
     ui
@@ -292,7 +293,7 @@ fn apps(lang: Lang) -> Ui<App> {
 fn launchers_show_state_and_storage() {
     let mut ui = apps(Lang::En);
     for label in [
-        "Games and Media (Flathub)",
+        "Games and Media",
         "Heroic Games Launcher",
         "OBS Studio",
         "Vesktop",
@@ -310,12 +311,12 @@ fn launchers_show_state_and_storage() {
     exit(&mut ui, 0);
 
     ui.click("Uninstall");
-    assert_eq!(ui.app.confirm, Some(Confirm::UninstallLauncher(Launcher::Steam)));
-    ui.assert_shows("Uninstall Steam?");
+    assert_eq!(ui.app.confirm, Some(Confirm::UninstallLauncher(Launcher::Vesktop)));
+    ui.assert_shows("Uninstall Vesktop?");
     ui.send(Message::Confirmed);
     assert_eq!(
         ui.app.job.as_ref().unwrap().spec.display(),
-        "flatpak uninstall -y --noninteractive --system com.valvesoftware.Steam"
+        "flatpak uninstall -y --noninteractive --system dev.vencord.Vesktop"
     );
 }
 

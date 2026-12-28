@@ -1,14 +1,12 @@
-//! Wayfire, the compositor of the Kōon session.
+//! Hyprland, the compositor of the Kōon session.
 //!
-//! * The session's config directory ([`config_dir`]): `wayfire.ini`, the
+//! * The session's config directory ([`config_dir`]): `settings.ini`, the
 //!   `environment` file and `autostart` script. It is
-//!   `$KOON_WAYFIRE_CONFIG_DIR` (exported by `start-koon-desktop`, so a
+//!   `$KOON_HYPRLAND_CONFIG_DIR` (exported by `start-koon-desktop`, so a
 //!   source-checkout test session edits its own throwaway copy), else
-//!   `~/.config/koon/wayfire`.
-//! * A small textual editor for `wayfire.ini` ([`get`], [`set`],
-//!   [`update`]): comments, ordering and every line it does not touch stay
-//!   verbatim. Wayfire watches the file and applies changes by itself, so
-//!   there is no reload command.
+//!   `~/.config/koon/hyprland`.
+//! * The settings file is shared by the panel and settings app.
+//!   Reload the compositor only after a changed file has been flushed.
 //! * Ending the session ([`exit_session`]): SIGTERM to the compositor.
 //! * The compositor effects switch ([`set_effects`]): blur
 //!   (`[appearance].blur`) and, under software rendering, the power-saver
@@ -28,21 +26,21 @@ use crate::config::config_home;
 
 pub mod overlap;
 
-/// Wayfire configuration directory of the running Kōon session.
+/// Hyprland configuration directory of the running Kōon session.
 pub fn config_dir() -> PathBuf {
-    std::env::var_os("KOON_WAYFIRE_CONFIG_DIR")
+    std::env::var_os("KOON_HYPRLAND_CONFIG_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| config_home().join("koon/wayfire"))
+        .unwrap_or_else(|| config_home().join("koon/hyprland"))
 }
 
-/// The `wayfire.ini` of the running Kōon session.
+/// The `settings.ini` of the running Kōon session.
 pub fn ini_path() -> PathBuf {
-    config_dir().join("wayfire.ini")
+    config_dir().join("settings.ini")
 }
 
 // ---------------------------------------------------------------------------
-// wayfire.ini editing
+// settings.ini editing
 // ---------------------------------------------------------------------------
 
 /// One `key = value` option: its line range (a value continued with a
@@ -97,7 +95,7 @@ pub fn entries(ini: &str) -> Vec<Entry> {
     out
 }
 
-/// The value of `key` in `[section]` (the last one wins, as in Wayfire).
+/// The value of `key` in `[section]` (the last one wins, as in Hyprland).
 pub fn get(ini: &str, section: &str, key: &str) -> Option<String> {
     entries(ini)
         .into_iter()
@@ -153,7 +151,7 @@ fn section_header(ini: &str, section: &str) -> Option<usize> {
     })
 }
 
-/// Apply `(section, key, value)` edits to the session's `wayfire.ini`
+/// Apply `(section, key, value)` edits to the session's `settings.ini`
 /// (creating it if needed) and write it only if something changed.
 /// Blocking: call it from `spawn_blocking`.
 pub fn update(edits: &[(&str, &str, &str)]) -> io::Result<()> {
@@ -174,7 +172,7 @@ pub fn update(edits: &[(&str, &str, &str)]) -> io::Result<()> {
     })
 }
 
-/// Read, change and write the session's `wayfire.ini` under an exclusive
+/// Read, change and write the session's `settings.ini` under an exclusive
 /// lock, so two components never overwrite each other's change or read a
 /// half-written file. Nothing is written if `change` fails or changes
 /// nothing. Blocking.
@@ -197,23 +195,31 @@ fn edit_file(mut file: File, change: impl FnOnce(&str) -> io::Result<String>) ->
     if new == old {
         return Ok(());
     }
-    // Written in place (not renamed over), so Wayfire's file watch keeps
-    // following it.
+    // Keep the lock on the same inode for concurrent editors.
     file.rewind()?;
     file.write_all(new.as_bytes())?;
-    file.set_len(new.len() as u64)
+    file.set_len(new.len() as u64)?;
+    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
+        let status = std::process::Command::new("hyprctl")
+            .arg("reload")
+            .status()?;
+        if !status.success() {
+            return Err(io::Error::other("hyprctl reload failed"));
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
 // Session
 // ---------------------------------------------------------------------------
 
-/// SIGTERM to `$KOON_WAYFIRE_PID`, the compositor of this session
+/// SIGTERM to `$KOON_HYPRLAND_PID`, the compositor of this session
 /// (exported by `start-koon-desktop` and by the greeter's greetd command;
-/// Wayfire shuts down cleanly on it). `Ok(false)` when it is not set, e.g.
+/// Hyprland shuts down cleanly on it). `Ok(false)` when it is not set, e.g.
 /// the greeter's demo mode inside someone's desktop.
 pub fn terminate_compositor() -> Result<bool, String> {
-    let Some(pid) = std::env::var("KOON_WAYFIRE_PID")
+    let Some(pid) = std::env::var("KOON_HYPRLAND_PID")
         .ok()
         .and_then(|p| p.trim().parse::<libc::pid_t>().ok())
         .filter(|&p| p > 1)
@@ -229,31 +235,13 @@ pub fn terminate_compositor() -> Result<bool, String> {
     }
 }
 
-/// End the Wayfire session (Log Out): [`terminate_compositor`], or, in a
-/// session started some other way, our user's `wayfire` processes.
+/// Never kill other sessions of the same account.
 pub fn exit_session() -> Result<(), String> {
     if terminate_compositor()? {
         return Ok(());
     }
-    if !running_under_wayfire() {
-        return Err("not running in a Wayfire session".into());
-    }
-    crate::launch::spawn_shell("pkill -TERM -x -u \"$(id -u)\" wayfire", None)
-        .map_err(|e| e.to_string())
+    Err("missing Kōon session PID".into())
 }
-
-/// Whether `XDG_CURRENT_DESKTOP` or the compositor socket suggests Wayfire.
-fn running_under_wayfire() -> bool {
-    std::env::var_os("WAYFIRE_SOCKET").is_some()
-        || std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| {
-            d.split(':')
-                .any(|s| s.eq_ignore_ascii_case("koon") || s.eq_ignore_ascii_case("wayfire"))
-        })
-}
-
-// ---------------------------------------------------------------------------
-// Effects
-// ---------------------------------------------------------------------------
 
 /// The compositor effects that are on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,8 +258,7 @@ pub const LIGHT_OVERRIDES: [(&str, &str, &str); 10] = [
     ("animate", "open_animation", "none"),
     ("animate", "close_animation", "none"),
     ("animate", "minimize_animation", "none"),
-    // What still fades (session start, plugins that animate by themselves)
-    // does so in the shortest time Wayfire accepts.
+    // Preserve the older animation options across the settings round trip.
     ("animate", "fade_duration", "1ms linear"),
     ("animate", "startup_duration", "1ms linear"),
     // Full-screen transitions redraw everything per frame: keep them short.
@@ -283,7 +270,7 @@ pub const LIGHT_OVERRIDES: [(&str, &str, &str); 10] = [
 
 /// Where the user's own values are kept while an effect is off.
 pub fn light_state_path() -> PathBuf {
-    crate::history::state_home().join("koon-shell/wayfire-light.ini")
+    crate::history::state_home().join("koon-shell/hyprland-light.ini")
 }
 
 /// Switch the compositor's blur and animations off, or back to what they
@@ -311,7 +298,7 @@ pub fn set_effects(effects: Effects) -> io::Result<()> {
         Ok(new)
     });
     match result {
-        // No wayfire.ini: not a Kōon session.
+        // No settings.ini: not a Kōon session.
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         other => other,
     }
@@ -360,8 +347,8 @@ pub fn effects_patch(ini: &str, saved: Option<&str>, effects: Effects) -> (Strin
 // Title bars
 // ---------------------------------------------------------------------------
 
-/// The colours of the title bars that Wayfire's `decoration` plugin draws, as
-/// they are written in `wayfire.ini`.
+/// Palette values retained from the title bar settings. Hyprland uses the
+/// active and inactive colours for borders.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TitleBars {
     pub active: String,
@@ -415,11 +402,11 @@ impl TitleBars {
 
 /// Where the colours are kept that [`set_title_bars`] wrote last.
 fn title_bars_state_path() -> PathBuf {
-    crate::history::state_home().join("koon-shell/wayfire-title-bars.ini")
+    crate::history::state_home().join("koon-shell/hyprland-title-bars.ini")
 }
 
 /// Paint the title bars in the shell's palette. Colours that someone chose in
-/// `wayfire.ini` are kept: only the ones Kōon shipped or wrote are replaced.
+/// `settings.ini` are kept: only the ones Kōon shipped or wrote are replaced.
 /// Does not touch the file when nothing changes. Blocking.
 pub fn set_title_bars(new: &TitleBars) -> io::Result<()> {
     let state_path = title_bars_state_path();
@@ -438,7 +425,7 @@ pub fn set_title_bars(new: &TitleBars) -> io::Result<()> {
         Ok(patched)
     });
     match result {
-        // No wayfire.ini: not a Kōon session.
+        // No settings.ini: not a Kōon session.
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         other => other,
     }
@@ -613,7 +600,7 @@ mod tests {
 
     #[test]
     fn shipped_config_survives_light_mode() {
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        let ini = include_str!("../../../assets/hyprland/settings.ini");
         let (light, state) = effects_patch(ini, None, OFF);
         for (section, key, value) in LIGHT_OVERRIDES {
             assert_eq!(get(&light, section, key).as_deref(), Some(value));
@@ -652,7 +639,7 @@ mod tests {
 
     #[test]
     fn title_bars_follow_the_palette_unless_they_were_changed() {
-        let shipped = include_str!("../../../assets/wayfire/wayfire.ini");
+        let shipped = include_str!("../../../assets/hyprland/settings.ini");
         let palette = koon_theme::Palette::default();
         let (dark, light) = (
             TitleBars::new(&palette.dark),

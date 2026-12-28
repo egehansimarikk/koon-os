@@ -1,0 +1,15 @@
+[Unit]
+Description=Move Kōon Hub's Steam login shortcut to native Steam
+Before=graphical-session-pre.target
+ConditionPathExists=%E/autostart/koon-steam.desktop
+ConditionPathIsSymbolicLink=!%E/autostart/koon-steam.desktop
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/test -f %E/autostart/koon-steam.desktop
+ExecCondition=/usr/bin/grep -Fxq "Comment=Added by koon-hub" %E/autostart/koon-steam.desktop
+ExecCondition=/usr/bin/grep -Fxq "Exec=flatpak run com.valvesoftware.Steam -silent" %E/autostart/koon-steam.desktop
+ExecStart=/usr/bin/sed -i "s/^Exec=flatpak run com[.]valvesoftware[.]Steam -silent$/Exec=steam -silent/" %E/autostart/koon-steam.desktop
+
+[Install]
+WantedBy=graphical-session-pre.target

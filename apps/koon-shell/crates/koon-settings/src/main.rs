@@ -6,22 +6,22 @@
 //! * `network`: Wi-Fi, adapter addresses (NetworkManager) and Bluetooth
 //!   (BlueZ), over the D-Bus services `nmcli` and `bluetoothctl` talk to.
 //! * `display`: per-monitor mode and scale (`wlr-randr`, saved in
-//!   `wayfire.ini`)
+//!   `settings.ini`)
 //!   and the night light (`wlsunset`).
 //! * `sound`: output and input device, volume, mute (`wpctl`) and the
 //!   PipeWire buffer size.
 //! * `power`: power profile (TuneD or power-profiles-daemon), brightness and
-//!   the screen-off timeout (Wayfire's `[idle]`).
+//!   the screen-off timeout (Hyprland's `[idle]`).
 //! * `datetime`: time zone, network time, setting the clock and the hardware
 //!   clock's time (systemd-timedated).
-//! * `input`: keyboard layout, mouse and touchpad (Wayfire's `[input]`).
+//! * `input`: keyboard layout, mouse and touchpad (Hyprland's `[input]`).
 //! * `appearance`: performance mode, wallpaper, light / dark apps, accent,
 //!   blur, glass opacity, animations and the language.
 //! * `panel`: clock, top-bar modules, Do Not Disturb (live, over
 //!   `org.koon.Notify`), popup duration and corner.
 //! * `dock`: icon size, wave magnification, intelli-hide and pinned apps.
 //! * `startup`: apps started by the session's `autostart` script.
-//! * `shortcuts`: the bindings of `wayfire.ini`.
+//! * `shortcuts`: the bindings of `settings.ini`.
 //! * `about`: versions, hardware, Secure Boot key enrolment, project links.
 //!
 //! Shell settings are written to `~/.config/koon/shell.toml` with
@@ -1928,7 +1928,7 @@ mod tests {
     #[test]
     fn a_shortcut_is_checked_before_it_is_saved() {
         let mut ui = ui(Page::Shortcuts);
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        let ini = include_str!("../../../assets/hyprland/settings.ini");
         ui.send(Message::KeybindsLoaded(keybinds::parse(ini)));
         ui.shot("settings-shortcuts", 980.0, 680.0);
         ui.click(strings::EDIT.get());

@@ -711,9 +711,11 @@ impl App {
             }
             Message::ToggleComponent(component, enabled) => {
                 let Some(status) = &self.gaming else { return Task::none() };
-                let install = status.get(component).install;
+                if status.get(component).install == backend::Install::Missing {
+                    return Task::none();
+                }
                 self.gaming_busy = Some(component);
-                Task::perform(backend::set_component_enabled(component, enabled, install), move |r| {
+                Task::perform(backend::set_component_enabled(component, enabled), move |r| {
                     Message::ComponentToggled(component, r)
                 })
             }
@@ -1043,6 +1045,7 @@ impl App {
                 card.available.is_ok().then(|| RECIPES[*i].command())
             }
             JobKind::Install(c) => backend::install_command(*c, self.tools),
+            JobKind::InstallLauncher(Launcher::Steam) | JobKind::UninstallLauncher(Launcher::Steam) => None,
             JobKind::InstallLauncher(l) => self.tools.flatpak.then(|| l.install_command()),
             JobKind::UninstallLauncher(l) => {
                 let status = &self.launchers.as_ref()?.as_ref().ok()?[l.index()];
@@ -1109,12 +1112,6 @@ impl App {
                         Kind::Warn,
                         lang.tf("hub.main.component_layered_reboot", &[("name", c.label())]),
                     ));
-                }
-                // Its login entry would now start nothing.
-                JobKind::UninstallLauncher(Launcher::Steam) => {
-                    tasks.push(Task::perform(backend::remove_flatpak_steam_autostart(), |()| {
-                        Message::RefreshGaming
-                    }));
                 }
                 _ => {}
             }

@@ -800,7 +800,7 @@ impl App {
                 ButtonStyle::Outlined,
                 idle.then_some(Message::Ask(Confirm::UninstallLauncher(launcher))),
             ),
-            _ if status.native => Act::default(),
+            _ if status.native || launcher == Launcher::Steam => Act::default(),
             _ => cx.act(
                 lang.t("hub.main.install"),
                 ButtonStyle::Filled,
@@ -1088,7 +1088,7 @@ impl App {
                 let mut row = item(c.label(), lang.t(c.toggle_description()), (Kind::Idle, ""));
                 let installing = matches!(&self.job, Some(j) if j.kind == JobKind::Install(c));
                 match s.install {
-                    // Steam is installed from its tile on the Apps tab.
+                    // Steam ships in the image.
                     Install::Missing if c == Component::Steam => {
                         (row.badge, row.badge_kind) = (cx.t("hub.main.not_installed"), Kind::Idle.into());
                     }
@@ -1110,7 +1110,6 @@ impl App {
                     }
                     install => {
                         let via = match install {
-                            Install::Flatpak => "Flatpak",
                             Install::System if self.tools.bootc => lang.t("hub.main.built_in"),
                             _ => lang.t("hub.main.installed"),
                         };

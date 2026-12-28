@@ -8,7 +8,7 @@
 
 A modular, lightweight Wayland desktop shell for Kōon OS, written in pure Rust.
 
-[Wayfire](https://wayfire.org/), a fully animated floating Wayland compositor, manages the windows (zoom open/close/minimise, Kawase blur, expo, cube and a 3D window switcher). Everything you see around them is a separate Rust program built on the `wlr-layer-shell` and `ext-session-lock-v1` protocols with [Slint](https://slint.dev): the panel, dock, launcher, notification centre, lock screen and login screen. They share one **Material You** palette, made from your wallpaper, and the controls of the other Kōon apps.
+Hyprland 0.57.2 manages windows. Kōon keeps its Slint panel, dock, launcher, notifications, lock, greeter and wallpaper-based Material You palette.
 
 Since v0.1.1 the shell has no external desktop helpers: `koon-notify` replaces mako, `koon-lock` replaces swaylock, and `koon-greeter` (for greetd) replaces SDDM/GDM.
 
@@ -227,7 +227,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Crate | Kind | Purpose |
 |---|---|---|
 | `koon-wayland` | library | Slint windows on `wlr-layer-shell` and `ext-session-lock-v1` surfaces, drawn in software |
-| `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Wayfire (`wayfire.ini` editing, shortcuts, log out) and light mode |
+| `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Hyprland (`settings.ini` editing, shortcuts, log out) and light mode |
 | `koon-panel` | binary | Top status bar with an exclusive zone. **Left:** logo (opens the launcher), animated workspace pills and active window title. **Centre:** date and clock. **Right:** system tray icons (StatusNotifierItem; right click opens the app's menu), the notification bell (count, DND) and one capsule with network, volume (scroll to change it) and battery, which opens **Quick Settings**. It also draws the volume and brightness **OSD** |
 | `koon-dock` | binary | Centred, rounded glass dock on the bottom edge. Shows pinned apps, a divider, then running apps that aren't pinned, with animated running indicators. Icons magnify in a wave that follows the pointer, show a floating name bubble and hop on launch; middle click opens a new window and right click offers New Window, Pin / Unpin and Close. Optional intelli-hide. Clicking an app launches it, focuses it, minimises it, or cycles through its windows; minimised windows shrink into their app's icon and come back out of it |
 | `koon-launcher` | binary | Full-screen overlay launcher with category tabs, fuzzy + frecency search, a calculator (`Enter` copies), a `>` command runner and system actions (lock, log out, suspend, restart, shut down). Running it again closes it. `koon-launcher --daemon` (started by the autostart) keeps it resident and hidden with the `.desktop` entries and icons cached, so `Super` only shows the card; it re-reads the application directories only when they change. `SIGUSR1` toggles it too |
@@ -248,27 +248,27 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Suspend, restart, shut down | systemd-logind (polkit) |
 | Volume, mute, output devices | PipeWire `wpctl`, falling back to PulseAudio `pactl`. A device with several ports, such as a laptop's speakers and headphone jack, is listed by port (`pactl set-sink-port`). PipeWire has no standard D-Bus volume API, so this part doesn't use D-Bus. The panel follows changes with `pactl subscribe` |
 | Sound buffer | `pw-metadata` sets PipeWire's quantum now; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` keeps it |
-| Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `wayfire.ini` |
-| Startup apps | a marked section at the end of `~/.config/koon/wayfire/autostart`; your own lines stay |
+| Night light | `wlsunset`, off until you switch it on in Kōon Settings; started from `nightlight` in `[autostart]` of `settings.ini` |
+| Startup apps | a marked section at the end of `~/.config/koon/hyprland/autostart`; your own lines stay |
 | App style (dark / light) | `gsettings` (`org.gnome.desktop.interface`) |
 | Brightness | Read from `/sys/class/backlight`, written through logind `Session.SetBrightness`, with `brightnessctl` as fallback. The slider is hidden on machines without a backlight |
 | Media | MPRIS2 (`org.mpris.MediaPlayer2.*`) over the session bus |
 | Notifications | `koon-notify` owns `org.koon.Notify` (always) and `org.freedesktop.Notifications` (or waits in the queue for it). The panel and koon-settings use `org.koon.Notify` for Do Not Disturb, the count and the drawer |
 | Live config reload | `org.koon.Shell.ReloadConfig` signal on the session bus (sent by `koon-settings`), followed by the panel, dock, launcher and notification centre |
 | Wallpaper | `koon-settings` writes `KOON_WALLPAPER` to the session's `environment` file and restarts `swaybg` |
-| Monitors | `wlr-randr` (wlr-output-management) applies changes; `[output:NAME]` in `wayfire.ini` keeps them |
+| Monitors | `wlr-randr` (wlr-output-management) applies changes; `[output:NAME]` in `settings.ini` keeps them |
 | Time zone, automatic time, sync now, setting the clock, hardware clock in UTC or local time | `systemd-timedated` over D-Bus (`org.freedesktop.timedate1`); polkit may ask for a password. **Sync now** restarts the running time service (chrony), which then corrects a clock that is far off |
-| Pointer and touchpad speed, natural scrolling, tap-to-click | `koon-settings` edits `[input]` of `wayfire.ini` (Wayfire applies it at once) |
+| Pointer and touchpad speed, natural scrolling, tap-to-click | `koon-settings` edits `[input]` of `settings.ini` (Hyprland applies it at once) |
 | System tray | StatusNotifierItem: `koon-panel` owns `org.kde.StatusNotifierWatcher` on the session bus; menus come from `com.canonical.dbusmenu` |
-| Language, keyboard layout | `koon-settings` writes `LANG` / `XKB_DEFAULT_LAYOUT` to the session's `environment` file and the layout to `[input] xkb_layout` of `wayfire.ini` (live) |
+| Language, keyboard layout | `koon-settings` writes `LANG` / `XKB_DEFAULT_LAYOUT` to the session's `environment` file and the layout to `[input] xkb_layout` of `settings.ini` (live) |
 | Screen lock | `koon-lock`: `ext-session-lock-v1` + PAM service `koon-lock` |
 | Login | `koon-greeter` ↔ greetd over `$GREETD_SOCK` |
-| Active window, running apps | `zwlr_foreign_toplevel_manager_v1` (Wayfire's `foreign-toplevel` plugin) |
-| Workspace pills | `ext_workspace_manager_v1`; hidden when the compositor lacks it (Wayfire 0.11 does) |
+| Windows | `zwlr_foreign_toplevel_manager_v1` |
+| Workspaces | `ext_workspace_manager_v1` |
 | Launcher history | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
-| Log out | SIGTERM to Wayfire (`$KOON_WAYFIRE_PID`) |
-| Light mode | software rendering or the `power-saver` profile: faster shell animations, no dock wave, Wayfire blur and window animations off |
-| Title bars | `koon-panel` writes the palette's colours to `[decoration]` in `wayfire.ini`, dark or light; colours you set there yourself are kept |
+| Log out | SIGTERM to Hyprland (`$KOON_HYPRLAND_PID`) |
+| Light mode | software rendering or the `power-saver` profile: faster shell animations, no dock wave, Hyprland blur and window animations off |
+| Window borders | `settings.ini` → `[decoration]` |
 
 ## Requirements
 
@@ -289,11 +289,11 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 
 | Package | Used for | Needed? |
 |---|---|---|
-| `wayfire` (≥ 0.9) | compositor; it also hosts the greeter | yes |
-| `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots and file dialogs | required |
-| `pixdecor`, `wayfire-plugin-winshadows` | rounded window corners and shadows (used when installed) | optional |
+| `hyprland` 0.57.2 | compositor; it also hosts the greeter | yes |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots and file dialogs | required |
+| `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Edition |
 | PAM (`libpam0g` / `pam`) | `koon-lock` password check (present on every distribution) | yes |
-| Mesa (Vulkan or GL) | what Wayfire draws with. The shell's own windows need no GPU | recommended |
+| Mesa (Vulkan or GL) | what Hyprland draws with. The shell's own windows need no GPU | recommended |
 | `wireplumber` (`wpctl`) and `pulseaudio-utils` (`pactl`) | volume and output devices; `pactl` reports changes, without it the panel reads the volume every 3 s | recommended |
 | NetworkManager, UPower, systemd-logind | network, battery, power menu, brightness | recommended |
 | `bluez` | Bluetooth (hidden or shown as unavailable without it) | optional |
@@ -336,9 +336,9 @@ cargo test --workspace     # tests every app
 
 ## Trying it out
 
-### 1. Nested Wayfire window (recommended)
+### 1. Nested Hyprland window (recommended)
 
-Inside an existing Wayland session (GNOME, KDE, Sway…), Wayfire opens as a **nested** window. The session script notices it is running from a source checkout:
+Inside an existing Wayland session (GNOME, KDE, Sway…), Hyprland opens as a **nested** window. The session script notices it is running from a source checkout:
 
 ```sh
 cargo build            # debug builds of every app; or ../build.sh koon-shell
@@ -348,16 +348,15 @@ cargo build            # debug builds of every app; or ../build.sh koon-shell
 From a checkout, the script:
 
 - puts `../target/release` and `../target/debug` first on `PATH`;
-- generates a throwaway Wayfire config from `assets/wayfire/` in `$XDG_RUNTIME_DIR/koon-dev/wayfire`, so your `~/.config` is never touched;
-- starts Wayfire, whose `[autostart]` runs and supervises `koon-panel`, `koon-dock` and `koon-notify` inside it (restarting them if they crash);
-- opens koon-apps' `koon-welcome`, if it is built, unless `~/.config/koon/welcome-shown` exists;
+- generates a throwaway Hyprland config from `assets/hyprland/` in `$XDG_RUNTIME_DIR/koon-dev/hyprland`, so your `~/.config` is never touched;
+- starts Hyprland and supervises the panel, dock, notification daemon, lock timer and Polkit agent via `--components`.
 - logs to `$XDG_RUNTIME_DIR/koon-desktop.log`.
 
 The host compositor may capture `Super` in a nested window. Use `Alt+Space` for the launcher in that case. To leave, choose **Log Out** in Quick Settings → power menu, or close the window.
 
 ### 2. Single components
 
-Each component runs on any compositor with `wlr-layer-shell` (Wayfire, Sway, Hyprland, labwc, KDE Plasma):
+Each component runs on any compositor with `wlr-layer-shell` (Sway, Hyprland, labwc, KDE Plasma):
 
 ```sh
 RUST_LOG=debug cargo run -p koon-launcher
@@ -370,7 +369,7 @@ cargo run -p koon-polkit-agent -- --demo   # sample administrator prompt; the pa
 cargo run -p koon-settings -- --page dock  # settings (a normal window, any compositor)
 ```
 
-> **Careful with `koon-lock`:** it really locks your session, and you unlock it with your real password. Try it inside a nested Wayfire first (`Super+L`).
+> **Careful with `koon-lock`:** it really locks your session, and you unlock it with your real password. Try it inside a nested Hyprland first (`Super+L`).
 
 > GNOME (Mutter) supports neither `wlr-layer-shell` nor `ext-session-lock-v1`. Use method 1 there.
 
@@ -388,12 +387,11 @@ Log out and pick **Kōon Desktop** on your login screen. To uninstall: `sudo scr
 ```sh
 sudo apt install greetd            # Fedora: sudo dnf install greetd
 sudo cp /usr/share/koon-shell/greeter/greetd.toml /etc/greetd/config.toml
-sudo cp /usr/share/koon/wayfire-greeter.ini /etc/greetd/wayfire-greeter.ini
 # set `user` in that file to your distribution's greeter account, then:
 sudo systemctl disable sddm gdm 2>/dev/null; sudo systemctl enable greetd
 ```
 
-greetd runs `wayfire -c /etc/greetd/wayfire-greeter.ini` (with `KOON_WAYFIRE_PID` set), whose `[autostart]` starts `koon-greeter`. That config loads only the `autostart` plugin, so no shortcut (terminal, window switcher, expo…) works on the login screen. After a successful login the greeter ends Wayfire and greetd starts the chosen session. The greeter has no user config of its own, so it reads `[greeter]` from `/etc/xdg/koon/shell.toml`.
+greetd starts Hyprland with the binding-free kiosk configuration in `/usr/share/koon/hyprland-greeter.conf`.
 
 ## Install layout
 
@@ -405,10 +403,11 @@ With `--prefix /usr`, `scripts/install.sh` installs:
 /usr/share/wayland-sessions/koon-shell.desktop
 /usr/share/xdg-desktop-portal/koon-portals.conf
 /usr/lib/systemd/user/koon-session.target   # lets the portals start
-/usr/share/koon-shell/wayfire/{wayfire.ini,autostart,environment}
+/usr/lib/systemd/user/koon-dpms.service
+/usr/share/koon-shell/hyprland/{hyprland.conf,settings.ini,autostart,environment,invert.frag}
 /usr/share/koon-shell/shell.toml
 /usr/share/koon-shell/greeter/greetd.toml
-/usr/share/koon/wayfire-greeter.ini        # greeter kiosk config; copy to /etc/greetd/
+/usr/share/koon/hyprland-greeter.conf
 /usr/share/applications/koon-settings.desktop
 /usr/share/icons/hicolor/scalable/apps/koon-logo.svg
 /usr/share/licenses/koon-shell/LICENSE
@@ -416,7 +415,7 @@ With `--prefix /usr`, `scripts/install.sh` installs:
 /etc/pam.d/koon-lock                       # --sysconfdir, default /etc
 ```
 
-On first login, `start-koon-desktop` copies `/usr/share/koon-shell/wayfire/` to `~/.config/koon/wayfire/` (switching to `pixdecor` / `winshadows` when they are installed, and keeping the old labwc `environment`). Later logins use your copy. Delete that folder to return to the defaults.
+The image owns `hyprland.conf` (Lua). First login imports supported shortcuts, input settings, monitor modes, environment and Kōon Settings startup entries into `~/.config/koon/hyprland/`. The original Wayfire files remain available for rollback. Custom plugins and arbitrary shell commands outside the managed startup block are not imported.
 
 ## koon-apps integration
 
@@ -433,15 +432,13 @@ The shell works with the [koon-apps](https://github.com/egehansimarikk/koon-apps
 
 *Advanced audio settings* in Quick Settings opens Kōon DSP (`koondsp`), or the sound page of Kōon Settings where it is not installed.
 
-Wayfire does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
+Hyprland does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
 
-**Upgrading:** `~/.config/koon/wayfire/wayfire.ini` and `autostart` are copied only on first login. Merge the new lines from `/usr/share/koon-shell/wayfire/` into your copies. An existing `accent = "sky"` stays sky, in the muted tones that Material You makes of it; set `accent = "auto"` to follow the wallpaper.
 
 ## Monitor layout
 
-**Apply** on the Display page changes the monitor at once with `wlr-randr`, then saves `mode` and `scale` to its `[output:NAME]` section in `~/.config/koon/wayfire/wayfire.ini`. Wayfire reads that section at login and when the monitor is plugged in, so no extra daemon is needed. Other options there (`position`, `transform`, `vrr`) stay as you wrote them.
+**Apply** on the Display page changes the monitor at once with `wlr-randr`, then saves `mode` and `scale` to its `[output:NAME]` section in `~/.config/koon/hyprland/settings.ini`. Hyprland reads that section at login and when the monitor is plugged in, so no extra daemon is needed. Other options there (`position`, `transform`, `vrr`) stay as you wrote them.
 
-**Upgrading from `kanshi`:** remove the `kanshi` line from your `~/.config/koon/wayfire/autostart`, otherwise an old profile can override the saved mode at login. Then press **Apply** once.
 
 ## Configuration
 
@@ -507,9 +504,9 @@ default_session = "koon-shell"
 wallpaper = ""
 ```
 
-Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `KOON_WALLPAPER`, `TERMINAL`, `RUST_LOG`. You can put them in `~/.config/koon/wayfire/environment` (read at login).
+Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `KOON_WALLPAPER`, `TERMINAL`, `RUST_LOG`. You can put them in `~/.config/koon/hyprland/environment` (read at login).
 
-### Keyboard shortcuts (`wayfire.ini`)
+### Keyboard shortcuts (`settings.ini`)
 
 | Shortcut | Action |
 |---|---|
@@ -525,11 +522,11 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 | `Super+F` / `Super+H` / `Super+D` | Fullscreen / minimise / show the desktop |
 | `Super+1…4`, `Super+Shift+1…4` | Go to workspace / move window there |
 | `Super+Ctrl+←/→` (`+Shift`: with the window) | Previous / next workspace |
-| `Alt+Tab` | 3D window switcher (`switcher`); `Alt+Esc` quick switch |
-| `Super+Tab` | All workspaces (`expo`) |
-| `Super+W` / `Super+Shift+W` | Windows of this workspace / of all workspaces (`scale`) |
+| `Alt+Tab`, `Alt+Esc` | Switch windows |
+| `Super+Tab` | All workspaces (`fuzzel`) |
+| `Super+W` / `Super+Shift+W` | Windows of this workspace / of all workspaces (`fuzzel`) |
 | `Super`+drag / `Super`+right-drag | Move / resize a window |
-| `Ctrl+Alt`+drag | Rotate the workspace cube |
+| `Super+Shift+Space` / `Super+Shift+H` | Toggle floating / show hidden windows |
 | Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
 | Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
 | Play / Pause / Stop / Next / Previous keys | Control the player that is playing (`playerctl`) |
@@ -553,57 +550,7 @@ Do Not Disturb from a script: `busctl --user call org.koon.Notify /org/koon/Noti
 
 ## Kōon OS integration
 
-The Kōon OS image is built from this folder: [`apps/build.sh`](../build.sh) builds the eight binaries and stages them with `scripts/install.sh`, and [`files/scripts/koon-shell.sh`](../../files/scripts/koon-shell.sh) installs and checks them in the Shell Edition. For a new version, set `version` in the `Cargo.toml` of all nine crates.
-
-Other images can use the archive in the [releases of the former koon-shell repository](https://github.com/egehansimarikk/koon-shell/releases), up to v0.1.12. It contains `usr/` and `etc/pam.d/koon-lock` and can be unpacked directly onto `/`. In a BlueBuild `recipe.yml`:
-
-```yaml
-modules:
-  - type: dnf            # or your image's package module (rpm-ostree, …)
-    install:
-      packages:
-        - wayfire
-        - xdg-desktop-portal
-        - xdg-desktop-portal-wlr
-        - xdg-desktop-portal-gtk
-        - greetd
-        - swaybg
-        - swayidle
-        - polkit
-        - xdg-user-dirs
-        - kitty
-        - nautilus
-        - wireplumber
-        - NetworkManager
-        - upower
-        - bluez
-        - tuned
-        - tuned-ppd
-        - papirus-icon-theme
-
-  - type: script
-    snippets:
-      # Pin a tag instead of "latest" for reproducible images:
-      #   .../releases/download/v0.1.12/koon-shell-linux-x86_64.tar.gz
-      - >-
-        curl -fsSL -o /tmp/koon-shell.tar.gz
-        https://github.com/egehansimarikk/koon-shell/releases/latest/download/koon-shell-linux-x86_64.tar.gz
-        && tar -xzf /tmp/koon-shell.tar.gz -C /
-        && rm /tmp/koon-shell.tar.gz
-      # Kōon login screen (adjust `user` to the image's greeter account)
-      - cp /usr/share/koon-shell/greeter/greetd.toml /etc/greetd/config.toml
-      - cp /usr/share/koon/wayfire-greeter.ini /etc/greetd/wayfire-greeter.ini
-
-  - type: systemd
-    system:
-      enabled:
-        - greetd.service
-```
-
-After this, **Kōon Desktop** appears as a session (`/usr/share/wayland-sessions/koon-shell.desktop`) and greetd shows the Kōon login screen. To set system-wide defaults (including `[greeter]`), add `/etc/xdg/koon/shell.toml` to the image. It is read before `/usr/share/koon-shell/shell.toml`.
-
-> The archive's binaries are built on `ubuntu-24.04` (glibc 2.39). The target image needs at least that glibc version, which current Fedora-based images meet.
-
+The image uses [the Shell recipe](../../recipes/koon-shell.yml), [the compositor package script](../../files/scripts/koon-hyprland.sh) and [the session checks](../../files/scripts/koon-shell.sh).
 ## Project structure
 
 ```
@@ -636,10 +583,10 @@ koon-shell/
 │   │   ├── toplevel.rs           # wlr-foreign-toplevel tracking
 │   │   ├── workspace.rs          # ext-workspace-v1 tracking
 │   │   ├── setup.rs              # session environment, wallpaper, pointer
-│   │   ├── wayfire.rs            # wayfire.ini editing, log out, light effects
-│   │   ├── keybinds.rs           # wayfire.ini shortcuts (list, rebind)
+│   │   ├── hyprland.rs            # settings.ini editing, log out, light effects
+│   │   ├── keybinds.rs           # settings.ini shortcuts (list, rebind)
 │   │   ├── perf.rs               # light mode (software rendering, power-saver, performance mode)
-│   │   ├── night_light.rs        # wlsunset settings in wayfire.ini
+│   │   ├── night_light.rs        # wlsunset settings in settings.ini
 │   │   ├── autostart.rs          # startup apps in the autostart script
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
 │   ├── koon-core/ui/{shell,session,media}.slint, icons/
@@ -656,8 +603,8 @@ koon-shell/
 │   ├── session/{start-koon-desktop,koon-session.target,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
 │   ├── applications/koon-settings.desktop
-│   ├── wayfire/{wayfire.ini,autostart,environment}
-│   ├── greeter/{greetd.toml,wayfire-greeter.ini}
+│   ├── hyprland/{hyprland.conf,settings.ini,autostart,environment}
+│   ├── greeter/{greetd.toml,hyprland-greeter.conf}
 │   ├── pam/koon-lock
 │   ├── config/shell.toml
 │   └── icons/koon-logo.svg
@@ -669,13 +616,12 @@ koon-shell/
 
 - The panel and dock open only on the **active monitor** (pin with `koon-panel --output <name>`). Multi-monitor support is planned.
 - The lock screen and greeter draw the wallpaper under a dark scrim (session-lock and greeter surfaces get no compositor blur).
-- Wayfire 0.11 lacks `ext-workspace-v1`, so the panel's workspace pills are hidden in the Kōon session. The core `decoration` plugin has no rounded corners; install `pixdecor` for them. The Kōon apps draw their own frame, with rounded corners.
 - Notification and album art only load from local files. Images from `http(s)` URLs show a placeholder.
 - The greeter shows the keyboard layout but can't switch it yet. Set the layout with `XKB_DEFAULT_LAYOUT` or `localectl`.
 - The tray menu opens in the top-right corner, not under its icon, and submenus are shown inline (indented). XEmbed tray icons (old X11 apps) aren't supported.
 - UI text is in English (Kōon Settings is also in Turkish), and dates follow the system locale.
 - Bluetooth pairing has no PIN prompt yet: only devices that pair without a code work.
-- Kōon Settings changes resolution, refresh rate and scale. Position, rotation and on/off have no controls yet; set them in `[output:NAME]` of `wayfire.ini`.
+- Kōon Settings controls resolution, refresh rate and scale.
 - While another notification daemon holds `org.freedesktop.Notifications` (e.g. plasmashell when testing nested in KDE), that daemon still shows the popups; koon-notify takes over when it leaves.
 - Password and search fields have no input methods (IBus, Fcitx). Compose sequences and dead keys work.
 

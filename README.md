@@ -11,17 +11,16 @@ Kōon OS comes in four editions, each with its own image and installer ISO. They
 | Edition | Desktop | Image | Base |
 |---|---|---|---|
 | **KDE Edition** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Edition** | The Kōon Desktop: [koon-shell](apps/koon-shell) on Wayfire, with all [Kōon apps](#kōon-apps). No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Edition** | The Kōon Desktop: [koon-shell](apps/koon-shell) on Hyprland, with all [Kōon apps](#kōon-apps). No KDE or GNOME. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Edition** | GNOME (Wayland), as in Fedora Silverblue | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Edition** | COSMIC (Wayland), System76's desktop written in Rust, from Fedora's packages | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 Every edition also includes [Kōon Hub](#kōon-hub-maintenance-and-error-alerts) (visual `bootc` maintenance and error alerts), [Kōon Welcome](#welcome-window), [Kōon DSP](apps/koon-dsp), [Kōon Store](apps/koon-store) and the [Prism](#prism) browser.
 
-## Latest Release: v1.2.3.1
+## Latest Release: v1.2.3.2
 
-- **[Prism](#prism) 0.1.4** replaces Kōon Browser as the default browser in all four editions. Widevine downloads automatically; H.264 and AAC are available as an optional download in Prism's settings.
-- **Kōon Hub & Kōon Welcome (`koon-apps v0.2.1`):** read-only **Media & Codec Status** and **Graphics & GPU Drivers** cards in Kōon Hub, plus an **Import Browser Data** card in Kōon Welcome.
-- **Kōon Store (`v0.1.2`)** is now included in every edition alongside the desktop's own software center where present.
+- **Steam** ships as an RPM with GameMode, MangoHud, controller rules and 32-bit graphics libraries in all editions. Existing Flatpak installations and their data stay in place.
+- **Shell Edition** uses Hyprland 0.57.2 with Kōon Shell 0.1.13 and greetd. The launcher resolves Steam icons with spaces and the panel starts the tray before user applications.
 
 For older releases and detailed migration notes, see [CHANGELOG.md](CHANGELOG.md) or the [Releases page](https://github.com/egehansimarikk/koon-os/releases).
 
@@ -32,7 +31,7 @@ For older releases and detailed migration notes, see [CHANGELOG.md](CHANGELOG.md
 - **Kōon kernel:** Fedora's kernel with the BORE scheduler, a 1000 Hz tick, full preemption, NTSYNC and `sched_ext`, signed with Kōon OS's own Secure Boot key. See [Kernel](#kernel).
 - **NVIDIA:** open kernel modules built for the image's kernel (GTX 16, RTX 20 and newer, including RTX 50). Older cards automatically switch to the open `nouveau` driver on first boot. Includes CUDA, VA-API and 32-bit libraries. See [NVIDIA](#nvidia).
 - **Hi-Res audio:** PipeWire runs at 48 kHz by default (24-bit or better where supported) and switches from 44.1 to 192 kHz to match playback, with a switchable 256/512 sample buffer. [Kōon DSP](apps/koon-dsp), a system-wide parametric equalizer with AutoEQ, is built in.
-- **Gaming:** GameMode, MangoHud and Steam controller/VR rules are built in. `ujust setup-gaming` adds Steam, Heroic, ProtonPlus and Vesktop in one step.
+- **Gaming:** Native Steam, GameMode, MangoHud and controller rules are built in. `ujust setup-gaming` adds Heroic, ProtonPlus and Vesktop.
 - **Peripherals:** non-root WebHID access for QMK/VIA/Vial, ATK, FGG and Wooting devices.
 - **Web:** [Prism](#prism), a Chromium-based browser with WebHID support, is the default in every edition.
 - **Development:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch and Zsh, plus a one-command Rust, .NET (C#) and Node.js container (`ujust koon-dev`).
@@ -116,12 +115,12 @@ systemctl reboot
 
 ### Shell Edition
 
-Runs the **Kōon Desktop**: [koon-shell](apps/koon-shell) (written in Rust) on [Wayfire](https://wayfire.org), with no KDE or GNOME components.
+Runs the **Kōon Desktop**: [koon-shell](apps/koon-shell) (written in Rust) on [Hyprland](https://hypr.land), with no Plasma or GNOME session.
 
 - **Components:** `koon-panel` (with system tray), `koon-dock`, `koon-launcher` (**Super**), `koon-notify` (**Super+N**), `koon-lock` (**Super+L**), `koon-settings`, and the locked-down `koon-greeter` login screen (via `greetd`).
 - **Everyday apps:** kitty (**Super+Enter**), Nautilus (with Sushi previews, MTP & SMB) + **Kōon Files**, File Roller, FeatherPad, LXImage-Qt, mpv, qps, btop, fish and [Prism](#prism) (plus Firefox Flatpak).
-- **Key shortcuts:** **Alt+Tab** 3D switcher, **Super+Tab** all workspaces, **Super+W** current workspace windows, **Super+1…4** switch workspace, **Super+Q** close, **Super+A** Quick Settings, **Super+V** clipboard history, **Print** region screenshot (**Shift+Print** full screen, **Super+Shift+R** instant replay when enabled).
-- **Config files:** `~/.config/koon/shell.toml` and `~/.config/koon/wayfire/` (`wayfire.ini`, `autostart`, `environment`).
+- **Key shortcuts:** **Alt+Tab** window switcher, **Super+Tab** all workspaces, **Super+W** current workspace windows, **Super+1…4** switch workspace, **Super+Q** close, **Super+A** Quick Settings, **Super+V** clipboard history, **Print** region screenshot (**Shift+Print** full screen, **Super+Shift+R** instant replay when enabled).
+- **Config files:** `~/.config/koon/shell.toml` and `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
 
 ### GNOME and COSMIC Editions
 
@@ -170,7 +169,7 @@ Run `ujust` to list everything. Commands marked **KDE** only apply to the KDE Ed
 | `ujust koon-audio [status\|low\|safe]` | Switches PipeWire buffer between `256` (low) and `512` (safe) and shows sample rates. |
 | `ujust setup-audio [off\|status]` | Writes the Hi-Res USB DAC PipeWire profile (48 kHz base, 44.1–192 kHz switching). |
 | `ujust koon-audio-eq` | Enables `koondsp-daemon.service` and opens Kōon DSP. |
-| `ujust setup-gaming` | Installs Steam, Heroic, ProtonPlus, Vesktop Flatpaks, NVIDIA Flatpak GL/Vulkan, 10 GB shader cache, checks `vm.max_map_count`, and runs `ujust koon-gaming`. |
+| `ujust setup-gaming` | Installs Heroic, ProtonPlus, Vesktop and NVIDIA Flatpak extensions, checks `vm.max_map_count` and runs `ujust koon-gaming`. |
 | `ujust koon-gaming` | Adds you to `gamemode` and sets up MangoHud config/layer. |
 | `ujust setup-codecs` | Installs the VLC Flatpak. |
 | `ujust setup-gpu` | Read-only GPU, driver, VA-API decode and hybrid graphics check. |

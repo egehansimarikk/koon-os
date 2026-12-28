@@ -24,7 +24,7 @@
 //! while it is seen.
 //!
 //! `koon-panel --ctl <command>` forwards a command to the running panel
-//! (media keys in `wayfire.ini` use it); see [`ctl`].
+//! (media keys in `settings.ini` use it); see [`ctl`].
 
 mod ctl;
 mod osd;
@@ -460,7 +460,7 @@ impl Panel {
             Message::Look(look) => {
                 let repaint = self.look.palette != look.palette || self.look.mode != look.mode;
                 self.look = *look;
-                // Wayfire paints the title bars; writes nothing if they fit.
+                // Hyprland uses the palette for borders; writes nothing if they fit.
                 if repaint || !std::mem::replace(&mut self.title_bars_checked, true) {
                     Task::perform(koon_core::perf::sync_compositor(), Message::Done)
                 } else {

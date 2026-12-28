@@ -22,7 +22,7 @@
 //! toggles it.
 //!
 //! `koon-launcher --daemon` stays resident with no surface (started by the
-//! `[autostart]` of `wayfire.ini`). Parsed `.desktop` entries and resolved icons stay in
+//! `[autostart]` of `settings.ini`). Parsed `.desktop` entries and resolved icons stay in
 //! memory, so each toggle only opens the layer surface; the entries are
 //! re-read (off the UI thread) only when the application directories
 //! change. A toggle arrives as `koon-launcher` (IPC socket `launcher`) or

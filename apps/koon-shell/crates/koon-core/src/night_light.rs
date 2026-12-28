@@ -1,12 +1,12 @@
 //! Night light (`wlsunset`): warmer colours in the evening or all day.
 //!
 //! The session starts `wlsunset` from the `nightlight` entry of
-//! `wayfire.ini`'s `[autostart]`, so that command line is also where the
+//! `settings.ini`'s `[autostart]`, so that command line is also where the
 //! settings live: [`read`] parses it, [`apply`] rewrites it and restarts
 //! `wlsunset` with it. Switched off, the command starts with `:` (the shell's
 //! no-op), which keeps the chosen temperature.
 
-use crate::wayfire;
+use crate::hyprland;
 
 /// Colour temperature range offered (K); lower is warmer.
 pub const TEMPERATURE: (u16, u16) = (2500, 6000);
@@ -69,11 +69,11 @@ pub fn parse(command: &str) -> NightLight {
     }
 }
 
-/// The night light of the active `wayfire.ini`.
+/// The night light of the active `settings.ini`.
 pub async fn read() -> NightLight {
     tokio::task::spawn_blocking(|| {
-        let ini = std::fs::read_to_string(wayfire::ini_path()).ok()?;
-        Some(parse(&wayfire::get(&ini, "autostart", "nightlight")?))
+        let ini = std::fs::read_to_string(hyprland::ini_path()).ok()?;
+        Some(parse(&hyprland::get(&ini, "autostart", "nightlight")?))
     })
     .await
     .ok()
@@ -85,7 +85,7 @@ pub async fn read() -> NightLight {
 pub async fn apply(settings: NightLight) -> Result<(), String> {
     tokio::task::spawn_blocking(move || {
         let command = command(settings);
-        wayfire::update(&[("autostart", "nightlight", &command)]).map_err(|e| e.to_string())?;
+        hyprland::update(&[("autostart", "nightlight", &command)]).map_err(|e| e.to_string())?;
         // The pause lets the old process release the gamma table: a second
         // wlsunset gives up on an output that is still in use.
         let restart = format!("(pkill -x -u \"$(id -u)\" wlsunset; sleep 0.3; {command})");
@@ -115,8 +115,8 @@ mod tests {
 
     #[test]
     fn ships_switched_off() {
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
-        let shipped = wayfire::get(ini, "autostart", "nightlight").unwrap();
+        let ini = include_str!("../../../assets/hyprland/settings.ini");
+        let shipped = hyprland::get(ini, "autostart", "nightlight").unwrap();
         assert!(!NightLight::default().enabled);
         assert_eq!(shipped, command(NightLight::default()));
         assert!(!parse("").enabled);

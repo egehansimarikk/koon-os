@@ -752,8 +752,11 @@ fn about(app: &App, page: &mut Form) {
             page.fact(strings::IMAGE_VERSION.get(), version, false);
         }
         page.fact("koon-shell", version, false);
-        let wayfire = s.wayfire.as_deref().unwrap_or(strings::NOT_INSTALLED.get());
-        page.fact("Wayfire", wayfire, false);
+        let hyprland = s
+            .hyprland
+            .as_deref()
+            .unwrap_or(strings::NOT_INSTALLED.get());
+        page.fact("Hyprland", hyprland, false);
         page.fact(strings::KERNEL.get(), &s.kernel, false);
         page.fact(strings::HOSTNAME.get(), &s.hostname, false);
     } else {

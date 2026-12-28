@@ -42,15 +42,18 @@ binaries=(koon-panel koon-dock koon-launcher koon-notify koon-lock koon-greeter 
 manifest=(
     "assets/session/start-koon-desktop|bin/start-koon-desktop|755"
     "assets/session/koon-shell.desktop|share/wayland-sessions/koon-shell.desktop|644"
+    "assets/session/koon-dpms.service|lib/systemd/user/koon-dpms.service|644"
     "assets/session/koon-session.target|lib/systemd/user/koon-session.target|644"
     "assets/portals/koon-portals.conf|share/xdg-desktop-portal/koon-portals.conf|644"
-    "assets/wayfire/wayfire.ini|share/koon-shell/wayfire/wayfire.ini|644"
-    "assets/wayfire/autostart|share/koon-shell/wayfire/autostart|644"
-    "assets/wayfire/environment|share/koon-shell/wayfire/environment|644"
+    "assets/hyprland/hyprland.conf|share/koon-shell/hyprland/hyprland.conf|644"
+    "assets/hyprland/invert.frag|share/koon-shell/hyprland/invert.frag|644"
+    "assets/hyprland/settings.ini|share/koon-shell/hyprland/settings.ini|644"
+    "assets/hyprland/autostart|share/koon-shell/hyprland/autostart|644"
+    "assets/hyprland/environment|share/koon-shell/hyprland/environment|644"
     "assets/config/shell.toml|share/koon-shell/shell.toml|644"
     "assets/kitty/kitty.conf|share/koon-shell/kitty/kitty.conf|644"
     "assets/greeter/greetd.toml|share/koon-shell/greeter/greetd.toml|644"
-    "assets/greeter/wayfire-greeter.ini|share/koon/wayfire-greeter.ini|644"
+    "assets/greeter/hyprland-greeter.conf|share/koon/hyprland-greeter.conf|644"
     "assets/applications/koon-settings.desktop|share/applications/koon-settings.desktop|644"
     "assets/icons/koon-logo.svg|share/icons/hicolor/scalable/apps/koon-logo.svg|644"
     "LICENSE|share/licenses/koon-shell/LICENSE|644"
@@ -75,7 +78,7 @@ if (( uninstall )); then
         rm -fv "$etc_root/$dst"
     done
     rmdir --ignore-fail-on-non-empty \
-        "$root/share/koon-shell/wayfire" "$root/share/koon-shell/greeter" "$root/share/koon-shell" \
+        "$root/share/koon-shell/hyprland" "$root/share/koon-shell/greeter" "$root/share/koon-shell" \
         "$root/share/koon" \
         "$root/share/licenses/koon-shell" "$root/share/doc/koon-shell" 2>/dev/null || true
     exit 0

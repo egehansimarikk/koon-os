@@ -11,8 +11,8 @@ pub struct SystemInfo {
     pub os: String,
     /// `IMAGE_VERSION` from os-release (image-based systems).
     pub image_version: Option<String>,
-    /// Version of the installed Wayfire.
-    pub wayfire: Option<String>,
+    /// Version of the installed Hyprland.
+    pub hyprland: Option<String>,
     pub kernel: String,
     pub hostname: String,
     pub cpu: String,
@@ -51,15 +51,15 @@ fn gather_blocking() -> SystemInfo {
         None => drm_gpus(Path::new("/sys/class/drm")),
     };
     let os_release = read("/etc/os-release");
-    let wayfire = std::process::Command::new("wayfire")
-        .arg("--version")
+    let hyprland = std::process::Command::new("hyprctl")
+        .arg("version")
         .output()
         .ok()
-        .and_then(|o| parse_wayfire_version(&String::from_utf8_lossy(&o.stdout)));
+        .and_then(|o| parse_hyprland_version(&String::from_utf8_lossy(&o.stdout)));
     SystemInfo {
         os: parse_os_release(&os_release).unwrap_or_else(|| "Linux".into()),
         image_version: os_release_value(&os_release, "IMAGE_VERSION"),
-        wayfire,
+        hyprland,
         kernel: read("/proc/sys/kernel/osrelease").trim().to_string(),
         hostname: read("/proc/sys/kernel/hostname").trim().to_string(),
         cpu,
@@ -110,9 +110,14 @@ fn os_release_value(data: &str, key: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// `0.11.0` from `wayfire --version` (`0.11.0-d399023 (Aug 11 2026) …`).
-fn parse_wayfire_version(out: &str) -> Option<String> {
-    let version = out.split_whitespace().next()?.split('-').next()?;
+/// Read the version token from `hyprctl version`.
+fn parse_hyprland_version(out: &str) -> Option<String> {
+    let version = out
+        .split_whitespace()
+        .find(|s| s.trim_start_matches('v').starts_with(char::is_numeric))?
+        .trim_start_matches('v')
+        .split('-')
+        .next()?;
     version
         .starts_with(|c: char| c.is_ascii_digit())
         .then(|| version.to_string())
@@ -211,13 +216,12 @@ mod tests {
     }
 
     #[test]
-    fn wayfire_version() {
+    fn hyprland_version() {
         assert_eq!(
-            parse_wayfire_version("0.11.0-d399023 (Aug 11 2026) branch HEAD wlroots-0.20.1\n")
-                .as_deref(),
-            Some("0.11.0")
+            parse_hyprland_version("Hyprland v0.57.2 built from branch\n").as_deref(),
+            Some("0.57.2")
         );
-        assert_eq!(parse_wayfire_version("error: no display"), None);
+        assert_eq!(parse_hyprland_version("error: no display"), None);
     }
 
     #[test]

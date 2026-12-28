@@ -167,7 +167,7 @@ koon-dev distro="":
     echo "Ready. Enter it with: distrobox enter $name"
     echo "Note: the container shares your home folder with the host."
 
-# Set up GameMode, MangoHud and (if installed) the Steam Flatpak
+# Set up GameMode, MangoHud and native Steam
 koon-gaming:
     #!/usr/bin/bash
     set -euo pipefail
@@ -180,7 +180,7 @@ koon-gaming:
 
     # These ship in the image. Layering them with rpm-ostree would stop
     # bootc from updating the system, so this command never does that.
-    if ! rpm -q gamemode mangohud steam-devices; then
+    if ! rpm -q gamemode mangohud steam steam-devices; then
         echo "A package is missing from this image. Run: ujust koon-update, then reboot." >&2
         exit 1
     fi
@@ -229,22 +229,6 @@ koon-gaming:
         echo "Wrote $hud_conf"
     fi
 
-    steam=com.valvesoftware.Steam
-    if flatpak info "$steam" >/dev/null 2>&1; then
-        if flatpak info --system "$steam" >/dev/null 2>&1; then scope=--system; else scope=--user; fi
-        # The MangoHud layer must match the branch of Steam's runtime.
-        branch="$(flatpak info --show-runtime "$steam")"
-        branch="${branch##*/}"
-        flatpak install -y "$scope" flathub "runtime/org.freedesktop.Platform.VulkanLayer.MangoHud/x86_64/$branch"
-        flatpak override --user --filesystem=xdg-config/MangoHud:ro "$steam"
-        echo "MangoHud is set up for the Steam Flatpak."
-    else
-        echo
-        echo "Steam is not installed as a Flatpak. To add it:"
-        echo "  flatpak install flathub $steam"
-        echo "then run 'ujust koon-gaming' again to add its MangoHud layer."
-    fi
-
     echo
     echo "In Steam, set a game's launch options to:"
     echo "  gamemoderun mangohud %command%"
@@ -253,12 +237,11 @@ koon-gaming:
         echo "Log out and back in for the new group to take effect."
     fi
 
-# One step to gaming: Steam, Heroic, ProtonPlus and Vesktop (Flatpaks), NVIDIA Vulkan, GameMode, MangoHud, larger shader caches
+# One step to gaming: Native Steam with Heroic, ProtonPlus and Vesktop (Flatpaks), NVIDIA Vulkan, GameMode, MangoHud
 setup-gaming:
     #!/usr/bin/bash
     set -euo pipefail
     export LC_ALL=C.UTF-8
-    steam=com.valvesoftware.Steam
 
     if (( EUID == 0 )); then
         echo "Run this as your normal user. It asks for a password when needed." >&2
@@ -276,13 +259,6 @@ setup-gaming:
         echo "== Adding the Flathub remote (system-wide) =="
         flatpak remote-add --if-not-exists --system flathub "$src"
     fi
-
-    # Flatpak, never rpm-ostree: layered packages stop bootc updates.
-    if ! flatpak info "$steam" >/dev/null 2>&1; then
-        echo "== Installing Steam from Flathub (system-wide) =="
-        flatpak install -y --system flathub "$steam"
-    fi
-    if flatpak info --system "$steam" >/dev/null 2>&1; then scope=--system; else scope=--user; fi
 
     # Heroic (Epic, GOG, Amazon), ProtonPlus (Proton-GE and other Proton
     # builds) and Vesktop (Discord). Apps that are already installed are kept.
@@ -304,38 +280,20 @@ setup-gaming:
     fi
 
     # Flatpak apps bring their own OpenGL/Vulkan libraries. On NVIDIA they need
-    # the extension matching the host driver, 64- and 32-bit (Steam runs 32-bit
-    # parts). flatpak update usually adds it; install it now so the first game
+    # the extension matching the host driver, 64- and 32-bit. flatpak update usually adds it; install it now so the first game
     # does not fall back to software rendering.
     if [[ -r /sys/module/nvidia/version ]]; then
         driver="$(tr -d '[:space:]' < /sys/module/nvidia/version)"
         if [[ "$driver" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
             ext="nvidia-${driver//./-}"
             echo "== NVIDIA $driver: Flatpak GL/Vulkan extension $ext =="
-            if ! flatpak install -y "$scope" flathub \
+            if ! flatpak install -y --system flathub \
                 "org.freedesktop.Platform.GL.$ext" "org.freedesktop.Platform.GL32.$ext"; then
                 echo "Flathub does not have $ext (yet). 'flatpak update' adds it once it does." >&2
             fi
         fi
-    else
-        echo "No NVIDIA driver is loaded; Steam uses Mesa (Intel/AMD) from its runtime."
     fi
 
-    # Shader caches: games compile shaders once and reuse them. NVIDIA's cache
-    # is 1 GB by default and is pruned when full, which brings the stutter
-    # back; give it 10 GB and keep it. Mesa (Intel/AMD) gets the same size.
-    echo "== Shader cache for Steam =="
-    flatpak override --user \
-        --env=__GL_SHADER_DISK_CACHE=1 \
-        --env=__GL_SHADER_DISK_CACHE_SIZE=10737418240 \
-        --env=__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1 \
-        --env=MESA_SHADER_CACHE_MAX_SIZE=10G \
-        "$steam"
-    echo "Steam's NVIDIA and Mesa shader caches may grow to 10 GB and are kept."
-    echo "Undo with: flatpak override --user --reset $steam"
-    echo
-
-    # GameMode group, MangoHud config and Steam's MangoHud layer.
     /usr/bin/ujust koon-gaming
 
     # Proton's kernel needs ship in the image (/etc/sysctl.d/99-koon-tuning.conf).

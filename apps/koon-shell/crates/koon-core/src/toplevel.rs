@@ -1,5 +1,5 @@
 //! Open-window tracking via `zwlr_foreign_toplevel_manager_v1` (supported by
-//! Wayfire's `foreign-toplevel` plugin, sway, Hyprland…).
+//! sway, Hyprland…).
 //!
 //! [`stream`] opens a dedicated Wayland connection on a background thread and
 //! yields [`ToplevelEvent`]s:

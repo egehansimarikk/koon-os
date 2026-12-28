@@ -26,8 +26,8 @@ use zbus::{MatchRule, MessageStream};
 use crate::config::Config;
 use crate::dbus::follow;
 use crate::dbus::power_profiles::{self, PowerProfile};
+use crate::hyprland::{Effects, TitleBars};
 use crate::look::Look;
-use crate::wayfire::{Effects, TitleBars};
 
 /// Give large buffers (decoded full-size images) back to the system as soon
 /// as they are freed. By default glibc raises its `mmap` threshold after the
@@ -92,7 +92,7 @@ pub async fn light() -> bool {
 
 /// Bring the compositor's effects in line with [`light`] and
 /// `[appearance].blur`, and its title bars with the palette. Writes
-/// `wayfire.ini` only if something changes.
+/// `settings.ini` only if something changes.
 pub async fn sync_compositor() -> Result<(), String> {
     let light = light().await;
     let config = Config::load();
@@ -107,8 +107,8 @@ pub async fn sync_compositor() -> Result<(), String> {
             Mode::System | Mode::Dark => look.palette.dark,
             Mode::Light => look.palette.light,
         };
-        crate::wayfire::set_title_bars(&TitleBars::new(&scheme))?;
-        crate::wayfire::set_effects(effects)
+        crate::hyprland::set_title_bars(&TitleBars::new(&scheme))?;
+        crate::hyprland::set_effects(effects)
     })
     .await
     .map_err(|e| e.to_string())?

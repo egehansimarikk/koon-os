@@ -56,8 +56,7 @@ koon_core::ui_bindings!();
 const TIP_MAX_CHARS: usize = 24;
 /// Delay before the dock slides away once it is no longer in use.
 const HIDE_DELAY: Duration = Duration::from_millis(700);
-/// How long Wayfire takes to minimise or restore a window: `[animate] duration`
-/// in wayfire.ini.
+/// Suppress duplicate dock clicks during the workspace transition.
 const MINIMIZE_TIME: Duration = Duration::from_millis(320);
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -78,7 +77,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         window.on_closed(move || dispatch.send(Message::Lost));
         let (card, changes) = watch::channel(None);
         let overlap = Task::run(
-            koon_core::wayfire::overlap::stream(changes),
+            koon_core::hyprland::overlap::stream(changes),
             Message::Overlap,
         );
         let mut surface = Surface {
@@ -561,7 +560,7 @@ impl Dock {
     // Intelli-hide
     // -----------------------------------------------------------------------
 
-    /// Only fall back to the focused window's flags without Wayfire geometry.
+    /// Only fall back to the focused window's flags without Hyprland geometry.
     fn covered(&self) -> bool {
         if let Some(covered) = self.overlap {
             return covered;
@@ -1227,17 +1226,6 @@ mod tests {
             let click = dock.click(&[shown.clone(), next.clone()], at(ms));
             assert_eq!(click, Click::Activate(3));
         }
-    }
-
-    #[test]
-    fn the_wait_is_as_long_as_the_animation() {
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
-        let get = |key| koon_core::wayfire::get(ini, "animate", key).unwrap();
-        // `zoom` takes the general duration; zoom_duration is for
-        // zoom_enabled_for.
-        assert_eq!(get("minimize_animation"), "zoom");
-        let time = format!("{}ms ", MINIMIZE_TIME.as_millis());
-        assert!(get("duration").starts_with(&time), "{}", get("duration"));
     }
 
     #[test]

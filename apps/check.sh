@@ -18,19 +18,13 @@ cargo test --workspace --locked --test pipewire -- --ignored --test-threads=1
 
 # The files that are not Rust.
 bash -n koon-shell/assets/session/start-koon-desktop
-sh -n koon-shell/assets/wayfire/autostart
+sh -n koon-shell/assets/hyprland/autostart
 python3 - <<'EOF'
 import configparser
 import tomllib
 
-# koon-core's tests check plugin and option names. This finds syntax errors and
-# duplicate sections and keys.
-for path in (
-    "koon-shell/assets/wayfire/wayfire.ini",
-    "koon-shell/assets/greeter/wayfire-greeter.ini",
-):
-    with open(path, encoding="utf-8") as file:
-        configparser.ConfigParser(interpolation=None, strict=True).read_file(file)
+with open("koon-shell/assets/hyprland/settings.ini", encoding="utf-8") as file:
+    configparser.ConfigParser(interpolation=None, strict=True).read_file(file)
 for path in (
     "koon-shell/assets/config/shell.toml",
     "koon-shell/assets/greeter/greetd.toml",

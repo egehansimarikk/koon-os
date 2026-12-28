@@ -53,7 +53,7 @@ fn profiles(app: &App, page: &mut Form) {
 fn idle(app: &App, page: &mut Form) {
     let current = app.power.idle;
     let mut options = IDLE_MINUTES.to_vec();
-    // A value set by hand in wayfire.ini is shown too.
+    // A value set by hand in settings.ini is shown too.
     if let Some(minutes) = current
         && !options.contains(&minutes)
     {

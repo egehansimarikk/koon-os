@@ -20,7 +20,6 @@ use crate::parsers::{
 
 /// Justfile that ships the Kōon setup recipes.
 pub const KOON_JUSTFILE: &str = "/usr/share/ublue-os/just/60-koon.just";
-pub const STEAM_FLATPAK: &str = "com.valvesoftware.Steam";
 const QUERY_TIMEOUT: Duration = Duration::from_secs(20);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(180);
 
@@ -321,7 +320,6 @@ impl Component {
 pub enum Install {
     Missing,
     Rpm,
-    Flatpak,
     /// On `PATH`: part of the system image, or installed some other way.
     System,
 }
@@ -380,10 +378,6 @@ pub async fn gaming_status(tools: Tools) -> GamingStatus {
             Err(_) => Vec::new(),
         }
     };
-    let steam_flatpak = async {
-        tools.flatpak
-            && run("flatpak", &["info", STEAM_FLATPAK], QUERY_TIMEOUT).await.is_ok_and(|o| o.success())
-    };
     let gamemode_active = async {
         if !tools.systemctl {
             return (false, false);
@@ -396,13 +390,11 @@ pub async fn gaming_status(tools: Tools) -> GamingStatus {
     };
     let steam_running =
         async { run("pgrep", &["-x", "steam"], QUERY_TIMEOUT).await.is_ok_and(|o| o.success()) };
-    let (rpm, steam_flatpak, (gm_enabled, gm_active), steam_running) =
-        tokio::join!(rpm, steam_flatpak, gamemode_active, steam_running);
+    let (rpm, (gm_enabled, gm_active), steam_running) = tokio::join!(rpm, gamemode_active, steam_running);
 
     let rpm_install = |c: Component| component_install(c, tools, &rpm);
     let steam_install = match rpm_install(Component::Steam) {
         Install::Rpm => Install::Rpm,
-        _ if steam_flatpak => Install::Flatpak,
         _ if which("steam").is_some() => Install::Rpm,
         _ => Install::Missing,
     };
@@ -441,8 +433,7 @@ fn component_install(c: Component, tools: Tools, rpm: &[&str]) -> Install {
 ///
 /// rpm-ostree layering is privileged and goes through [`elevate`]. It is never
 /// offered on bootc systems, where a layered package stops image updates, or
-/// for a component that is already there. Steam is a Flatpak, installed from
-/// [`crate::launchers`].
+/// for a component that is already there. The image provides Steam.
 pub fn install_command(c: Component, tools: Tools) -> Option<CommandSpec> {
     install_command_with(c, tools, elevate)
 }
@@ -462,18 +453,8 @@ fn install_command_with(
     }
 }
 
-/// Removes the Steam login entry if it starts the Flatpak, after the Flatpak
-/// was uninstalled.
-pub async fn remove_flatpak_steam_autostart() {
-    let path = steam_autostart_file();
-    let flatpak = tokio::fs::read_to_string(&path).await.is_ok_and(|s| s.contains(STEAM_FLATPAK));
-    if flatpak && let Err(err) = remove_file(&path).await {
-        tracing::warn!("cannot remove the Steam login entry: {err}");
-    }
-}
-
 /// Applies a gaming toggle. Returns a short description of what was done.
-pub async fn set_component_enabled(c: Component, enabled: bool, install: Install) -> Result<String, String> {
+pub async fn set_component_enabled(c: Component, enabled: bool) -> Result<String, String> {
     match c {
         Component::GameMode => {
             let verb = if enabled { "enable" } else { "disable" };
@@ -496,10 +477,7 @@ pub async fn set_component_enabled(c: Component, enabled: bool, install: Install
         Component::Steam => {
             let path = steam_autostart_file();
             if enabled {
-                let exec = match install {
-                    Install::Flatpak => format!("flatpak run {STEAM_FLATPAK} -silent"),
-                    _ => "steam -silent".to_owned(),
-                };
+                let exec = "steam -silent";
                 let desktop = format!(
                     "[Desktop Entry]\nType=Application\nName=Steam (silent)\nComment=Added by koon-hub\nExec={exec}\nIcon=steam\nX-GNOME-Autostart-enabled=true\n"
                 );
@@ -527,7 +505,7 @@ mod tests {
             install_command_with(Component::GameMode, ostree, pkexec).unwrap().display(),
             "pkexec rpm-ostree install -y --idempotent gamemode"
         );
-        // Steam is never layered; its launcher card installs the Flatpak.
+        // Only the image installs Steam.
         assert!(install_command_with(Component::Steam, ostree, pkexec).is_none());
     }
 

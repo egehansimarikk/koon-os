@@ -1,7 +1,7 @@
 [package]
 name = "koon-ipc"
 description = "D-Bus IPC layer (org.koon.Perf / Hub / Audio / Capture / Clip / Wall) for koon-shell and koon-panel"
-version = "0.2.1"
+version = "0.2.2"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

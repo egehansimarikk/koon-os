@@ -50,9 +50,7 @@ modules:
         - just
         - pulseaudio-utils
         - pipewire-utils
-        - gamemode
-        - mangohud
-        - steam-devices
+        - distribution-gpg-keys
         # certutil, which Kōon Hub uses to register certificates with Firefox
         # and Chromium-based browsers.
         - nss-tools
@@ -109,6 +107,7 @@ modules:
   # VA-API driver (see the dnf module above).
   - type: script
     scripts:
+      - koon-steam.sh
       - koon-vaapi.sh
 
   # The Kōon apps are compiled from apps/ before the image build: apps/build.sh
@@ -144,6 +143,7 @@ modules:
     user:
       enabled:
         - koon-store-tidy.service
+        - koon-steam-autostart.service
 
   # Secure Boot: puts Kōon OS's certificate (etc/pki/akmods/certs/koon-os.der,
   # from the files module) in place of the base's, and opens the folder, which

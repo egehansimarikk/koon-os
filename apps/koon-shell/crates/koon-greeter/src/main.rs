@@ -1,7 +1,7 @@
 //! koon-greeter: the Kōon login screen for greetd.
 //!
-//! greetd runs it inside a minimal Wayfire (`wayfire -c
-//! /etc/greetd/wayfire-greeter.ini`, whose `[autostart]` starts it; see
+//! greetd runs it inside a minimal Hyprland (`hyprland -c
+//! /etc/greetd/hyprland-greeter.ini`, whose `[autostart]` starts it; see
 //! `assets/greeter/greetd.toml`). It draws one full-screen `Overlay` layer
 //! surface with the same visual language as `koon-lock`: big clock and
 //! date, user picker with avatars, password field with Caps Lock warning,
@@ -15,8 +15,8 @@
 //! The window is `ui/main.slint`; what it shares with the lock screen is in
 //! `koon_core::session_screen` and `ui/session.slint` there.
 //!
-//! On success it asks greetd to start the session and ends Wayfire
-//! (`$KOON_WAYFIRE_PID`) so greetd can launch it. Without `$GREETD_SOCK` (e.g. `cargo run -p koon-greeter`
+//! On success it asks greetd to start the session and ends Hyprland
+//! (`$KOON_HYPRLAND_PID`) so greetd can launch it. Without `$GREETD_SOCK` (e.g. `cargo run -p koon-greeter`
 //! in a desktop session) it runs in demo mode: the UI works, logging in
 //! reports an error, and Escape quits.
 
@@ -322,10 +322,10 @@ impl Greeter {
                         );
                     }
                     log::info!("session starting; exiting greeter");
-                    // We run inside the greeter's Wayfire: end it so greetd
+                    // We run inside the greeter's Hyprland: end it so greetd
                     // can start the session on this VT (a no-op in demo
-                    // mode, where KOON_WAYFIRE_PID is not set).
-                    if let Err(err) = koon_core::wayfire::terminate_compositor() {
+                    // mode, where KOON_HYPRLAND_PID is not set).
+                    if let Err(err) = koon_core::hyprland::terminate_compositor() {
                         log::warn!("cannot end the greeter compositor: {err}");
                     }
                     Task::exit()

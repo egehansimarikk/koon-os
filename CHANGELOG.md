@@ -2,6 +2,12 @@
 
 All notable changes to Kōon OS are documented in this file.
 
+## v1.2.3.2
+
+- **Steam** ships as an RPM with GameMode, MangoHud, controller rules and 32-bit graphics libraries in all editions. Existing Flatpak installations and their data stay in place.
+- **Shell Edition** uses Hyprland 0.57.2 with Kōon Shell 0.1.13 and greetd. The launcher resolves Steam icons with spaces and the panel starts the tray before user applications.
+- Kōon Hub 0.2.2 uses native Steam. The first Shell login migrates supported settings and marked startup apps, preserving the original Wayfire files. Custom plugins and arbitrary shell scripts remain in the old directory.
+
 ## v1.2.3.1
 
 - **Prism 0.1.4 replaces Kōon Browser** as the default browser in all four editions, and takes its place in the Shell Edition's dock and the KDE Edition's macOS 26 docks. Kōon Browser's bookmarks, history and logins do not move over; its files stay in your home folder. A macOS 26 dock you already have keeps a dead Kōon Browser icon: remove it and pin Prism.

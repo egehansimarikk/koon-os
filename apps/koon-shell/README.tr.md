@@ -8,7 +8,7 @@
 
 Kōon OS için saf Rust ile yazılmış, modüler ve hafif bir Wayland masaüstü kabuğu.
 
-Pencereleri tam animasyonlu, yüzen (floating) bir Wayland compositor olan [Wayfire](https://wayfire.org/) yönetir (zoom açılış/kapanış/küçültme, Kawase blur, expo, küp ve 3B pencere değiştirici). Panel, dock, uygulama başlatıcı, bildirim merkezi, kilit ekranı ve giriş ekranı ise `wlr-layer-shell` ve `ext-session-lock-v1` protokolleriyle çalışan, [Slint](https://slint.dev) ile yazılmış bağımsız Rust programlarıdır. Hepsi duvar kâğıdınızdan üretilen tek bir **Material You** paletini ve diğer Kōon uygulamalarının denetimlerini kullanır.
+Pencereleri Hyprland 0.57.2 yönetir. Kōon, Slint panelini, dock’u, başlatıcıyı, bildirimleri, kilit ve giriş ekranlarını ve duvar kâğıdından üretilen Material You paletini korur.
 
 v0.1.1 ile birlikte kabuk dış masaüstü yardımcılarına ihtiyaç duymaz: mako yerine `koon-notify`, swaylock yerine `koon-lock`, SDDM/GDM yerine `koon-greeter` (greetd için) gelir.
 
@@ -227,7 +227,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Crate | Tür | Görev |
 |---|---|---|
 | `koon-wayland` | kütüphane | `wlr-layer-shell` ve `ext-session-lock-v1` yüzeylerinde yazılımla çizilen Slint pencereleri |
-| `koon-core` | kütüphane | Kabuğun görünümü (palet, cam opaklığı, animasyon modu) ve programların ortak pencere parçaları; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Wayfire (`wayfire.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
+| `koon-core` | kütüphane | Kabuğun görünümü (palet, cam opaklığı, animasyon modu) ve programların ortak pencere parçaları; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Hyprland (`settings.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
 | `koon-panel` | program | Üst kenara sabit, alan ayıran (exclusive zone) ince durum çubuğu. **Solda** Kōon logosu (başlatıcıyı açar), animasyonlu çalışma alanı hapları ve aktif pencere başlığı, **ortada** tarih ve saat, **sağda** sistem tepsisi ikonları (StatusNotifierItem; sağ tık uygulamanın menüsünü açar), bildirim zili (sayı, Rahatsız Etme) ve ağ, ses (tekerlekle değişir) ile pili gösteren, **Hızlı Ayarlar**'ı açan tek bir kapsül bulunur. Ses ve parlaklık **OSD**'sini de panel çizer |
 | `koon-dock` | program | Alt kenarda ortalanmış, yuvarlak köşeli cam dock. Sabitlenmiş uygulamaları, bir ayırıcıyı ve ardından sabitlenmemiş çalışan uygulamaları animasyonlu çalışma göstergeleriyle gösterir. Simgeler fareyi izleyen bir dalgayla büyür, üstlerinde yüzen bir isim baloncuğu gösterir, başlatılınca zıplar; orta tık yeni pencere açar, sağ tık Yeni Pencere, Sabitle / Kaldır ve Kapat seçeneklerini sunar. İsteğe bağlı akıllı gizlenme. Tıklama davranışı: çalışmıyorsa başlatır, çalışıyorsa öne getirir, odaktaysa simge durumuna küçültür, birden fazla penceresi varsa aralarında geçiş yapar; küçültülen pencereler uygulamalarının simgesine doğru daralır ve oradan geri açılır |
 | `koon-launcher` | program | Tam ekran katmanda açılan başlatıcı: kategori sekmeleri, bulanık + frecency arama, hesap makinesi (`Enter` kopyalar), `>` komut çalıştırıcı ve sistem eylemleri (kilitle, oturumu kapat, uyku, yeniden başlat, kapat). Açıkken tekrar çağrılırsa kapanır. `koon-launcher --daemon` (autostart başlatır) onu `.desktop` kayıtları ve simgeler önbellekte, gizli olarak bellekte tutar; `Super` yalnızca kartı gösterir, uygulama dizinleri değiştiğinde yeniden okunur. `SIGUSR1` de aç/kapat yapar |
@@ -248,27 +248,27 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Askıya alma / yeniden başlatma / kapatma | systemd-logind (yetkiyi polkit verir) |
 | Ses seviyesi, sessize alma, çıkış cihazları | PipeWire `wpctl`, yoksa PulseAudio `pactl`. Dizüstünün hoparlörü ve kulaklık girişi gibi birden çok bağlantı noktası olan bir aygıt, bağlantı noktalarına göre listelenir (`pactl set-sink-port`). PipeWire'ın standart bir D-Bus ses API'si olmadığı için bu kısım D-Bus kullanmaz. Panel değişiklikleri `pactl subscribe` ile izler |
 | Ses tamponu | `pw-metadata` PipeWire quantum değerini hemen ayarlar; `~/.config/pipewire/pipewire.conf.d/99-koon-quantum.conf` kalıcı kılar |
-| Gece ışığı | `wlsunset`; Kōon Ayarları'nda açılana kadar kapalıdır, `wayfire.ini` `[autostart]` bölümündeki `nightlight` ile başlar |
-| Başlangıç uygulamaları | `~/.config/koon/wayfire/autostart` sonunda işaretli bir bölüm; kendi satırlarınız korunur |
+| Gece ışığı | `wlsunset`; Kōon Ayarları'nda açılana kadar kapalıdır, `settings.ini` `[autostart]` bölümündeki `nightlight` ile başlar |
+| Başlangıç uygulamaları | `~/.config/koon/hyprland/autostart` sonunda işaretli bir bölüm; kendi satırlarınız korunur |
 | Uygulama stili (koyu / açık) | `gsettings` (`org.gnome.desktop.interface`) |
 | Parlaklık | `/sys/class/backlight`'tan okunur, logind `Session.SetBrightness` ile yazılır (yedek: `brightnessctl`). Arka ışığı olmayan makinelerde kaydırıcı gizlenir |
 | Medya | MPRIS2 (`org.mpris.MediaPlayer2.*`), oturum D-Bus'ı |
 | Bildirimler | `koon-notify`, `org.koon.Notify` adını her zaman alır; `org.freedesktop.Notifications` adını da alır ya da onun için sırada bekler. Panel ve koon-settings Rahatsız Etme, sayaç ve çekmece için `org.koon.Notify` kullanır |
 | Canlı yapılandırma yenileme | Oturum D-Bus'ında `org.koon.Shell.ReloadConfig` sinyali (`koon-settings` gönderir); panel, dock, başlatıcı ve bildirim merkezi dinler |
 | Duvar kağıdı | `koon-settings`, oturumun `environment` dosyasına `KOON_WALLPAPER` yazar ve `swaybg`'yi yeniden başlatır |
-| Monitörler | Değişiklikleri `wlr-randr` (wlr-output-management) uygular; `wayfire.ini` içindeki `[output:AD]` kalıcı kılar |
+| Monitörler | Değişiklikleri `wlr-randr` (wlr-output-management) uygular; `settings.ini` içindeki `[output:AD]` kalıcı kılar |
 | Saat dilimi, otomatik saat, şimdi eşitleme, saati ayarlama, donanım saati UTC ya da yerel saat | D-Bus üzerinden `systemd-timedated` (`org.freedesktop.timedate1`); polkit parola sorabilir. **Şimdi eşitle** çalışan zaman hizmetini (chrony) yeniden başlatır; hizmet de çok sapmış bir saati düzeltir |
-| Fare ve dokunmatik yüzey hızı, doğal kaydırma, dokunarak tıklama | `koon-settings`, `wayfire.ini` dosyasının `[input]` bölümünü düzenler (Wayfire hemen uygular) |
+| Fare ve dokunmatik yüzey hızı, doğal kaydırma, dokunarak tıklama | `koon-settings`, `settings.ini` dosyasının `[input]` bölümünü düzenler (Hyprland hemen uygular) |
 | Sistem tepsisi | StatusNotifierItem: oturum D-Bus'ında `org.kde.StatusNotifierWatcher` adını `koon-panel` alır; menüler `com.canonical.dbusmenu` üzerinden okunur |
-| Dil, klavye düzeni | `koon-settings`, oturumun `environment` dosyasına `LANG` / `XKB_DEFAULT_LAYOUT`, `wayfire.ini` dosyasına da `[input] xkb_layout` yazar (anında) |
+| Dil, klavye düzeni | `koon-settings`, oturumun `environment` dosyasına `LANG` / `XKB_DEFAULT_LAYOUT`, `settings.ini` dosyasına da `[input] xkb_layout` yazar (anında) |
 | Kilitleme | `koon-lock`: `ext-session-lock-v1` + `koon-lock` PAM servisi |
 | Giriş | `koon-greeter` ↔ greetd (`$GREETD_SOCK`) |
-| Aktif pencere, çalışan uygulamalar | Wayland `zwlr_foreign_toplevel_manager_v1` (Wayfire'ın `foreign-toplevel` eklentisi) |
-| Çalışma alanı hapları | `ext_workspace_manager_v1`; bileşik yönetici desteklemiyorsa gizlenir (Wayfire 0.11 desteklemiyor) |
+| Pencereler | `zwlr_foreign_toplevel_manager_v1` |
+| Çalışma alanları | `ext_workspace_manager_v1` |
 | Başlatıcı geçmişi | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
-| Oturumu kapatma | Wayfire'a SIGTERM (`$KOON_WAYFIRE_PID`) |
-| Hafif mod | yazılımsal çizim veya `power-saver` profili: daha hızlı kabuk animasyonları, dock dalgası yok, Wayfire blur'u ve pencere animasyonları kapalı |
-| Başlık çubukları | `koon-panel` paletin koyu ya da açık renklerini `wayfire.ini` dosyasının `[decoration]` bölümüne yazar; oraya kendi yazdığınız renkler korunur |
+| Oturumu kapatma | Hyprland'a SIGTERM (`$KOON_HYPRLAND_PID`) |
+| Hafif mod | yazılımsal çizim veya `power-saver` profili: daha hızlı kabuk animasyonları, dock dalgası yok, Hyprland blur'u ve pencere animasyonları kapalı |
+| Pencere kenarlıkları | `settings.ini` → `[decoration]` |
 
 ## Gereksinimler
 
@@ -289,11 +289,11 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 
 | Paket | Neden | Zorunlu mu? |
 |---|---|---|
-| `wayfire` (≥ 0.9) | compositor; giriş ekranını da çalıştırır | evet |
-| `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü ve dosya seçimi | gerekli |
-| `pixdecor`, `wayfire-plugin-winshadows` | yuvarlak pencere köşeleri ve gölgeler (kuruluysa kullanılır) | isteğe bağlı |
+| `hyprland` 0.57.2 | compositor; giriş ekranını da çalıştırır | evet |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü ve dosya seçimi | gerekli |
+| `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Sürümü |
 | PAM (`libpam0g` / `pam`) | `koon-lock` şifre doğrulaması (her dağıtımda kurulu gelir) | evet |
-| Mesa (Vulkan veya GL) | Wayfire'ın çizimi için. Kabuğun kendi pencereleri GPU gerektirmez | önerilir |
+| Mesa (Vulkan veya GL) | Hyprland'ın çizimi için. Kabuğun kendi pencereleri GPU gerektirmez | önerilir |
 | `wireplumber` (`wpctl`) ve `pulseaudio-utils` (`pactl`) | ses seviyesi ve çıkış cihazları; değişiklikleri `pactl` bildirir, o yoksa panel sesi 3 saniyede bir okur | önerilir |
 | NetworkManager, UPower, systemd-logind | ağ, pil, güç menüsü, parlaklık | önerilir |
 | `bluez` | Bluetooth (yoksa gizlenir ya da "Unavailable" görünür) | isteğe bağlı |
@@ -336,9 +336,9 @@ cargo test --workspace     # tüm uygulamaları test eder
 
 ## Yerel test
 
-### 1. Wayfire'ı mevcut oturumda pencere olarak açma (önerilen)
+### 1. Hyprland'ı mevcut oturumda pencere olarak açma (önerilen)
 
-Zaten bir Wayland oturumundaysanız (GNOME, KDE, Sway…) Wayfire **iç içe (nested)** bir pencere olarak açılır. Oturum betiği kaynak klasöründen çalıştırıldığını kendisi algılar:
+Zaten bir Wayland oturumundaysanız (GNOME, KDE, Sway…) Hyprland **iç içe (nested)** bir pencere olarak açılır. Oturum betiği kaynak klasöründen çalıştırıldığını kendisi algılar:
 
 ```sh
 cargo build            # tüm uygulamaların debug derlemesi; ya da ../build.sh koon-shell
@@ -348,16 +348,15 @@ cargo build            # tüm uygulamaların debug derlemesi; ya da ../build.sh 
 Kaynak klasöründen çalıştırıldığında betik şunları yapar:
 
 - `../target/release` ve `../target/debug` içindeki programları `PATH`'in başına ekler.
-- `assets/wayfire/` dosyalarından geçici bir Wayfire yapılandırması üretir: `$XDG_RUNTIME_DIR/koon-dev/wayfire`. Kendi `~/.config` klasörünüze dokunmaz.
-- Wayfire'ı başlatır; onun `[autostart]` bölümü `koon-panel`, `koon-dock` ve `koon-notify`'ı çalıştırır. Bu programlar çökerse yeniden başlatılır.
-- `~/.config/koon/welcome-shown` yoksa, derlenmişse koon-apps'in `koon-welcome` penceresini açar.
+- `assets/hyprland/` dosyalarından geçici bir Hyprland yapılandırması üretir: `$XDG_RUNTIME_DIR/koon-dev/hyprland`. Kendi `~/.config` klasörünüze dokunmaz.
+- Hyprland’ı başlatır ve `--components` üzerinden paneli, dock’u, bildirimleri, kilit zamanlayıcısını ve Polkit aracısını izler.
 - Günlükleri `$XDG_RUNTIME_DIR/koon-desktop.log` dosyasına yazar.
 
 İç içe pencerede `Super` tuşunu host compositor yakalayabilir. Bu durumda `Alt+Space` kullanın. Çıkmak için Hızlı Ayarlar → güç menüsünden **Log Out** seçin ya da pencereyi kapatın.
 
 ### 2. Tek bir bileşeni çalıştırma
 
-`wlr-layer-shell` destekleyen her compositor'de (Wayfire, Sway, Hyprland, labwc, KDE Plasma) bileşenleri tek tek çalıştırabilirsiniz:
+`wlr-layer-shell` destekleyen her compositor'de (Sway, Hyprland, labwc, KDE Plasma) bileşenleri tek tek çalıştırabilirsiniz:
 
 ```sh
 RUST_LOG=debug cargo run -p koon-launcher
@@ -370,7 +369,7 @@ cargo run -p koon-polkit-agent -- --demo   # örnek yönetici penceresi; parola:
 cargo run -p koon-settings -- --page dock    # ayarlar (normal pencere, her compositor'de)
 ```
 
-> **`koon-lock`'a dikkat:** Oturumunuzu gerçekten kilitler ve yalnızca gerçek şifrenizle açılır. İlk denemeyi iç içe Wayfire içinde yapın (`Super+L`).
+> **`koon-lock`'a dikkat:** Oturumunuzu gerçekten kilitler ve yalnızca gerçek şifrenizle açılır. İlk denemeyi iç içe Hyprland içinde yapın (`Super+L`).
 
 > GNOME (Mutter) `wlr-layer-shell` ve `ext-session-lock-v1` desteklemez. GNOME altında 1. yöntemi kullanın.
 
@@ -388,12 +387,11 @@ Oturumu kapatın. Giriş ekranında oturum listesinden **Kōon Desktop**'u seçi
 ```sh
 sudo apt install greetd            # Fedora: sudo dnf install greetd
 sudo cp /usr/share/koon-shell/greeter/greetd.toml /etc/greetd/config.toml
-sudo cp /usr/share/koon/wayfire-greeter.ini /etc/greetd/wayfire-greeter.ini
 # dosyadaki `user` değerini dağıtımınızın greeter hesabına göre ayarlayın, sonra:
 sudo systemctl disable sddm gdm 2>/dev/null; sudo systemctl enable greetd
 ```
 
-greetd, `wayfire -c /etc/greetd/wayfire-greeter.ini` komutunu (`KOON_WAYFIRE_PID` ayarlı olarak) çalıştırır; `koon-greeter` bu yapılandırmanın `[autostart]` bölümünden başlar. Yapılandırma yalnızca `autostart` eklentisini yükler, bu yüzden giriş ekranında hiçbir kısayol (terminal, pencere değiştirici, expo…) çalışmaz. Başarılı girişten sonra giriş ekranı Wayfire'ı kapatır ve greetd seçilen oturumu başlatır. Giriş ekranının kendine ait bir kullanıcı yapılandırması olmadığı için `[greeter]` ayarlarını `/etc/xdg/koon/shell.toml` dosyasından okur.
+greetd, Hyprland’ı kısayol içermeyen `/usr/share/koon/hyprland-greeter.conf` ile başlatır.
 
 ## Kurulum düzeni
 
@@ -405,10 +403,11 @@ greetd, `wayfire -c /etc/greetd/wayfire-greeter.ini` komutunu (`KOON_WAYFIRE_PID
 /usr/share/wayland-sessions/koon-shell.desktop
 /usr/share/xdg-desktop-portal/koon-portals.conf
 /usr/lib/systemd/user/koon-session.target   # portalların başlamasını sağlar
-/usr/share/koon-shell/wayfire/{wayfire.ini,autostart,environment}
+/usr/lib/systemd/user/koon-dpms.service
+/usr/share/koon-shell/hyprland/{hyprland.conf,settings.ini,autostart,environment,invert.frag}
 /usr/share/koon-shell/shell.toml
 /usr/share/koon-shell/greeter/greetd.toml
-/usr/share/koon/wayfire-greeter.ini        # giriş ekranı kiosk yapılandırması; /etc/greetd/ altına kopyalayın
+/usr/share/koon/hyprland-greeter.conf
 /usr/share/applications/koon-settings.desktop
 /usr/share/icons/hicolor/scalable/apps/koon-logo.svg
 /usr/share/licenses/koon-shell/LICENSE
@@ -416,7 +415,7 @@ greetd, `wayfire -c /etc/greetd/wayfire-greeter.ini` komutunu (`KOON_WAYFIRE_PID
 /etc/pam.d/koon-lock                       # --sysconfdir, varsayılan /etc
 ```
 
-İlk girişte `start-koon-desktop`, `/usr/share/koon-shell/wayfire/` içeriğini `~/.config/koon/wayfire/` klasörüne kopyalar (kuruluysa `pixdecor` / `winshadows` eklentilerine geçer ve eski labwc `environment` dosyasını korur). Sonraki girişlerde kullanıcının kopyası kullanılır. Varsayılanlara dönmek için bu klasörü silmeniz yeterlidir.
+İmaj `hyprland.conf` (Lua) dosyasını sağlar. İlk oturumda desteklenen kısayollar, giriş ayarları, ekran kipleri, ortam ve Kōon Ayarları başlangıç girdileri `~/.config/koon/hyprland/` altına aktarılır. Wayfire dosyaları geri dönüş için kalır. Özel eklentiler ve yönetilen başlangıç bölümü dışındaki kabuk komutları aktarılmaz.
 
 ## koon-apps entegrasyonu
 
@@ -433,15 +432,13 @@ Kabuk [koon-apps](https://github.com/egehansimarikk/koon-apps) paketiyle birlikt
 
 Quick Settings'teki *Advanced audio settings* Kōon DSP'yi (`koondsp`) açar; kurulu değilse Kōon Settings'in ses sayfasını açar.
 
-Wayfire XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
+Hyprland XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
 
-**Yükseltme:** `~/.config/koon/wayfire/wayfire.ini` ve `autostart` yalnızca ilk girişte kopyalanır. `/usr/share/koon-shell/wayfire/` altındaki yeni satırları kendi kopyalarınıza ekleyin. Mevcut `accent = "sky"` ayarı, Material You'nun ondan ürettiği yumuşak tonlarla gök mavisi kalır; duvar kâğıdını izlemek için `accent = "auto"` yazın.
 
 ## Monitör düzeni
 
-Ekran sayfasındaki **Uygula**, monitörü `wlr-randr` ile anında değiştirir; ardından `mode` ve `scale` değerlerini `~/.config/koon/wayfire/wayfire.ini` içindeki `[output:AD]` bölümüne kaydeder. Wayfire bu bölümü girişte ve monitör takılınca okur, bu yüzden ek bir daemon gerekmez. Bölümdeki diğer seçenekler (`position`, `transform`, `vrr`) yazdığınız gibi kalır.
+Ekran sayfasındaki **Uygula**, monitörü `wlr-randr` ile anında değiştirir; ardından `mode` ve `scale` değerlerini `~/.config/koon/hyprland/settings.ini` içindeki `[output:AD]` bölümüne kaydeder. Hyprland bu bölümü girişte ve monitör takılınca okur, bu yüzden ek bir daemon gerekmez. Bölümdeki diğer seçenekler (`position`, `transform`, `vrr`) yazdığınız gibi kalır.
 
-**`kanshi`'den geçiş:** `~/.config/koon/wayfire/autostart` dosyanızdaki `kanshi` satırını silin, yoksa eski bir profil girişte kayıtlı modu ezebilir. Ardından bir kez **Uygula**'ya basın.
 
 ## Yapılandırma
 
@@ -507,9 +504,9 @@ default_session = "koon-shell"
 wallpaper = ""
 ```
 
-Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne geçer), `KOON_WALLPAPER` (duvar kâğıdı yolu), `TERMINAL`, `RUST_LOG`. Bu değişkenleri `~/.config/koon/wayfire/environment` dosyasına yazabilirsiniz (girişte okunur).
+Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne geçer), `KOON_WALLPAPER` (duvar kâğıdı yolu), `TERMINAL`, `RUST_LOG`. Bu değişkenleri `~/.config/koon/hyprland/environment` dosyasına yazabilirsiniz (girişte okunur).
 
-### Kısayollar (`wayfire.ini`)
+### Kısayollar (`settings.ini`)
 
 | Kısayol | İşlev |
 |---|---|
@@ -525,11 +522,11 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 | `Super+F` / `Super+H` / `Super+D` | Tam ekran / simge durumuna küçült / masaüstünü göster |
 | `Super+1…4`, `Super+Shift+1…4` | Çalışma alanına git / pencereyi oraya taşı |
 | `Super+Ctrl+←/→` (`+Shift`: pencereyle) | Önceki / sonraki çalışma alanı |
-| `Alt+Tab` | 3B pencere değiştirici (`switcher`); `Alt+Esc` hızlı geçiş |
-| `Super+Tab` | Tüm çalışma alanları (`expo`) |
-| `Super+W` / `Super+Shift+W` | Bu çalışma alanının / tüm çalışma alanlarının pencereleri (`scale`) |
+| `Alt+Tab`, `Alt+Esc` | Pencere değiştir |
+| `Super+Tab` | Tüm çalışma alanları (`fuzzel`) |
+| `Super+W` / `Super+Shift+W` | Bu çalışma alanının / tüm çalışma alanlarının pencereleri (`fuzzel`) |
 | `Super`+sürükle / `Super`+sağ sürükle | Pencereyi taşı / boyutlandır |
-| `Ctrl+Alt`+sürükle | Çalışma alanı küpünü döndür |
+| `Super+Shift+Space` / `Super+Shift+H` | Yüzen kipi değiştir / gizlenen pencereleri göster |
 | Ses ve parlaklık tuşları | `koon-panel --ctl …`: seviyeyi değiştirir, OSD gösterir |
 | Mikrofon tuşu | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
 | Oynat / Duraklat / Durdur / Sonraki / Önceki tuşları | Çalan oynatıcıyı denetler (`playerctl`) |
@@ -553,57 +550,7 @@ Betikten Rahatsız Etme: `busctl --user call org.koon.Notify /org/koon/Notify or
 
 ## Kōon OS entegrasyonu
 
-Kōon OS imajı bu klasörden derlenir: [`apps/build.sh`](../build.sh) sekiz programı derleyip `scripts/install.sh` ile hazırlar, [`files/scripts/koon-shell.sh`](../../files/scripts/koon-shell.sh) de onları Shell Edition'a kurar ve denetler. Yeni bir sürüm için dokuz crate'in `Cargo.toml` dosyalarındaki `version` değerini değiştirin.
-
-Başka imajlar, [eski koon-shell deposunun sürümlerindeki](https://github.com/egehansimarikk/koon-shell/releases) arşivi kullanabilir (son sürümü v0.1.12). Arşiv `usr/` ağacını ve `etc/pam.d/koon-lock` dosyasını içerir, yani doğrudan `/` dizinine açılabilir. BlueBuild `recipe.yml` dosyasında kullanım:
-
-```yaml
-modules:
-  - type: dnf            # veya imajınızın paket modülü (rpm-ostree vb.)
-    install:
-      packages:
-        - wayfire
-        - xdg-desktop-portal
-        - xdg-desktop-portal-wlr
-        - xdg-desktop-portal-gtk
-        - greetd
-        - swaybg
-        - swayidle
-        - polkit
-        - xdg-user-dirs
-        - kitty
-        - nautilus
-        - wireplumber
-        - NetworkManager
-        - upower
-        - bluez
-        - tuned
-        - tuned-ppd
-        - papirus-icon-theme
-
-  - type: script
-    snippets:
-      # Tekrarlanabilir imajlar için "latest" yerine sabit bir etiket kullanın:
-      #   .../releases/download/v0.1.12/koon-shell-linux-x86_64.tar.gz
-      - >-
-        curl -fsSL -o /tmp/koon-shell.tar.gz
-        https://github.com/egehansimarikk/koon-shell/releases/latest/download/koon-shell-linux-x86_64.tar.gz
-        && tar -xzf /tmp/koon-shell.tar.gz -C /
-        && rm /tmp/koon-shell.tar.gz
-      # Kōon giriş ekranı (`user` değerini imajın greeter hesabına göre ayarlayın)
-      - cp /usr/share/koon-shell/greeter/greetd.toml /etc/greetd/config.toml
-      - cp /usr/share/koon/wayfire-greeter.ini /etc/greetd/wayfire-greeter.ini
-
-  - type: systemd
-    system:
-      enabled:
-        - greetd.service
-```
-
-Bu adımlardan sonra **Kōon Desktop** oturum olarak görünür (`/usr/share/wayland-sessions/koon-shell.desktop`) ve greetd Kōon giriş ekranını açar. Sistem genelinde varsayılan kabuk ayarı (`[greeter]` dahil) vermek için `/etc/xdg/koon/shell.toml` dosyasını imaja ekleyebilirsiniz. Bu dosya `/usr/share/koon-shell/shell.toml`'dan önce okunur.
-
-> Arşivdeki programlar `ubuntu-24.04` (glibc 2.39) üzerinde derlenmiştir. Hedef imajın glibc sürümü en az bu kadar olmalıdır. Güncel Fedora tabanlı imajlar bu koşulu karşılar.
-
+İmaj [Shell tarifini](../../recipes/koon-shell.yml), [bileşik yönetici paket betiğini](../../files/scripts/koon-hyprland.sh) ve [oturum denetimlerini](../../files/scripts/koon-shell.sh) kullanır.
 ## Proje yapısı
 
 ```
@@ -636,10 +583,10 @@ koon-shell/
 │   │   ├── toplevel.rs           # wlr-foreign-toplevel takibi
 │   │   ├── workspace.rs          # ext-workspace-v1 takibi
 │   │   ├── setup.rs              # oturum ortamı, duvar kağıdı, fare
-│   │   ├── wayfire.rs            # wayfire.ini düzenleme, oturumu kapatma, hafif efektler
-│   │   ├── keybinds.rs           # wayfire.ini kısayolları (listeleme, yeniden atama)
+│   │   ├── hyprland.rs            # settings.ini düzenleme, oturumu kapatma, hafif efektler
+│   │   ├── keybinds.rs           # settings.ini kısayolları (listeleme, yeniden atama)
 │   │   ├── perf.rs               # hafif mod (yazılımsal çizim, power-saver, performans modu)
-│   │   ├── night_light.rs        # wayfire.ini içindeki wlsunset ayarları
+│   │   ├── night_light.rs        # settings.ini içindeki wlsunset ayarları
 │   │   ├── autostart.rs          # autostart betiğindeki başlangıç uygulamaları
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
 │   ├── koon-core/ui/{shell,session,media}.slint, icons/
@@ -656,8 +603,8 @@ koon-shell/
 │   ├── session/{start-koon-desktop,koon-session.target,koon-shell.desktop}
 │   ├── portals/koon-portals.conf
 │   ├── applications/koon-settings.desktop
-│   ├── wayfire/{wayfire.ini,autostart,environment}
-│   ├── greeter/{greetd.toml,wayfire-greeter.ini}
+│   ├── hyprland/{hyprland.conf,settings.ini,autostart,environment}
+│   ├── greeter/{greetd.toml,hyprland-greeter.conf}
 │   ├── pam/koon-lock
 │   ├── config/shell.toml
 │   └── icons/koon-logo.svg
@@ -669,13 +616,12 @@ koon-shell/
 
 - Panel ve dock şimdilik yalnızca **etkin monitörde** açılır. Belirli bir monitör için `koon-panel --output <ad>` kullanılabilir. Çoklu monitör desteği planlanıyor.
 - Kilit ve giriş ekranı duvar kâğıdını koyu bir katmanın altında gösterir (oturum kilidi ve giriş ekranı yüzeyleri compositor blur'u almaz).
-- Wayfire 0.11'de `ext-workspace-v1` olmadığından Kōon oturumunda panelin çalışma alanı hapları gizlidir. Çekirdek `decoration` eklentisi yuvarlak köşe çizmez; bunun için `pixdecor` kurun. Kōon uygulamaları çerçevelerini, yuvarlak köşelerle, kendileri çizer.
 - Bildirim ve albüm görselleri yalnızca yerel dosyalardan yüklenir. `http(s)` adresli görsellerin yerine yer tutucu gösterilir.
 - Giriş ekranı klavye düzenini gösterir ama henüz değiştiremez. Düzeni `XKB_DEFAULT_LAYOUT` veya `localectl` ile ayarlayın.
 - Tepsi menüsü ikonun altında değil, sağ üst köşede açılır; alt menüler iç içe (girintili) gösterilir. XEmbed tepsi ikonları (eski X11 uygulamaları) desteklenmez.
 - Arayüz metinleri İngilizce (Kōon Ayarları Türkçe de). Tarih biçimi sistem diline göre yerelleştirilir.
 - Bluetooth eşleştirmede henüz PIN penceresi yok: yalnızca kod istemeyen aygıtlar eşleşir.
-- Kōon Ayarları çözünürlük, yenileme hızı ve ölçeği değiştirir. Konum, döndürme ve açık/kapalı durumu için henüz denetim yoktur; bunları `wayfire.ini` içindeki `[output:AD]` bölümünde ayarlayın.
+- Kōon Ayarları çözünürlük, yenileme hızı ve ölçeği yönetir.
 - `org.freedesktop.Notifications` adını başka bir bildirim sunucusu tutarken (ör. KDE içinde iç içe test ederken plasmashell) açılır bildirimleri o sunucu göstermeye devam eder; koon-notify o sunucu çekilince devralır.
 - Şifre ve arama alanlarında giriş yöntemi (IBus, Fcitx) desteği yok. Compose dizileri ve ölü tuşlar çalışır.
 

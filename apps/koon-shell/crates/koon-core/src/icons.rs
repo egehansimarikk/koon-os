@@ -354,7 +354,9 @@ fn lookup_cached(name: &str, size: u16, contexts: &'static [&'static str]) -> Op
         return hit;
     }
     let found = lookup_uncached(name, size, contexts);
-    if let Ok(mut c) = cache.lock() {
+    if found.is_some()
+        && let Ok(mut c) = cache.lock()
+    {
         c.insert(key, found.clone());
     }
     found
@@ -363,7 +365,13 @@ fn lookup_cached(name: &str, size: u16, contexts: &'static [&'static str]) -> Op
 fn lookup_uncached(name: &str, size: u16, contexts: &[&str]) -> Option<PathBuf> {
     let as_path = Path::new(name);
     if as_path.is_absolute() {
-        return as_path.exists().then(|| as_path.to_path_buf());
+        if as_path.is_file() {
+            return Some(as_path.to_path_buf());
+        }
+        return ["png", "svg"]
+            .into_iter()
+            .map(|ext| PathBuf::from(format!("{name}.{ext}")))
+            .find(|p| p.is_file());
     }
     // Some entries wrongly include an extension in `Icon=`.
     let stem = name
@@ -379,7 +387,26 @@ fn lookup_uncached(name: &str, size: u16, contexts: &[&str]) -> Option<PathBuf> 
             if !theme_dir.is_dir() {
                 continue;
             }
-            for sub in &subdirs_for(&theme_dir, size, contexts) {
+            let mut dirs = subdirs_for(&theme_dir, size, contexts);
+            if theme == "hicolor" {
+                dirs.push(String::new());
+                // Steam also installs non-standard sizes without index.theme.
+                if let Ok(entries) = std::fs::read_dir(&theme_dir) {
+                    let mut extra: Vec<_> = entries
+                        .flatten()
+                        .filter_map(|entry| {
+                            let name = entry.file_name().into_string().ok()?;
+                            let (w, h) = name.split_once('x')?;
+                            let dir = format!("{name}/apps");
+                            (w == h && w.parse::<u16>().is_ok() && !dirs.contains(&dir))
+                                .then_some(dir)
+                        })
+                        .collect();
+                    extra.sort();
+                    dirs.extend(extra);
+                }
+            }
+            for sub in &dirs {
                 for ext in ["svg", "png"] {
                     let candidate = theme_dir.join(sub).join(format!("{stem}.{ext}"));
                     if candidate.is_file() {
@@ -404,6 +431,10 @@ fn lookup_uncached(name: &str, size: u16, contexts: &[&str]) -> Option<PathBuf> 
 /// icon-theme layout below it (`22x22/apps/…`, `hicolor/22x22/status/…`).
 /// Used for a tray item's private `IconThemePath`; not cached.
 pub fn lookup_in_dir(dir: &Path, name: &str, size: u16) -> Option<PathBuf> {
+    let name = name
+        .strip_suffix(".png")
+        .or_else(|| name.strip_suffix(".svg"))
+        .unwrap_or(name);
     let mut candidates = vec![dir.to_path_buf()];
     for sub in theme_subdirs(size, STATUS_CONTEXTS) {
         candidates.push(dir.join(&sub));

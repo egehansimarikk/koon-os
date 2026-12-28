@@ -30,7 +30,7 @@ impl Launcher {
 
     pub const fn app_id(self) -> &'static str {
         match self {
-            Self::Steam => crate::backend::STEAM_FLATPAK,
+            Self::Steam => "steam",
             Self::Heroic => "com.heroicgameslauncher.hgl",
             Self::Lutris => "net.lutris.Lutris",
             Self::ProtonPlus => "com.vysp3r.ProtonPlus",
@@ -154,7 +154,10 @@ fn parse_list(output: &str) -> Statuses {
         else {
             continue;
         };
-        let Some(launcher) = Launcher::ALL.into_iter().find(|l| l.app_id() == app) else { continue };
+        let Some(launcher) = Launcher::ALL.into_iter().find(|l| *l != Launcher::Steam && l.app_id() == app)
+        else {
+            continue;
+        };
         let status = &mut statuses[launcher.index()];
         status.app_bytes = status.app_bytes.saturating_add(parse_size(size).unwrap_or(0));
         if !installation.is_empty() && !status.installations.iter().any(|i| i == installation) {
@@ -205,6 +208,7 @@ async fn measure(home: &Path) -> DataSizes {
     let mut sizes: DataSizes = [Some(0); 7];
     let present: Vec<(usize, String)> = Launcher::ALL
         .into_iter()
+        .filter(|l| *l != Launcher::Steam)
         .map(|l| (l.index(), l.data_dir(home)))
         .filter(|(_, dir)| dir.is_dir())
         .map(|(i, dir)| (i, dir.to_string_lossy().into_owned()))
@@ -258,13 +262,13 @@ mod tests {
     #[test]
     fn reads_installations_from_flatpak_list() {
         let out = "org.mozilla.firefox\t349.9\u{a0}MB\tsystem\n\
-                   com.valvesoftware.Steam\t1.5\u{a0}MB\tsystem\n\
+                   dev.vencord.Vesktop\t1.5\u{a0}MB\tsystem\n\
                    net.lutris.Lutris\t100\u{a0}MB\tsystem\n\
                    net.lutris.Lutris\t100\u{a0}MB\tuser\n\
                    garbage\n";
         let statuses = parse_list(out);
-        assert_eq!(statuses[Launcher::Steam.index()].installations, ["system"]);
-        assert_eq!(statuses[Launcher::Steam.index()].app_bytes, 1_500_000);
+        assert_eq!(statuses[Launcher::Vesktop.index()].installations, ["system"]);
+        assert_eq!(statuses[Launcher::Vesktop.index()].app_bytes, 1_500_000);
         assert_eq!(statuses[Launcher::Lutris.index()].installations, ["user", "system"]);
         assert_eq!(statuses[Launcher::Lutris.index()].app_bytes, 200_000_000);
         assert!(statuses[Launcher::Heroic.index()].installations.is_empty());

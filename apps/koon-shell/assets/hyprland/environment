@@ -1,0 +1,4 @@
+# Session defaults. Let toolkits fall back to XWayland.
+QT_QPA_PLATFORM=wayland;xcb
+XCURSOR_THEME=Bibata-Modern-Classic
+XCURSOR_SIZE=24

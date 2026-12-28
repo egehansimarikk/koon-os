@@ -1,19 +1,19 @@
 //! Session setup shared by `koon-settings` and the session script.
 //!
-//! * The session environment file (`<wayfire config>/environment`,
+//! * The session environment file (`<hyprland config>/environment`,
 //!   `KEY=value` lines read by `start-koon-desktop` at login) holds the
 //!   system language (`LANG`) and keyboard layout (`XKB_DEFAULT_LAYOUT`).
 //!   [`read_environment`] / [`write_environment`] edit it in place, keeping
 //!   comments and unrelated lines; the keyboard layout and options are
-//!   mirrored into `wayfire.ini` (`[input] xkb_layout` / `xkb_options`),
-//!   which Wayfire applies at once.
+//!   mirrored into `settings.ini` (`[input] xkb_layout` / `xkb_options`),
+//!   which Hyprland applies at once.
 //! * `koon-settings` also sets the wallpaper (`KOON_WALLPAPER` in the
 //!   environment file + a fresh `swaybg`, [`set_wallpaper`]), the pointer
-//!   options in `wayfire.ini`'s `[input]` ([`set_libinput`]), the screen-off
+//!   options in `settings.ini`'s `[input]` ([`set_libinput`]), the screen-off
 //!   timeout in `[idle]` ([`set_idle_minutes`]) and the light or dark style
 //!   of apps (`gsettings`, [`set_prefers_dark`]).
 //!
-//! The files live in [`crate::wayfire::config_dir`].
+//! The files live in [`crate::hyprland::config_dir`].
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use koon_theme::{Seed, ThemeFile};
 
-use crate::{pictures, wayfire};
+use crate::{hyprland, pictures};
 
 pub const LANG: &str = "LANG";
 pub const XKB_LAYOUT: &str = "XKB_DEFAULT_LAYOUT";
@@ -38,7 +38,7 @@ const WALLPAPER_LIMIT: usize = 60;
 
 /// The session environment file `start-koon-desktop` reads at login.
 pub fn environment_path() -> PathBuf {
-    wayfire::config_dir().join("environment")
+    hyprland::config_dir().join("environment")
 }
 
 /// Active `KEY=value` assignments of the environment file.
@@ -54,7 +54,7 @@ pub async fn read_environment() -> HashMap<String, String> {
 
 /// Set `vars` in the environment file (creating it if needed) and return
 /// its path. A keyboard layout or options among them also go to
-/// `wayfire.ini`, so the running session switches at once.
+/// `settings.ini`, so the running session switches at once.
 pub async fn write_environment(vars: Vec<(String, String)>) -> Result<PathBuf, String> {
     blocking(move || {
         let path = environment_path();
@@ -77,7 +77,7 @@ pub async fn write_environment(vars: Vec<(String, String)>) -> Result<PathBuf, S
             })
             .collect();
         if !input.is_empty() {
-            wayfire::update(&input)?;
+            hyprland::update(&input)?;
         }
         Ok(path)
     })
@@ -191,7 +191,7 @@ pub async fn set_wallpaper(path: PathBuf) -> Result<(), String> {
     crate::launch::spawn_shell(&cmd, None).map_err(|e| e.to_string())
 }
 
-/// Pointer settings of `wayfire.ini`'s `[input]`.
+/// Pointer settings of `settings.ini`'s `[input]`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Libinput {
     /// `-1.0` (slow) … `1.0` (fast).
@@ -202,7 +202,7 @@ pub struct Libinput {
     pub tap_to_click: bool,
 }
 
-/// Wayfire's defaults.
+/// Hyprland's defaults.
 impl Default for Libinput {
     fn default() -> Self {
         Self {
@@ -224,42 +224,42 @@ pub struct Input {
 }
 
 fn read_ini() -> io::Result<String> {
-    match std::fs::read_to_string(wayfire::ini_path()) {
+    match std::fs::read_to_string(hyprland::ini_path()) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         other => other,
     }
 }
 
-/// The input settings in the active `wayfire.ini` (defaults without one).
+/// The input settings in the active `settings.ini` (defaults without one).
 pub async fn read_input() -> Input {
     blocking(|| {
         let ini = read_ini()?;
         Ok(Input {
             pointer: parse_libinput(&ini),
-            layout: wayfire::get(&ini, "input", "xkb_layout").filter(|l| !l.is_empty()),
+            layout: hyprland::get(&ini, "input", "xkb_layout").filter(|l| !l.is_empty()),
         })
     })
     .await
     .unwrap_or_default()
 }
 
-/// Write the pointer settings into `wayfire.ini` (Wayfire applies them at
+/// Write the pointer settings into `settings.ini` (Hyprland applies them at
 /// once).
 pub async fn set_libinput(settings: Libinput) -> Result<(), String> {
     blocking(move || {
         let edits = libinput_edits(settings);
         let edits: Vec<(&str, &str, &str)> =
             edits.iter().map(|(s, k, v)| (*s, *k, v.as_str())).collect();
-        wayfire::update(&edits)
+        hyprland::update(&edits)
     })
     .await
 }
 
 pub fn parse_libinput(ini: &str) -> Libinput {
     let default = Libinput::default();
-    let flag = |key, or| wayfire::get(ini, "input", key).map_or(or, |v| is_true(&v));
+    let flag = |key, or| hyprland::get(ini, "input", key).map_or(or, |v| is_true(&v));
     let speed = |key| {
-        wayfire::get(ini, "input", key)
+        hyprland::get(ini, "input", key)
             .and_then(|v| v.trim().parse::<f32>().ok())
             .unwrap_or(0.0)
             .clamp(-1.0, 1.0)
@@ -307,7 +307,7 @@ pub async fn idle_minutes() -> Option<u32> {
 }
 
 fn parse_idle(ini: &str) -> Option<u32> {
-    let seconds: i64 = wayfire::get(ini, "idle", "dpms_timeout")?
+    let seconds: i64 = hyprland::get(ini, "idle", "dpms_timeout")?
         .trim()
         .parse()
         .ok()?;
@@ -315,11 +315,20 @@ fn parse_idle(ini: &str) -> Option<u32> {
     (seconds > 0).then(|| u32::try_from(seconds / 60).unwrap_or(u32::MAX).max(1))
 }
 
-/// Set the screen-off timeout (Wayfire applies it at once).
+/// Set the screen-off timeout (Hyprland applies it at once).
 pub async fn set_idle_minutes(minutes: Option<u32>) -> Result<(), String> {
     blocking(move || {
         let seconds = minutes.map_or(-1, |m| i64::from(m) * 60).to_string();
-        wayfire::update(&[("idle", "dpms_timeout", &seconds)])
+        hyprland::update(&[("idle", "dpms_timeout", &seconds)])?;
+        if std::env::var_os("KOON_OWNS_SESSION").is_some() {
+            let status = std::process::Command::new("systemctl")
+                .args(["--user", "restart", "koon-dpms.service"])
+                .status()?;
+            if !status.success() {
+                return Err(io::Error::other("could not restart koon-dpms.service"));
+            }
+        }
+        Ok(())
     })
     .await
 }
@@ -509,7 +518,7 @@ mod tests {
         let out = libinput_edits(settings)
             .iter()
             .fold(ini.to_string(), |ini, (s, k, v)| {
-                wayfire::set(&ini, s, k, v)
+                hyprland::set(&ini, s, k, v)
             });
         assert!(out.contains("mouse_cursor_speed = 0.40\n"));
         assert!(out.contains("touchpad_cursor_speed = -0.20\n"));

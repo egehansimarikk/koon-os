@@ -6,8 +6,8 @@ https://github.com/egehansimarikk/koon-shell · License: GNU GPL v3.0
 (`GPL-3.0-or-later`) · Shared dependencies are in `../Cargo.toml`; each crate
 has its own `version` (keep the ten equal).
 
-Pure-Rust Wayland desktop shell for Kōon OS, currently **v0.1.12**. **Wayfire**
-is the compositor (floating windows, animated; `assets/wayfire/wayfire.ini`); our components are `wlr-layer-shell`
+Pure-Rust Wayland desktop shell for Kōon OS, currently **v0.1.13**. **Hyprland**
+is the compositor (`assets/hyprland/hyprland.conf`, Lua). Our components are `wlr-layer-shell`
 clients built with **Slint 1.19** on our own `koon-wayland`, except `koon-lock`
 (`ext-session-lock-v1`, also through `koon-wayland`) and `koon-settings`
 (a regular xdg window on Slint's winit backend, app id `koon-settings`). No
@@ -37,10 +37,10 @@ crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
                       workspaces (ext-workspace-v1), dock pins (`dock_pins`,
                       ~/.config/koon-shell/dock-pins.json), `state` (DND in
                       ~/.local/state/koon-shell/dnd-state.json), `display`
-                      (wlr-randr + `[output:NAME]` in wayfire.ini), `sysinfo`,
-                      `setup` (session env file, wallpaper, wayfire.ini [input]),
-                      `wayfire` (config dir, ini editor, log out, light
-                      effects), `keybinds` (wayfire.ini shortcuts),
+                      (wlr-randr + `[output:NAME]` in settings.ini), `sysinfo`,
+                      `setup` (session env file, wallpaper, settings.ini [input]),
+                      `hyprland` (config dir, ini editor, log out, light
+                      effects), `keybinds` (settings.ini shortcuts),
                       `autostart` (startup apps in the autostart script),
                       `night_light` (wlsunset, `[autostart] nightlight`),
                       `perf` (light mode: software rendering/power-saver/
@@ -66,12 +66,10 @@ crates/koon-settings  bin: Kōon Settings (sidebar, twelve pages, TR/EN
                       single instance via IPC socket `settings`)
 assets/session/       start-koon-desktop (session script), koon-shell.desktop
 assets/applications/  koon-settings.desktop
-assets/wayfire/       wayfire.ini, autostart (sh, run from [autostart]),
+assets/hyprland/     hyprland.conf, settings.ini, invert.frag, autostart,
                       environment (KEY=value, loaded by the session script)
 assets/config/        shell.toml (documented default user config)
-assets/greeter/       greetd.toml example, wayfire-greeter.ini (kiosk: only the
-                      autostart plugin; greetd runs `sh -c 'KOON_WAYFIRE_PID=$$
-                      exec wayfire -c /etc/greetd/wayfire-greeter.ini'`)
+assets/greeter/       greetd.toml example, hyprland-greeter.conf (no shortcuts)
 assets/pam/           koon-lock PAM service (installed to /etc/pam.d)
 scripts/install.sh    the only place that defines the install layout (CI uses it)
 ```
@@ -85,7 +83,7 @@ cargo fmt --all                                         # CI checks formatting
 cargo test --workspace                                  # KOON_SHOTS=<folder> also saves pictures of the windows
 KOON_NESTED_TEST=1 cargo test -p koon-wayland --test nested   # needs wayfire
 ../build.sh koon-shell                                  # release build + staged install layout
-./assets/session/start-koon-desktop                     # nested Wayfire test session
+./assets/session/start-koon-desktop                     # nested Hyprland test session
 RUST_LOG=debug ../target/debug/koon-launcher            # one component, in any wlroots session
 ../target/debug/koon-greeter                            # demo mode without greetd (Esc quits)
 ../target/debug/koon-panel --ctl volume-up              # talk to the running panel
@@ -110,12 +108,12 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   - Respect the 4px spacing grid, `<= 300ms` motion budget, blur limits (`kawase`, max 2–3 passes, no stacked blur), and explicit layer-shell `exclusive-zone` math (`visual_height + edge_margin`).
   - End UI tasks with exact pixel changes and ask for a screenshot check against a maximized browser window.
 
-- **Session, Wayfire & Packaging (`wayfire.ini`, `autostart`, `environment`, `start-koon-desktop`, `koon-shell.desktop`, `koon-polkit-agent`, `koon-lock`, `etc/pam.d/koon-lock`, `greetd.toml`, `koon-portals.conf`):**
+- **Session, Hyprland & Packaging (`settings.ini`, `autostart`, `environment`, `start-koon-desktop`, `koon-shell.desktop`, `koon-polkit-agent`, `koon-lock`, `etc/pam.d/koon-lock`, `greetd.toml`, `koon-portals.conf`):**
   - Run the checks in `skills/wayland-session-audit/SKILL.md` across the entire startup chain before finishing.
   - Never fix one startup file in isolation without verifying paths, `PATH`, `koon-polkit-agent` single-launch wiring, `xdg-user-dirs-update`, `XDG_CURRENT_DESKTOP=Koon`, and `etc/pam.d/koon-lock`.
   - Avoid recommending `~/.local` hybrid overrides for immutable `bootc` targets; the image gets everything `../build.sh` stages.
   - Include the real-hardware verification checklist (`command -v`, `echo "$XDG_CURRENT_DESKTOP"`, `pgrep -af "polkit|koon-"`, `pkexec true`, `loginctl lock-session`).
-- **Performance, Animations & Compositor Effects (`koon-panel`, `koon-dock`, `koon-notify`, `koon-launcher`, `koon-lock`, `koon-wayland`, `koon-core::dbus`, `koon-core::perf`, `assets/wayfire/wayfire.ini`):**
+- **Performance, Animations & Compositor Effects (`koon-panel`, `koon-dock`, `koon-notify`, `koon-launcher`, `koon-lock`, `koon-wayland`, `koon-core::dbus`, `koon-core::perf`, `assets/hyprland/settings.ini`):**
   - Follow `skills/shell-perf-guard/SKILL.md`: draw no frames when idle, prefer D-Bus streams over polling (`>= 1s` CPU/network, `>= 15s` battery/disk), never block `update()`, never resize a surface per frame, and keep `kawase` blur at 2–3 passes max.
   - Run `cargo check --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`, then report timers added/removed, idle frame behavior, and the `pidstat` idle CPU check.
 - **Image Builds, Version Pins & Channels (`recipes/`, `Containerfile*`, `build_files/`, `.github/workflows/build.yml`, `promote-stable.yml`, `build-iso.yml`):**
@@ -129,7 +127,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - **Colours and controls come from `koon-theme`** (`import { … } from
   "@koon-theme"`), the shell's surfaces from `Look` in
   `@koon-shell/shell.slint`. Never hard-code a colour or a radius. Names, sizes
-  and roles are in `DESIGN.md`. `assets/wayfire/wayfire.ini` and
+  and roles are in `DESIGN.md`. `assets/hyprland/settings.ini` and
   `assets/kitty/kitty.conf` hold copies of the colours without a wallpaper: update
   them if that look changes. Check surfaces over a colourful *and* a near-white
   wallpaper, dark and light.
@@ -244,10 +242,10 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 
 ## Gotchas
 
-- Every edit of `wayfire.ini` makes Wayfire re-apply its output config, which
+- Every edit of `settings.ini` makes Hyprland re-apply its output config, which
   drops changes made only with `wlr-randr`. `display::apply` therefore also
-  writes `mode` / `scale` to `[output:NAME]`; no kanshi. swayidle only locks
-  (`koon-lock`); the screen-off time is `[idle] dpms_timeout`.
+  writes `mode` / `scale` to `[output:NAME]`. A separate swayidle instance
+  in koon-dpms.service reads `[idle] dpms_timeout`.
 - koon-apps (`../koon-apps`) is optional. `dbus::apps` keeps its own thin
   clients (no `koon-ipc` dependency); a service exists only while its app
   runs, `org.koon.Perf` has no setters, and koon-perf publishes a
@@ -255,19 +253,15 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - `[appearance].accent = "auto"` takes the seed of `theme.toml` (`koon-wall` and Kōon
   Settings write it, inotify reports it); names and `#rrggbb` replace the seed.
   The greeter takes it from its wallpaper.
-- Wayfire runs no XDG autostart; `assets/wayfire/autostart` starts what
+- Hyprland runs no XDG autostart; `assets/hyprland/autostart` starts what
   koon-apps would register there.
-- Wayfire watches `wayfire.ini` and applies edits itself: there is no
-  reconfigure command. Edit it only through `koon_core::wayfire` (`set` /
-  `update` / `edit`, flock-locked and in place, never rename over it or the file watch is lost).
-  Validate plugin and option names against
-  `/usr/share/wayfire/metadata/*.xml`; `keybinds::tests::shipped_config_is_valid`
-  checks every shipped binding. Colours are RGBA floats (`#` starts a comment).
+- Edit `settings.ini` via `koon_core::hyprland`. It locks writers and calls `hyprctl reload` after changes.
+  Run `Hyprland --verify-config` on both Lua configs with KOON_HYPRLAND_CONFIG_DIR set.
 - Light mode (`perf::stream`) is part of `look::stream`. The panel and koon-settings call
-  `perf::sync_compositor` (`wayfire::set_effects`), which saves the user's
+  `perf::sync_compositor` (`hyprland::set_effects`), which saves the user's
   blur/animate values in the state dir and restores them;
   `[appearance].blur = false` switches only the blur off. It also paints the
-  title bars in the palette (`wayfire::set_title_bars`), unless one of their three
+  window borders in the palette (`hyprland::set_title_bars`), unless one of their three
   colours is neither shipped nor written by Kōon: after a change of the shipped ones,
   add the old ones to `SHIPPED_TITLE_BARS`.
 - The launcher never fades: it opens with an opaque slide and closes in the same
@@ -282,24 +276,18 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - `ipc` sockets are `$XDG_RUNTIME_DIR/koon-<name>-<WAYLAND_DISPLAY>.sock`, so
   nested test sessions don't collide with the real one.
 - The panel/dock/notify are started by `start-koon-desktop --components`
-  (the `shell` entry of wayfire.ini's `[autostart]`), not by
-  `assets/wayfire/autostart`; don't add them there.
+  from the hyprland.start callback. Keep user apps after portal and tray startup.
 - The panel owns `org.kde.StatusNotifierWatcher` (`dbus::tray::stream`). If
   another process holds the name it runs as a host of that watcher and
   takes over when it leaves. Smoke-test SNI changes on a private bus:
   `dbus-run-session -- <binary>` with a fake item registering itself.
-- `wayfire-greeter.ini` loads only `autostart`: bindings belong to plugins,
-  so no plugin = no shortcut on the login screen. Don't add plugins there.
-- `start-koon-desktop` exports `KOON_WAYFIRE_CONFIG_DIR` (the config in
-  use), `KOON_WAYFIRE_PID` (it execs into Wayfire; Log Out and the greeter
+- Keep `hyprland-greeter.conf` free of key bindings, XWayland and external scripts other than the supervised greeter.
+- `start-koon-desktop` exports `KOON_HYPRLAND_CONFIG_DIR` (the config in
+  use), `KOON_HYPRLAND_PID` (it execs into Hyprland; Log Out and the greeter
   SIGTERM it) and `KOON_SESSION_SCRIPT`; `koon_core::setup` writes
   `LANG`/`XKB_DEFAULT_LAYOUT` to the `environment` file there and the layout
   to `[input]`, so a source-checkout session edits its throwaway copy.
-- Wayfire 0.11 has no `ext-workspace-v1`: the workspace pills stay hidden.
-  Rounded corners/shadows need the optional `pixdecor`/`winshadows`
-  plugins; the session script switches to them when seeding the config. It opens koon-apps'
-  `koon-welcome` (unsupervised) unless `~/.config/koon/welcome-shown` exists, which only
-  the shell's own former welcome window wrote.
+- Hyprland provides ext-workspace-v1 and draws borders and shadows. The session runs `koon-welcome --autostart`.
 - BlueZ discovery is per D-Bus client and the panel's system-bus
   connection lives forever, so every `bluetooth::start_discovery` needs a
   matching `stop_discovery` (Quick Settings stops it after `SCAN_WINDOW`,
@@ -317,11 +305,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   `notify_center::stream` (NameOwnerChanged + signals), not polling. DND
   persists in `state::dnd_path()`; `[notify].do_not_disturb` is only the
   first-start default.
-- `koon-polkit-agent` is started only by the `polkit` entry of wayfire.ini's
-  `[autostart]` (`$KOON_POLKIT_AGENT`, resolved by the session script),
-  through `$KOON_SUPERVISOR --supervise` (the session script; unset in older
-  ones, which must not be passed options they don't know: the user's Wayfire
-  files outlive an image rollback), like swayidle in `autostart`: exit 0 ends
+- The session script supervises `koon-polkit-agent` and swayidle. Exit 0 ends
   the supervision, anything else is restarted with a growing pause and never
   given up. The agent exits non-zero when it can't serve.
   polkitd allows one agent per session: a second one logs a warning and exits
@@ -338,10 +322,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - `autostart` and the PipeWire quantum file: `koon_core::autostart` rewrites
   only its marked section at the end of the script; `audio::set_quantum`
   owns `pipewire.conf.d/99-koon-quantum.conf` and removes it on Automatic.
-- `[blur] blur_by_default` in `wayfire.ini` names the surfaces to blur by
-  layer-shell namespace (`koon-panel`, `koon-dock`, `koon-launcher`). A new
-  large translucent surface needs its namespace there; popovers use
-  `Look.raised-surface` and no blur.
+- Keep blur to one pass and respect the performance profile.
 - The session script runs under the user's locale: use `[[:alpha:]]`, not
   `[A-Z]` (in `tr_TR` that range misses `I`, and `set -e` ends the session).
 - Media keys call `koon-panel --ctl …` (IPC socket `panel`); without a
@@ -349,11 +330,11 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - When the output of a layer surface goes away, the compositor closes it
   (`LayerWindow::on_closed`). The panel and dock then end with `outputs::surface_lost()` (waits for an
   output, exits non-zero), so the supervisor starts them again. Try it in a
-  nested Wayfire: `[output:NAME] mode = off` in its `wayfire.ini`.
+  nested Hyprland session by disconnecting an output.
 - `koon-lock` runs the lock screen as a child (`koon-lock --locker`,
   `supervise.rs`) that reports requested/refused/locked/unlocked on its
   stdout (`screens.rs`) and is replaced if it dies once it
-  has requested the lock: Wayfire may have locked before it heard. Test
+  has requested the lock: Hyprland may have locked before it heard. Test
   crashes with SIGABRT/SIGKILL: Rust's handler swallows a first `kill -SEGV`.
 - `crates/koon-core/tests/session_scripts.rs` runs the shipped session files
   with stand-in programs; extend it when you change one.
@@ -361,11 +342,11 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   `greetd_ipc` docs say.
 - `koon-lock` is single-instance via the IPC socket `lock`; it stays in the
   foreground until unlocked, so swayidle backgrounds it (`'koon-lock &'`).
-  Test it in a nested Wayfire: it really locks your session.
+  Test it in a nested Hyprland: it really locks your session.
 - The PAM file is installed to `--sysconfdir` (default `/etc`), independent
   of `--prefix`, so the staged tree has `usr/` **and** `etc/`.
 - From a source checkout the session script uses `../target/{release,debug}`
-  binaries and a throwaway config in `$XDG_RUNTIME_DIR/koon-dev/wayfire`.
+  binaries and a throwaway config in `$XDG_RUNTIME_DIR/koon-dev/hyprland`.
 
 ## Releasing
 

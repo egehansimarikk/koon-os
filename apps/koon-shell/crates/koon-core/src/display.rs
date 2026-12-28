@@ -1,7 +1,7 @@
-//! Monitors via `wlr-randr` (wlr-output-management, which Wayfire speaks).
+//! Monitors via `wlr-randr` (wlr-output-management, which Hyprland speaks).
 //!
 //! [`outputs`] parses `wlr-randr --json`; [`apply`] sets one output's mode
-//! and scale and saves them to `[output:NAME]` of `wayfire.ini`. Wayfire
+//! and scale and saves them to `[output:NAME]` of `settings.ini`. Hyprland
 //! reads that section at login, on hotplug and after every edit of the file,
 //! so a change made with `wlr-randr` alone would be lost at the next edit.
 
@@ -9,7 +9,7 @@ use std::io;
 
 use serde::Deserialize;
 
-use crate::wayfire;
+use crate::hyprland;
 
 /// One video mode of an output.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -46,7 +46,7 @@ impl Mode {
         }
     }
 
-    /// `1920x1080@60000` (mHz), as `wayfire.ini` takes it.
+    /// `1920x1080@60000` (mHz), as `settings.ini` takes it.
     fn ini(&self) -> String {
         let size = format!("{}x{}", self.width, self.height);
         if self.refresh > 0.0 {
@@ -150,8 +150,8 @@ fn saved(ini: &str, output: &str, mode: Mode, scale: f64) -> io::Result<String> 
         ));
     }
     let section = format!("output:{output}");
-    let ini = wayfire::set(ini, &section, "mode", &mode.ini());
-    Ok(wayfire::set(&ini, &section, "scale", &scale.to_string()))
+    let ini = hyprland::set(ini, &section, "mode", &mode.ini());
+    Ok(hyprland::set(&ini, &section, "scale", &scale.to_string()))
 }
 
 /// Set `output` to `mode` at `scale` now (`wlr-randr` reports a refused
@@ -159,7 +159,7 @@ fn saved(ini: &str, output: &str, mode: Mode, scale: f64) -> io::Result<String> 
 pub async fn apply(output: &str, mode: Mode, scale: f64) -> Result<(), String> {
     set_now(output, mode, scale).await?;
     let output = output.to_owned();
-    tokio::task::spawn_blocking(move || wayfire::edit(|ini| saved(ini, &output, mode, scale)))
+    tokio::task::spawn_blocking(move || hyprland::edit(|ini| saved(ini, &output, mode, scale)))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| format!("Applied, but not saved: {e}"))

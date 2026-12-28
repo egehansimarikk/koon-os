@@ -1,44 +1,5 @@
 #!/usr/bin/env bash
-# start-koon-desktop — session entry point for the Kōon Desktop.
-#
-#   start-koon-desktop                 start Wayfire with the Kōon shell
-#   start-koon-desktop --components    (internal) supervise koon-notify,
-#                                      koon-panel and koon-dock, and open
-#                                      koon-welcome on first login; run by
-#                                      wayfire.ini's [autostart]
-#   start-koon-desktop --supervise PROGRAM [ARG…]
-#                                      (internal) run PROGRAM and start it
-#                                      again when it fails, until the
-#                                      compositor ends
-#
-# Works both installed (/usr/bin) and straight from a source checkout
-# (assets/session/start-koon-desktop). From a checkout, binaries from the
-# workspace's target/{release,debug} are used and a throwaway Wayfire config is
-# generated in $XDG_RUNTIME_DIR, so your installed config is never touched.
-#
-# When started inside an existing Wayland session, Wayfire opens as a
-# nested window — handy for testing.
-#
-# Environment overrides:
-#   KOON_WAYFIRE_DIR  Wayfire config directory to use as-is
-#   KOON_SHARE        directory containing wayfire/ (and shell.toml)
-#   KOON_LOG          log file (default: $XDG_RUNTIME_DIR/koon-desktop.log)
-#
-# Exported to the session:
-#   KOON_WAYFIRE_CONFIG_DIR  the config directory in use (wayfire.ini,
-#                            environment, autostart; Kōon Settings edits
-#                            the files there)
-#   KOON_WAYFIRE_PID         Wayfire's PID (this shell execs into it); the
-#                            shell's Log Out sends it SIGTERM
-#   KOON_SESSION_SCRIPT      this script, for wayfire.ini's [autostart]
-#   KOON_SUPERVISOR          the same, set only by scripts that know
-#                            --supervise: the user's Wayfire files may be
-#                            newer than this script (image rollback)
-#   KOON_OWNS_SESSION        set unless this session runs in a window of another
-#                            one, whose graphical-session.target it must leave
-#   KOON_POLKIT_AGENT        the polkit agent, for wayfire.ini's [autostart];
-#                            set it in the environment file to use another
-
+# Kōon Desktop. Hyprland invokes --components once, after creating its sockets.
 set -euo pipefail
 
 self="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -47,13 +8,13 @@ script_dir="$(dirname "$self")"
 # ---------------------------------------------------------------------------
 # Locate data files and binaries
 # ---------------------------------------------------------------------------
-if [[ -f "$script_dir/../wayfire/wayfire.ini" ]]; then
+if [[ -f "$script_dir/../hyprland/settings.ini" ]]; then
     # Source checkout: apps/koon-shell/assets/session/start-koon-desktop
     from_source=1
     workspace="$(readlink -f "$script_dir/../../..")"
     KOON_SHARE="${KOON_SHARE:-$(readlink -f "$script_dir/..")}"
     for profile in debug release; do # release ends up first in PATH
-        [[ -d "$workspace/target/$profile" ]] && PATH="$workspace/target/$profile:$PATH"
+        [[ -z "${1:-}" && -d "$workspace/target/$profile" ]] && PATH="$workspace/target/$profile:$PATH"
     done
     export PATH
 else
@@ -74,7 +35,7 @@ log() { printf '[koon] %s\n' "$*" >&2; }
 compositor_running() {
     # A compositor that crashed leaves its socket behind.
     [[ -n "${WAYLAND_DISPLAY:-}" && -S "$runtime_dir/${WAYLAND_DISPLAY##*/}" ]] || return 1
-    [[ -z "${KOON_WAYFIRE_PID:-}" ]] || kill -0 "$KOON_WAYFIRE_PID" 2>/dev/null
+    [[ -z "${KOON_HYPRLAND_PID:-}" ]] || kill -0 "$KOON_HYPRLAND_PID" 2>/dev/null
 }
 
 supervise() {
@@ -123,12 +84,12 @@ check_portal() {
 # portals start only then (Fedora: Requisite=graphical-session.target), and
 # without them Flatpak apps and Steam have no file dialogs, and Flatpak apps not
 # the desktop's settings. D-Bus starts services through systemd, so it needs no
-# dbus-update-activation-environment (Wayfire's 0_env), which may be missing.
+# dbus-update-activation-environment, which may be missing.
 open_graphical_session() {
     local name
     local -a names=()
     [[ -n "${KOON_OWNS_SESSION:-}" ]] && command -v systemctl >/dev/null 2>&1 || return 0
-    for name in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+    for name in HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
         XCURSOR_THEME XCURSOR_SIZE; do
         [[ -n "${!name:-}" ]] && names+=("$name")
     done
@@ -139,27 +100,107 @@ open_graphical_session() {
         log "warning: cannot start koon-session.target; file dialogs and screen sharing will not work"
 }
 
-if [[ "${1:-}" == "--components" ]]; then
-    open_graphical_session &
-    check_portal wlr "screen sharing and screenshots"
-    check_portal gtk "file dialogs and settings"
+if [[ "${1:-}" == "--dpms" ]]; then
+    settings="${XDG_CONFIG_HOME:-$HOME/.config}/koon/hyprland/settings.ini"
+    seconds=$(sed -n 's/^dpms_timeout *= *//p' "$settings")
+    [[ $seconds =~ ^[1-9][0-9]*$ ]] || exit 0
+    exec swayidle -w timeout "$seconds" "hyprctl dispatch 'hl.dsp.dpms({action=\"off\"})'" \
+        resume "hyprctl dispatch 'hl.dsp.dpms({action=\"on\"})'"
+fi
 
-    # Notification centre first, so org.freedesktop.Notifications is ours
-    # before anything sends a notification and the panel's Do Not Disturb
-    # tile finds org.koon.Notify at once (the panel also follows it live, so
-    # a later start or a restart is picked up too). If another daemon holds
-    # the standard name, koon-notify keeps serving org.koon.Notify and waits
-    # in the queue for it; it exits (cleanly, not restarted) only when a
-    # second koon-notify is already running.
+if [[ "${1:-}" == "--pick" ]]; then
+    # Pass only validated numeric IDs to Lua, never a window title.
+    exec python3 - "$2" <<'PICK'
+import json, re, subprocess, sys
+def query(name):
+    return json.loads(subprocess.check_output(["hyprctl", "-j", name]))
+mode = sys.argv[1]
+if mode == "workspaces":
+    ids = sorted({1, 2, 3, 4} | {w["id"] for w in query("workspaces") if w["id"] > 0})
+    rows = [(str(i), f"workspace={int(i)}") for i in ids]
+else:
+    current = query("activeworkspace")["id"]
+    rows = [(w["title"].replace("\n", " "), 'window="address:' + w["address"] + '"')
+            for w in query("clients") if w["mapped"] and re.fullmatch("0x[0-9a-fA-F]+", w["address"])
+            and (mode == "all" or w["workspace"]["id"] == current)]
+if rows:
+    pick = subprocess.run(["fuzzel", "--dmenu", "--index"], text=True,
+                          input="\n".join(label for label, _ in rows), stdout=subprocess.PIPE)
+    if pick.returncode == 0 and pick.stdout.strip().isdigit():
+        subprocess.run(["hyprctl", "dispatch", "hl.dsp.focus({" + rows[int(pick.stdout)][1] + "})"])
+PICK
+fi
+
+if [[ "${1:-}" == "--greeter" ]]; then
+    while :; do
+        koon-greeter || true
+        sleep 1
+        [[ -n "${KOON_HYPRLAND_PID:-}" ]] && kill -0 "$KOON_HYPRLAND_PID" 2>/dev/null || break
+    done
+    exit 0
+fi
+
+# Readiness means a registered host, not just a process that has been forked.
+wait_for_tray() {
+    local attempt
+    for ((attempt=0; attempt<100; attempt++)); do
+        [[ "$(busctl --user --timeout=1s get-property org.kde.StatusNotifierWatcher \
+            /StatusNotifierWatcher org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered 2>/dev/null)" == "b true" ]] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+if [[ "${1:-}" == "--components" ]]; then
+    export XDG_CURRENT_DESKTOP=Koon
+    dir="$KOON_HYPRLAND_CONFIG_DIR"
+    open_graphical_session
+    check_portal hyprland "screen sharing and screenshots"
+    check_portal gtk "file dialogs and settings"
+    supervise "${KOON_POLKIT_AGENT:-koon-polkit-agent}" &
     supervise koon-notify &
     supervise koon-panel &
     supervise koon-dock &
-    # First-login welcome: a one-shot app (koon-apps' koon-welcome), not
-    # supervised. The flag file, which Kōon Shell's own welcome window wrote
-    # until 0.1.12, still stops it.
-    welcome_flag="${XDG_CONFIG_HOME:-$HOME/.config}/koon/welcome-shown"
-    if [[ ! -e "$welcome_flag" ]] && command -v koon-welcome >/dev/null 2>&1; then
-        koon-welcome &
+    # Locking is independent of portal, tray and user autostart failures.
+    supervise swayidle -w timeout 600 'koon-lock --wait-locked' \
+        before-sleep 'koon-lock --wait-locked' lock 'koon-lock --wait-locked' &
+    supervise koon-launcher --daemon &
+    if [[ -n "${KOON_OWNS_SESSION:-}" ]]; then
+        systemctl --user start koon-dpms.service xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service ||
+            log "warning: portal startup failed"
+        until wait_for_tray; do
+            compositor_running || exit 0
+            log "waiting for the panel tray before starting user applications"
+        done
+        if [[ -n "${DISPLAY:-}" ]]; then
+            supervise env QT_QPA_PLATFORM=xcb xembedsniproxy &
+            python3 - <<'X11' || log "warning: no XEmbed selection owner"
+import ctypes as c, time
+x = c.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = c.c_void_p
+d = c.c_void_p(x.XOpenDisplay(None))
+if not d:
+    raise SystemExit(1)
+atom = x.XInternAtom(d, b"_NET_SYSTEM_TRAY_S0", 0)
+for _ in range(100):
+    if x.XGetSelectionOwner(d, atom):
+        break
+    time.sleep(.05)
+else:
+    raise SystemExit(1)
+X11
+        fi
+    fi
+    sh "$KOON_SHARE/hyprland/autostart"
+    # greetd does not process XDG autostart. Honor the Hub toggle.
+    steam_entry="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/koon-steam.desktop"
+    if [[ -f "$steam_entry" ]] && grep -qx 'Comment=Added by koon-hub' "$steam_entry" &&
+        grep -qx 'Exec=steam -silent' "$steam_entry" && ! grep -Eq '^(Hidden=true|X-GNOME-Autostart-enabled=false)$' "$steam_entry"; then
+        steam -silent &
+    fi
+    [[ ! -f "$dir/autostart" ]] || sh "$dir/autostart"
+    if command -v koon-welcome >/dev/null 2>&1; then
+        koon-welcome --autostart &
     fi
     wait
     exit 0
@@ -184,100 +225,7 @@ export XDG_SESSION_DESKTOP=koon
 export XDG_SESSION_TYPE=wayland
 export DESKTOP_SESSION=koon
 
-if ! command -v wayfire >/dev/null 2>&1; then
-    log "wayfire is not installed; cannot start the Kōon Desktop"
-    exit 1
-fi
-
-# ---------------------------------------------------------------------------
-# Wayfire configuration directory
-# ---------------------------------------------------------------------------
-
-# First Wayfire plugin directory that has `lib<name>.so`.
-have_plugin() {
-    local dir
-    for dir in /usr/lib64/wayfire /usr/lib/wayfire /usr/lib/*-linux-gnu*/wayfire \
-               /usr/local/lib64/wayfire /usr/local/lib/wayfire; do
-        [[ -f "$dir/lib$1.so" ]] && return 0
-    done
-    return 1
-}
-
-seed_config() {
-    local dest="$1" src="$KOON_SHARE/wayfire"
-    mkdir -p "$dest"
-    for f in wayfire.ini autostart environment; do
-        [[ -f "$src/$f" ]] && cp "$src/$f" "$dest/$f"
-    done
-    # Rounded corners and shadows come from optional plugins; use them when
-    # they are installed (the ini already holds their Kōon settings).
-    # Their sections ship commented out (`#@<plugin> `) so Wayfire doesn't
-    # warn about options of a plugin that isn't installed.
-    if have_plugin pixdecor; then
-        sed -i -e 's/^  decoration \\$/  pixdecor \\/' -e 's/^#@pixdecor //' "$dest/wayfire.ini"
-    fi
-    if have_plugin winshadows; then
-        sed -i -e 's/^  window-rules \\$/  window-rules \\\n  winshadows \\/' \
-            -e 's/^#@winshadows //' "$dest/wayfire.ini"
-    fi
-    # Coming from the labwc-based Kōon (≤ 0.1.6): keep the language,
-    # wallpaper and other settings of the old environment file.
-    local old="${XDG_CONFIG_HOME:-$HOME/.config}/koon/labwc/environment"
-    if (( ! from_source )) && [[ -f "$old" ]]; then
-        cp "$old" "$dest/environment"
-        local layout
-        layout="$(sed -n 's/^[[:space:]]*XKB_DEFAULT_LAYOUT=//p' "$old" | tail -n1)"
-        [[ -n "$layout" ]] && sed -i "s/^xkb_layout = .*/xkb_layout = $layout/" "$dest/wayfire.ini"
-    fi
-    return 0
-}
-
-# Kōon used to switch the night light on for every account, which tints the
-# screen yellow after sunset. Switch it off where that line was never
-# touched: Kōon Settings writes other ones (with `-t`), and those are kept.
-neutral_night_light() {
-    # shellcheck disable=SC2016  # wayfire.ini holds these variables unexpanded
-    local off=': wlsunset -l "${KOON_LATITUDE:-37.7}" -L "${KOON_LONGITUDE:-29.1}" -t 4000 -T 6500'
-    # shellcheck disable=SC2016  # wayfire.ini holds these variables unexpanded
-    sed -i --follow-symlinks \
-        's|^nightlight = command -v wlsunset >/dev/null 2>&1 \&\& exec wlsunset -l "${KOON_LATITUDE:-37\.7}" -L "${KOON_LONGITUDE:-29\.1}"$|nightlight = '"$off"'|' \
-        "$1" || log "warning: cannot update $1"
-}
-
-# Give an existing account a better default: replaces a line of its
-# wayfire.ini that is still exactly the one Kōon shipped. OLD is a basic
-# regular expression, NEW must not hold `|`, `&` or `\`.
-#   update_default FILE SECTION OLD NEW
-update_default() {
-    sed -i --follow-symlinks "/^\[$2\]/,/^\[/ s|^$3\$|$4|" "$1" ||
-        log "warning: cannot update $1"
-}
-
-# Only the old, unedited plugin list gets window positions for intelli-hide.
-enable_dock_geometry() {
-    local shipped="$KOON_SHARE/wayfire/wayfire.ini" old current
-    local plugins='/^\[core\]$/,/^\[/ { /^plugins = \\$/,/[^\\]$/p; }'
-    [[ -f "$shipped" ]] || return 0
-    current=$(sed -n "$plugins" "$1") || return 0
-    old=$(sed -n "$plugins" "$shipped" | sed '/^  ipc\(-rules\)\? \\$/d') || return 0
-    [[ -n "$old" && "$current" == "$old" ]] || return 0
-    sed -i --follow-symlinks '/^\[core\]$/,/^\[/ s/^  invert \\$/&\n  ipc \\\n  ipc-rules \\/' \
-        "$1" || log "warning: cannot update $1"
-}
-
-# Shortcuts for accounts from before they were shipped: the lines of the shipped
-# wayfire.ini whose names match NAMES go below the one that starts with AFTER.
-# Not if IN_USE (the shortcuts or their keys) is in the file already, or if the
-# line above was taken out. NAMES and IN_USE are extended regular expressions.
-#   add_shortcuts FILE NAMES AFTER IN_USE
-add_shortcuts() {
-    local shipped="$KOON_SHARE/wayfire/wayfire.ini"
-    [[ -f "$shipped" ]] || return 0
-    [[ "$(<"$1")" =~ $4 ]] && return 0
-    sed -En "/^(binding|command)_($2) = /p" "$shipped" |
-        sed -i --follow-symlinks "/^$3 = /r /dev/stdin" "$1" ||
-        log "warning: cannot update $1"
-}
+command -v Hyprland >/dev/null || { log "Hyprland missing"; exit 1; }
 
 # KEY=value lines of the environment file, exported verbatim (no shell
 # evaluation, so values like `wayland;xcb` need no quoting).
@@ -294,66 +242,51 @@ load_environment() {
     return 0
 }
 
-if [[ -n "${KOON_WAYFIRE_DIR:-}" ]]; then
-    config_dir="$KOON_WAYFIRE_DIR"
-elif (( from_source )); then
-    config_dir="$runtime_dir/koon-dev/wayfire"
-    rm -rf "$config_dir"
-    seed_config "$config_dir"
-else
-    config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/koon/wayfire"
-    if [[ ! -f "$config_dir/wayfire.ini" ]]; then
-        log "creating default Wayfire config in $config_dir"
-        seed_config "$config_dir"
-    fi
-    # Migrate only the exact cursor defaults shipped in earlier sessions.
-    for old_theme in default breeze_cursors; do
-        update_default "$config_dir/wayfire.ini" input "cursor_theme = $old_theme" \
-            'cursor_theme = Bibata-Modern-Classic'
-    done
-    if grep -qx 'XCURSOR_THEME=breeze_cursors' "$config_dir/environment" 2>/dev/null; then
-        sed -i --follow-symlinks 's/^XCURSOR_THEME=breeze_cursors$/XCURSOR_THEME=Bibata-Modern-Classic/' \
-            "$config_dir/environment" || log "warning: cannot update cursor environment"
-    fi
-    neutral_night_light "$config_dir/wayfire.ini"
-    enable_dock_geometry "$config_dir/wayfire.ini"
-    # Minimising bent the window into a ribbon. In light mode the animation is
-    # off, and koon-panel puts back what it saved in the second file.
-    for ini in "$config_dir/wayfire.ini" \
-        "${XDG_STATE_HOME:-$HOME/.local/state}/koon-shell/wayfire-light.ini"; do
-        [[ -f "$ini" ]] || continue
-        update_default "$ini" animate \
-            'minimize_animation = squeezimize' 'minimize_animation = zoom'
-    done
-    update_default "$config_dir/wayfire.ini" animate \
-        'duration = 200ms circle' 'duration = 320ms sigmoid'
-    # Slimmer title bars with a lighter font. koon-panel does the colours.
-    update_default "$config_dir/wayfire.ini" decoration \
-        'title_height = 30' 'title_height = 24'
-    update_default "$config_dir/wayfire.ini" decoration 'font = sans bold 10' \
-        'font = Inter,Adwaita Sans,Cantarell,Noto Sans,sans-serif Medium 10'
-    add_shortcuts "$config_dir/wayfire.ini" screenshot_copy command_screenshot_full \
-        '_screenshot_copy *=|<ctrl> *KEY_(SYSRQ|PRINT)'
-    # Not [a-z]: in a Turkish locale that range has no i.
-    add_shortcuts "$config_dir/wayfire.ini" 'media_[[:alpha:]]+' command_brightness_down \
-        '_media_play *=|playerctl|KEY_(PLAYPAUSE|PLAYCD|NEXTSONG|PREVIOUSSONG)'
-    # It was [a-z], so Turkish accounts got the others without this one.
-    add_shortcuts "$config_dir/wayfire.ini" media_previous command_media_next \
-        '_media_previous *=|KEY_PREVIOUSSONG'
+config_dir="${KOON_HYPRLAND_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/koon/hyprland}"
+if (( from_source )) && [[ -z "${KOON_HYPRLAND_DIR:-}" ]]; then
+    config_dir="$runtime_dir/koon-dev/hyprland"
 fi
-
-# Not inherited from an outer Kōon session; the environment file may set it
-# to use another agent.
-unset KOON_POLKIT_AGENT
+mkdir -p "$config_dir"
+for file in settings.ini environment autostart; do
+    [[ ! -e "$config_dir/$file" ]] || continue
+    old="${XDG_CONFIG_HOME:-$HOME/.config}/koon/wayfire"
+    case "$file" in
+        settings.ini)
+            cp "$KOON_SHARE/hyprland/$file" "$config_dir/$file"
+            if (( ! from_source )) && [[ -f "$old/wayfire.ini" ]]; then
+                python3 - "$old/wayfire.ini" "$config_dir/$file" <<'MIGRATE' || log "using default settings"
+import configparser, sys
+old, new = (configparser.ConfigParser(interpolation=None, strict=False) for _ in range(2))
+old.optionxform = new.optionxform = str
+old.read(sys.argv[1])
+new.read(sys.argv[2])
+for section in old.sections():
+    if section.startswith("output:"):
+        new.add_section(section)
+    if section not in new:
+        continue
+    for key, value in old[section].items():
+        if (key in new[section] or section == "command" or section.startswith("output:")) and "\n" not in value:
+            new[section][key] = value
+with open(sys.argv[2], "w") as target:
+    new.write(target)
+MIGRATE
+            fi ;;
+        environment)
+            cp "$KOON_SHARE/hyprland/$file" "$config_dir/$file"
+            if (( ! from_source )) && [[ -f "$old/environment" ]]; then
+                grep -Ev '^(WLR_|WAYFIRE_|QT_WAYLAND_DISABLE_WINDOWDECORATION=1$)' "$old/environment" >> "$config_dir/$file" || true
+            fi ;;
+        autostart)
+            : > "$config_dir/$file"
+            if (( ! from_source )) && [[ -f "$old/autostart" ]]; then
+                sed -n '/^# >>> koon-settings:/,/^# <<< koon-settings <<</p' "$old/autostart" > "$config_dir/$file"
+            fi ;;
+    esac
+done
 load_environment "$config_dir/environment"
 
-# Older environment files set only the size. Follow Wayfire in that case.
-if [[ -z "${KOON_WAYFIRE_DIR:-}" && -z "${XCURSOR_THEME:-}" ]]; then
-    XCURSOR_THEME="$(sed -n '/^\[input\]/,/^\[/ s/^[[:space:]]*cursor_theme[[:space:]]*=[[:space:]]*//p' "$config_dir/wayfire.ini")" || XCURSOR_THEME=
-    export XCURSOR_THEME="${XCURSOR_THEME:-Bibata-Modern-Classic}"
-fi
-
-# ~/Desktop, ~/Downloads… for a new home directory. Wayfire runs no XDG
+# ~/Desktop, ~/Downloads… for a new home directory. Hyprland runs no XDG
 # autostart, where other desktops do this. Existing (customised) entries of
 # user-dirs.dirs are kept.
 if (( ! from_source )); then
@@ -391,8 +324,8 @@ fi
 
 # Hybrid graphics: render on the boot GPU (the integrated i915/amdgpu one)
 # and keep the other cards for outputs. Skipped when the user set
-# WLR_DRM_DEVICES themselves or there is only one card.
-if [[ -z "${WLR_DRM_DEVICES:-}" ]]; then
+# AQ_DRM_DEVICES themselves or there is only one card.
+if [[ -z "${AQ_DRM_DEVICES:-}" ]]; then
     boot_card="" others=()
     for dev in /sys/class/drm/card[0-9]; do
         [[ -e "$dev/device" ]] || continue
@@ -406,24 +339,15 @@ if [[ -z "${WLR_DRM_DEVICES:-}" ]]; then
         fi
     done
     if [[ -n "$boot_card" ]] && (( ${#others[@]} > 0 )); then
-        WLR_DRM_DEVICES="$(IFS=:; echo "$boot_card:${others[*]}")"
-        export WLR_DRM_DEVICES
-        log "hybrid GPU: WLR_DRM_DEVICES=$WLR_DRM_DEVICES"
+        AQ_DRM_DEVICES="$(IFS=:; echo "$boot_card:${others[*]}")"
+        export AQ_DRM_DEVICES
+        log "hybrid GPU: AQ_DRM_DEVICES=$AQ_DRM_DEVICES"
     fi
 fi
 
 log "config: $config_dir  share: $KOON_SHARE  log: $KOON_LOG"
-export KOON_WAYFIRE_CONFIG_DIR="$config_dir"
+export KOON_HYPRLAND_CONFIG_DIR="$config_dir"
 export KOON_SESSION_SCRIPT="$self"
 export KOON_SUPERVISOR="$self"
-# Started once, by the `polkit` entry of wayfire.ini's [autostart]. PATH
-# holds this script's directory (or the checkout's target directory).
-export KOON_POLKIT_AGENT="${KOON_POLKIT_AGENT:-$(command -v koon-polkit-agent || true)}"
-[[ -n "$KOON_POLKIT_AGENT" ]] || {
-    KOON_POLKIT_AGENT=koon-polkit-agent
-    log "warning: koon-polkit-agent not found; administrator prompts will not work"
-}
-# This shell becomes Wayfire below, so its PID is the compositor's.
-export KOON_WAYFIRE_PID=$$
-
-exec wayfire -c "$config_dir/wayfire.ini" >>"$KOON_LOG" 2>&1
+export KOON_HYPRLAND_PID=$$
+exec Hyprland -c "$KOON_SHARE/hyprland/hyprland.conf" >>"$KOON_LOG" 2>&1
