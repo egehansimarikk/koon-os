@@ -232,18 +232,28 @@ unzip -o "koon-${EDITION}-iso.zip" && rm "koon-${EDITION}-iso.zip"
 - **Overlay hygiene:** everything in `files/system/` and the edition overlays (`files/kde/`, `files/shell/`, `files/gnome/`, `files/cosmic/`, `files/firstboot/`, `files/flathub/`) ships; `files/apps/` ships only through the app scripts. `python3 -m py_compile` writes `__pycache__` next to the source, so use the check below instead.
 - **Security:** keep `files/system/etc/udev/rules.d/92-viia.rules` free of rules; it overrides a base rule that opens every HID device to all users. Never commit `cosign.key` or `cosign.private`.
 - **CI:** a push to `main` compiles the Kōon apps if they changed, then builds, signs (cosign) and publishes all four images (Markdown-only pushes are skipped), and `build.yml` also rebuilds daily. Work on a branch and open a pull request; same-repository pull requests get a real build of all four. A new image's GHCR package starts private: make it public, or `build-iso` and installed systems cannot pull it. `build-iso.yml` runs by hand or on a `v*` tag push (which publishes a release).
+- **UI & Motion skill priority:** When editing UI, styling, or animations, apply skills in strict order: `shell-perf-guard` (highest, veto for redraw/frame-budget cost) > `slint-ui-design` (layout, hierarchy, Material You 3 tokens) > `tactile-motion` (timing, easing, press feel, state transitions). In dense or frequently updated lists, `shell-perf-guard` always wins.
+- **Versioning:** Bump the patch version by default unless a minor or major bump is explicitly requested.
 
 ## 6. Checks before committing
 
 ```bash
-bluebuild validate recipes/koon-kde.yml     # if installed; say so if it is not
+bluebuild validate recipes/koon-kde.yml     # if installed; otherwise use Podman/Docker below
 bluebuild validate recipes/koon-shell.yml
 bluebuild validate recipes/koon-gnome.yml
 bluebuild validate recipes/koon-cosmic.yml
+
+# If bluebuild is not installed locally, validate via container (no host install needed):
+podman run --rm -v "$PWD:/work:Z" -w /work ghcr.io/blue-build/cli:latest validate recipes/koon-kde.yml
+podman run --rm -v "$PWD:/work:Z" -w /work ghcr.io/blue-build/cli:latest validate recipes/koon-shell.yml
+podman run --rm -v "$PWD:/work:Z" -w /work ghcr.io/blue-build/cli:latest validate recipes/koon-gnome.yml
+podman run --rm -v "$PWD:/work:Z" -w /work ghcr.io/blue-build/cli:latest validate recipes/koon-cosmic.yml
+# (Use `docker` instead of `podman` and drop `:Z` if running under Docker.)
+
 python3 -c 'import sys; [compile(open(f, encoding="utf-8").read(), f, "exec") for f in sys.argv[1:]]' \
     files/system/usr/libexec/koon/missing-kargs
 for f in files/scripts/*.sh .github/scripts/*.sh apps/*.sh files/kde/usr/libexec/koon/layout files/kde/usr/libexec/koon/kvantum-sync files/shell/etc/profile.d/koon-wallpaper.sh files/firstboot/usr/libexec/koon/firstboot-user files/system/usr/bin/ujust files/system/etc/profile.d/koon-nvidia-vaapi.sh files/system/usr/lib/systemd/user-environment-generators/60-koon-nvidia-vaapi files/system/usr/bin/powerprofilesctl files/system/usr/libexec/koon/legacy-gpu-check files/system/usr/libexec/koon/migrate-koondsp files/system/usr/libexec/koon/secureboot-notice files/system/usr/libexec/koon/secureboot-key files/system/usr/libexec/koon/sudo-path/bootc; do bash -n "$f"; done
 apps/check.sh                               # after a change in apps/
 ```
 
-Run `shellcheck` on those shell files when available. Only `apps/` has automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.
+If neither `bluebuild` nor Podman/Docker is available, state clearly that recipe validation was skipped. Run `shellcheck` on those shell files when available. Only `apps/` has automated tests. A passing check or container build does not prove that the image boots, loads NVIDIA or shows the desktop correctly; state what was not tested on a VM or real hardware.
