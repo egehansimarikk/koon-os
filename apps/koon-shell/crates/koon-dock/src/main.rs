@@ -11,8 +11,8 @@
 //!   (saved to `~/.config/koon-shell/dock-pins.json` by
 //!   `koon_core::dock_pins`), Close.
 //! * Optional intelli-hide (`[dock].intelli_hide`): the dock slides off the
-//!   screen while the focused window is maximised or fullscreen and comes
-//!   back when the pointer touches the bottom 2 px of the screen.
+//!   screen while a window overlaps its card and comes back when the
+//!   pointer touches the bottom 2 px of the screen.
 //!
 //! The layer surface is taller and wider than the card so the bubble and
 //! the menu fit; an input region limits pointer input to what is
@@ -42,6 +42,7 @@ use koon_core::ui::{self, Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Program, Task, sync_keyed};
 use koon_wayland::{Anchor, InputRegion, LayerOptions, LayerWindow, Length, Rect, Shell};
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
+use tokio::sync::watch;
 use wayland_client::Connection;
 
 use layout::{
@@ -75,14 +76,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         let send = dispatch.clone();
         window.on_placed(move || send.send(Message::Placed));
         window.on_closed(move || dispatch.send(Message::Lost));
+        let (card, changes) = watch::channel(None);
+        let overlap = Task::run(
+            koon_core::wayfire::overlap::stream(changes),
+            Message::Overlap,
+        );
         let mut surface = Surface {
+            card,
+            moved: false,
             dock,
             window,
             places: Vec::new(),
         };
         surface.sync();
         surface.window.show()?;
-        Ok((surface, task))
+        Ok((surface, Task::batch([task, overlap])))
     })?;
     Err(koon_core::outputs::surface_lost())
 }
@@ -100,6 +108,9 @@ struct Surface {
     window: LayerWindow<DockWindow>,
     /// Where the compositor thinks the icon of each window is.
     places: Vec<(u32, Rect)>,
+    /// The resting card in surface coordinates, even while hidden.
+    card: watch::Sender<Option<Rect>>,
+    moved: bool,
 }
 
 impl Program for Surface {
@@ -110,13 +121,21 @@ impl Program for Surface {
             // The places were relative to where the surface was.
             self.places.clear();
         }
+        self.moved |= matches!(message, Message::Placed | Message::Room(_));
         self.dock.update(message)
     }
 
     fn sync(&mut self) {
         let dock = &self.dock;
+        let layout = dock.layout();
+        // The surface can move on the output without changing the local card.
+        let card = (dock.placed && dock.config.dock.intelli_hide)
+            .then(|| layout.region(Input::Card { gap: false }));
+        if (self.moved && card.is_some()) || *self.card.borrow() != card {
+            self.card.send_replace(card);
+        }
+        self.moved = false;
         self.window.update(|options| {
-            let layout = dock.layout();
             let (width, height) = layout.surface();
             options.width = Length::Px(width as u32);
             options.height = Length::Px(height as u32);
@@ -251,6 +270,8 @@ enum Message {
     Hover(bool),
     /// Where the pointer is inside the card.
     Pointer(Option<f32>),
+    /// None when the compositor cannot report positions.
+    Overlap(Option<bool>),
     HideNow(u64),
     PinsSaved(Result<(), String>),
     OpenLauncher,
@@ -304,6 +325,8 @@ struct Dock {
     /// delayed hides.
     hidden: bool,
     hide_generation: u64,
+    hide_pending: bool,
+    overlap: Option<bool>,
 }
 
 impl Dock {
@@ -355,6 +378,8 @@ impl Dock {
             menu_state: Popover::Closed,
             hidden: false,
             hide_generation: 0,
+            hide_pending: false,
+            overlap: None,
         };
         dock.resolve_pins();
         dock.collect_items();
@@ -536,10 +561,11 @@ impl Dock {
     // Intelli-hide
     // -----------------------------------------------------------------------
 
-    /// The focused window covers the dock area. Window geometry is not
-    /// exposed to clients on Wayland, so a maximised or fullscreen focused
-    /// window stands for "overlaps the dock".
+    /// Only fall back to the focused window's flags without Wayfire geometry.
     fn covered(&self) -> bool {
+        if let Some(covered) = self.overlap {
+            return covered;
+        }
         self.windows
             .iter()
             .any(|w| w.activated && !w.minimized && (w.maximized || w.fullscreen))
@@ -551,19 +577,19 @@ impl Dock {
 
     /// Schedule a hide or reveal according to the current state.
     fn sync_visibility(&mut self) -> Task<Message> {
-        if !self.config.dock.intelli_hide {
-            return Task::none();
-        }
-        if self.covered() && !self.engaged() {
-            if self.hidden {
+        if self.config.dock.intelli_hide && self.covered() && !self.engaged() {
+            // Focus changes during an overlap must not restart the delay.
+            if self.hidden || self.hide_pending {
                 return Task::none();
             }
             self.hide_generation += 1;
+            self.hide_pending = true;
             let generation = self.hide_generation;
             Task::after(HIDE_DELAY, Message::HideNow(generation))
         } else {
             // Cancel a pending hide.
             self.hide_generation += 1;
+            self.hide_pending = false;
             self.hidden = false;
             Task::none()
         }
@@ -674,7 +700,7 @@ impl Dock {
         self.resolve_pins();
         let icons = self.sync_items();
         if !self.config.dock.intelli_hide {
-            self.hidden = false;
+            self.overlap = None;
         }
         Task::batch([icons, self.sync_visibility()])
     }
@@ -769,12 +795,16 @@ impl Dock {
                 self.cursor_x = x;
                 Task::none()
             }
+            Message::Overlap(covered) => {
+                self.overlap = covered.filter(|_| self.config.dock.intelli_hide);
+                self.sync_visibility()
+            }
             Message::HideNow(generation) => {
-                let still_wanted = self.config.dock.intelli_hide
-                    && generation == self.hide_generation
-                    && self.covered()
-                    && !self.engaged();
-                if still_wanted {
+                if generation != self.hide_generation {
+                    return Task::none();
+                }
+                self.hide_pending = false;
+                if self.config.dock.intelli_hide && self.covered() && !self.engaged() {
                     self.hidden = true;
                     self.cursor_x = None;
                 }
@@ -1235,6 +1265,40 @@ mod tests {
         let _ = dock.update(windows(&[big]));
         let _ = dock.update(Message::HideNow(old));
         assert!(!dock.hidden, "nothing covers it any more");
+    }
+
+    #[test]
+    fn an_overlap_survives_focus_changes_but_not_the_pointer_or_a_move_away() {
+        let mut dock = dock();
+        dock.config.dock.intelli_hide = true;
+        let _ = dock.update(Message::Overlap(Some(true)));
+        let first = dock.hide_generation;
+        let mut small = window(1, "files");
+        small.activated = true;
+        let _ = dock.update(windows(&[small]));
+        assert!(dock.hide_pending && !dock.hidden);
+        let _ = dock.update(Message::HideNow(first));
+        assert_eq!(dock.input(), Input::Strip);
+        let _ = dock.update(Message::Hover(true));
+        assert_eq!(dock.input(), Input::Card { gap: true });
+        let _ = dock.update(Message::Hover(false));
+        let pending = dock.hide_generation;
+        let _ = dock.update(Message::Overlap(Some(false)));
+        let _ = dock.update(Message::HideNow(pending));
+        assert!(!dock.hidden);
+    }
+
+    #[test]
+    fn geometry_takes_precedence_over_a_maximised_window_elsewhere() {
+        let mut dock = dock();
+        dock.config.dock.intelli_hide = true;
+        let mut big = window(1, "editor");
+        (big.activated, big.maximized) = (true, true);
+        let _ = dock.update(windows(&[big]));
+        let _ = dock.update(Message::Overlap(Some(false)));
+        assert!(!dock.covered());
+        let _ = dock.update(Message::Overlap(None));
+        assert!(dock.covered(), "fall back when the compositor loses IPC");
     }
 
     #[test]

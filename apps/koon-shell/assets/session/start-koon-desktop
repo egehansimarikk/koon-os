@@ -252,6 +252,18 @@ update_default() {
         log "warning: cannot update $1"
 }
 
+# Only the old, unedited plugin list gets window positions for intelli-hide.
+enable_dock_geometry() {
+    local shipped="$KOON_SHARE/wayfire/wayfire.ini" old current
+    local plugins='/^\[core\]$/,/^\[/ { /^plugins = \\$/,/[^\\]$/p; }'
+    [[ -f "$shipped" ]] || return 0
+    current=$(sed -n "$plugins" "$1") || return 0
+    old=$(sed -n "$plugins" "$shipped" | sed '/^  ipc\(-rules\)\? \\$/d') || return 0
+    [[ -n "$old" && "$current" == "$old" ]] || return 0
+    sed -i --follow-symlinks '/^\[core\]$/,/^\[/ s/^  invert \\$/&\n  ipc \\\n  ipc-rules \\/' \
+        "$1" || log "warning: cannot update $1"
+}
+
 # Shortcuts for accounts from before they were shipped: the lines of the shipped
 # wayfire.ini whose names match NAMES go below the one that starts with AFTER.
 # Not if IN_USE (the shortcuts or their keys) is in the file already, or if the
@@ -294,6 +306,7 @@ else
         seed_config "$config_dir"
     fi
     neutral_night_light "$config_dir/wayfire.ini"
+    enable_dock_geometry "$config_dir/wayfire.ini"
     # Minimising bent the window into a ribbon. In light mode the animation is
     # off, and koon-panel puts back what it saved in the second file.
     for ini in "$config_dir/wayfire.ini" \

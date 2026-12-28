@@ -197,7 +197,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
   - **"All apps" capsule:** the 9-dot launcher button sits in its own rounded glass capsule that lights up in the accent colour on hover.
   - **Name bubble:** hovering an icon shows the app's name in a dark glass bubble above it; it fades in and rises on a spring and glides sideways to the next icon as the pointer moves along the dock.
   - **Right-click menu:** *New Window*, *Pin to Dock* / *Unpin from Dock* and *Close* (closes the app's windows). Pins are saved to `~/.config/koon-shell/dock-pins.json`; once that file exists it replaces `[dock].pinned`.
-  - **Intelli-hide** (`[dock] intelli_hide = true`): the dock slides off the screen while the focused window is maximised or fullscreen and slides back when the pointer touches the bottom 2 px of the screen below the dock. Wayland does not tell clients where windows are, so "maximised or fullscreen" stands for "covers the dock".
+  - **Intelli-hide** (`[dock] intelli_hide = true`): the dock slides away when any window overlaps it, including a resized window or either half of a split screen. It returns when the overlap ends or the pointer touches the bottom 2 px below the dock. The stock Wayfire plugin list gets `ipc` and `ipc-rules` at login. If you customised `[core] plugins` in `~/.config/koon/wayfire/wayfire.ini`, add both plugins and log in again. Without window positions, only a focused maximised or fullscreen window triggers hiding.
 - **`koon-welcome`:** the Secure Boot step now states the real MOK enrolment password of the Kōon OS image, **`koonos`**, instead of asking you to choose one.
 - `.github/FUNDING.yml` (Ko-fi and Kreosus).
 
@@ -477,7 +477,7 @@ status_interval_secs = 3        # volume refresh, only used without pactl
 pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
 icon_size = 48
 exclusive = true
-intelli_hide = false            # hide while a maximised/fullscreen window is focused
+intelli_hide = false            # hide when a window overlaps the dock
 magnification = true            # the pointer wave
 
 [launcher]
