@@ -1,9 +1,14 @@
 [Unit]
 Description=Kōon OS: create the first user account if there is none
 Documentation=https://github.com/egehansimarikk/koon-os
+# Keep the check off tty1. An ExecCondition here would inherit the TTY
+# settings and a skipped ExecCondition would still run ExecStopPost.
+Requires=koon-firstboot-check.service
+After=koon-firstboot-check.service
+ConditionPathExists=/run/koon-firstboot-user-needed
 After=systemd-user-sessions.service plymouth-quit-wait.service systemd-vconsole-setup.service
 # The login screen (greetd in the Shell Edition, cosmic-greeter in the COSMIC
-# Edition) waits for this; it exits at once when an account exists. No
+# Edition) waits for this; it is skipped when an account exists. No
 # Conflicts=: the login screen is only ordered after it, so neither can block
 # the other.
 Before=greetd.service cosmic-greeter.service display-manager.service getty@tty1.service
