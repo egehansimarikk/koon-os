@@ -31,6 +31,8 @@ If the new system already does not start, pick the previous one in the boot menu
 
 Installed systems receive these changes through background updates; reboot to apply them.
 
+**Shell Edition update.** Dock intelli-hide now follows overlapping windows, including tiles. The next login adds `ipc` and `ipc-rules` to the stock Wayfire plugin list. If you customised the list, add both to `[core] plugins` in `~/.config/koon/wayfire/wayfire.ini` and log in again.
+
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
 - The Kōon kernel (BORE, 1000 Hz, full preemption, NTSYNC, sched_ext).
@@ -98,6 +100,8 @@ Yeni sistem zaten başlamıyorsa açılış menüsünden öncekini seçin, aynı
 - **[Kōon Store](https://github.com/egehansimarikk/Koon-Store) v0.1.2** artık her sürümde.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın.
+
+**Shell Sürümü güncellemesi.** Akıllı gizleme açıkken dock artık yan yana yerleştirilmiş pencerelerle de çakıştığında gizlenir. Sonraki oturum açılışında varsayılan Wayfire eklenti listesine `ipc` ve `ipc-rules` eklenir. Listeyi özelleştirdiyseniz iki eklentiyi de `~/.config/koon/wayfire/wayfire.ini` dosyasında `[core] plugins` listesine ekleyip yeniden oturum açın.
 
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).

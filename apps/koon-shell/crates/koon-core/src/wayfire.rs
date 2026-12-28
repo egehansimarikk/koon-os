@@ -26,6 +26,8 @@ use std::path::PathBuf;
 
 use crate::config::config_home;
 
+pub mod overlap;
+
 /// Wayfire configuration directory of the running Kōon session.
 pub fn config_dir() -> PathBuf {
     std::env::var_os("KOON_WAYFIRE_CONFIG_DIR")

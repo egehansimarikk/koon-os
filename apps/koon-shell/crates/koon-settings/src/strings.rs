@@ -150,7 +150,7 @@ strings! {
     ICON_SIZE: "Icon size", "Simge boyutu";
     MAGNIFICATION: "Wave magnification", "Dalga büyütmesi";
     INTELLI_HIDE: "Intelli-hide", "Akıllı gizleme";
-    INTELLI_HIDE_HINT: "Slides away while a window is maximised or fullscreen; touch the bottom edge to bring it back.", "Pencere ekranı kapladığında gizlenir; alt kenara dokununca geri gelir.";
+    INTELLI_HIDE_HINT: "Hides when a window overlaps the dock. Touch the bottom edge to bring it back.", "Bir pencere dock ile çakıştığında gizlenir. Alt kenara dokununca geri gelir.";
     PINNED: "Pinned apps", "Sabitlenen uygulamalar";
     NO_PINS: "Nothing pinned. Right-click an app in the dock to pin it.", "Sabitlenen uygulama yok. Dock'ta bir uygulamaya sağ tıklayıp sabitleyin.";
     NOT_INSTALLED: "Not installed", "Kurulu değil";

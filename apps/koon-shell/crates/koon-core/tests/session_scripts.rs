@@ -307,6 +307,18 @@ fn untouched_defaults_are_updated_at_login() {
     }
 }
 
+#[test]
+fn only_the_shipped_plugin_list_gets_window_positions() {
+    let mut session = Session::new("geometry");
+    let shipped = std::fs::read_to_string(asset("wayfire/wayfire.ini")).unwrap();
+    let old = shipped.replace("  ipc \\\n  ipc-rules \\\n", "");
+    assert_ne!(old, shipped);
+    assert_eq!(session.login(&old), shipped);
+    assert_eq!(session.login(&shipped), shipped);
+    let custom = old.replace("  cube \\", "  custom \\");
+    assert_eq!(session.login(&custom), custom);
+}
+
 /// In light mode the animation is off, and its value is in a file of
 /// koon-panel's until light mode ends.
 #[test]

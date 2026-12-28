@@ -141,8 +141,7 @@ pub struct DockConfig {
     /// Reserve screen space so maximised windows don't cover the dock.
     /// Ignored when `intelli_hide` is on.
     pub exclusive: bool,
-    /// Slide the dock off-screen while the focused window is maximised or
-    /// fullscreen; touching the bottom screen edge brings it back.
+    /// Hide the dock while a window overlaps it. Touch the bottom edge to reveal it.
     pub intelli_hide: bool,
     /// Icons near the pointer grow and lift (the "wave").
     pub magnification: bool,

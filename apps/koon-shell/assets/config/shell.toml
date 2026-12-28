@@ -67,8 +67,8 @@ pinned = [
 icon_size = 48
 # Reserve space at the bottom so maximised windows stay above the dock
 exclusive = true
-# Intelli-hide: slide the dock away while the focused window is maximised
-# or fullscreen; push the pointer against the bottom edge to bring it back.
+# Hide the dock while a window overlaps it. Move the pointer to the
+# bottom edge to bring it back.
 # Overrides `exclusive`. Pins changed from the dock's right-click menu are
 # saved to ~/.config/koon-shell/dock-pins.json and replace `pinned`.
 intelli_hide = false

@@ -197,7 +197,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
   - **"Tüm uygulamalar" kapsülü:** 9 noktalı başlatıcı düğmesi kendi yuvarlak cam kapsülünde durur, üzerine gelince vurgu rengiyle parlar.
   - **İsim baloncuğu:** Bir simgenin üzerine gelince uygulamanın adı simgenin üstünde koyu cam bir baloncukta görünür; yayla belirip hafifçe yükselir, fare dock boyunca gezerken yatay olarak yeni simgenin üzerine kayar.
   - **Sağ tık menüsü:** *New Window* (Yeni Pencere), *Pin to Dock* / *Unpin from Dock* (Sabitle / Sabitlemeyi Kaldır) ve *Close* (uygulamanın pencerelerini kapatır). Sabitlemeler `~/.config/koon-shell/dock-pins.json` dosyasına kaydedilir; bu dosya oluştuktan sonra `[dock].pinned` yerine o kullanılır.
-  - **Akıllı gizlenme** (`[dock] intelli_hide = true`): Odaktaki pencere büyütülmüş veya tam ekranken dock ekranın altına kayarak gizlenir; fare dock'un altındaki en alt 2 px'e değince geri yükselir. Wayland pencere konumlarını istemcilere bildirmediği için "büyütülmüş veya tam ekran" durumu "dock ile çakışıyor" kabul edilir.
+  - **Akıllı gizlenme** (`[dock] intelli_hide = true`): Boyutu değiştirilmiş veya ekranın yarısına yerleştirilmiş bir pencere dâhil, herhangi bir pencere dock ile çakıştığında dock kayarak gizlenir. Çakışma sona erince veya işaretçi dock’un altındaki en alt 2 px’e değince geri gelir. Varsayılan Wayfire eklenti listesine oturum açıldığında `ipc` ve `ipc-rules` eklenir. `~/.config/koon/wayfire/wayfire.ini` dosyasındaki `[core] plugins` listesini özelleştirdiyseniz iki eklentiyi de ekleyip yeniden oturum açın. Pencere konumları alınamazsa dock yalnızca odaktaki pencere büyütülmüş veya tam ekranken gizlenir.
 - **`koon-welcome`:** Secure Boot adımı artık şifre seçmenizi istemek yerine Kōon OS imajının gerçek MOK kayıt şifresini, **`koonos`**, açıkça gösterir.
 - `.github/FUNDING.yml` (Ko-fi ve Kreosus).
 
@@ -477,7 +477,7 @@ status_interval_secs = 3        # ses yenileme aralığı, yalnızca pactl yokke
 pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
 icon_size = 48
 exclusive = true                # büyütülmüş pencereler dock'un üstüne taşmaz
-intelli_hide = false            # büyütülmüş/tam ekran pencere odaktayken gizlen
+intelli_hide = false            # bir pencere dock ile çakıştığında gizlen
 magnification = true            # imleç dalgası
 
 [launcher]
