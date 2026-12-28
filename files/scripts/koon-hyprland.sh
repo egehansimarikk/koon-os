@@ -17,7 +17,8 @@ gpgcheck=1
 gpgkey=file://$work/key
 includepkgs=hypr*,aquamarine,glaze,xdg-desktop-portal-hyprland
 REPO
-dnf -y --setopt="reposdir=/etc/yum.repos.d,$work" --setopt=install_weak_deps=False \
+# Fedora 45 ships its repo files under /usr/share/dnf5/repos.d.
+dnf -y --setopt="reposdir=/etc/yum.repos.d,/etc/distro.repos.d,/usr/share/dnf5/repos.d,$work" --setopt=install_weak_deps=False \
     install hyprland-0.57.2 xdg-desktop-portal-hyprland-1.5.0
 
 # Fedora ships the standalone proxy in plasma-workspace. Avoid pulling in

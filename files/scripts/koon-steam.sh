@@ -30,9 +30,12 @@ gpu_packages() {
 }
 before=$(gpu_packages)
 graphics=(mesa-dri-drivers mesa-libEGL mesa-libGL mesa-vulkan-drivers vulkan-loader libglvnd-glx)
-dnf -y --setopt="reposdir=/etc/yum.repos.d,$repos" --setopt=install_weak_deps=False \
+# Fedora 45 ships its repo files under /usr/share/dnf5/repos.d.
+dnf -y --setopt="reposdir=/etc/yum.repos.d,/etc/distro.repos.d,/usr/share/dnf5/repos.d,$repos" --setopt=install_weak_deps=False \
     install steam steam-devices gamemode mangohud
-[[ -z "$(comm -23 <<< "$before" <(gpu_packages))" ]] || { echo "Steam changed base GPU packages" >&2; exit 1; }
+after=$(gpu_packages)
+changed=$(comm -23 <(echo "$before") <(echo "$after"))
+[[ -z "$changed" ]] || { echo "Steam changed base GPU packages" >&2; exit 1; }
 rpm -q steam steam-devices gamemode mangohud nvidia-driver-libs.i686
 rpm -q "${graphics[@]/%/.i686}" "${graphics[@]/%/.x86_64}"
 test -x /usr/bin/steam

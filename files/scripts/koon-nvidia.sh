@@ -84,10 +84,13 @@ mesa32=(mesa-filesystem mesa-dri-drivers mesa-libgbm mesa-libEGL mesa-libGL mesa
 
 # Packages already installed are left as they are. The 32-bit driver does not
 # depend on the 32-bit Vulkan loader, so that is listed too.
+# Steam needs 32-bit PipeWire. Its AAC library must match the base's
+# libfdk-aac from negativo17, which obsoletes Fedora's fdk-aac-free.
 dnf install -y --setopt=install_weak_deps=False \
     "nvidia-driver-$evr.x86_64" \
     "nvidia-driver-cuda-$evr.x86_64" \
     "nvidia-driver-libs-$evr.i686" \
+    libfdk-aac.i686 \
     libva-nvidia-driver.x86_64 mesa-vulkan-drivers.x86_64 libglvnd-glx.{x86_64,i686} \
     "vulkan-loader$loader.x86_64" \
     "vulkan-loader$loader.i686" \
