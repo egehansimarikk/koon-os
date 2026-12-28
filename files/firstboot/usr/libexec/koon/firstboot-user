@@ -22,6 +22,19 @@ has_user() {
     '
 }
 
+# The non-interactive unit runs before systemd evaluates ConditionPathExists.
+# Refresh the flag on each start, including a retry in the same boot.
+if [[ ${1:-} == --check ]]; then
+    flag=/run/koon-firstboot-user-needed
+    if has_user; then
+        rm -f "$flag"
+    else
+        touch "$flag"
+    fi
+    exit 0
+fi
+
+# Recheck before prompting in case an account appeared after the preflight.
 if has_user; then
     exit 0
 fi

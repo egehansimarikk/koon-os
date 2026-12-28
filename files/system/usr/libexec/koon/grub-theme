@@ -90,6 +90,10 @@ render_config() {
     done
     printf '%s\n' '  fi' \
         '  if terminal_output gfxterm; then' \
+        '    # gfxterm clears over any terminal-box when an entry starts.' \
+        '    if insmod gfxterm_background; then' \
+        '      background_color "#0b0e17"' \
+        '    fi' \
         '    set theme="$koon_theme/theme.txt"' \
         '    export theme' \
         '  fi' \

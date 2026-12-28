@@ -19,11 +19,10 @@ message-color: "#a1a9b1"
 message-bg-color: "#0b0e17"
 
 terminal-font: "Noto Sans Mono Regular 16"
-terminal-box: "terminal_box_*.png"
-terminal-left: "5%"
-terminal-top: "5%"
-terminal-width: "90%"
-terminal-height: "80%"
+terminal-left: "0%"
+terminal-top: "0%"
+terminal-width: "100%"
+terminal-height: "100%"
 terminal-border: "0"
 
 + image {

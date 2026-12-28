@@ -1,0 +1,8 @@
+[Unit]
+Description=Check whether Kōon OS needs a first user account
+After=systemd-user-sessions.service
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/koon/firstboot-user --check
