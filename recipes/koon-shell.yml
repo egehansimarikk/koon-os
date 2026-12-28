@@ -84,6 +84,10 @@ modules:
         - unzip
         - 7zip
         - qps
+        # Documents, calculations and alarms. Nautilus previews already use papers-libs.
+        - papers
+        - gnome-calculator
+        - gnome-clocks
         # Login screen: greetd runs koon-greeter in Wayfire
         # (files/shell/etc/greetd/config.toml).
         - greetd
@@ -171,6 +175,10 @@ modules:
         destination: /
       - source: flathub
         destination: /
+
+  - type: script
+    scripts:
+      - koon-cursor.sh
 
   # Same reason as the chmod in common.yml.
   # Then compile the system dconf database from the overlay's keyfiles

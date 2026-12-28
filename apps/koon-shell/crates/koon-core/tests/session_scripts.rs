@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const TOOLS: [&str; 12] = [
+const TOOLS: [&str; 13] = [
     "bash", "sh", "env", "dirname", "readlink", "cat", "wc", "true", "sed", "mkdir", "cp", "rm",
+    "grep",
 ];
 
 /// A directory with a compositor socket and a `PATH` of its own.
@@ -280,7 +281,9 @@ fn an_untouched_night_light_is_switched_off_at_login() {
 /// gets the new one, and nothing that was changed is touched.
 #[test]
 fn untouched_defaults_are_updated_at_login() {
-    const OLD: [(&str, &str); 4] = [
+    const OLD: [(&str, &str); 6] = [
+        ("input", "cursor_theme = default"),
+        ("input", "cursor_theme = breeze_cursors"),
         ("animate", "minimize_animation = squeezimize"),
         ("animate", "duration = 200ms circle"),
         ("decoration", "title_height = 30"),
@@ -304,6 +307,24 @@ fn untouched_defaults_are_updated_at_login() {
         assert_eq!(login(&around(old)), around(new));
         let own = format!("{key} = 7");
         assert_eq!(login(&around(&own)), around(&own));
+    }
+}
+
+#[test]
+fn only_the_shipped_breeze_environment_is_migrated() {
+    let mut session = Session::new("cursor");
+    let config = session.dir.join(".config/koon/wayfire");
+    std::fs::create_dir_all(&config).unwrap();
+    let env = config.join("environment");
+    for (before, after) in [
+        ("breeze_cursors", "Bibata-Modern-Classic"),
+        ("Custom", "Custom"),
+    ] {
+        let text = |theme| format!("XCURSOR_THEME={theme}\nXCURSOR_SIZE=36\n");
+        std::fs::write(&env, text(before)).unwrap();
+        let ini = "[input]\ncursor_theme = Custom\n";
+        assert_eq!(session.login(ini), ini);
+        assert_eq!(std::fs::read_to_string(&env).unwrap(), text(after));
     }
 }
 
@@ -468,6 +489,11 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
     // A checkout would start its own programs.
     let script = session.dir.join("bin/start-koon-desktop");
     std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
+    std::fs::write(
+        session.dir.join("environment"),
+        "XCURSOR_THEME=Custom\nXCURSOR_SIZE=36\n",
+    )
+    .unwrap();
     let mut login = |outer: Option<&str>| {
         let mut command = session.command("exec start-koon-desktop");
         command
@@ -488,7 +514,7 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
         login(None),
         [
             "--user stop koon-session.target graphical-session.target",
-            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP",
+            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP XCURSOR_THEME XCURSOR_SIZE",
             "--user start koon-session.target",
         ]
     );

@@ -3,7 +3,7 @@ name: build
 on:
   schedule:
     # Daily rebuild to pick up base image and package updates.
-    - cron: "00 06 * * *"
+    - cron: "30 0 * * *"
   push:
     branches: [main]
     # Skipped only when every changed file matches one of these.
@@ -24,7 +24,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Stops at once, with instructions, instead of after a long build.

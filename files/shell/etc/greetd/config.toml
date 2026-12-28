@@ -24,7 +24,7 @@ vt = 1
 # terminal (Super+Enter) or the window switcher, and the exit key is off.
 # Without -c Wayfire would read the greeter account's own config or its
 # defaults. Ctrl+Alt+F1...F12 still switches to a text console for recovery.
-command = "sh -c 'KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'"
+command = "sh -c 'XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24 KOON_WAYFIRE_PID=$$ exec wayfire -c /usr/share/koon/wayfire-greeter.ini'"
 # The account the greeter runs as. Fedora's greetd package creates it as
 # "greetd" (/usr/lib/sysusers.d/greetd.conf); koon-shell's example file says
 # "greeter", which is Arch's name and does not exist here.
