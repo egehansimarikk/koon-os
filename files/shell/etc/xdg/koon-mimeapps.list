@@ -4,3 +4,4 @@
 # account's ~/.config/mimeapps.list comes first.
 [Default Applications]
 inode/directory=org.gnome.Nautilus.desktop
+application/pdf=org.gnome.Papers.desktop
