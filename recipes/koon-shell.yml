@@ -176,6 +176,10 @@ modules:
       - source: flathub
         destination: /
 
+  - type: script
+    scripts:
+      - koon-cursor.sh
+
   # Same reason as the chmod in common.yml.
   # Then compile the system dconf database from the overlay's keyfiles
   # (etc/dconf/db/local.d: dark GTK theme, colour scheme and icons). The

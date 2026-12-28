@@ -128,7 +128,8 @@ open_graphical_session() {
     local name
     local -a names=()
     [[ -n "${KOON_OWNS_SESSION:-}" ]] && command -v systemctl >/dev/null 2>&1 || return 0
-    for name in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP; do
+    for name in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+        XCURSOR_THEME XCURSOR_SIZE; do
         [[ -n "${!name:-}" ]] && names+=("$name")
     done
     # What is left of an earlier session would keep its display.
@@ -305,6 +306,15 @@ else
         log "creating default Wayfire config in $config_dir"
         seed_config "$config_dir"
     fi
+    # Migrate only the exact cursor defaults shipped in earlier sessions.
+    for old_theme in default breeze_cursors; do
+        update_default "$config_dir/wayfire.ini" input "cursor_theme = $old_theme" \
+            'cursor_theme = Bibata-Modern-Classic'
+    done
+    if grep -qx 'XCURSOR_THEME=breeze_cursors' "$config_dir/environment" 2>/dev/null; then
+        sed -i --follow-symlinks 's/^XCURSOR_THEME=breeze_cursors$/XCURSOR_THEME=Bibata-Modern-Classic/' \
+            "$config_dir/environment" || log "warning: cannot update cursor environment"
+    fi
     neutral_night_light "$config_dir/wayfire.ini"
     enable_dock_geometry "$config_dir/wayfire.ini"
     # Minimising bent the window into a ribbon. In light mode the animation is
@@ -336,6 +346,12 @@ fi
 # to use another agent.
 unset KOON_POLKIT_AGENT
 load_environment "$config_dir/environment"
+
+# Older environment files set only the size. Follow Wayfire in that case.
+if [[ -z "${KOON_WAYFIRE_DIR:-}" && -z "${XCURSOR_THEME:-}" ]]; then
+    XCURSOR_THEME="$(sed -n '/^\[input\]/,/^\[/ s/^[[:space:]]*cursor_theme[[:space:]]*=[[:space:]]*//p' "$config_dir/wayfire.ini")" || XCURSOR_THEME=
+    export XCURSOR_THEME="${XCURSOR_THEME:-Bibata-Modern-Classic}"
+fi
 
 # ~/Desktop, ~/Downloads… for a new home directory. Wayfire runs no XDG
 # autostart, where other desktops do this. Existing (customised) entries of
