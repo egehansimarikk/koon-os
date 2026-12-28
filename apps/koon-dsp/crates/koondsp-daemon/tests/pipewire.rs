@@ -210,6 +210,41 @@ impl Session {
         left_channel(&file)
     }
 
+    // Capture at the simulated card itself. At 64 frames a separate pw-cat recorder
+    // can miss a cycle even when the entire processed block reached the card.
+    fn record_card(&self, rate: u32, quantum: u32) -> Vec<f64> {
+        self.wait_for("graph rate and quantum", |s| {
+            let health = s.health();
+            health.is_active && (health.sample_rate, health.quantum) == (rate, quantum)
+        });
+        let file = self.dir.path().join(format!("hw1-{rate}-{quantum}.wav"));
+        let capture = |path: &str| {
+            let props = format!(r#"{{ params = [ "debug.wav-path" {path:?} ] }}"#);
+            self.run("pw-cli", &["set-param", "hw1", "Props", &props])
+                .unwrap();
+        };
+        capture(file.to_str().unwrap());
+        thread::sleep(Duration::from_secs(1));
+        capture("");
+
+        // PipeWire's adapter writes stereo IEEE float WAV at the graph rate.
+        let wav = fs::read(file).unwrap();
+        assert_eq!(&wav[20..24], &[3, 0, 2, 0]);
+        assert_eq!(&wav[24..28], &rate.to_le_bytes());
+        assert_eq!(&wav[34..36], &32_u16.to_le_bytes());
+        assert_eq!(&wav[36..40], b"data");
+        let (frames, trailing) = wav[44..].as_chunks::<8>();
+        assert!(trailing.is_empty());
+        frames
+            .iter()
+            .map(|frame| {
+                let sample = f32::from_le_bytes(frame[..4].try_into().unwrap());
+                assert!(sample.is_finite());
+                f64::from(sample)
+            })
+            .collect()
+    }
+
     fn set_graph(&self, key: &str, value: u32) {
         let arguments = ["-n", "settings", "0", key, &value.to_string()];
         self.run("pw-metadata", &arguments).unwrap();
@@ -322,7 +357,7 @@ fn nothing_is_lost_at_any_rate_or_block_size() {
     for (rate, quantum) in [(48_000, 1024), (48_000, 64), (44_100, 256), (48_000, 2048)] {
         session.set_graph("clock.force-rate", rate);
         session.set_graph("clock.force-quantum", quantum);
-        let recording = session.record("hw1", rate, || thread::sleep(Duration::from_secs(1)));
+        let recording = session.record_card(rate, quantum);
         let context = format!("{rate} Hz, {quantum} frames");
         assert!(recording.len() > 30_000, "{context}: {}", recording.len());
         let worst = discontinuity(&recording, f64::from(rate));
