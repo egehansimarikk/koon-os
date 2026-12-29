@@ -40,6 +40,7 @@ pub enum Action {
     Confirm(SessionAction),
     Toggle(String),
     ScreenText,
+    PickColor,
     Translate(String),
     Choose(String),
     Copy(String),
@@ -65,6 +66,9 @@ pub struct Deck {
     pub control: Option<toplevel::ToplevelControl>,
     timer: Option<Instant>,
     timer_id: u64,
+    focus_timer: bool,
+    cycles: u32,
+    levels: [Option<u8>; 3],
     pub samples: Option<Job>,
     pub forecast: Option<Job>,
 }
@@ -86,6 +90,8 @@ pub enum Event {
     Submit(String),
     Pick(usize),
     Action(Action),
+    Levels(u64, [Option<u8>; 3]),
+    Level(usize, u8),
     Icons(u64, Vec<(usize, Pixels)>),
     Ocr(u64, Result<String, String>),
     Loaded(u64, Result<Loaded, String>),
@@ -98,6 +104,7 @@ pub enum Event {
 pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError> {
     let ui = DeckWindow::new()?;
     connect!(ui,dispatch,{
+        on_level(i,v)=>Message::Deck(Event::Level(i as usize,v as u8)),
         on_select(i)=>Message::Deck(Event::Pick(i as usize)),
         on_close_request()=>Message::Deck(Event::Close),
         on_filter(text)=>Message::Deck(Event::Filter(text.into())),
@@ -232,6 +239,16 @@ impl Deck {
                             "Super"
                         },
                     );
+                    let mut key = key;
+                    if o.enabled("cheatsheet.splitButtons") {
+                        key = key.replace('+', "  ·  ");
+                    }
+                    if o.enabled("cheatsheet.useMouseSymbol") {
+                        key = key.replace("Mouse", "🖱");
+                    }
+                    if o.enabled("cheatsheet.useFnSymbol") {
+                        key = key.replace("Fn", "ƒ");
+                    }
                     self.push(&key, &k.action, Action::None);
                 }
                 self.command("Edit shortcuts", "koon-settings --page shortcuts");
@@ -274,6 +291,7 @@ impl Deck {
     }
     fn close(&mut self) {
         self.generation += 1;
+        self.levels = [None; 3];
         self.view.clear();
         self.items.clear();
         self.apps.clear();
@@ -293,7 +311,7 @@ impl Panel {
             Event::Ocr(n, result) => {
                 if d.generation == n {
                     d.view = "translate".into();
-                    d.title = "Screen text".into();
+                    d.title = "Screen selection".into();
                     d.columns = 2;
                     match result {
                         Ok(text) => {
@@ -391,23 +409,61 @@ impl Panel {
                     _ => Err("Unavailable".into()),
                 });
             }
-            Event::Elapsed(id) => {
-                if d.timer_id == id {
-                    d.timer = None;
+            Event::Levels(n, levels) => {
+                if n == d.generation {
+                    d.levels = levels;
+                }
+            }
+            Event::Level(i, value) => {
+                if i < 3 && d.levels[i].is_some() {
+                    d.levels[i] = Some(value);
                     return Task::perform(
-                        async { notify_center::alert("clock", "Pomodoro", "Time is up").await },
-                        |_| Message::Finished,
+                        async move {
+                            match i {
+                                0 => audio::set_volume(value).await,
+                                1 => audio::set_input_volume(value).await,
+                                _ => return koon_core::brightness::set(value).await,
+                            }
+                            Ok(())
+                        },
+                        Message::Done,
                     );
                 }
             }
+            Event::Elapsed(id) => {
+                if d.timer_id == id {
+                    d.timer = None;
+                    let msg = if d.focus_timer {
+                        d.cycles += 1;
+                        if d.cycles
+                            >= o.number("time.pomodoro.cyclesBeforeLongBreak").max(1.) as u32
+                        {
+                            d.cycles = 0;
+                            "Time for a long break"
+                        } else {
+                            "Time for a short break"
+                        }
+                    } else {
+                        "Break complete"
+                    };
+                    return Task::batch([
+                        services_sound(o, "sounds.pomodoro", "complete"),
+                        Task::perform(
+                            async move { notify_center::alert("clock", "Pomodoro", msg).await },
+                            |_| Message::Finished,
+                        ),
+                    ]);
+                }
+            }
             Event::Action(action) => match action {
-                Action::ScreenText => {
+                Action::ScreenText | Action::PickColor => {
+                    let color = matches!(action, Action::PickColor);
                     d.close();
                     let n = d.generation;
                     return Task::perform(
                         async move {
                             tokio::time::sleep(Duration::from_millis(160)).await;
-                            services::screen_text().await
+                            services::screen_text(color).await
                         },
                         move |r| Message::Deck(Event::Ocr(n, r)),
                     );
@@ -519,6 +575,7 @@ impl Panel {
                     );
                 }
                 Action::Timer(seconds) => {
+                    d.focus_timer = seconds == o.number("time.pomodoro.focus") as u64;
                     d.timer_id += 1;
                     let id = d.timer_id;
                     if seconds == 0 {
@@ -567,7 +624,7 @@ impl Panel {
                         d.columns = o.number("overview.columns").clamp(1., 10.) as i32;
                         let rows = o.number("overview.rows").clamp(1., 10.) as usize;
                         let cols = d.columns as usize;
-                        for pos in 0..(cols * rows).min(self.workspaces.len()) {
+                        for pos in 0..cols * rows {
                             let x = if o.enabled("overview.orderRightLeft") {
                                 cols - 1 - pos % cols
                             } else {
@@ -600,6 +657,13 @@ impl Panel {
                     "action-center" | "sidebar-right" => {
                         d.title = if o.waffle() { "Action center" } else { "Today" }.into();
                         d.detail = format!("{}\n{}", self.now.format("%A, %d %B"), d.weather);
+                        if !o.waffle()
+                            && o.text("sidebar.quickToggles.style") == "android"
+                            && o.changed("sidebar.quickToggles.android.columns")
+                        {
+                            d.columns = (o.number("sidebar.quickToggles.android.columns") as i32)
+                                .clamp(1, 5);
+                        }
                         let toggles = if o.waffle() {
                             o.strings("waffles.actionCenter.toggles")
                                 .collect::<Vec<_>>()
@@ -622,6 +686,10 @@ impl Panel {
                                 "notifications" => "Do not disturb",
                                 "nightLight" => "Night light",
                                 "gameMode" => "Game mode",
+                                "colorPicker" => {
+                                    d.push("Pick colour", "Centre of selection", Action::PickColor);
+                                    continue;
+                                }
                                 "screenSnip" => {
                                     d.command("Screen snip", "koon-capture --region");
                                     continue;
@@ -657,7 +725,10 @@ impl Panel {
                             },
                             Action::Switch,
                         );
-                        d.command("Audio mixer", "koon-settings --page sound");
+                        d.command("Audio mixer", o.text("apps.volumeMixer"));
+                        d.command("Wi-Fi settings", o.text("apps.network"));
+                        d.command("Ethernet settings", o.text("apps.networkEthernet"));
+                        d.command("Bluetooth settings", o.text("apps.bluetooth"));
                     }
                     "tools" => {
                         d.push("Read screen text", "English · Türkçe", Action::ScreenText);
@@ -670,6 +741,10 @@ impl Panel {
                         d.view_link("Wallpaper", "wallpaper-selector");
                         d.command("Kōon DSP", "koondsp");
                         d.command("Performance", "koon-perf");
+                        d.push("Pick colour", "Centre of selection", Action::PickColor);
+                        d.command("Task manager", o.text("apps.taskManager"));
+                        d.command("User settings", o.text("apps.manageUser"));
+                        d.command("Change password", o.text("apps.changePassword"));
                         d.command("Updates", "koon-hub");
                         d.command("Night light", "koon-settings --page display");
                     }
@@ -690,7 +765,17 @@ impl Panel {
                     }
                     "calendar" => {
                         d.columns = 7;
-                        d.title = self.now.format_localized("%B %Y", self.locale).to_string();
+                        let locale = koon_core::locale::parse_locale(
+                            &o.text("calendar.locale").replace('-', "_"),
+                        )
+                        .unwrap_or(self.locale);
+                        let count =
+                            if o.waffle() && o.enabled("waffles.calendar.force2CharDayOfWeek") {
+                                2
+                            } else {
+                                usize::MAX
+                            };
+                        d.title = self.now.format_localized("%B %Y", locale).to_string();
                         let first = self.now.date_naive().with_day(1).unwrap();
                         for n in 0..7 {
                             d.push(
@@ -699,8 +784,11 @@ impl Panel {
                                         first.weekday().num_days_from_monday().into(),
                                     )
                                     + chrono::Duration::days(n))
-                                .format_localized("%a", self.locale)
-                                .to_string(),
+                                .format_localized("%a", locale)
+                                .to_string()
+                                .chars()
+                                .take(count)
+                                .collect::<String>(),
                                 "",
                                 Action::None,
                             );
@@ -766,6 +854,32 @@ impl Panel {
                     "translate" => d.detail = "Enter sends the text to Google Translate.".into(),
                     _ => (),
                 }
+                if matches!(view.as_str(), "sidebar-right" | "action-center")
+                    && o.enabled("sidebar.quickSliders.enable")
+                {
+                    let n = d.generation;
+                    let (v, m, b) = (
+                        o.enabled("sidebar.quickSliders.showVolume"),
+                        o.enabled("sidebar.quickSliders.showMic"),
+                        o.enabled("sidebar.quickSliders.showBrightness"),
+                    );
+                    let read = Task::perform(
+                        async move {
+                            let (volume, mic, screen) = tokio::join!(
+                                audio::get(),
+                                audio::get_input(),
+                                koon_core::brightness::get()
+                            );
+                            [
+                                volume.filter(|_| v).map(|v| v.percent),
+                                mic.filter(|_| m).map(|v| v.percent),
+                                screen.filter(|_| b),
+                            ]
+                        },
+                        move |values| Message::Deck(Event::Levels(n, values)),
+                    );
+                    return Task::batch([self.close_popovers(), read]);
+                }
                 return self.close_popovers();
             }
         }
@@ -798,6 +912,21 @@ impl Panel {
         ui.set_overview(view == "overview");
         ui.set_crosshair(view == "crosshair");
         ui.set_preview(d.preview.clone());
+        ui.set_image_scale(opts.number("overlay.floatingImage.scale").clamp(0.05, 1.) as f32);
+        ui.set_overlay_alpha(opts.number("overlay.clickthroughOpacity").clamp(0.05, 1.) as f32);
+        ui.set_zoom(opts.enabled("overlay.openingZoomAnimation"));
+        ui.set_overview_scale(opts.number("overview.scale").clamp(0.08, 0.5) as f32);
+        ui.set_key_size(if view == "cheatsheet" {
+            opts.number("cheatsheet.fontSize.key").clamp(8., 26.) as f32
+        } else {
+            0.
+        });
+        ui.set_comment_size(if view == "cheatsheet" {
+            opts.number("cheatsheet.fontSize.comment").clamp(8., 22.) as f32
+        } else {
+            0.
+        });
+        ui.set_title_family(opts.text("appearance.fonts.title").into());
         ui.set_waffle(opts.waffle());
         ui.set_bottom(if opts.waffle() {
             opts.enabled("waffles.bar.bottom")
@@ -821,6 +950,10 @@ impl Panel {
             .into(),
         );
         ui.set_dim(opts.enabled("overlay.darkenScreen"));
+        ui.set_levels(refreshed(
+            ui.get_levels(),
+            d.levels.map(|v| v.map_or(-1, i32::from)).to_vec(),
+        ));
         ui.set_columns(d.columns.max(1));
         ui.set_tiles(refreshed(
             ui.get_tiles(),
@@ -837,6 +970,28 @@ impl Panel {
         let number = |key: &str| o.number(&format!("background.widgets.clock.{key}")) as f32;
         let cookie = !o.waffle() && o.text("background.widgets.clock.style") == "cookie";
         ui.set_cookie(cookie);
+        ui.set_ticks(clock("cookie.timeIndicators"));
+        ui.set_marks(clock("cookie.hourMarks"));
+        ui.set_dial(
+            o.text("background.widgets.clock.cookie.dialNumberStyle")
+                .into(),
+        );
+        ui.set_fill(o.text("background.widgets.clock.cookie.hourHandStyle") == "fill");
+        ui.set_minute_style(
+            o.text("background.widgets.clock.cookie.minuteHandStyle")
+                .into(),
+        );
+        ui.set_second_style(
+            o.text("background.widgets.clock.cookie.secondHandStyle")
+                .into(),
+        );
+        ui.set_second(self.now.second() as f32);
+        ui.set_bubble(o.text("background.widgets.clock.cookie.dateStyle") == "bubble");
+        ui.set_rotate(clock("cookie.constantlyRotate") && !self.look.calm);
+        ui.set_vertical(clock("digital.vertical"));
+        ui.set_roundness(number("digital.font.roundness").clamp(0., 100.));
+        ui.set_stretch(number("digital.font.width").clamp(50., 150.) / 100.);
+        ui.set_adaptive(clock("digital.adaptiveAlignment"));
         ui.set_sides(number("cookie.sides").clamp(4., 36.) as i32);
         ui.set_clock_visible(!fullscreen && clock("enable") && !clock("showOnlyWhenLocked"));
         ui.set_date_visible(if cookie {
@@ -864,14 +1019,19 @@ impl Panel {
         } else {
             0.
         };
-        let vertical = o.enabled("background.parallax.vertical");
+        let vertical = o.enabled("background.parallax.vertical")
+            || (o.enabled("background.parallax.autoVertical")
+                && ui.window().size().height > ui.window().size().width);
         ui.set_offset_x(if vertical { side } else { shift + side });
         ui.set_offset_y(if vertical { shift } else { 0. });
+        let time = self.now.format(&self.config.panel.clock_format).to_string();
         ui.set_time(
-            self.now
-                .format(&self.config.panel.clock_format)
-                .to_string()
-                .into(),
+            if clock("digital.vertical") {
+                time.replacen(':', "\n", 1)
+            } else {
+                time
+            }
+            .into(),
         );
         ui.set_date(
             self.now

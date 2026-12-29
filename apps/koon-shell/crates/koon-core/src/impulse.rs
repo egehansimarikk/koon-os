@@ -1,9 +1,33 @@
 //! Shell-specific options. Keys track dots-hyprland cbd6bd0. Only overrides
 //! are written, preserving unknown keys and future defaults on image upgrades.
-use serde_json::Value;
+pub use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::{Arc, LazyLock};
+
+/// Explicit activation inventory. A new key defaults to storage only until a
+/// consumer and its activation point have been reviewed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Activation {
+    Stored,
+    Startup,
+    OnUse,
+    Partial,
+    Reload,
+}
+pub static ACTIVATION: LazyLock<BTreeMap<String, Activation>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../assets/config/impulse-activation.json"
+    ))
+    .expect("invalid activation inventory")
+});
+pub fn activation(key: &str) -> Activation {
+    if key.starts_with("effects.") {
+        return Activation::Reload;
+    }
+    ACTIVATION.get(key).copied().unwrap_or(Activation::Stored)
+}
 
 pub type Values = BTreeMap<String, Value>;
 pub static DEFAULTS: LazyLock<Arc<Values>> = LazyLock::new(|| {
@@ -40,6 +64,14 @@ fn validate(key: &str, value: &Value) -> io::Result<()> {
     });
     let valid = valid
         && match key {
+            "battery.suspend" | "battery.low" | "battery.critical" => {
+                value.as_u64().is_some_and(|v| v <= 100)
+            }
+            "battery.full" => value.as_u64().is_some_and(|v| (1..=101).contains(&v)),
+            "sidebar.quickToggles.android.toggles" => value
+                .as_array()
+                .is_some_and(|a| a.iter().all(|item| item["type"].is_string())),
+            "language.ui" => matches!(value.as_str(), Some("auto" | "tr" | "en")),
             "panelFamily" => matches!(value.as_str(), Some("ii" | "waffle")),
             "appearance.palette.type" => matches!(
                 value.as_str(),
@@ -80,6 +112,23 @@ fn validate(key: &str, value: &Value) -> io::Result<()> {
             format!("Invalid setting: {key}"),
         ))
     }
+}
+
+pub fn parse(key: &str, text: &str) -> io::Result<Value> {
+    let value = if DEFAULTS.get(key).is_some_and(Value::is_string) {
+        Value::from(text)
+    } else {
+        serde_json::from_str(text).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?
+    };
+    validate(key, &value)?;
+    Ok(value)
+}
+
+pub fn display(value: &Value) -> String {
+    value
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| value.to_string())
 }
 
 impl Options {
@@ -193,8 +242,16 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         assert_eq!(DEFAULTS.len(), 280);
+        assert!(DEFAULTS.keys().eq(ACTIVATION.keys()));
+        assert_eq!(activation("unlisted"), Activation::Stored);
+        assert_eq!(activation("bar.vertical"), Activation::Reload);
+        assert_eq!(
+            activation("notifications.monitor.name"),
+            Activation::Startup
+        );
         for (k, v) in DEFAULTS.iter() {
-            validate(k, v).unwrap();
+            validate(k, v).unwrap_or_else(|e| panic!("{k}: {e}"));
+            assert_eq!(&parse(k, &display(v)).unwrap(), v);
         }
         assert!(validate("panelFamily", &Value::from("invalid")).is_err());
         assert!(validate("overview.rows", &Value::from(0)).is_err());

@@ -459,6 +459,8 @@ pub(crate) struct Panel {
     status: Status,
     /// Latch for the low-battery notification.
     battery_warned: bool,
+    critical_warned: bool,
+    suspended: bool,
     /// The notification centre, followed live over D-Bus.
     center: Option<CenterState>,
     /// Pending updates; kept when koon-hub quits, as it only serves while
@@ -484,10 +486,50 @@ pub(crate) struct Panel {
     volume_poll: Option<(Duration, Job)>,
 }
 
+fn services_sound(
+    o: &koon_core::impulse::Options,
+    key: &str,
+    event: &'static str,
+) -> Task<Message> {
+    if !o.enabled(key) {
+        return Task::none();
+    }
+    let theme = o.text("sounds.theme").to_owned();
+    Task::perform(
+        async move {
+            if theme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            {
+                for extension in ["oga", "ogg", "wav"] {
+                    let path = std::path::PathBuf::from(format!(
+                        "/usr/share/sounds/{theme}/stereo/{event}.{extension}"
+                    ));
+                    if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+                        let _ = tokio::process::Command::new("pw-play")
+                            .arg(path)
+                            .kill_on_drop(true)
+                            .status()
+                            .await;
+                        break;
+                    }
+                }
+            }
+        },
+        |_| Message::Finished,
+    )
+}
+
 impl Panel {
     fn new() -> (Self, Task<Message>) {
         let mut panel = Panel::with(Config::load());
+        let startup = if panel.config.impulse.enabled("osk.pinnedOnStartup") {
+            Task::done(Message::Deck(deck::Event::Open("osk".into())))
+        } else {
+            Task::none()
+        };
         let tasks = [
+            startup,
             panel.follow_config(),
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(network::stream(), Message::Network),
@@ -525,6 +567,8 @@ impl Panel {
             windows: Arc::default(),
             status: Status::default(),
             battery_warned: false,
+            critical_warned: false,
+            suspended: false,
             center: None,
             updates: 0,
             replay: false,
@@ -580,7 +624,13 @@ impl Panel {
             self.deck.forecast = Some(job);
             tasks.push(task);
         }
-        let precision = if options.enabled("time.secondPrecision") {
+        let cookie_seconds = !options.waffle()
+            && options.enabled("background.widgets.clock.enable")
+            && !options.enabled("background.widgets.clock.showOnlyWhenLocked")
+            && options.text("background.widgets.clock.style") == "cookie"
+            && (options.text("background.widgets.clock.cookie.secondHandStyle") != "none"
+                || options.enabled("background.widgets.clock.cookie.constantlyRotate"));
+        let precision = if options.enabled("time.secondPrecision") || cookie_seconds {
             Precision::Second
         } else {
             Precision::of(&panel.clock_format)
@@ -604,6 +654,7 @@ impl Panel {
         match message {
             Message::Deck(event) => self.deck_event(event),
             Message::DeckUtility(cmd) => match cmd.as_str() {
+                "color" => self.deck_event(deck::Event::Action(deck::Action::PickColor)),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
                 "record" => Task::done(Message::Launch("koon-capture")),
                 "osk" => self.deck_event(deck::Event::Open(cmd)),
@@ -658,11 +709,65 @@ impl Panel {
                 Task::none()
             }
             Message::Battery(battery) => {
+                let previous = self.status.battery;
                 self.status.battery = battery;
-                let low = self.config.impulse.number("battery.low").clamp(1., 95.) as u8;
-                if battery::warn_at(battery, &mut self.battery_warned, low, low + 5) {
-                    let percent = battery.map_or(0, |b| b.percent);
-                    return Task::perform(battery::notify_low(percent), |()| Message::Finished);
+                let o = &self.config.impulse;
+                let Some(bat) = battery else {
+                    return Task::none();
+                };
+                let low = o.number("battery.low").clamp(1., 95.) as u8;
+                let critical = (o.number("battery.critical") as u8).min(low);
+                let full = o.number("battery.full") as u8;
+                let suspend = (o.number("battery.suspend") as u8).min(critical);
+                if bat.charging || bat.percent > suspend {
+                    self.suspended = false;
+                }
+                if o.enabled("battery.automaticSuspend")
+                    && !bat.charging
+                    && bat.percent <= suspend
+                    && !self.suspended
+                {
+                    self.suspended = true;
+                    return Task::done(Message::Session(SessionAction::Suspend));
+                }
+                let warning = battery::warn_at(battery, &mut self.battery_warned, low, low + 5);
+                let critical = battery::warn_at(
+                    battery,
+                    &mut self.critical_warned,
+                    critical + 1,
+                    critical + 5,
+                );
+                let full = bat.charging
+                    && bat.percent >= full
+                    && previous.is_some_and(|p| p.percent < full);
+                if warning || critical || full {
+                    let title = if critical {
+                        "Battery critical"
+                    } else if full {
+                        "Battery charged"
+                    } else {
+                        "Battery low"
+                    };
+                    let icon = if full {
+                        "battery-full-charged-symbolic"
+                    } else {
+                        "battery-caution-symbolic"
+                    };
+                    let sound = services_sound(
+                        o,
+                        "sounds.battery",
+                        if full { "battery-full" } else { "battery-low" },
+                    );
+                    return Task::batch([
+                        sound,
+                        Task::perform(
+                            async move {
+                                notify_center::alert(icon, title, &format!("{}%", bat.percent))
+                                    .await
+                            },
+                            |_| Message::Finished,
+                        ),
+                    ]);
                 }
                 Task::none()
             }
@@ -831,6 +936,24 @@ impl Panel {
         let o = &self.config.impulse;
         ui.set_waffle(o.waffle());
         ui.set_vertical(!o.waffle() && o.enabled("bar.vertical"));
+        ui.set_monochrome(o.enabled("tray.monochromeIcons"));
+        ui.set_left_symbol(o.text("bar.topLeftIcon").into());
+        ui.set_borderless(o.enabled("bar.borderless"));
+        ui.set_float_shadow(o.enabled("bar.floatStyleShadow"));
+        ui.set_number_family(
+            if o.enabled("bar.workspaces.useNerdFont") {
+                o.text("appearance.fonts.iconNerd")
+            } else {
+                o.text("appearance.fonts.numbers")
+            }
+            .into(),
+        );
+        ui.set_number_map(refreshed(
+            ui.get_number_map(),
+            o.strings("bar.workspaces.numberMap")
+                .map(Into::into)
+                .collect(),
+        ));
         ui.set_group_style(o.number("bar.cornerStyle") as i32);
         ui.set_bar_background(o.enabled("bar.showBackground"));
         ui.set_left_align(o.enabled("waffles.bar.leftAlignApps"));
@@ -849,6 +972,7 @@ impl Panel {
             ui.get_utilities(),
             [
                 ("ScreenSnip", "capture"),
+                ("ColorPicker", "color"),
                 ("MicToggle", "mic"),
                 ("KeyboardToggle", "osk"),
                 ("DarkModeToggle", "darkMode"),
@@ -918,7 +1042,11 @@ impl Panel {
         ui.set_show_perf(perf.is_some());
         ui.set_perf(perf.map(perf_badge).unwrap_or_default());
         ui.set_show_bell(self.center.is_some());
-        ui.set_bell(self.center.map(bell).unwrap_or_default());
+        let mut indicator = self.center.map(bell).unwrap_or_default();
+        if !o.enabled("bar.indicators.notifications.showUnreadCount") {
+            indicator.text = Default::default();
+        }
+        ui.set_bell(indicator);
         ui.set_system(refreshed(ui.get_system(), self.system_glyphs()));
         ui.set_system_open(self.qs_popover.is_open());
     }

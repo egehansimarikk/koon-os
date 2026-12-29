@@ -106,6 +106,7 @@ component Cell inherits Rectangle {
 }
 
 export component DockWindow inherits Window {
+    in property <bool> monochrome;
     in property <[Slot]> slots;
     // The middles of the lines between the cells.
     in property <[length]> dividers;
@@ -178,6 +179,7 @@ export component DockWindow inherits Window {
                         width: cell.icon-size;
                         height: cell.icon-size;
                         source: DockSizes.picture(slot.picture, cell.pixels);
+                        colorize: root.monochrome ? Theme.on-surface : transparent;
                         accessible-role: none;
                     }
                     if slot.picture == 0: Icon {

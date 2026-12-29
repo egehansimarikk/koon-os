@@ -123,7 +123,8 @@ fn main() -> ExitCode {
 
     strings::init();
     koon_core::ui::init_fonts();
-    let mut app = App::new(page.unwrap_or(Page::Network), Config::load());
+    let mut app = App::new(page.unwrap_or(Page::Quick), Config::load());
+    app.shell_language();
     let boot = app.boot();
     let result = koon_m3::run(APP_ID, app, boot, new_window);
     ipc::cleanup(IPC_NAME);
@@ -155,6 +156,13 @@ fn new_window(app: &App, dispatch: Dispatch<Message>) -> Result<SettingsWindow, 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    Quick,
+    General,
+    Bar,
+    Background,
+    Interface,
+    Services,
+    Advanced,
     Network,
     Display,
     Sound,
@@ -170,7 +178,15 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 19] = [
+        Page::Quick,
+        Page::General,
+        Page::Bar,
+        Page::Background,
+        Page::Interface,
+        Page::Services,
+        Page::Advanced,
+        Page::About,
         Page::Network,
         Page::Display,
         Page::Sound,
@@ -182,11 +198,17 @@ impl Page {
         Page::Dock,
         Page::Startup,
         Page::Shortcuts,
-        Page::About,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
+            Page::Quick => strings::PAGE_QUICK,
+            Page::General => strings::PAGE_GENERAL,
+            Page::Bar => strings::PAGE_BAR,
+            Page::Background => strings::PAGE_BACKGROUND,
+            Page::Interface => strings::PAGE_INTERFACE,
+            Page::Services => strings::PAGE_SERVICES,
+            Page::Advanced => strings::PAGE_ADVANCED,
             Page::Network => strings::PAGE_NETWORK,
             Page::Display => strings::PAGE_DISPLAY,
             Page::Sound => strings::PAGE_SOUND,
@@ -206,6 +228,13 @@ impl Page {
     /// Command-line / IPC id.
     pub fn id(self) -> &'static str {
         match self {
+            Page::Quick => "quick",
+            Page::General => "general",
+            Page::Bar => "bar",
+            Page::Background => "background",
+            Page::Interface => "interface",
+            Page::Services => "services",
+            Page::Advanced => "advanced",
             Page::Network => "network",
             Page::Display => "display",
             Page::Sound => "sound",
@@ -227,6 +256,13 @@ impl Page {
 
     pub fn icon(self) -> &'static [u8] {
         match self {
+            Page::Quick => symbolic::APPS,
+            Page::General => symbolic::CLOCK,
+            Page::Bar => symbolic::BELL,
+            Page::Background => symbolic::DISPLAY,
+            Page::Interface => symbolic::PALETTE,
+            Page::Services => symbolic::WIFI,
+            Page::Advanced => symbolic::KEYBOARD,
             Page::Network => symbolic::WIFI,
             Page::Display => symbolic::DISPLAY,
             Page::Sound => symbolic::VOLUME,
@@ -398,6 +434,12 @@ pub enum BtAction {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    Filter(String),
+    Deferred(bool),
+    Draft(&'static str, String),
+    SaveOption(&'static str, String),
+    OptionSaved(Result<Box<Config>, String>),
+    Effects(HashMap<String, String>),
     /// The colours changed ([`look::stream`]), and what they come from.
     Look(Box<(ShellLook, ThemeFile)>),
     /// Light mode turned on or off ([`koon_core::perf`]).
@@ -511,6 +553,7 @@ pub enum Message {
 /// Last save / action result shown under the sidebar.
 #[derive(Debug, Clone)]
 pub enum Status {
+    Stored,
     Idle,
     Saved,
     Failed(String),
@@ -529,6 +572,11 @@ pub struct App {
     shown: form::Shown,
     tabs: Rc<VecModel<Tab>>,
     pub config: Config,
+    pub drafts: HashMap<&'static str, String>,
+    pub filter: String,
+    pub deferred: bool,
+    pub effects: HashMap<String, String>,
+    pending: std::collections::VecDeque<(&'static str, String)>,
     pub status: Status,
     pub terminal: String,
 
@@ -608,6 +656,11 @@ impl App {
             _ => String::new(),
         };
         App {
+            drafts: Default::default(),
+            filter: String::new(),
+            deferred: false,
+            effects: Default::default(),
+            pending: Default::default(),
             page,
             refresh: None,
             look: ShellLook::new(&config, &theme, false),
@@ -707,7 +760,7 @@ impl App {
             Page::Power => system(SystemMessage::PowerRefresh),
             Page::DateTime => self.enter_clock(),
             Page::Input => Task::perform(setup::read_input(), Message::InputLoaded),
-            Page::Appearance => {
+            Page::Appearance | Page::Quick | Page::Background => {
                 let wallpapers = if self.wallpapers_loaded {
                     self.next_thumbnail()
                 } else {
@@ -732,7 +785,20 @@ impl App {
             Page::About if self.sys.is_none() => {
                 Task::perform(sysinfo::gather(), |s| Message::SysInfo(Box::new(s)))
             }
-            Page::About | Page::Panel => Task::none(),
+            Page::About
+            | Page::Panel
+            | Page::General
+            | Page::Bar
+            | Page::Services
+            | Page::Interface => Task::none(),
+            Page::Advanced => Task::perform(
+                async {
+                    tokio::task::spawn_blocking(pages::impulse::effects)
+                        .await
+                        .unwrap_or_default()
+                },
+                Message::Effects,
+            ),
         };
         Task::batch([load, refresh])
     }
@@ -743,6 +809,37 @@ impl App {
         } else {
             Task::none()
         }
+    }
+
+    fn shell_language(&self) {
+        match self.config.impulse.text("language.ui") {
+            "en" => strings::set_turkish(false),
+            "tr" => strings::set_turkish(true),
+            _ => strings::init(),
+        }
+    }
+
+    // Serialise disk writes so two rapid gestures cannot commit in reverse order.
+    fn save_next(&self) -> Task<Message> {
+        let Some((key, raw)) = self.pending.front().cloned() else {
+            return Task::none();
+        };
+        Task::perform(
+            async move {
+                let config = tokio::task::spawn_blocking(move || {
+                    pages::impulse::save(key, &raw)?;
+                    Ok::<_, std::io::Error>(Box::new(Config::load()))
+                })
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+                if koon_core::impulse::activation(key) != koon_core::impulse::Activation::Stored {
+                    koon_core::dbus::shell::emit_reload().await?;
+                }
+                Ok(config)
+            },
+            Message::OptionSaved,
+        )
     }
 
     /// Shows a change of the appearance at once, before it is saved.
@@ -823,7 +920,8 @@ impl App {
     /// while the page is shown, so a folder of 4K images never keeps a slow
     /// CPU busy in the background).
     fn next_thumbnail(&mut self) -> Task<Message> {
-        if self.decoding || self.page != Page::Appearance {
+        if self.decoding || !matches!(self.page, Page::Appearance | Page::Quick | Page::Background)
+        {
             return Task::none();
         }
         match self.wallpapers.iter().find(|w| w.thumb.is_none()) {
@@ -863,6 +961,8 @@ impl App {
                 } else {
                     Task::none()
                 };
+                self.filter.clear();
+                self.deferred = false;
                 self.page = page;
                 Task::batch([leave, self.enter(page)])
             }
@@ -874,6 +974,58 @@ impl App {
                 }
             }
             Message::Exit => Task::exit(),
+            Message::Deferred(on) => {
+                self.deferred = on;
+                Task::none()
+            }
+            Message::Filter(s) => {
+                self.filter = s;
+                Task::none()
+            }
+            Message::Effects(values) => {
+                self.effects = values;
+                Task::none()
+            }
+            Message::Draft(key, s) => {
+                self.drafts.insert(key, s);
+                Task::none()
+            }
+            Message::SaveOption(key, s) => {
+                self.pending.push_back((key, s));
+                if self.pending.len() == 1 {
+                    self.save_next()
+                } else {
+                    Task::none()
+                }
+            }
+            Message::OptionSaved(result) => {
+                if let Some((key, raw)) = self.pending.pop_front() {
+                    match result {
+                        Ok(config) => {
+                            self.config = *config;
+                            if self.drafts.get(key) == Some(&raw) {
+                                self.drafts.remove(key);
+                            }
+                            if key.starts_with("effects.") {
+                                self.effects.insert(key.into(), raw);
+                            }
+                            if key == "language.ui" {
+                                self.shell_language();
+                            }
+                            self.restyle();
+                            self.status = if koon_core::impulse::activation(key)
+                                == koon_core::impulse::Activation::Stored
+                            {
+                                Status::Stored
+                            } else {
+                                Status::Saved
+                            };
+                        }
+                        Err(e) => self.failed(e),
+                    }
+                }
+                self.save_next()
+            }
             Message::Saved(result) => {
                 match result {
                     Ok(()) => self.status = Status::Saved,
@@ -1586,6 +1738,12 @@ impl koon_m3::App for App {
 
         let (outcome, icon, text, detail) = match &self.status {
             Status::Idle => (Kind::Idle, symbolic::INFO, "", "".into()),
+            Status::Stored => (
+                Kind::Info,
+                symbolic::INFO,
+                strings::STORED_STATUS.get(),
+                "".into(),
+            ),
             Status::Saved => (Kind::Ok, symbolic::CHECK, strings::SAVED.get(), "".into()),
             Status::Failed(err) => {
                 let text = strings::SAVE_FAILED.get();

@@ -19,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use koon_theme::{Seed, ThemeFile};
+use koon_theme::Seed;
 
 use crate::{hyprland, pictures};
 
@@ -58,16 +58,7 @@ pub async fn read_environment() -> HashMap<String, String> {
 pub async fn write_environment(vars: Vec<(String, String)>) -> Result<PathBuf, String> {
     blocking(move || {
         let path = environment_path();
-        let content = match std::fs::read_to_string(&path) {
-            Ok(c) => c,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(e),
-        };
         let vars: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(&path, set_vars(&content, &vars))?;
         let input: Vec<(&str, &str, &str)> = vars
             .iter()
             .filter_map(|(k, v)| match *k {
@@ -76,9 +67,17 @@ pub async fn write_environment(vars: Vec<(String, String)>) -> Result<PathBuf, S
                 _ => None,
             })
             .collect();
-        if !input.is_empty() {
-            hyprland::update(&input)?;
-        }
+        crate::atomic::edit(
+            &path,
+            |old| Ok(set_vars(old.unwrap_or_default(), &vars)),
+            || {
+                if input.is_empty() {
+                    Ok(())
+                } else {
+                    hyprland::update(&input)
+                }
+            },
+        )?;
         Ok(path)
     })
     .await
@@ -174,10 +173,23 @@ pub async fn set_wallpaper(path: PathBuf) -> Result<(), String> {
     // The colours of the shell and the apps come from the wallpaper.
     blocking(move || {
         let seed = pictures::read(&path).and_then(|p| Seed::from_image(&p));
-        ThemeFile::update(|theme| {
-            theme.seed = seed;
-            theme.wallpaper = Some(path);
-        })
+        crate::atomic::edit(
+            &koon_theme::file::folder().join(koon_theme::file::FILE),
+            |old| {
+                let mut theme = old
+                    .unwrap_or_default()
+                    .parse::<toml_edit::DocumentMut>()
+                    .map_err(io::Error::other)?;
+                if let Some(seed) = seed {
+                    theme["seed"] = toml_edit::value(seed.to_string());
+                } else {
+                    theme.remove("seed");
+                }
+                theme["wallpaper"] = toml_edit::value(path.to_string_lossy().into_owned());
+                Ok(theme.to_string())
+            },
+            || Ok(()),
+        )
     })
     .await?;
     if crate::launch::find_in_path("swaybg").is_none() {

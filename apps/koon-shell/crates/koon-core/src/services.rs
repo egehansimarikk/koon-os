@@ -205,9 +205,15 @@ pub fn resources(o: Options) -> impl futures::Stream<Item = String> {
                             })
                             .unwrap_or(0)
                     };
-                    let ram = 100 - kb("MemAvailable:") * 100 / kb("MemTotal:").max(1);
+                    let ram =
+                        100u64.saturating_sub(kb("MemAvailable:") * 100 / kb("MemTotal:").max(1));
                     let swap = kb("SwapTotal:");
-                    let mut parts = vec![format!("RAM {ram}%")];
+                    let alert = if ram as f64 >= o.number("bar.resources.memoryWarningThreshold") {
+                        "!"
+                    } else {
+                        ""
+                    };
+                    let mut parts = vec![format!("RAM {ram}%{alert}")];
                     if o.enabled("bar.resources.alwaysShowCpu")
                         || cpu as f64 >= o.number("bar.resources.cpuWarningThreshold")
                     {
@@ -233,7 +239,7 @@ pub fn resources(o: Options) -> impl futures::Stream<Item = String> {
 
 /// User-selected region only. OCR stays local until the user explicitly asks
 /// to translate the recognised text.
-pub async fn screen_text() -> Result<String, String> {
+pub async fn screen_text(color: bool) -> Result<String, String> {
     use tokio::process::Command;
     let shot = Command::new("koon-capture")
         .args(["--region", "--no-clipboard"])
@@ -248,6 +254,21 @@ pub async fn screen_text() -> Result<String, String> {
     let path = std::path::Path::new(path.trim_end());
     if !path.is_absolute() || !path.is_file() {
         return Err("No screenshot returned".into());
+    }
+    if color {
+        let file = path.to_owned();
+        return tokio::task::spawn_blocking(move || {
+            let img = crate::pictures::read(&file)
+                .ok_or("Invalid image")?
+                .to_rgb8();
+            let [r, g, b] = img
+                .get_pixel_checked(img.width() / 2, img.height() / 2)
+                .ok_or("Empty selection")?
+                .0;
+            Ok(format!("#{r:02X}{g:02X}{b:02X}"))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
     }
     let output = Command::new("tesseract")
         .arg(path)

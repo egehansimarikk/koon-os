@@ -504,10 +504,20 @@ impl Launcher {
             }
         };
         if let Some(search) = query("search.prefix.webSearch") {
+            let mut terms = search.to_string();
+            for site in o.strings("search.excludedSites").filter(|id| {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+            }) {
+                terms.push_str(" -site:");
+                terms.push_str(site);
+            }
             let url = format!(
                 "{}{}",
                 o.text("search.engineBaseUrl"),
-                koon_core::services::encode(search)
+                koon_core::services::encode(&terms)
             );
             if url.starts_with("https://") && !search.is_empty() {
                 items.push(Item::Link(
@@ -571,7 +581,11 @@ impl Launcher {
                 });
             }
 
-            if matches!(self.tab, Category::All | Category::System) {
+            if matches!(self.tab, Category::All | Category::System)
+                && (o.enabled("search.prefix.showDefaultActionsWithoutPrefix")
+                    || query("search.prefix.action").is_some()
+                    || self.tab == Category::System)
+            {
                 for (action, label, _, words) in ACTIONS {
                     let shown = if q.is_empty() {
                         self.tab == Category::System

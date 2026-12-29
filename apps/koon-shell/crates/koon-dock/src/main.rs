@@ -146,7 +146,18 @@ impl Program for Surface {
             options.width = Length::Px(width as u32);
             options.height = Length::Px(height as u32);
             options.exclusive_zone = dock.exclusive_zone();
-            options.input = InputRegion::Only(vec![layout.region(dock.input())]);
+            let input = dock.input();
+            let mut region = layout.region(input);
+            if input == Input::Strip {
+                let strip = dock
+                    .config
+                    .impulse
+                    .number("dock.hoverRegionHeight")
+                    .clamp(1., 20.) as i32;
+                region.y += region.height - strip;
+                region.height = strip;
+            }
+            options.input = InputRegion::Only(vec![region]);
         });
         dock.sync(&self.window);
         if !self.window.is_shown()
@@ -906,6 +917,7 @@ impl Dock {
         apply_look(ui, &self.look);
         let layout = self.layout();
         let sizes = ui.global::<DockSizes>();
+        ui.set_monochrome(self.config.impulse.enabled("dock.monochromeIcons"));
         sizes.set_icon(layout.icon);
         sizes.set_card_x(layout.card_x());
         sizes.set_card_width(layout.card_width());

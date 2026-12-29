@@ -114,6 +114,8 @@ component Workspaces inherits Rectangle {
     in property <int> current;
     in property <bool> any-active;
     in property <bool> numbers;
+    in property <string> number-family;
+    in property <[string]> number-map;
     border-radius: 14px;
     background: Theme.surface-container-high;
     callback chosen(id: int);
@@ -131,7 +133,7 @@ component Workspaces inherits Rectangle {
         accessible-action-default => { root.chosen(workspace.id); }
         StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
         if root.numbers: BarText {
-            text: i+1; horizontal-alignment: center;
+            text: i < root.number-map.length ? root.number-map[i] : i+1; font-family: root.number-family; horizontal-alignment: center;
             color: root.current == i ? Theme.primary : Theme.on-surface-variant;
         }
         if !root.numbers: Rectangle {
@@ -166,6 +168,8 @@ export component BarWindow inherits Window {
     in property <bool> revealed: true;
     in property <bool> bar-background: true;
     in property <bool> numbers;
+    in property <string> number-family;
+    in property <[string]> number-map;
     in property <int> group-style;
     in property <string> media-text;
     in property <string> resources;
@@ -174,6 +178,10 @@ export component BarWindow inherits Window {
     callback deck(string);
     callback utility(string);
     in property <[string]> utilities;
+    in property <bool> borderless;
+    in property <bool> monochrome;
+    in property <string> left-symbol;
+    in property <bool> float-shadow;
     callback task(int);
     callback hover(bool);
     // --- left ---
@@ -223,8 +231,10 @@ export component BarWindow inherits Window {
     TouchArea {changed has-hover => {root.hover(self.has-hover);}}
     Rectangle {
         background: root.bar-background ? Look.glass-surface : transparent;
-        border-radius: root.group-style == 1 && !root.waffle ? 20px : 0px;
-        border-color: Look.rim; border-width: root.group-style == 1 ? 1px : 0px;
+        border-radius: root.waffle ? 0px : root.group-style == 1 ? 20px : root.group-style == 2 ? 14px : 0px;
+        border-color: Look.rim; border-width: !root.borderless && root.group-style == 1 ? 1px : 0px;
+        drop-shadow-blur: root.float-shadow && root.group-style == 1 ? 4px : 0px;
+        drop-shadow-color: #00000040;
     }
     if root.vertical && root.revealed: Rectangle {
         VerticalLayout {
@@ -245,7 +255,7 @@ export component BarWindow inherits Window {
                 clicked => {root.tray-clicked(item.key);}
                 middle-clicked => {root.tray-middle-clicked(item.key);}
                 right-clicked => {root.tray-right-clicked(item.key);}
-                Image {width: 16px; height: 16px; source: item.picture.width > 0 ? item.picture : @image-url("../../koon-core/ui/icons/app-fallback.svg");}
+                Image {width: 16px; height: 16px; colorize:root.monochrome ? Theme.on-surface : transparent; source: item.picture.width > 0 ? item.picture : @image-url("../../koon-core/ui/icons/app-fallback.svg");}
             }
             Capsule {label:root.bell-label;clicked => {root.open-notifications();} BarIcon {source:root.bell.icon;ink: Theme.on-surface;}}
             Capsule {label:root.system-label;clicked => {root.open-quick-settings();} BarIcon {source:@image-url("../../koon-core/ui/icons/gear.svg");ink: Theme.primary;}}
@@ -264,7 +274,8 @@ export component BarWindow inherits Window {
             label: "Assistant";
             clicked => {root.deck("sidebar-left");}
             right-clicked => {root.open-launcher();}
-            BarIcon {source: root.logo; ink: Theme.primary; size: 20px;}
+            if root.left-symbol == "spark": BarText {text:"✦"; color:Theme.primary; font-size:20px;}
+            if root.left-symbol != "spark": BarIcon {source: root.left-symbol == "heart" ? @image-url("../../koon-core/ui/icons/heart.svg") : root.logo; ink: Theme.primary; size: 20px;}
         }
         Text {
             horizontal-stretch: 1; min-width: 0px;
@@ -303,7 +314,7 @@ export component BarWindow inherits Window {
         }
         if !root.waffle && root.show-workspaces: Workspaces {
             workspaces: root.workspaces; current: root.current-workspace;
-            numbers: root.numbers; any-active: root.workspace-active;
+            numbers: root.numbers; number-family:root.number-family; number-map:root.number-map; any-active: root.workspace-active;
             chosen(id) => {root.activate-workspace(id);}
         }
         if !root.waffle && root.width > 800px: Capsule {
@@ -329,7 +340,7 @@ export component BarWindow inherits Window {
                 label: action;
                 clicked => {root.utility(action);}
                 BarIcon {ink:Theme.on-surface-variant; source:
-                    action == "osk" ? @image-url("../../koon-core/ui/icons/keyboard.svg")
+                    action == "color" ? @image-url("../../koon-core/ui/icons/palette.svg") : action == "osk" ? @image-url("../../koon-core/ui/icons/keyboard.svg")
                     : action == "darkMode" ? @image-url("../../koon-core/ui/icons/moon.svg")
                     : action == "powerProfile" ? @image-url("../../koon-core/ui/icons/leaf.svg")
                     : action == "mic" ? @image-url("../../koon-core/ui/icons/headset.svg")
@@ -364,6 +375,7 @@ export component BarWindow inherits Window {
                     width: 14px;
                     height: 14px;
                     source: item.picture;
+                    colorize:root.monochrome ? Theme.on-surface : transparent;
                     accessible-role: none;
                 }
                 if item.picture.width == 0: Icon {

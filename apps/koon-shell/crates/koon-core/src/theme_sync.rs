@@ -287,6 +287,31 @@ pub fn apply(opts: &Options, palette: &Palette, mode: Mode) -> io::Result<()> {
             },
             || Ok(()),
         )?;
+    } else {
+        let dir = home.join("qt6ct");
+        let config = dir.join("qt6ct.conf");
+        if config.try_exists()? {
+            atomic::edit(
+                &config,
+                |old| {
+                    let old = old.unwrap_or_default();
+                    let managed = dir.join("colors/Koon.conf");
+                    if crate::hyprland::get(old, "Appearance", "color_scheme_path").as_deref()
+                        != managed.to_str()
+                        || !managed.is_file()
+                    {
+                        return Ok(old.into());
+                    }
+                    Ok(crate::hyprland::set(
+                        old,
+                        "Appearance",
+                        "custom_palette",
+                        "false",
+                    ))
+                },
+                || Ok(()),
+            )?;
+        }
     }
     // The GTK Settings portal follows this preference. Do not replace the
     // portal backend or change the preference when following the desktop.

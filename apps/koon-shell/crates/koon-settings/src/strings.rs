@@ -57,6 +57,23 @@ strings! {
     HEADING: "Settings", "Ayarlar";
 
     // Sidebar
+    PAGE_QUICK: "Quick", "Hızlı ayarlar";
+    PAGE_GENERAL: "General", "Genel";
+    PAGE_BAR: "Bar", "Çubuk";
+    PAGE_BACKGROUND: "Background", "Arka plan";
+    PAGE_INTERFACE: "Interface", "Arayüz";
+    PAGE_SERVICES: "Services", "Servisler";
+    PAGE_ADVANCED: "Advanced", "Gelişmiş";
+    STORE_ONLY: "Saved only · No effect", "Yalnızca kaydedilir · Etkisi yok";
+    APPLY_START: "After component restart", "Bileşen yeniden başlatılınca";
+    APPLY_USE: "On next use", "Sonraki kullanımda";
+    PARTIAL: "Partial support", "Kısmi destek";
+    FILTER_INACTIVE: "Show only settings without immediate effect", "Yalnızca anında uygulanmayan ayarları göster";
+    STORED_STATUS: "Saved only", "Yalnızca kaydedildi";
+    FIND_OPTION: "Filter options", "Seçenekleri filtrele";
+    SHELL_FAMILY: "Panel family", "Panel ailesi";
+    RESTORE_VALUE: "Reset", "Sıfırla";
+    EFFECTS: "Window effects", "Pencere efektleri";
     PAGE_NETWORK: "Network & Bluetooth", "Ağ ve Bluetooth";
     PAGE_DISPLAY: "Display & Night light", "Ekran ve Gece Işığı";
     PAGE_SOUND: "Sound", "Ses";
