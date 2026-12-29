@@ -66,6 +66,7 @@ pub mod outputs;
 pub mod pam;
 pub mod perf;
 pub mod pictures;
+pub mod services;
 pub mod session_screen;
 pub mod sessions;
 pub mod setup;

@@ -11,6 +11,7 @@ use crate::osd::OsdKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
+    Deck(usize),
     VolumeUp,
     VolumeDown,
     VolumeMute,
@@ -35,6 +36,9 @@ impl Command {
     ];
 
     pub fn parse(s: &str) -> Option<Command> {
+        if let Some(i) = crate::deck::VIEWS.iter().position(|&v| v == s.trim()) {
+            return Some(Self::Deck(i));
+        }
         Self::ALL
             .iter()
             .find(|(name, _)| *name == s.trim())
@@ -55,7 +59,7 @@ pub fn run(arg: Option<&str>) -> i32 {
     }
     // No panel: do it ourselves.
     match cmd {
-        Command::QuickSettings => {
+        Command::Deck(_) | Command::QuickSettings => {
             eprintln!("koon-panel is not running");
             1
         }
@@ -102,9 +106,10 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         }
         Command::BrightnessUp => (OsdKind::Brightness, brightness::change(step).await, false),
         Command::BrightnessDown => (OsdKind::Brightness, brightness::change(-step).await, false),
-        Command::QuickSettings | Command::Notifications | Command::ReloadConfig => {
-            (OsdKind::Volume, None, false)
-        }
+        Command::Deck(_)
+        | Command::QuickSettings
+        | Command::Notifications
+        | Command::ReloadConfig => (OsdKind::Volume, None, false),
     }
 }
 

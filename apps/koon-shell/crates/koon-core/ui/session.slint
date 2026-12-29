@@ -54,6 +54,7 @@ export component Digits inherits HorizontalLayout {
 
 // The wallpaper with the clock at the top, and everything else over it.
 export component SessionScreen inherits FocusScope {
+    in property <bool> centered: true;
     callback escape();
     callback typed(text: string, shift: bool);
     callback caps-lock-pressed();
@@ -102,6 +103,8 @@ export component SessionScreen inherits FocusScope {
             Theme.surface-dim.with-alpha(0.42) 45%, Theme.surface-dim.with-alpha(0.62) 100%);
     }
     VerticalLayout {
+        x: root.centered ? 0px : 24px;
+        width: root.centered ? root.width : min(root.width, 320px);
         y: min(56px, root.height * 0.06);
         height: self.preferred-height;
         spacing: 4px;

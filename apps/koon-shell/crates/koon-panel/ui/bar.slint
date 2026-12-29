@@ -1,4 +1,4 @@
-// The bar at the top of the screen: 34 px high, with targets of 28 px.
+// The bar at the top of the screen: 40 px high, with targets of 28 px.
 
 import { Curve, Icon, Kind, StateLayer, Theme } from "@koon-theme";
 import { Look } from "@koon-shell/shell.slint";
@@ -43,7 +43,6 @@ component Capsule inherits Rectangle {
     callback right-clicked();
     callback scrolled(up: bool);
 
-    y: 3px;
     height: 28px;
     min-width: 28px;
     horizontal-stretch: 0;
@@ -114,8 +113,10 @@ component Workspaces inherits Rectangle {
     // The last one that was active, for as long as none is.
     in property <int> current;
     in property <bool> any-active;
+    in property <bool> numbers;
+    border-radius: 14px;
+    background: Theme.surface-container-high;
     callback chosen(id: int);
-    y: 3px;
     width: root.workspaces.length * 28px;
     height: 28px;
     accessible-role: tab-list;
@@ -129,7 +130,11 @@ component Workspaces inherits Rectangle {
         accessible-item-selected: root.any-active && root.current == i;
         accessible-action-default => { root.chosen(workspace.id); }
         StateLayer { hovered: touch.has-hover; pressed: touch.pressed; }
-        Rectangle {
+        if root.numbers: BarText {
+            text: i+1; horizontal-alignment: center;
+            color: root.current == i ? Theme.primary : Theme.on-surface-variant;
+        }
+        if !root.numbers: Rectangle {
             width: 8px;
             height: 8px;
             border-radius: 4px;
@@ -144,9 +149,9 @@ component Workspaces inherits Rectangle {
         // The middle of the pill. It does not travel to where it appears.
         property <length> place: root.current * 28px + 14px;
         x: self.place - self.width / 2;
-        y: 10px;
+        y: root.numbers ? 24px : 10px;
         width: root.any-active ? 20px : 0px;
-        height: 8px;
+        height: root.numbers ? 2px : 8px;
         border-radius: 4px;
         background: Theme.primary;
         animate place { duration: self.width < 1px ? 0ms : Theme.spring; easing: Curve.springy; }
@@ -155,6 +160,22 @@ component Workspaces inherits Rectangle {
 }
 
 export component BarWindow inherits Window {
+    in property <bool> waffle;
+    in property <bool> vertical;
+    in property <bool> left-align;
+    in property <bool> revealed: true;
+    in property <bool> bar-background: true;
+    in property <bool> numbers;
+    in property <int> group-style;
+    in property <string> media-text;
+    in property <string> resources;
+    in property <string> weather;
+    in property <[Workspace]> tasks;
+    callback deck(string);
+    callback utility(string);
+    in property <[string]> utilities;
+    callback task(int);
+    callback hover(bool);
     // --- left ---
     in property <image> logo;
     in property <string> logo-label;
@@ -199,69 +220,101 @@ export component BarWindow inherits Window {
 
     background: transparent;
 
+    TouchArea {changed has-hover => {root.hover(self.has-hover);}}
     Rectangle {
-        background: Look.glass-surface;
-        Rectangle {
-            y: parent.height - 1px;
-            height: 1px;
-            background: Look.rim;
+        background: root.bar-background ? Look.glass-surface : transparent;
+        border-radius: root.group-style == 1 && !root.waffle ? 20px : 0px;
+        border-color: Look.rim; border-width: root.group-style == 1 ? 1px : 0px;
+    }
+    if root.vertical && root.revealed: Rectangle {
+        VerticalLayout {
+            alignment: start; padding: 6px; spacing: 4px;
+            Capsule {label: root.logo-label; clicked => {root.open-launcher();} BarIcon {source:root.logo; ink: Theme.primary;}}
+            Capsule {label:"Assistant";clicked => {root.deck("sidebar-left");} BarText {text:"✦";}}
+            for workspace[i] in root.workspaces: Capsule {
+                active: root.current-workspace == i; label: workspace.name;
+                clicked => {root.activate-workspace(workspace.id);}
+                BarText {text: i + 1;}
+            }
+            Capsule {label:"Overview";clicked => {root.deck("overview");} BarText {text:"▦";}}
+        }
+        VerticalLayout {
+            alignment: end; padding: 6px; spacing: 4px;
+            for item in root.tray: Capsule {
+                label: item.title; active: item.open;
+                clicked => {root.tray-clicked(item.key);}
+                middle-clicked => {root.tray-middle-clicked(item.key);}
+                right-clicked => {root.tray-right-clicked(item.key);}
+                Image {width: 16px; height: 16px; source: item.picture.width > 0 ? item.picture : @image-url("../../koon-core/ui/icons/app-fallback.svg");}
+            }
+            Capsule {label:root.bell-label;clicked => {root.open-notifications();} BarIcon {source:root.bell.icon;ink: Theme.on-surface;}}
+            Capsule {label:root.system-label;clicked => {root.open-quick-settings();} BarIcon {source:@image-url("../../koon-core/ui/icons/gear.svg");ink: Theme.primary;}}
+            Capsule {label:"Calendar";clicked => {root.deck("calendar");} BarText {text:root.time-text; font-size: 9px;}}
         }
     }
+    if !root.vertical && root.revealed: Rectangle {
     HorizontalLayout {
-        x: 4px;
-        width: middle.x - 16px - self.x;
-        height: 100%;
+        visible: !root.waffle;
+        x: 6px;
+        width: max(36px,middle.x - 14px);
+        height: 28px; y: (root.height - 28px) / 2;
         spacing: 4px;
         Capsule {
-            // Its bars run together in 16px.
             inset: 4px;
-            label: root.logo-label;
-            clicked => { root.open-launcher(); }
-            BarIcon { source: root.logo; ink: Theme.primary; size: 20px; }
-        }
-        if root.show-workspaces: Workspaces {
-            workspaces: root.workspaces;
-            current: root.current-workspace;
-            any-active: root.workspace-active;
-            chosen(id) => { root.activate-workspace(id); }
+            label: "Assistant";
+            clicked => {root.deck("sidebar-left");}
+            right-clicked => {root.open-launcher();}
+            BarIcon {source: root.logo; ink: Theme.primary; size: 20px;}
         }
         Text {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            text: root.window-title;
-            color: root.title-faint ? Theme.on-surface-variant : Theme.on-surface;
-            font-size: Theme.text-caption;
-            font-weight: 500;
-            vertical-alignment: center;
-            overflow: elide;
+            horizontal-stretch: 1; min-width: 0px;
+            text: root.window-title; color: root.title-faint ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: Theme.text-caption; font-weight: 500; vertical-alignment: center; overflow: elide;
+        }
+        if root.width > 1160px && root.resources != "": Capsule {
+            label: "Resources"; clicked => {root.open-perf();}
+            BarText {text: root.resources; color: Theme.primary;}
+        }
+        if root.width > 1250px && root.media-text != "": Capsule {
+            label: "Media"; clicked => {root.deck("media");}
+            BarText {text: root.media-text; width: 128px; overflow: elide;}
         }
     }
     middle := HorizontalLayout {
-        // In the middle of the screen, unless the right side needs the room.
-        x: max(120px, min((root.width - self.width) / 2, right.x - self.width - 16px));
+        x: root.waffle && root.left-align ? 8px : max(40px,min((root.width - self.width) / 2, right.x - self.width - 8px));
         width: self.preferred-width;
-        height: 100%;
-        spacing: 8px;
-        if root.date != "": Text {
-            text: root.date;
-            color: Theme.on-surface-variant;
-            font-size: Theme.text-caption;
-            font-weight: 500;
-            vertical-alignment: center;
+        height: 28px; y: (root.height - 28px) / 2; spacing: 6px;
+        Capsule {
+            label: root.logo-label;
+            clicked => {if root.waffle {root.deck("start");} else {root.open-launcher();}}
+            right-clicked => {root.deck("overview");}
+            BarIcon {source: @image-url("../../koon-core/ui/icons/apps.svg"); ink: Theme.primary; size: 18px;}
         }
-        VerticalLayout {
-            alignment: center;
-            Digits {
-                characters: root.time;
-                text: root.time-text;
-                font-size: Theme.text-caption;
+        if root.waffle: Capsule {
+            label: "Task view"; clicked => {root.deck("overview");}
+            BarIcon {source: @image-url("../../koon-core/ui/icons/display.svg"); ink: Theme.on-surface;}
+        }
+        if root.waffle: HorizontalLayout {
+            for task[i] in root.tasks: Capsule {
+                visible: i < 7; active: task.urgent; label: task.name;
+                clicked => {root.task(task.id);}
+                BarText {text: task.name; width: 64px; overflow: elide;}
             }
+        }
+        if !root.waffle && root.show-workspaces: Workspaces {
+            workspaces: root.workspaces; current: root.current-workspace;
+            numbers: root.numbers; any-active: root.workspace-active;
+            chosen(id) => {root.activate-workspace(id);}
+        }
+        if !root.waffle && root.width > 800px: Capsule {
+            label: "Overview"; clicked => {root.deck("overview");}
+            BarIcon {source: @image-url("../../koon-core/ui/icons/search.svg"); ink: Theme.on-surface;}
         }
     }
     // One surface for all that is on the right.
     Rectangle {
         x: right.x;
-        y: 3px;
+        y: (parent.height - self.height) / 2;
         width: right.width;
         height: 28px;
         border-radius: self.height / 2;
@@ -270,7 +323,24 @@ export component BarWindow inherits Window {
     right := HorizontalLayout {
         x: root.width - self.width - 4px;
         width: self.preferred-width;
-        height: 100%;
+        height: 28px; y: (root.height - 28px) / 2;
+        if !root.waffle && root.width >= 1100px: HorizontalLayout {
+            for action in root.utilities: Capsule {
+                label: action;
+                clicked => {root.utility(action);}
+                BarIcon {ink:Theme.on-surface-variant; source:
+                    action == "osk" ? @image-url("../../koon-core/ui/icons/keyboard.svg")
+                    : action == "darkMode" ? @image-url("../../koon-core/ui/icons/moon.svg")
+                    : action == "powerProfile" ? @image-url("../../koon-core/ui/icons/leaf.svg")
+                    : action == "mic" ? @image-url("../../koon-core/ui/icons/headset.svg")
+                    : action == "record" ? @image-url("../../koon-core/ui/icons/play.svg")
+                    : @image-url("../../koon-core/ui/icons/display.svg");}
+            }
+        }
+        if root.weather != "" && root.width > 1250px: Capsule {
+            label:"Weather"; clicked => {root.deck("sidebar-right");}
+            BarText {text: root.weather; width: 112px; overflow: elide;}
+        }
         if root.recording: Capsule {
             inset: 11px;
             label: root.recording-label;
@@ -366,5 +436,20 @@ export component BarWindow inherits Window {
                 }
             }
         }
+
+        Capsule {
+            label:root.waffle ? "Action center" : "Today";
+            clicked => {root.deck(root.waffle ? "action-center" : "sidebar-right");}
+            right-clicked => {root.deck("calendar");}
+            HorizontalLayout {
+                spacing: 6px;
+                if root.date != "" && root.width > 920px: BarText {text: root.date; color: Theme.on-surface-variant;}
+                VerticalLayout {
+                    alignment: center;
+                    Digits {characters:root.time; text:root.time-text; font-size:Theme.text-caption;}
+                }
+            }
+        }
+    }
     }
 }

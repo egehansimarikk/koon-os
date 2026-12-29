@@ -55,18 +55,28 @@ impl Tray {
     }
 
     /// What the bar shows.
-    pub fn icons(&self, scale: f32) -> Vec<TrayIcon> {
+    pub fn icons(&self, scale: f32, o: &koon_core::impulse::Options) -> Vec<TrayIcon> {
         let items = self.items.iter().zip(&self.pictures);
         let icon = |(item, picture): (&tray::TrayItem, &Option<Scalable>)| TrayIcon {
             key: item.key.as_str().into(),
-            title: truncate(&item.title, LONGEST).into(),
+            title: if o.enabled("tray.showItemId") {
+                format!("{} [{}]", item.title, item.id).into()
+            } else {
+                truncate(&item.title, LONGEST).into()
+            },
             picture: picture
                 .as_ref()
                 .map_or_else(Image::default, |p| p.at(TRAY_PICTURE, scale)),
             attention: item.status == tray::ItemStatus::NeedsAttention,
             open: self.is_open(&item.key),
         };
-        items.filter(|(i, _)| i.visible()).map(icon).collect()
+        let mut visible: Vec<_> = items
+            .filter(|(i, _)| i.visible() || !o.enabled("tray.filterPassive"))
+            .collect();
+        visible.sort_by_key(|(i, _)| {
+            o.strings("tray.pinnedItems").any(|s| s == i.id) == o.enabled("tray.invertPinnedItems")
+        });
+        visible.into_iter().map(icon).collect()
     }
 
     /// The popover's surface has gone.

@@ -68,7 +68,15 @@ fn main() -> Result<(), String> {
     ui::run(|shell, dispatch| {
         shell.refuse_clipboard();
         let (center, task) = Center::new();
+        let options = Config::load().impulse;
         let toasts = LayerOptions {
+            output: if options.enabled("notifications.monitor.enable")
+                && !options.text("notifications.monitor.name").is_empty()
+            {
+                koon_wayland::OutputChoice::Named(options.text("notifications.monitor.name").into())
+            } else {
+                Default::default()
+            },
             layer: Layer::Overlay,
             width: Length::Px(TOAST_WIDTH),
             height: Length::Content,

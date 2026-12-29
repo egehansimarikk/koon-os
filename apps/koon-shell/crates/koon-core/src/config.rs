@@ -510,6 +510,55 @@ impl Config {
     pub fn load() -> Self {
         let mut cfg = Self::read_base();
         cfg.impulse = crate::impulse::Options::load();
+        let opts = &cfg.impulse;
+        if opts.changed("osd.timeout") || cfg.osd.timeout_ms == OsdConfig::default().timeout_ms {
+            cfg.osd.timeout_ms = (opts.number("osd.timeout") as u64).clamp(100, 60000);
+        }
+        if opts.changed("notifications.timeout")
+            || cfg.notify.default_timeout_ms == NotifyConfig::default().default_timeout_ms
+        {
+            cfg.notify.default_timeout_ms =
+                (opts.number("notifications.timeout") as u32).clamp(100, 600000);
+        }
+        if opts.waffle() && opts.enabled("waffles.bar.bottom") {
+            cfg.notify.position = NotifyPosition::BottomRight;
+        }
+        if opts.changed("dock.height") {
+            cfg.dock.icon_size = (opts.number("dock.height") as u16)
+                .saturating_sub(16)
+                .clamp(24, 96);
+        }
+        if opts.changed("dock.pinnedApps") {
+            cfg.dock.pinned = opts
+                .strings("dock.pinnedApps")
+                .map(|id| format!("{}.desktop", id.trim_end_matches(".desktop")))
+                .collect();
+        }
+        if opts.enabled("dock.pinnedOnStartup") || !opts.enabled("dock.hoverToReveal") {
+            cfg.dock.intelli_hide = false;
+        }
+        if opts.changed("time.format") || opts.enabled("time.secondPrecision") {
+            let mut time = crate::impulse::format_clock(opts.text("time.format"));
+            if opts.enabled("time.secondPrecision") && !time.contains("%S") {
+                time.push_str(":%S");
+            }
+            cfg.panel.clock_format = time.clone();
+            cfg.lock.clock_format = time;
+        }
+        if opts.changed("time.dateFormat") {
+            cfg.panel.date_format = crate::impulse::format_clock(opts.text("time.dateFormat"));
+            cfg.lock.date_format = cfg.panel.date_format.clone();
+        }
+        if opts.changed("appearance.fonts.main") {
+            cfg.appearance.font = opts.text("appearance.fonts.main").to_string();
+        }
+        if opts.enabled("appearance.transparency.enable") {
+            cfg.appearance.glass_opacity =
+                1. - opts.number("appearance.transparency.backgroundTransparency") as f32;
+        }
+        if opts.changed("apps.terminal") {
+            cfg.terminal = opts.text("apps.terminal").to_owned();
+        }
         cfg
     }
 

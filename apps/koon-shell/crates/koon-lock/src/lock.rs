@@ -96,6 +96,8 @@ pub struct Lock {
     caps: bool,
     playing: NowPlaying,
     /// Power button waiting for its confirming click, and since when.
+    allow_power: bool,
+    centered: bool,
     armed: Option<(usize, Instant)>,
     /// How often a password was wrong; each time shakes the card.
     failures: i32,
@@ -135,6 +137,10 @@ impl Lock {
             error: (!pam::available()).then(|| strings::NO_PAM.to_string()),
             caps: false,
             playing: NowPlaying::offline(),
+            allow_power: !config
+                .impulse
+                .enabled("lock.security.requirePasswordToPower"),
+            centered: config.impulse.enabled("lock.centerClock"),
             armed: None,
             failures: 0,
             prompts: 0,
@@ -177,6 +183,9 @@ impl Lock {
 
     /// The first click arms the button, the second does it.
     fn power(&mut self, index: usize) -> Task<Message> {
+        if !self.allow_power {
+            return Task::none();
+        }
         let Some(&action) = ACTIONS.get(index) else {
             return Task::none();
         };
@@ -345,6 +354,8 @@ impl App for Lock {
 
         ui.set_show_media(self.playing.info().is_some());
         ui.set_media(media(&self.playing, scale));
+        ui.set_allow_power(self.allow_power);
+        ui.set_centered(self.centered);
         ui.set_armed(self.armed.map_or(-1, |(index, _)| index as i32));
     }
 }

@@ -317,6 +317,7 @@ fn action_matches(label: &str, words: &str, q: &str) -> bool {
 enum Item {
     Calc { expr: String, value: String },
     Command { cmd: String, terminal: bool },
+    Link(String, String),
     Action(SessionAction),
     App(usize),
 }
@@ -327,7 +328,7 @@ impl Item {
         match self {
             Item::Calc { .. } => strings::COPY,
             Item::Command { .. } | Item::Action(_) => strings::RUN,
-            Item::App(_) => strings::OPEN,
+            Item::Link(..) | Item::App(_) => strings::OPEN,
         }
     }
 }
@@ -491,10 +492,59 @@ impl Launcher {
     /// Recompute `items` for the query and tab.
     fn rebuild(&mut self) {
         let raw = self.query.trim();
-        let q = raw.to_lowercase();
         let mut items = Vec::new();
 
-        if let Some(cmd) = raw.strip_prefix('>') {
+        let o = &self.config.impulse;
+        let query = |key: &str| {
+            let prefix = o.text(key);
+            if prefix.is_empty() {
+                None
+            } else {
+                raw.strip_prefix(prefix).map(str::trim)
+            }
+        };
+        if let Some(search) = query("search.prefix.webSearch") {
+            let url = format!(
+                "{}{}",
+                o.text("search.engineBaseUrl"),
+                koon_core::services::encode(search)
+            );
+            if url.starts_with("https://") && !search.is_empty() {
+                items.push(Item::Link(
+                    format!("Search for {search}"),
+                    format!("xdg-open {}", koon_core::launch::shell_quote(&url)),
+                ));
+            }
+        } else if query("search.prefix.clipboard").is_some() {
+            items.push(Item::Link(
+                "Clipboard history".into(),
+                "koon-clip --toggle".into(),
+            ));
+        } else if let Some(text) = query("search.prefix.emojis") {
+            for (keyword, emoji) in [
+                ("smile", "😄"),
+                ("wave", "👋"),
+                ("heart", "❤️"),
+                ("ok", "👌"),
+                ("check", "✅"),
+                ("fire", "🔥"),
+                ("star", "⭐"),
+                ("party", "🎉"),
+                ("eyes", "👀"),
+                ("idea", "💡"),
+                ("rocket", "🚀"),
+                ("laugh", "😂"),
+            ] {
+                if keyword.contains(text) {
+                    items.push(Item::Calc {
+                        expr: keyword.into(),
+                        value: emoji.into(),
+                    });
+                }
+            }
+        } else if let Some(cmd) = query("search.prefix.shellCommand")
+            .or_else(|| self.query.trim_start().strip_prefix("> "))
+        {
             let cmd = cmd.trim();
             if !cmd.is_empty() {
                 items.push(Item::Command {
@@ -507,6 +557,11 @@ impl Launcher {
                 });
             }
         } else {
+            let raw = query("search.prefix.app")
+                .or_else(|| query("search.prefix.math"))
+                .or_else(|| query("search.prefix.action"))
+                .unwrap_or(raw);
+            let q = raw.to_lowercase();
             if calc::looks_like_math(raw)
                 && let Some(value) = calc::evaluate(raw)
             {
@@ -561,7 +616,7 @@ impl Launcher {
         for (pos, item) in self.items.iter().enumerate() {
             let label = match item {
                 Item::Calc { .. } => strings::MODE_CALC,
-                Item::Command { .. } => strings::BADGE_COMMAND,
+                Item::Link(..) | Item::Command { .. } => strings::BADGE_COMMAND,
                 Item::Action(_) => strings::SECTION_ACTIONS,
                 Item::App(_) if !idle => strings::SECTION_APPS,
                 Item::App(i) if self.history.score(&self.entries[*i].id, now) > 0.0 => {
@@ -712,6 +767,11 @@ impl Launcher {
                     log::error!("cannot copy result: {err}");
                 }
             }
+            Item::Link(_, cmd) => {
+                if let Err(err) = koon_core::launch::spawn_shell(&cmd, None) {
+                    log::error!("{err}");
+                }
+            }
             Item::Command { cmd, terminal } => {
                 if let Err(err) =
                     koon_core::launch::run_command(&cmd, terminal, &self.config.terminal)
@@ -823,6 +883,12 @@ impl Launcher {
                 let title = format!("{label}: {cmd}");
                 (Tile::Typed, glyph(icon), title, detail.to_string())
             }
+            Item::Link(label, _) => (
+                Tile::Typed,
+                glyph(symbolic::SEARCH),
+                label.clone(),
+                String::new(),
+            ),
             Item::Action(action) => {
                 let (label, detail, icon) = action_info(*action);
                 let ends = matches!(action, SessionAction::PowerOff | SessionAction::Reboot);

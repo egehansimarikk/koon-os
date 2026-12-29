@@ -136,6 +136,11 @@ modules:
         # Used by koon-shell: wl-copy copies results from the launcher,
         # wlr-randr sets resolution, refresh rate and scale in Kōon Settings.
         - wl-clipboard
+        - wtype
+        - libsecret
+        - tesseract
+        - tesseract-langpack-eng
+        - tesseract-langpack-tur
         - wlr-randr
         # Used by Kōon Disk: partition tables and FAT32 resizing. The base has
         # its other tools (koon-disk.sh checks them all).

@@ -25,7 +25,7 @@ fn validate(key: &str, value: &Value) -> io::Result<()> {
     let valid = DEFAULTS.get(key).is_some_and(|sample| match sample {
         Value::Array(list) => value.as_array().is_some_and(|v| {
             v.iter().all(|e| {
-                if list.first().is_some_and(Value::is_string) {
+                if key != "ai.extraModels" && list.first().is_none_or(Value::is_string) {
                     e.is_string()
                 } else {
                     e.is_object()
@@ -66,9 +66,9 @@ fn validate(key: &str, value: &Value) -> io::Result<()> {
             "bar.cornerStyle" | "policies.ai" | "policies.weeb" => {
                 value.as_u64().is_some_and(|i| i <= 2)
             }
-            "bar.workspaces.shown" | "overview.rows" | "overview.columns" => {
-                value.as_u64().is_some_and(|i| (1..=32).contains(&i))
-            }
+            "bar.workspaces.shown" | "overview.rows" | "overview.columns" => value
+                .as_f64()
+                .is_some_and(|i| i.fract() == 0. && (1.0..=32.0).contains(&i)),
             "resources.updateInterval" => value.as_u64().is_some_and(|i| i >= 1000),
             _ => true,
         };
@@ -142,10 +142,51 @@ impl Options {
             .flatten()
             .filter_map(Value::as_str)
     }
+    pub fn changed(&self, key: &str) -> bool {
+        self.0.get(key) != DEFAULTS.get(key)
+    }
     pub fn waffle(&self) -> bool {
         self.text("panelFamily") == "waffle"
     }
 }
+/// Translate Qt date patterns once when configuration changes. Unrecognised
+/// characters stay literal, including percent signs.
+pub fn format_clock(mut value: &str) -> String {
+    let mut result = String::new();
+    while !value.is_empty() {
+        if let Some((key, code)) = [
+            ("yyyy", "%Y"),
+            ("yy", "%y"),
+            ("MMMM", "%B"),
+            ("MMM", "%b"),
+            ("MM", "%m"),
+            ("dddd", "%A"),
+            ("ddd", "%a"),
+            ("dd", "%d"),
+            ("d", "%-d"),
+            ("hh", "%H"),
+            ("HH", "%H"),
+            ("h", "%-H"),
+            ("mm", "%M"),
+            ("ss", "%S"),
+            ("AP", "%p"),
+            ("ap", "%P"),
+            ("%", "%%"),
+        ]
+        .into_iter()
+        .find(|(k, _)| value.starts_with(k))
+        {
+            result.push_str(code);
+            value = &value[key.len()..];
+        } else {
+            let c = value.chars().next().unwrap();
+            result.push(c);
+            value = &value[c.len_utf8()..];
+        }
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
