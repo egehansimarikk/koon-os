@@ -33,6 +33,16 @@ v0.1.1 ile birlikte kabuk dış masaüstü yardımcılarına ihtiyaç duymaz: ma
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
+## Deneysel düzenler
+
+`koon-settings` içindeki **Hızlı ayarlar** sayfasından **Illogical Impulse** ve **Waffle** arasında geçiş yapabilirsiniz. Waffle görevleri çubuğa taşır ve ayrı dock’u gizler. Yerel düzenler ve servisler [referansın](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201) bir bölümünü karşılıyor.
+
+`koon-settings --page quick` ile başlayabilirsiniz. Diğer kabuk sayfalarının kimlikleri `general`, `bar`, `background`, `interface`, `services`, `advanced` ve `about`. Önceki sistem sayfaları korunur. Filtreyle anında etkisi olmayan ayarları bulabilirsiniz. **Yalnızca kaydedilir** etiketli tercihi kullanan bir bileşen henüz yok. **Kısmi destek** işlevin bir bölümünün çalıştığını belirtir. Diğer etiketler sonraki kullanımı veya bileşenin yeniden başlatılmasını gösterir. [Tüm etkinleşme durumları](assets/config/impulse-activation.json) ve [varsayılanlar](assets/config/impulse.json) ayrı dosyalarda bulunur.
+
+Tercihler `$XDG_CONFIG_HOME/koon/impulse.json` dosyasına kaydedilir. Bu yol genellikle `~/.config/koon/impulse.json` olur. Pencere efektleri `hyprland/settings.ini` içindeki `[effects]` bölümünü kullanır. Atomik düzenleyici mevcut dosyanın yanında `.dosyaadı.koon-original` ve `.dosyaadı.koon-previous` yedeklerini tutar. Geri yüklemeden önce farkları inceleyin. Hava durumu, çeviri ve yapay zekâ sorguları etkinleştirildiğinde dış sağlayıcılara veri gönderebilir.
+
+Paneli derledikten sonra bu dizinde `scripts/test-tray-xembed.sh` ile sistem tepsisini sınayabilirsiniz. Betik özel D-Bus ve başsız labwc oturumu açar, sahipsiz kaydın reddini ve X11 nm-applet uygulamasını xembedsniproxy üzerinden kontrol eder. Steam, Beam, gerçek Hyprland oturumu ve fiziksel ekranlar için canlı doğrulama gerekiyor.
+
 ## v0.1.12’deki yenilikler
 
 Kabuğun tamamı için yeni bir görünüm ve bir parçası aksadığında kendini toparlayan bir oturum. Kōon Shell’i zaten kullanıyorsanız [Mevcut kurulumu güncelleme](#mevcut-kurulumu-güncelleme) bölümüne bakın.

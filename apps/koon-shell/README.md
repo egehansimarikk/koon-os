@@ -33,6 +33,16 @@ Since v0.1.1 the shell has no external desktop helpers: `koon-notify` replaces m
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
+## Experimental layouts
+
+Open **Quick** in `koon-settings` to switch between **Illogical Impulse** and **Waffle**. Waffle places tasks on the bar and hides the separate dock. The native layouts and services are still a partial implementation of [the reference](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201).
+
+Use `koon-settings --page quick`. The other shell page IDs are `general`, `bar`, `background`, `interface`, `services`, `advanced` and `about`. The original system pages remain available. Use the filter to find settings without an immediate effect. **Saved only** means no component consumes the preference. **Partial support** covers only some behaviour. Other labels indicate the next use or component restart. See [all activation states](assets/config/impulse-activation.json) and [defaults](assets/config/impulse.json).
+
+Overrides go to `$XDG_CONFIG_HOME/koon/impulse.json` (normally `~/.config/koon/impulse.json`). Window effects use the `[effects]` section in `hyprland/settings.ini`. The atomic editor keeps hidden `.filename.koon-original` and `.filename.koon-previous` backups beside existing files. Review differences before restoring. Weather, translation and AI queries can send data to external providers when enabled.
+
+To check the tray after building the panel, run `scripts/test-tray-xembed.sh` here. It creates a private bus and a headless labwc display, rejects a dead registration, and checks an X11 nm-applet through xembedsniproxy. Steam, Beam, the actual Hyprland session and physical monitors need separate live verification.
+
 ## What's new in v0.1.12
 
 A new look for the whole shell, and a session that recovers when one of its parts fails. If you already use Kōon Shell, see [Updating an existing installation](#updating-an-existing-installation).

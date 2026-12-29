@@ -219,8 +219,8 @@ pub fn resources(o: Options) -> impl futures::Stream<Item = String> {
                     {
                         parts.push(format!("CPU {cpu}%"));
                     }
-                    if swap > 0 {
-                        let used = 100 - kb("SwapFree:") * 100 / swap;
+                    if let Some(free) = kb("SwapFree:").saturating_mul(100).checked_div(swap) {
+                        let used = 100u64.saturating_sub(free);
                         if o.enabled("bar.resources.alwaysShowSwap")
                             || used as f64 >= o.number("bar.resources.swapWarningThreshold")
                         {

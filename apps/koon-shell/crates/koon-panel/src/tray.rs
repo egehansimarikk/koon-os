@@ -256,6 +256,7 @@ mod tests {
     use koon_m3::App;
     use koon_m3::testing::Ui;
     use koon_theme::testing::settle;
+    use slint::ComponentHandle;
 
     use super::*;
     use crate::tests::{bar, panel};
@@ -408,17 +409,28 @@ mod tests {
             percent: 82,
             charging: true,
         })));
-        ui.shot("bar-right", 1280.0, 34.0);
-        let row = ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
-        for pair in row.windows(2) {
-            assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
+        // Ui::new uses a 6000px viewport for scrollable forms. A shot restores
+        // that viewport and is skipped entirely without KOON_SHOTS. Measure
+        // the actual layer size independently of whether a shot was requested.
+        for bar_height in [34.0, crate::HEIGHT as f32, 48.0] {
+            ui.window
+                .window()
+                .set_size(slint::LogicalSize::new(1280.0, bar_height));
+            ui.sync();
+            settle();
+            let row =
+                ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
+            for pair in row.windows(2) {
+                assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
+            }
+            for [_, y, _, height] in row {
+                assert_eq!((y, height), ((bar_height - 28.0) / 2.0, 28.0));
+            }
+            for [_, _, width, _] in &row[..3] {
+                assert_eq!(*width, 28.0, "a target for each icon");
+            }
         }
-        for [_, y, _, height] in row {
-            assert_eq!((y, height), (3.0, 28.0));
-        }
-        for [_, _, width, _] in &row[..3] {
-            assert_eq!(*width, 28.0, "a target for each icon");
-        }
+        ui.shot("bar-right", 1280.0, crate::HEIGHT as f32);
     }
 
     #[test]
