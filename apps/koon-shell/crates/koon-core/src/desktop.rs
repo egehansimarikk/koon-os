@@ -135,6 +135,8 @@ pub fn apps_stamp() -> u64 {
     for dir in application_dirs() {
         walk(&dir, &mut acc);
     }
+    // Steam can finish writing the icon after the shortcut has appeared.
+    walk(&data_home().join("icons/hicolor"), &mut acc);
     acc
 }
 
@@ -236,7 +238,9 @@ pub fn parse(id: &str, path: &Path, content: &str, locales: &[String]) -> Option
         generic_name: localized("GenericName"),
         comment: localized("Comment"),
         exec: get("Exec")?.to_string(),
-        icon: get("Icon").filter(|s| !s.is_empty()).map(str::to_string),
+        icon: localized("Icon")
+            .map(|s| s.trim_matches('"').to_owned())
+            .filter(|s| !s.is_empty()),
         terminal: truthy("Terminal"),
         keywords: list(localized("Keywords")),
         categories: list(get("Categories").map(str::to_string)),

@@ -264,8 +264,14 @@ pub fn stream() -> impl Stream<Item = TrayEvent> {
                 }
                 Err(err) => {
                     log::warn!("system tray unavailable: {err}");
-                    let _ = output.send(TrayEvent::Unavailable(err.to_string())).await;
-                    return;
+                    if output
+                        .send(TrayEvent::Unavailable(err.to_string()))
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_secs(3)).await;
                 }
             }
         }
@@ -579,7 +585,7 @@ fn resolve_icon_name(name: &str, theme_path: &str) -> Option<PathBuf> {
     }
     let as_path = Path::new(name);
     if as_path.is_absolute() {
-        return as_path.is_file().then(|| as_path.to_path_buf());
+        return icons::lookup_status(name, ICON_PX);
     }
     if !theme_path.is_empty()
         && let Some(found) = icons::lookup_in_dir(Path::new(theme_path), name, ICON_PX)

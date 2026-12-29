@@ -1,26 +1,26 @@
-//! Keyboard shortcuts of the session's `wayfire.ini`: list them in a
+//! Keyboard shortcuts of the session's `settings.ini`: list them in a
 //! readable form and rebind one in place.
 //!
-//! Two kinds of bindings are listed: the `[command]` plugin's
+//! Two kinds of bindings are listed: the `[command]` section’s
 //! `binding_<name>` (also `repeatable_` / `always_` / `release_binding_`)
-//! with its `command_<name>`, and the activators of the plugins Kōon uses
+//! with its `command_<name>`, and the compositor shortcuts
 //! (close window, switcher, expo, workspaces, …; see [`PLUGIN_BINDINGS`]).
 //! Bindings set to `none` / `disabled` are left out.
 //!
-//! Like [`crate::wayfire`] this edits the file textually, so comments,
-//! ordering and everything it does not touch stay verbatim. Wayfire picks
-//! the change up by itself.
+//! Like [`crate::hyprland`] this edits the file textually, so comments,
+//! ordering and everything it does not touch stay verbatim. The editor runs
+//! hyprctl reload after a change.
 
-use crate::wayfire;
+use crate::hyprland;
 
-/// One binding of `wayfire.ini`.
+/// One binding of `settings.ini`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keybind {
     /// Section of the option, e.g. `command`, `expo`.
     pub section: String,
     /// Option name, e.g. `binding_terminal`, `toggle`.
     pub option: String,
-    /// Wayfire syntax, e.g. `<super> <shift> KEY_1`.
+    /// Kōon syntax, e.g. `<super> <shift> KEY_1`.
     pub key: String,
     /// Fires when the key is released (a lone modifier such as `<super>`,
     /// or a `release_binding_`).
@@ -187,7 +187,7 @@ fn disabled(value: &str) -> bool {
     matches!(value.trim(), "" | "none" | "disabled")
 }
 
-/// A lone modifier (`<super>`) fires on release in Wayfire.
+/// A lone modifier (`<super>`) fires on release in Hyprland.
 fn modifier_only(key: &str) -> bool {
     key.split('|').any(|alt| {
         let mut toks = alt.split_whitespace().peekable();
@@ -198,7 +198,7 @@ fn modifier_only(key: &str) -> bool {
 /// All listed bindings of `ini`: `[command]` first, in file order, then
 /// [`PLUGIN_BINDINGS`] in table order.
 pub fn parse(ini: &str) -> Vec<Keybind> {
-    let all = wayfire::entries(ini);
+    let all = hyprland::entries(ini);
     let mut out = Vec::new();
     for e in all.iter().filter(|e| e.section == "command") {
         let Some((prefix, name)) = COMMAND_PREFIXES
@@ -210,7 +210,7 @@ pub fn parse(ini: &str) -> Vec<Keybind> {
         if disabled(&e.value) {
             continue;
         }
-        let command = wayfire::get(ini, "command", &format!("command_{name}")).unwrap_or_default();
+        let command = hyprland::get(ini, "command", &format!("command_{name}")).unwrap_or_default();
         out.push(Keybind {
             section: e.section.clone(),
             option: e.key.clone(),
@@ -224,7 +224,7 @@ pub fn parse(ini: &str) -> Vec<Keybind> {
         });
     }
     for (section, option, text) in PLUGIN_BINDINGS {
-        if let Some(value) = wayfire::get(ini, section, option)
+        if let Some(value) = hyprland::get(ini, section, option)
             && !disabled(&value)
         {
             out.push(Keybind {
@@ -239,7 +239,7 @@ pub fn parse(ini: &str) -> Vec<Keybind> {
     out
 }
 
-/// Wayfire binding syntax: alternatives separated by `|`, each made of
+/// Kōon binding syntax: alternatives separated by `|`, each made of
 /// `<super>` / `<alt>` / `<ctrl>` / `<shift>` and at most one `KEY_*` or
 /// `BTN_*` code (upper case, digits, `_`), at least one token.
 pub fn valid_key(key: &str) -> bool {
@@ -295,7 +295,12 @@ pub fn rebind(ini: &str, index: usize, new_key: &str) -> Result<String, String> 
             pretty_key(&new_key)
         ));
     }
-    Ok(wayfire::set(ini, &target.section, &target.option, &new_key))
+    Ok(hyprland::set(
+        ini,
+        &target.section,
+        &target.option,
+        &new_key,
+    ))
 }
 
 async fn blocking<T: Send + 'static>(
@@ -306,23 +311,23 @@ async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|e| Err(std::io::Error::other(e)))
 }
 
-/// Bindings of the active `wayfire.ini` (empty without one).
+/// Bindings of the active `settings.ini` (empty without one).
 pub async fn read() -> Vec<Keybind> {
-    blocking(|| std::fs::read_to_string(wayfire::ini_path()).map(|ini| parse(&ini)))
+    blocking(|| std::fs::read_to_string(hyprland::ini_path()).map(|ini| parse(&ini)))
         .await
         .unwrap_or_default()
 }
 
-/// Rebind a shortcut in `wayfire.ini`; Wayfire applies it at once. The file
+/// Rebind a shortcut in `settings.ini`; Hyprland applies it at once. The file
 /// is only written when the result still lists the same number of
 /// bindings.
 pub async fn set_key(index: usize, new_key: String) -> Result<(), String> {
     blocking(move || {
-        wayfire::edit(|ini| {
+        hyprland::edit(|ini| {
             let patched = rebind(ini, index, &new_key).map_err(std::io::Error::other)?;
             if parse(&patched).len() != parse(ini).len() {
                 return Err(std::io::Error::other(
-                    "refusing to write a broken wayfire.ini",
+                    "refusing to write a broken settings.ini",
                 ));
             }
             Ok(patched)
@@ -399,7 +404,7 @@ mod tests {
 
     #[test]
     fn shipped_config_is_valid() {
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        let ini = include_str!("../../../assets/hyprland/settings.ini");
         let list = parse(ini);
         assert!(list.len() > 30, "only {} bindings", list.len());
         let mut seen: Vec<String> = Vec::new();

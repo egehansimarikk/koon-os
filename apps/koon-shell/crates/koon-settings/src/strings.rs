@@ -88,7 +88,7 @@ strings! {
 
     // Appearance
     PERFORMANCE: "Performance / old hardware mode", "Performans / Eski Donanım Modu";
-    PERFORMANCE_HINT: "Turns off blur and window animations in Wayfire and decorative motion in the shell. Your own animation settings come back when you switch it off.", "Wayfire'daki bulanıklık ve pencere animasyonlarını, kabuktaki süs animasyonlarını kapatır. Kapattığınızda kendi animasyon ayarlarınız geri gelir.";
+    PERFORMANCE_HINT: "Turns off blur and window animations in Hyprland and decorative motion in the shell. Your own animation settings come back when you switch it off.", "Hyprland'daki bulanıklık ve pencere animasyonlarını, kabuktaki süs animasyonlarını kapatır. Kapattığınızda kendi animasyon ayarlarınız geri gelir.";
     PERFORMANCE_AUTO: "Currently on by itself (power saver profile or software rendering).", "Şu anda kendiliğinden açık (güç tasarrufu profili veya yazılımsal çizim).";
     WALLPAPER: "Wallpaper", "Duvar kâğıdı";
     WALLPAPER_HINT: "Images from /usr/share/wallpapers, /usr/share/backgrounds and ~/.local/share/wallpapers.", "/usr/share/wallpapers, /usr/share/backgrounds ve ~/.local/share/wallpapers klasörlerindeki görseller.";
@@ -157,7 +157,7 @@ strings! {
 
     // Display
     DISPLAYS: "Displays", "Ekranlar";
-    DISPLAY_HINT: "Applied now and kept in wayfire.ini.", "Hemen uygulanır ve wayfire.ini dosyasında saklanır.";
+    DISPLAY_HINT: "Applied now and kept in settings.ini.", "Hemen uygulanır ve settings.ini dosyasında saklanır.";
     RESOLUTION: "Resolution", "Çözünürlük";
     REFRESH: "Refresh rate", "Yenileme hızı";
     SCALE: "Scale", "Ölçek";
@@ -261,16 +261,16 @@ strings! {
     FORGET: "Forget", "Unut";
 
     // Startup
-    STARTUP_HINT: "Started at login from ~/.config/koon/wayfire/autostart. The script's own lines stay as they are.", "Oturum açılınca ~/.config/koon/wayfire/autostart üzerinden başlar. Betiğin kendi satırlarına dokunulmaz.";
+    STARTUP_HINT: "Started at login from ~/.config/koon/hyprland/autostart. The script's own lines stay as they are.", "Oturum açılınca ~/.config/koon/hyprland/autostart üzerinden başlar. Betiğin kendi satırlarına dokunulmaz.";
     NO_STARTUP: "No apps added yet.", "Henüz uygulama eklenmedi.";
     STARTUP_ADD: "Add an app", "Uygulama ekle";
     STARTUP_SEARCH: "Search apps or type a command", "Uygulama arayın veya komut yazın";
     STARTUP_COMMAND: "Run as a command", "Komut olarak çalıştır";
 
     // Shortcuts
-    SHORTCUTS_HINT: "Read from ~/.config/koon/wayfire/wayfire.ini. Rebinding a key rewrites that line; Wayfire applies it at once.", "~/.config/koon/wayfire/wayfire.ini dosyasından okunur. Tuşu değiştirince o satır yeniden yazılır; Wayfire hemen uygular.";
-    SHORTCUTS_EMPTY: "No shortcuts found in wayfire.ini.", "wayfire.ini içinde kısayol bulunamadı.";
-    SHORTCUTS_KEY_HINT: "Wayfire key, e.g. <super> <shift> KEY_T  (also <alt>, <ctrl>; alternatives with |)", "Wayfire tuşu, ör. <super> <shift> KEY_T  (ayrıca <alt>, <ctrl>; seçenekler | ile)";
+    SHORTCUTS_HINT: "Read from ~/.config/koon/hyprland/settings.ini. Rebinding a key rewrites that line; Hyprland applies it at once.", "~/.config/koon/hyprland/settings.ini dosyasından okunur. Tuşu değiştirince o satır yeniden yazılır; Hyprland hemen uygular.";
+    SHORTCUTS_EMPTY: "No shortcuts found in settings.ini.", "settings.ini içinde kısayol bulunamadı.";
+    SHORTCUTS_KEY_HINT: "Kōon key, e.g. <super> <shift> KEY_T  (also <alt>, <ctrl>; alternatives with |)", "Kōon tuşu, ör. <super> <shift> KEY_T  (ayrıca <alt>, <ctrl>; seçenekler | ile)";
     ON_RELEASE: "on key release", "tuş bırakılınca";
 
     // About
@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn every_listed_shortcut_is_translated() {
-        let ini = include_str!("../../../assets/wayfire/wayfire.ini");
+        let ini = include_str!("../../../assets/hyprland/settings.ini");
         let shipped = koon_core::keybinds::parse(ini);
         let plugins = koon_core::keybinds::PLUGIN_BINDINGS.map(|(_, _, text)| text);
         for text in shipped.iter().map(|k| k.action.as_str()).chain(plugins) {

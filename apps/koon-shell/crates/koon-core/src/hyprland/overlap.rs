@@ -1,20 +1,15 @@
-//! Wayfire's ipc-rules plugin reports window positions, which foreign-toplevel
-//! does not. The two protocols number windows independently. Find our layer
-//! surface by process and compare rectangles in its output's logical pixels.
-
+//! Hyprland socket2 supplies events. Snapshot all geometry in logical pixels.
 use std::collections::HashMap;
 use std::io;
 
 use futures::channel::mpsc::Sender;
 use futures::{SinkExt, Stream};
 use koon_wayland::Rect;
-use serde::Deserialize;
-use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use serde_json::Value;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::sync::watch;
 
-#[derive(Deserialize)]
 struct Geometry {
     x: f64,
     y: f64,
@@ -33,8 +28,6 @@ impl Geometry {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
 struct View {
     id: i64,
     pid: i64,
@@ -79,44 +72,87 @@ impl Views {
     }
 }
 
-// Wayfire prefixes each JSON message with its byte length in native order.
-async fn request(socket: &mut BufReader<UnixStream>, method: &str, data: Value) -> io::Result<()> {
-    let bytes = serde_json::to_vec(&json!({"method": method, "data": data}))?;
-    socket
-        .write_all(&(bytes.len() as u32).to_ne_bytes())
+async fn query(name: &str) -> io::Result<Value> {
+    let result = tokio::process::Command::new("hyprctl")
+        .args(["-j", name])
+        .output()
         .await?;
-    socket.write_all(&bytes).await
-}
-
-async fn receive(socket: &mut BufReader<UnixStream>) -> io::Result<Value> {
-    let mut header = [0; 4];
-    socket.read_exact(&mut header).await?;
-    let size = u32::from_ne_bytes(header) as usize;
-    if size > 1 << 20 {
-        return Err(io::Error::other("oversized Wayfire message"));
+    if !result.status.success() {
+        return Err(io::Error::other("hyprctl failed"));
     }
-    let mut bytes = vec![0; size];
-    socket.read_exact(&mut bytes).await?;
-    Ok(serde_json::from_slice(&bytes)?)
+    Ok(serde_json::from_slice(&result.stdout)?)
 }
 
-// Events preceding the reply are already in the snapshot.
-async fn snapshot(socket: &mut BufReader<UnixStream>) -> io::Result<Views> {
-    request(socket, "window-rules/list-views", json!({})).await?;
-    loop {
-        let reply = receive(socket).await?;
-        if reply.get("event").is_none() {
-            let mut views = Views::default();
-            for view in serde_json::from_value::<Vec<View>>(reply)? {
-                views.update(view, false);
+fn snapshot(layers: &Value, monitors: &Value, clients: &Value) -> Views {
+    let mut views = Views::default();
+    for mon in monitors.as_array().into_iter().flatten() {
+        let Some(name) = mon["name"].as_str() else {
+            continue;
+        };
+        let Some(output_id) = mon["id"].as_i64() else {
+            continue;
+        };
+        let Some(levels) = layers[name]["levels"].as_object() else {
+            continue;
+        };
+        for layer in levels.values().filter_map(Value::as_array).flatten() {
+            if layer["namespace"] != "koon-dock" || layer["pid"] != std::process::id() {
+                continue;
             }
-            return Ok(views);
+            views.update(
+                View {
+                    id: 0,
+                    pid: std::process::id().into(),
+                    role: "desktop-environment".into(),
+                    mapped: true,
+                    minimized: false,
+                    output_id,
+                    geometry: Geometry {
+                        // Layer positions are output-local. Clients use global coordinates.
+                        x: layer["x"].as_f64().unwrap_or_default()
+                            + mon["x"].as_f64().unwrap_or_default(),
+                        y: layer["y"].as_f64().unwrap_or_default()
+                            + mon["y"].as_f64().unwrap_or_default(),
+                        width: 0.,
+                        height: 0.,
+                    },
+                },
+                false,
+            );
+        }
+        for (id, c) in clients.as_array().into_iter().flatten().enumerate() {
+            if c["monitor"] != output_id || c["hidden"] == true || c["mapped"] != true {
+                continue;
+            }
+            let ws = &c["workspace"]["id"];
+            if c["pinned"] != true
+                && ws != &mon["activeWorkspace"]["id"]
+                && ws != &mon["specialWorkspace"]["id"]
+            {
+                continue;
+            }
+            views.update(
+                View {
+                    id: id as i64,
+                    pid: 0,
+                    role: "toplevel".into(),
+                    mapped: true,
+                    minimized: false,
+                    output_id,
+                    geometry: Geometry {
+                        x: c["at"][0].as_f64().unwrap_or_default(),
+                        y: c["at"][1].as_f64().unwrap_or_default(),
+                        width: c["size"][0].as_f64().unwrap_or_default(),
+                        height: c["size"][1].as_f64().unwrap_or_default(),
+                    },
+                },
+                false,
+            );
         }
     }
+    views
 }
 
-/// Report only changes in overlap. A missing card stops the subscription,
-/// a missing result lets the caller fall back to foreign-toplevel.
 pub fn stream(mut card: watch::Receiver<Option<Rect>>) -> impl Stream<Item = Option<bool>> {
     crate::stream::channel(1, async move |mut output| {
         while card.changed().await.is_ok() {
@@ -124,7 +160,7 @@ pub fn stream(mut card: watch::Receiver<Option<Rect>>) -> impl Stream<Item = Opt
                 continue;
             }
             if let Err(err) = follow(&mut card, &mut output).await {
-                log::warn!("window positions unavailable (Wayfire ipc and ipc-rules): {err}");
+                log::warn!("window positions unavailable (Hyprland IPC): {err}");
                 let _ = output.send(None).await;
             }
         }
@@ -135,54 +171,44 @@ async fn follow(
     card: &mut watch::Receiver<Option<Rect>>,
     output: &mut Sender<Option<bool>>,
 ) -> io::Result<()> {
-    let path = std::env::var_os("WAYFIRE_SOCKET")
-        .ok_or_else(|| io::Error::other("WAYFIRE_SOCKET is unset"))?;
-    let mut socket = BufReader::new(UnixStream::connect(path).await?);
-    let events = json!({"events": [
-        "view-mapped", "view-unmapped", "view-geometry-changed", "view-minimized",
-        "view-set-output", "view-workspace-changed", "view-wset-changed",
-        "wset-workspace-changed", "output-wset-changed"
-    ]});
-    // Subscribe before taking the snapshot so that no move can slip through.
-    request(&mut socket, "window-rules/events/watch", events).await?;
-    if receive(&mut socket).await?["result"] != "ok" {
-        return Err(io::Error::other("Wayfire refused the window subscription"));
-    }
-    let mut views = snapshot(&mut socket).await?;
+    let var = |name| std::env::var(name).map_err(io::Error::other);
+    let path = format!(
+        "{}/hypr/{}/.socket2.sock",
+        var("XDG_RUNTIME_DIR")?,
+        var("HYPRLAND_INSTANCE_SIGNATURE")?
+    );
+    let mut lines = BufReader::new(UnixStream::connect(path).await?).lines();
     let mut last = None;
     loop {
         let Some(area) = *card.borrow() else {
             return Ok(());
         };
-        let covered = views.covered(area);
+        let (layers, monitors, clients) =
+            tokio::try_join!(query("layers"), query("monitors"), query("clients"))?;
+        let covered = snapshot(&layers, &monitors, &clients).covered(area);
         if last != covered {
             if output.send(covered).await.is_err() {
                 return Ok(());
             }
             last = covered;
         }
-        // Only select before reading the length. A card change must never
-        // interrupt a partially read frame.
-        tokio::select! {
-            changed = card.changed() => {
-                if changed.is_err() || card.borrow().is_none() {
-                    return Ok(());
-                }
-                views = snapshot(&mut socket).await?;
-                continue;
+        loop {
+            tokio::select! {
+                changed = card.changed() => {
+                    if changed.is_err() { return Ok(()) }
+                    break;
+                },
+                line = lines.next_line() => {
+                    let Some(line) = line? else { return Ok(()) };
+                    let event = line.split_once(">>").map(|p| p.0);
+                    if matches!(event, Some("openwindow" | "closewindow" | "movewindow"
+                        | "workspace" | "fullscreen" | "changefloatingmode" | "focusedmon"
+                        | "monitoradded" | "monitorremoved" | "activespecial" | "activewindowv2"
+                        | "minimized" | "custom" | "openlayer" | "configreloaded")) {
+                        break;
+                    }
+                },
             }
-            ready = socket.fill_buf() => { ready?; },
-        }
-        let mut event = receive(&mut socket).await?;
-        if let Some(view) = event.get_mut("view") {
-            views.update(
-                serde_json::from_value(view.take())?,
-                event["event"] == "view-unmapped",
-            );
-        } else {
-            // On a workspace switch Wayfire moves the whole set relative to
-            // the output. The event itself carries no window positions.
-            views = snapshot(&mut socket).await?;
         }
     }
 }
@@ -198,6 +224,28 @@ mod tests {
         width: 400,
         height: 64,
     };
+
+    #[test]
+    fn only_the_visible_workspace_covers_the_hyprland_layer() {
+        use serde_json::json;
+        let layers = json!({"DP-1":{"levels":{"2":[{"namespace":"koon-dock","pid":std::process::id(),"x":317,"y":532}]}}});
+        let monitors = json!([{"id":1,"name":"DP-1","x":1280,"activeWorkspace":{"id":3},"specialWorkspace":{"id":0}}]);
+        let mut clients = json!([{"monitor":1,"mapped":true,"at":[1780,549],"size":[160,100],"workspace":{"id":2}}]);
+        assert_eq!(
+            snapshot(&layers, &monitors, &clients).covered(CARD),
+            Some(false)
+        );
+        clients[0]["workspace"]["id"] = json!(3);
+        assert_eq!(
+            snapshot(&layers, &monitors, &clients).covered(CARD),
+            Some(true)
+        );
+        clients[0]["hidden"] = json!(true);
+        assert_eq!(
+            snapshot(&layers, &monitors, &clients).covered(CARD),
+            Some(false)
+        );
+    }
 
     fn window(id: i64, x: f64, y: f64, width: f64, height: f64) -> View {
         View {

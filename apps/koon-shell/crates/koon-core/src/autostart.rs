@@ -17,8 +17,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::hyprland;
 use crate::launch::shell_quote;
-use crate::wayfire;
 
 const BEGIN: &str = "# >>> koon-settings: startup apps, edit outside this section >>>";
 const END: &str = "# <<< koon-settings <<<";
@@ -36,7 +36,7 @@ pub struct App {
 
 /// The session's `autostart` script.
 pub fn path() -> PathBuf {
-    wayfire::config_dir().join("autostart")
+    hyprland::config_dir().join("autostart")
 }
 
 /// Undo [`shell_quote`].
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_the_users_script() {
-        let script = include_str!("../../../assets/wayfire/autostart");
+        let script = include_str!("../../../assets/hyprland/autostart");
         let out = patch(script, &apps()).unwrap();
         assert!(out.starts_with(script));
         assert_eq!(parse(&out), apps());

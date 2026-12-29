@@ -1,11 +1,11 @@
 ## English
 
-**Kōon OS v1.2.3.1.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
+**Kōon OS v1.2.3.2.** Kōon OS comes in four editions. Each has its own image and its own installer ISO; pick one.
 
 | Edition | ISO | Image | Desktop |
 |---|---|---|---|
 | **KDE Edition** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | KDE Plasma 6 on Wayland, with the Kōon Dark look and optional global themes in System Settings > Global Theme: **Kōon OS Deepin** (also `ujust layout-deepin`) and **macOS 26 Dark / Light**. |
-| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.7 (written in Rust) on the Wayfire compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
+| **Shell Edition** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | The Kōon Desktop: koon-shell v0.1.13 (written in Rust) on the Hyprland compositor, with its own graphical login screen (koon-greeter, run by greetd). No KDE or GNOME. |
 | **GNOME Edition** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | GNOME on Wayland, as in Fedora Silverblue. You create your user account at the first boot (GNOME Initial Setup). |
 | **COSMIC Edition** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | The COSMIC desktop (by System76, written in Rust) from Fedora's packages, with its own login screen (cosmic-greeter). The installer asks for your user account. |
 
@@ -20,18 +20,17 @@ sudo mokutil --import /tmp/koon-os.der
 
 If the new system already does not start, pick the previous one in the boot menu, run the same commands there and restart. A system updating straight from v1.2.2.9 or earlier gets no reminder. `ujust koon-secureboot` on such a system still queues the old key, so use the commands above. Nothing to do with Secure Boot off, or for a fresh install from these ISOs (see the Secure Boot section below the downloads).
 
-### What's new in v1.2.3.1
+### What's new in v1.2.3.2
 
-- **[Prism](https://github.com/egehansimarikk/prism) 0.1.4 replaces Kōon Browser** as the default browser in all four editions. Kōon Browser's bookmarks, history and logins do not move over; its files stay in your home folder. A macOS 26 dock you already have keeps a dead Kōon Browser icon: remove it and pin Prism.
+- **Steam** ships as an RPM with GameMode, MangoHud, controller rules and 32-bit graphics libraries in all editions. Existing Flatpak installations and their data stay in place.
+- **Shell Edition** uses Hyprland 0.57.2 with Kōon Shell 0.1.13 and greetd. The launcher resolves Steam icons with spaces and the panel starts the tray before user applications.
 - **Protected video:** Prism's Chromium downloads Widevine from Google by itself, without asking.
 - **H.264 and AAC:** off by default. Prism's settings can download a Chromium build that has them from `koon-os.duckdns.org`.
 - Prism has no Google Safe Browsing and no Google account sync.
-- **koon-apps v0.2.1:** Kōon Hub no longer installs Widevine and has read-only media/codec and graphics cards; Kōon Welcome has an **Import Browser Data** card.
-- **[Kōon Store](https://github.com/egehansimarikk/Koon-Store) v0.1.2** is now part of every edition.
 
 Installed systems receive these changes through background updates; reboot to apply them.
 
-**Shell Edition update.** Dock intelli-hide now follows overlapping windows, including tiles. The next login adds `ipc` and `ipc-rules` to the stock Wayfire plugin list. If you customised the list, add both to `[core] plugins` in `~/.config/koon/wayfire/wayfire.ini` and log in again.
+**Migration.** Supported shortcuts and Kōon Settings startup entries migrate once. Custom compositor plugins and manual autostart lines stay in the old directory.
 
 ### In every edition
 - Fedora @FEDORA@ atomic base (immutable, updates through `bootc`, easy rollback).
@@ -70,12 +69,12 @@ With Secure Boot on, enrol the key once: at the next boot select **Enroll MOK** 
 
 ## Türkçe
 
-**Kōon OS v1.2.3.1.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
+**Kōon OS v1.2.3.2.** Kōon OS dört sürümle gelir. Her birinin kendi imajı ve kendi kurulum ISO'su vardır; birini seçin.
 
 | Sürüm | ISO | İmaj | Masaüstü |
 |---|---|---|---|
 | **KDE Sürümü** | `@KDE_ISO@` | `ghcr.io/egehansimarikk/koon-os-kde` | Wayland üzerinde KDE Plasma 6; Kōon Dark görünümü ve Sistem Ayarları > Global Tema'da isteğe bağlı genel temalar: **Kōon OS Deepin** (ayrıca `ujust layout-deepin`) ve **macOS 26 Koyu / Açık**. |
-| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: Wayfire bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.7; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
+| **Shell Sürümü** | `@SHELL_ISO@` | `ghcr.io/egehansimarikk/koon-os-shell` | Kōon Masaüstü: Hyprland bileşik yöneticisi üzerinde Rust ile yazılmış koon-shell v0.1.13; kendi grafik giriş ekranıyla (greetd'nin çalıştırdığı koon-greeter). KDE veya GNOME içermez. |
 | **GNOME Sürümü** | `@GNOME_ISO@` | `ghcr.io/egehansimarikk/koon-os-gnome` | Fedora Silverblue'daki gibi Wayland üzerinde GNOME. Kullanıcı hesabınızı ilk açılışta oluşturursunuz (GNOME Initial Setup). |
 | **COSMIC Sürümü** | `@COSMIC_ISO@` | `ghcr.io/egehansimarikk/koon-os-cosmic` | Fedora paketlerinden COSMIC masaüstü (System76'nın Rust ile yazdığı), kendi giriş ekranıyla (cosmic-greeter). Kurulum aracı kullanıcı hesabınızı sorar. |
 
@@ -90,18 +89,17 @@ sudo mokutil --import /tmp/koon-os.der
 
 Yeni sistem zaten başlamıyorsa açılış menüsünden öncekini seçin, aynı komutları orada çalıştırıp yeniden başlatın. Doğrudan v1.2.2.9 veya daha eskisinden güncellenen bir sistem hatırlatma almaz. Böyle bir sistemde `ujust koon-secureboot` hâlâ eski anahtarı sıraya alır; bu yüzden yukarıdaki komutları kullanın. Secure Boot kapalıysa veya bu ISO'larla sıfırdan kuruyorsanız yapmanız gereken bir şey yoktur (bkz. aşağıdaki Secure Boot bölümü).
 
-### v1.2.3.1 Yenilikleri
+### v1.2.3.2 Yenilikleri
 
-- **[Prism](https://github.com/egehansimarikk/prism) 0.1.4, Kōon Browser'ın yerini aldı:** dört sürümde de varsayılan tarayıcı. Kōon Browser'ın yer imleri, geçmişi ve parolaları taşınmaz; dosyaları ev dizininizde kalır. Daha önce oluşmuş bir macOS 26 dock'unda çalışmayan bir Kōon Browser simgesi kalır: onu kaldırıp Prism'i sabitleyin.
+- **Steam** tüm sürümlerde GameMode, MangoHud, oyun kolu kuralları ve 32 bit grafik kitaplıklarıyla birlikte RPM olarak gelir. Mevcut Flatpak kurulumları ve verileri korunur.
+- **Shell Sürümü** Hyprland 0.57.2, Kōon Shell 0.1.13 ve greetd kullanır. Başlatıcı boşluk içeren Steam simgelerini bulur. Panel, kullanıcı uygulamalarından önce sistem tepsisini başlatır.
 - **Korumalı video:** Prism'in Chromium'u Widevine'i sormadan Google'dan indirir.
 - **H.264 ve AAC:** varsayılan olarak kapalı. Prism'in ayarlarından, bunları içeren bir Chromium derlemesi `koon-os.duckdns.org` adresinden indirilebilir.
 - Prism'de Google Güvenli Tarama ve Google hesabı eşitlemesi yoktur.
-- **koon-apps v0.2.1:** Kōon Hub artık Widevine kurmaz; yalnızca okuyan medya/kodek ve ekran kartı kartları geldi. Kōon Karşılama'da **Tarayıcı Verilerini İçe Aktar** kartı var.
-- **[Kōon Store](https://github.com/egehansimarikk/Koon-Store) v0.1.2** artık her sürümde.
 
 Kurulu sistemler bu değişiklikleri arka plan güncellemeleriyle alır; uygulanması için yeniden başlatın.
 
-**Shell Sürümü güncellemesi.** Akıllı gizleme açıkken dock artık yan yana yerleştirilmiş pencerelerle de çakıştığında gizlenir. Sonraki oturum açılışında varsayılan Wayfire eklenti listesine `ipc` ve `ipc-rules` eklenir. Listeyi özelleştirdiyseniz iki eklentiyi de `~/.config/koon/wayfire/wayfire.ini` dosyasında `[core] plugins` listesine ekleyip yeniden oturum açın.
+**Geçiş.** Desteklenen kısayollar ve Kōon Ayarları başlangıç girdileri bir kez aktarılır. Özel eklentiler ve elle eklenen başlangıç komutları eski dizinde kalır.
 
 ### Tüm sürümlerde
 - Fedora @FEDORA@ atomic tabanı (değiştirilemez sistem, `bootc` ile güncelleme, kolay geri alma).

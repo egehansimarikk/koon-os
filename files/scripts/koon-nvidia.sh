@@ -80,15 +80,18 @@ fi
 # accepts an i686 dependency only if the x86_64 package has the same release, and
 # negativo17 can differ there (26.3.3-3 and 26.3.3-4). It then took Fedora's Mesa
 # for both architectures instead.
-mesa32=(mesa-filesystem mesa-dri-drivers mesa-libgbm mesa-libEGL mesa-libGL)
+mesa32=(mesa-filesystem mesa-dri-drivers mesa-libgbm mesa-libEGL mesa-libGL mesa-vulkan-drivers)
 
 # Packages already installed are left as they are. The 32-bit driver does not
 # depend on the 32-bit Vulkan loader, so that is listed too.
+# Steam needs 32-bit PipeWire. Its AAC library must match the base's
+# libfdk-aac from negativo17, which obsoletes Fedora's fdk-aac-free.
 dnf install -y --setopt=install_weak_deps=False \
     "nvidia-driver-$evr.x86_64" \
     "nvidia-driver-cuda-$evr.x86_64" \
     "nvidia-driver-libs-$evr.i686" \
-    libva-nvidia-driver.x86_64 \
+    libfdk-aac.i686 \
+    libva-nvidia-driver.x86_64 mesa-vulkan-drivers.x86_64 libglvnd-glx.{x86_64,i686} \
     "vulkan-loader$loader.x86_64" \
     "vulkan-loader$loader.i686" \
     "${mesa32[@]/%/.i686}" ||
@@ -98,7 +101,7 @@ dnf install -y --setopt=install_weak_deps=False \
 changed="$(comm -23 <(echo "$before") <(snapshot))"
 [[ -z "$changed" ]] || fail "installing changed base packages:"$'\n'"$changed"
 
-for package in nvidia-driver-libs.i686 vulkan-loader.i686; do
+for package in nvidia-driver-libs.i686 vulkan-loader.i686 libglvnd-glx.i686; do
     rpm -q "$package" >/dev/null || fail "$package was not installed"
 done
 

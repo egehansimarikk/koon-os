@@ -377,7 +377,7 @@
       "gpu_check": "グラフィックスの確認",
       "gpu_check_description": "ドライバー、古い NVIDIA カード、動画のハードウェアデコードを報告します。変更は行いません。",
       "installs_nocturne_deezer_client": "Deezer デスクトップクライアント Nocturne をホームフォルダーにインストールします。パスワードは不要です。",
-      "installs_steam_heroic_protonplus": "Steam、Heroic、ProtonPlus、Vesktop をインストールし、ゲーム向けの調整を適用します。",
+      "installs_steam_heroic_protonplus": "Heroic、ProtonPlus、Vesktop をインストールし、ゲーム向けの調整を適用します。",
       "installs_vlc_which_plays_almost": "ほとんどの音声・動画ファイルを再生できる VLC をインストールします。",
       "mok_step_1": "コンピューターを再起動します。",
       "mok_step_2": "青い画面で「Enroll MOK」を選びます。",

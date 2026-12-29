@@ -11,17 +11,16 @@ Kōon OS, her birinin kendi imajı ve kurulum ISO'su olan dört sürümle gelir.
 | Sürüm | Masaüstü | İmaj | Taban |
 |---|---|---|---|
 | **KDE Sürümü** | KDE Plasma 6 (Wayland) | `ghcr.io/egehansimarikk/koon-os-kde:latest` | `ghcr.io/blue-build/base-images/fedora-kinoite-nvidia-open` |
-| **Shell Sürümü** | Kōon Masaüstü: Wayfire üzerinde [koon-shell](apps/koon-shell) ve tüm [Kōon uygulamaları](#kōon-uygulamaları). KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
+| **Shell Sürümü** | Kōon Masaüstü: Hyprland üzerinde [koon-shell](apps/koon-shell) ve tüm [Kōon uygulamaları](#kōon-uygulamaları). KDE veya GNOME içermez. | `ghcr.io/egehansimarikk/koon-os-shell:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 | **GNOME Sürümü** | Fedora Silverblue'daki gibi GNOME (Wayland) | `ghcr.io/egehansimarikk/koon-os-gnome:latest` | `ghcr.io/blue-build/base-images/fedora-silverblue-nvidia-open` |
 | **COSMIC Sürümü** | COSMIC (Wayland): System76'nın Rust ile yazdığı masaüstü, Fedora paketlerinden | `ghcr.io/egehansimarikk/koon-os-cosmic:latest` | `ghcr.io/blue-build/base-images/fedora-base-nvidia-open` |
 
 Her sürümde ayrıca [Kōon Hub](#kōon-hub-bakım-ve-hata-uyarıları) (görsel `bootc` bakımı ve hata uyarıları), [Kōon Karşılama](#karşılama-penceresi-ve-kōon-hub), [Kōon DSP](apps/koon-dsp), [Kōon Store](apps/koon-store) ve [Prism](#prism) tarayıcısı bulunur.
 
-## Son Sürüm: v1.2.3.1
+## Son Sürüm: v1.2.3.2
 
-- **[Prism](#prism) 0.1.4**, dört sürümde de varsayılan tarayıcı olarak Kōon Browser'ın yerini aldı. Widevine kendiliğinden indirilir; H.264 ve AAC Prism ayarlarından isteğe bağlı indirilebilir.
-- **Kōon Hub ve Kōon Karşılama (`koon-apps v0.2.1`):** Kōon Hub'da salt okunur **Medya ve Kodek Durumu** ile **Grafik ve GPU Sürücüleri** kartları, Kōon Karşılama'da **Tarayıcı Verilerini İçe Aktar** kartı.
-- **Kōon Store (`v0.1.2`)** artık her sürümde, varsa masaüstünün kendi yazılım merkezinin yanında gelir.
+- **Steam** tüm sürümlerde GameMode, MangoHud, oyun kolu kuralları ve 32 bit grafik kitaplıklarıyla birlikte RPM olarak gelir. Mevcut Flatpak kurulumları ve verileri korunur.
+- **Shell Sürümü** Hyprland 0.57.2, Kōon Shell 0.1.13 ve greetd kullanır. Başlatıcı boşluk içeren Steam simgelerini bulur. Panel, kullanıcı uygulamalarından önce sistem tepsisini başlatır.
 
 Eski sürümler ve ayrıntılı geçiş notları için [CHANGELOG.md](CHANGELOG.md) dosyasına veya [Sürümler sayfasına](https://github.com/egehansimarikk/koon-os/releases) bakın.
 
@@ -32,7 +31,7 @@ Eski sürümler ve ayrıntılı geçiş notları için [CHANGELOG.md](CHANGELOG.
 - **Kōon çekirdeği:** BORE zamanlayıcısı, 1000 Hz tik, tam kesintililik (full preemption), NTSYNC ve `sched_ext` içeren, Kōon OS'un kendi Secure Boot anahtarıyla imzalanmış Fedora çekirdeği. Bkz. [Çekirdek ve NVIDIA](#çekirdek-ve-nvidia).
 - **NVIDIA:** imajın çekirdeği için derlenmiş açık çekirdek modülleri (RTX 50 dahil GTX 16, RTX 20 ve üzeri). Daha eski kartlar ilk açılışta kendiliğinden açık `nouveau` sürücüsüne geçer. CUDA, VA-API ve 32 bit kitaplıklar dahildir.
 - **Hi-Res ses:** PipeWire varsayılan olarak 48 kHz'de çalışır (destekleniyorsa 24 bit veya üstü), çalana uymak için 44,1–192 kHz arasında geçiş yapar; 256/512 örnek olarak değiştirilebilir arabellek. AutoEQ destekli sistem geneli parametrik ekolayzer [Kōon DSP](apps/koon-dsp) dahildir.
-- **Oyun:** GameMode, MangoHud ve Steam oyun kolu/VR kuralları hazırdır. `ujust setup-gaming` Steam, Heroic, ProtonPlus ve Vesktop'u tek adımda kurar.
+- **Oyun:** Steam RPM, GameMode, MangoHud ve oyun kolu kuralları hazırdır. `ujust setup-gaming` Heroic, ProtonPlus ve Vesktop'u ekler.
 - **Çevre birimleri:** QMK/VIA/Vial, ATK, FGG ve Wooting aygıtları için root gerektirmeyen WebHID erişimi.
 - **Web:** WebHID destekli, Chromium tabanlı [Prism](#prism) her sürümde varsayılan tarayıcıdır.
 - **Geliştirme:** Distrobox, Podman, Git, ripgrep, fd, btop, fastfetch ve Zsh; tek komutla Rust, .NET (C#) ve Node.js konteyneri (`ujust koon-dev`).
@@ -116,12 +115,12 @@ systemctl reboot
 
 ### Shell Sürümü
 
-[Wayfire](https://wayfire.org) üzerinde Rust ile yazılmış **Kōon Masaüstü**'nü ([koon-shell](apps/koon-shell)) çalıştırır; KDE veya GNOME içermez.
+[Hyprland](https://hypr.land) üzerinde Rust ile yazılmış **Kōon Masaüstü**'nü ([koon-shell](apps/koon-shell)) çalıştırır; KDE veya GNOME içermez.
 
 - **Bileşenler:** `koon-panel` (sistem tepsili), `koon-dock`, `koon-launcher` (**Super**), `koon-notify` (**Super+N**), `koon-lock` (**Super+L**), `koon-settings` ve kilitli `koon-greeter` giriş ekranı (`greetd` ile).
 - **Günlük uygulamalar:** kitty (**Super+Enter**), Nautilus (Sushi önizleme, MTP ve SMB) + **Kōon Dosyalar**, File Roller, FeatherPad, LXImage-Qt, mpv, qps, btop, fish ve [Prism](#prism) (artı Firefox Flatpak).
-- **Temel kısayollar:** **Alt+Tab** 3B değiştirici, **Super+Tab** tüm çalışma alanları, **Super+W** çalışma alanı pencereleri, **Super+1…4** çalışma alanı, **Super+Q** kapat, **Super+A** Hızlı Ayarlar, **Super+V** pano geçmişi, **Print** alan ekran görüntüsü (**Shift+Print** tam ekran, açıksa **Super+Shift+R** anlık tekrar).
-- **Ayar dosyaları:** `~/.config/koon/shell.toml` ve `~/.config/koon/wayfire/` (`wayfire.ini`, `autostart`, `environment`).
+- **Temel kısayollar:** **Alt+Tab** pencere değiştirici, **Super+Tab** tüm çalışma alanları, **Super+W** çalışma alanı pencereleri, **Super+1…4** çalışma alanı, **Super+Q** kapat, **Super+A** Hızlı Ayarlar, **Super+V** pano geçmişi, **Print** alan ekran görüntüsü (**Shift+Print** tam ekran, açıksa **Super+Shift+R** anlık tekrar).
+- **Ayar dosyaları:** `~/.config/koon/shell.toml` ve `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
 
 ### GNOME ve COSMIC Sürümleri
 
@@ -170,7 +169,7 @@ Tüm listeyi görmek için `ujust` yazın. **KDE** ile işaretli komutlar yalnı
 | `ujust koon-audio [status\|low\|safe]` | PipeWire arabelleğini `256` (düşük) ve `512` (güvenli) arasında değiştirir ve hızları gösterir. |
 | `ujust setup-audio [off\|status]` | USB DAC için Hi-Res PipeWire profilini yazar (48 kHz taban, 44,1–192 kHz geçiş). |
 | `ujust koon-audio-eq` | `koondsp-daemon.service` birimini açar ve Kōon DSP'yi başlatır. |
-| `ujust setup-gaming` | Steam, Heroic, ProtonPlus, Vesktop Flatpak'lerini, NVIDIA Flatpak GL/Vulkan ve 10 GB gölgelendirici önbelleğini kurar, `vm.max_map_count` denetler ve `ujust koon-gaming` çalıştırır. |
+| `ujust setup-gaming` | Heroic, ProtonPlus, Vesktop ve gerekli NVIDIA Flatpak uzantılarını kurar, `vm.max_map_count` değerini denetler ve `ujust koon-gaming` çalıştırır. |
 | `ujust koon-gaming` | Sizi `gamemode` grubuna ekler ve MangoHud ayarını oluşturur. |
 | `ujust setup-codecs` | VLC Flatpak'ini kurar. |
 | `ujust setup-gpu` | Salt okunur GPU, sürücü, VA-API ve hibrit grafik kontrolü. |

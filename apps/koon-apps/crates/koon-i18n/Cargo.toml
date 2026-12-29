@@ -1,7 +1,7 @@
 [package]
 name = "koon-i18n"
 description = "Shared translations for Kōon OS programs (en, tr, de, ru, fr, es, ja)"
-version = "0.2.1"
+version = "0.2.2"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

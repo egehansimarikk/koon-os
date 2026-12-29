@@ -50,6 +50,7 @@ pub mod desktop;
 pub mod display;
 pub mod dock_pins;
 pub mod history;
+pub mod hyprland;
 pub mod icons;
 pub mod ipc;
 pub mod keybinds;
@@ -72,7 +73,6 @@ pub mod sysinfo;
 pub mod toplevel;
 pub mod ui;
 pub mod users;
-pub mod wayfire;
 pub mod workspace;
 
 /// Initialise logging for a shell component. Honours `RUST_LOG`

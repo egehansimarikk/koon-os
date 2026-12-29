@@ -2,8 +2,8 @@
 //!
 //! Suspend / reboot / power-off go through `org.freedesktop.login1` on the
 //! system bus (polkit decides whether the user may do it). Locking runs the
-//! configured locker; logging out ends Wayfire
-//! ([`crate::wayfire::exit_session`]), which ends the session.
+//! configured locker; logging out ends Hyprland
+//! ([`crate::hyprland::exit_session`]), which ends the session.
 
 use std::process::Stdio;
 use std::time::Duration;
@@ -63,8 +63,8 @@ pub async fn perform(action: SessionAction, lock_command: &str) -> Result<(), St
             result
         }
         SessionAction::Logout => {
-            // Wayfire shuts down cleanly on SIGTERM.
-            crate::wayfire::exit_session()
+            // Hyprland shuts down cleanly on SIGTERM.
+            crate::hyprland::exit_session()
         }
         SessionAction::Suspend => login1("Suspend").await,
         SessionAction::Reboot => login1("Reboot").await,

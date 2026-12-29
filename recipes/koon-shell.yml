@@ -2,13 +2,13 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 #
 # Kōon OS Shell Edition: the Kōon Desktop (koon-shell, written in Rust) on the
-# Wayfire Wayland compositor. No KDE Plasma, GNOME or COSMIC. The other editions
+# Hyprland Wayland compositor. No KDE Plasma, GNOME or COSMIC. The other editions
 # are koon-kde.yml, koon-gnome.yml and koon-cosmic.yml.
 #
 # Published as ghcr.io/<repository owner>/koon-os-shell. Do not rename it:
 # installed systems update from this name.
 name: koon-os-shell
-description: Kōon OS (Shell Edition) - the Kōon Desktop on Wayfire; an immutable desktop for developers, gamers and Hi-Res audio.
+description: Kōon OS (Shell Edition) - the Kōon Desktop on Hyprland; an immutable desktop for developers, gamers and Hi-Res audio.
 
 # Fedora Atomic without a desktop, with NVIDIA's open kernel modules built for
 # its kernel and signed with the BlueBuild key: the same family, kernel
@@ -20,8 +20,8 @@ base-image: ghcr.io/blue-build/base-images/fedora-base-nvidia-open
 image-version: latest
 
 modules:
-  # The Kōon Desktop and what its session starts: Wayfire (compositor, also
-  # for the login screen; its idle plugin switches the screens off after 15
+  # The Kōon Desktop and what its session starts: Hyprland (compositor, also
+  # for the login screen; swayidle switches the screens off after 15
   # minutes), swaybg (wallpaper), swayidle (runs koon-lock after 10 minutes
   # idle and before suspend), kitty (terminal), grim and slurp
   # (screenshots), brightnessctl, and polkit for apps that ask for an
@@ -34,13 +34,26 @@ modules:
   - type: dnf
     install:
       packages:
-        - wayfire
+        - xorg-x11-server-Xwayland
+        - qt6-qtwayland
+        - pipewire
+        - pipewire-pulseaudio
+        - python3
+        - libayatana-appindicator-gtk3
+        - kf6-kdbusaddons
+        - kf6-kwindowsystem
+        - kf6-kcrash
+        - libXtst
+        - xcb-util
+        - xcb-util-image
+        - xcb-util-wm
+        - cpio
         - swaybg
         - swayidle
         - grim
         - slurp
         - brightnessctl
-        # The playback keys (wayfire.ini's binding_media_*).
+        # The playback keys (settings.ini's binding_media_*).
         - playerctl
         - polkit
         # Terminal (Super+Enter, shell.toml's terminal = "kitty"). koon-shell
@@ -65,7 +78,7 @@ modules:
         # installed, so its koon-capture and koon-clip come first): fuzzel for
         # the clipboard history picker, cliphist for the history (Super+V),
         # and wlsunset, the night light of Kōon Settings, off by default (location from
-        # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/wayfire/environment).
+        # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/hyprland/environment).
         # satty, its screenshot editor, is not in Fedora; Print falls back to
         # koon-capture.
         - fuzzel
@@ -88,7 +101,7 @@ modules:
         - papers
         - gnome-calculator
         - gnome-clocks
-        # Login screen: greetd runs koon-greeter in Wayfire
+        # Login screen: greetd runs koon-greeter in Hyprland
         # (files/shell/etc/greetd/config.toml).
         - greetd
         # Panel indicators and Quick Settings read these over D-Bus: network,
@@ -105,7 +118,7 @@ modules:
         # File dialogs, screenshots and screen sharing for Flatpak apps
         # (files/shell/usr/share/xdg-desktop-portal/koon-portals.conf).
         - xdg-desktop-portal-gtk
-        - xdg-desktop-portal-wlr
+        - xdg-desktop-portal
         # Icons for the shell and apps, and the GTK 3 version of the
         # libadwaita look, so GTK 3 and GTK 4 apps match. The dark variants
         # are the defaults (files/shell/etc/dconf/db/local.d).
@@ -120,12 +133,9 @@ modules:
         - xdg-user-dirs
         - xdg-utils
         # Used by koon-shell: wl-copy copies results from the launcher,
-        # wlr-randr sets resolution, refresh rate and scale in Kōon Settings,
-        # and kanshi keeps monitor layouts (the compositor forgets them at
-        # logout).
+        # wlr-randr sets resolution, refresh rate and scale in Kōon Settings.
         - wl-clipboard
         - wlr-randr
-        - kanshi
         # Used by Kōon Disk: partition tables and FAT32 resizing. The base has
         # its other tools (koon-disk.sh checks them all).
         - parted
@@ -146,15 +156,16 @@ modules:
   # build (apps/build.sh, which leaves them in files/apps).
   # koon-shell: panel with system tray, dock, launcher, notifications, lock and
   # login screens, administrator prompts, Kōon Settings (koon-settings and its
-  # desktop entry), the default Wayfire config, the login screen's kiosk
-  # Wayfire config, the session file, /etc/pam.d/koon-lock. Its script also
-  # adds Kōon Hub's error watcher to the Wayfire autostart (Wayfire runs no XDG
+  # desktop entry), the default Hyprland config, the login screen's kiosk
+  # Hyprland config, the session file, /etc/pam.d/koon-lock. Its script also
+  # adds Kōon Hub's error watcher to the Hyprland autostart (Hyprland runs no XDG
   # autostart).
   # Then Kōon Files, a file manager, and Kōon Disk, disk health and partitions.
   # The apps every edition has, and the rest of the koon-apps suite koon-shell
   # works with, are installed later, by common.yml.
   - type: script
     scripts:
+      - koon-hyprland.sh
       - koon-shell.sh
       - koon-files.sh
       - koon-disk.sh

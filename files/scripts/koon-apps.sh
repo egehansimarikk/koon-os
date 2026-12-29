@@ -24,7 +24,7 @@
 # koon-prism.sh, which runs after this script, refreshes the icon cache for these
 # icons and its own.
 #
-# Wayfire does not run XDG autostart: in the Kōon Desktop, the Wayfire session
+# Hyprland does not run XDG autostart: in the Kōon Desktop, the Hyprland session
 # autostart starts the three programs the autostart entries name (koon-shell's
 # own file starts two; koon-shell.sh appends the error watcher), and koon-shell's
 # start-koon-desktop opens koon-welcome.
@@ -141,9 +141,9 @@ if [[ "$edition" == shell ]]; then
         "/usr/bin/$name" --version || fail "/usr/bin/$name does not run on this image"
     done
 
-    # The Wayfire session autostart starts these; the XDG entries do not run
+    # The Hyprland session autostart starts these; the XDG entries do not run
     # there.
-    shell_autostart=/usr/share/koon-shell/wayfire/autostart
+    shell_autostart=/usr/share/koon-shell/hyprland/autostart
     code="$(grep -v '^[[:space:]]*#' "$shell_autostart")" ||
         fail "$shell_autostart is missing. koon-shell.sh must run first"
     for command in 'koon-clip --daemon' 'koon-wall --restore' 'koon-hub --watch-errors'; do
