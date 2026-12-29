@@ -9,14 +9,15 @@
 //! `org.koon.Shell.ReloadConfig` ([`crate::dbus::shell`]) so the running
 //! panel, dock and notification centre call [`Config::load`] again.
 
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    #[serde(skip)]
+    pub impulse: crate::impulse::Options,
     /// Terminal used for `Terminal=true` apps (invoked as `<terminal> -e <cmd>`).
     pub terminal: String,
     /// Command for the "Lock" entry of the session menu.
@@ -224,6 +225,7 @@ pub struct GreeterConfig {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            impulse: Default::default(),
             terminal: "kitty".into(),
             lock_command: "koon-lock".into(),
             appearance: AppearanceConfig::default(),
@@ -481,37 +483,37 @@ pub fn patch_document(src: &str, edits: &[ConfigEdit]) -> Result<String, String>
 /// so its documented defaults carry over. Blocking: call it from
 /// `tokio::task::spawn_blocking`.
 pub fn save_patch(edits: &[ConfigEdit]) -> Result<PathBuf, String> {
-    // Two changes in quick succession must not start from the same file.
-    static WRITING: Mutex<()> = Mutex::new(());
-    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let path = user_path();
-    let src = match std::fs::read_to_string(&path) {
-        Ok(src) => src,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => candidate_paths()
-            .iter()
-            .skip(1)
-            .find_map(|p| std::fs::read_to_string(p).ok())
-            .unwrap_or_default(),
-        Err(err) => return Err(format!("{}: {err}", path.display())),
-    };
-    let out = patch_document(&src, edits)?;
-    write_atomic(&path, &out).map_err(|e| format!("{}: {e}", path.display()))?;
+    crate::atomic::edit(
+        &path,
+        |old| {
+            let src = old
+                .map(str::to_owned)
+                .or_else(|| {
+                    candidate_paths()
+                        .iter()
+                        .skip(1)
+                        .find_map(|p| std::fs::read_to_string(p).ok())
+                })
+                .unwrap_or_default();
+            patch_document(&src, edits).map_err(std::io::Error::other)
+        },
+        || Ok(()),
+    )
+    .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
-}
-
-fn write_atomic(path: &Path, data: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("toml.tmp");
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path)
 }
 
 impl Config {
     /// Load the first config file that exists; log and fall back to
     /// defaults on parse errors so a typo never takes the shell down.
     pub fn load() -> Self {
+        let mut cfg = Self::read_base();
+        cfg.impulse = crate::impulse::Options::load();
+        cfg
+    }
+
+    fn read_base() -> Self {
         for path in candidate_paths() {
             let Ok(raw) = std::fs::read_to_string(&path) else {
                 continue;

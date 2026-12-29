@@ -17,9 +17,7 @@
 //! Several processes write the file (Kōon Settings, koon-panel), so every write
 //! goes through [`edit`], which locks it.
 
-use std::fs::File;
-use std::io::{self, Read, Seek, Write};
-use std::os::fd::AsRawFd;
+use std::io;
 use std::path::PathBuf;
 
 use crate::config::config_home;
@@ -155,17 +153,7 @@ fn section_header(ini: &str, section: &str) -> Option<usize> {
 /// (creating it if needed) and write it only if something changed.
 /// Blocking: call it from `spawn_blocking`.
 pub fn update(edits: &[(&str, &str, &str)]) -> io::Result<()> {
-    let path = ini_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let file = File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)?;
-    edit_file(file, |ini| {
+    edit_file(&ini_path(), true, |ini| {
         Ok(edits
             .iter()
             .fold(ini.to_string(), |ini, (s, k, v)| set(&ini, s, k, v)))
@@ -177,37 +165,35 @@ pub fn update(edits: &[(&str, &str, &str)]) -> io::Result<()> {
 /// half-written file. Nothing is written if `change` fails or changes
 /// nothing. Blocking.
 pub fn edit(change: impl FnOnce(&str) -> io::Result<String>) -> io::Result<()> {
-    edit_file(
-        File::options().read(true).write(true).open(ini_path())?,
-        change,
-    )
+    edit_file(&ini_path(), false, change)
 }
 
-fn edit_file(mut file: File, change: impl FnOnce(&str) -> io::Result<String>) -> io::Result<()> {
-    // SAFETY: flock(2) on a descriptor `file` keeps open; the lock goes away
-    // when it is closed.
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let mut old = String::new();
-    file.read_to_string(&mut old)?;
-    let new = change(&old)?;
-    if new == old {
-        return Ok(());
-    }
-    // Keep the lock on the same inode for concurrent editors.
-    file.rewind()?;
-    file.write_all(new.as_bytes())?;
-    file.set_len(new.len() as u64)?;
-    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        let status = std::process::Command::new("hyprctl")
-            .arg("reload")
-            .status()?;
-        if !status.success() {
-            return Err(io::Error::other("hyprctl reload failed"));
-        }
-    }
-    Ok(())
+fn edit_file(
+    path: &std::path::Path,
+    create: bool,
+    change: impl FnOnce(&str) -> io::Result<String>,
+) -> io::Result<()> {
+    crate::atomic::edit(
+        path,
+        |old| {
+            if !create && old.is_none() {
+                return Err(io::ErrorKind::NotFound.into());
+            }
+            change(old.unwrap_or_default())
+        },
+        || {
+            if path == ini_path()
+                && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+                && !std::process::Command::new("hyprctl")
+                    .arg("reload")
+                    .status()?
+                    .success()
+            {
+                return Err(io::Error::other("hyprctl reload failed"));
+            }
+            Ok(())
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -610,14 +596,14 @@ mod tests {
     }
 
     #[test]
-    fn edit_shrinks_and_grows_in_place() {
+    fn edit_shrinks_and_grows_atomically() {
         let path = std::env::temp_dir().join(format!("koon-ini-{}", std::process::id()));
         std::fs::write(&path, "[a]\nkey = long value\n").unwrap();
-        let open = || File::options().read(true).write(true).open(&path).unwrap();
-        edit_file(open(), |ini| Ok(set(ini, "a", "key", "v"))).unwrap();
+
+        edit_file(&path, false, |ini| Ok(set(ini, "a", "key", "v"))).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "[a]\nkey = v\n");
-        assert!(edit_file(open(), |_| Err(io::Error::other("no"))).is_err());
-        edit_file(open(), |ini| Ok(set(ini, "a", "b", "2"))).unwrap();
+        assert!(edit_file(&path, false, |_| Err(io::Error::other("no"))).is_err());
+        edit_file(&path, false, |ini| Ok(set(ini, "a", "b", "2"))).unwrap();
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "[a]\nkey = v\nb = 2\n"

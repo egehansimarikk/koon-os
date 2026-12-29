@@ -102,6 +102,9 @@ pub async fn sync_compositor() -> Result<(), String> {
     };
     tokio::task::spawn_blocking(move || {
         let look = Look::new(&config, &ThemeFile::load(), light);
+        if let Err(err) = crate::theme_sync::apply(&config.impulse, &look.palette, look.mode) {
+            log::error!("Desktop palette: {err}");
+        }
         let scheme = match look.mode {
             // The shell's own surfaces are dark then, too.
             Mode::System | Mode::Dark => look.palette.dark,

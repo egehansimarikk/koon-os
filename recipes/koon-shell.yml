@@ -36,6 +36,7 @@ modules:
       packages:
         - xorg-x11-server-Xwayland
         - qt6-qtwayland
+        - qt6ct
         - pipewire
         - pipewire-pulseaudio
         - python3

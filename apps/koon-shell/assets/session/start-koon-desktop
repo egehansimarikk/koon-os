@@ -289,6 +289,7 @@ MIGRATE
     esac
 done
 load_environment "$config_dir/environment"
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
 
 # ~/Desktop, ~/Downloads… for a new home directory. Hyprland runs no XDG
 # autostart, where other desktops do this. Existing (customised) entries of

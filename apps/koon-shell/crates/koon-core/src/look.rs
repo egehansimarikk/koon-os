@@ -42,7 +42,7 @@ impl Look {
         let solid = appearance.glass().max(SOLID);
         let blurred = appearance.blur && !calm;
         Self {
-            palette: appearance.accent.palette(theme),
+            palette: crate::theme_sync::palette(config, theme),
             mode: theme.mode(),
             glass: if blurred { appearance.glass() } else { solid },
             solid,

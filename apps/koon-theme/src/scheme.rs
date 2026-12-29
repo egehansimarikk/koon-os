@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use material_colors::blend::harmonize;
 use material_colors::color::Rgb;
-use material_colors::dynamic_color::Variant;
+pub use material_colors::dynamic_color::Variant;
 use material_colors::hct::Hct;
 use material_colors::palette::TonalPalette;
 use material_colors::theme::ThemeBuilder;
@@ -265,8 +265,13 @@ impl Palette {
         // Any hue is right for grey; keep the fallback's instead of the red
         // that the algorithm picks.
         let (seed, style) = if seed.is_grey() { (Seed::FALLBACK, Style::Neutral) } else { (seed, style) };
+        Self::with_variant(seed, style.variant())
+    }
+
+    /// Use an explicit Material variant without changing other apps' style defaults.
+    pub fn with_variant(seed: Seed, variant: Variant) -> Self {
         let source = Rgb::from_u32(seed.rgb());
-        let schemes = ThemeBuilder::with_source(source).variant(style.variant()).build().schemes;
+        let schemes = ThemeBuilder::with_source(source).variant(variant).build().schemes;
         let convert = |s: material_colors::scheme::Scheme, dark: bool| {
             let error = Signal::new(RED, dark);
             // Moved a little towards the seed, so that they fit in. Red must
