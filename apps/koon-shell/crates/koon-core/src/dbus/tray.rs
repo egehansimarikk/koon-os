@@ -149,7 +149,7 @@ type Registry = Arc<Mutex<Vec<(String, String)>>>;
 enum Trigger {
     /// The list of registered items may have changed.
     List,
-    /// An item owned by this unique name emitted a signal.
+    /// An item emitted a signal or its service registered again.
     ItemChanged(String),
     /// A bus name lost its owner.
     NameGone(String),
@@ -176,12 +176,15 @@ impl Watcher {
         let key = item_key(&bus, &path);
         let added = match self.registry.lock() {
             Ok(mut reg) if !reg.iter().any(|(b, p)| *b == bus && *p == path) => {
-                reg.push((bus, path));
+                reg.push((bus.clone(), path));
                 true
             }
             _ => false,
         };
-        if added {
+        if !added {
+            // A bridge can re-register the same object after publishing its icon.
+            let _ = self.tx.send(Trigger::ItemChanged(bus));
+        } else {
             log::debug!("tray: registered {key}");
             let _ = Self::status_notifier_item_registered(&emitter, &key).await;
             let _ = self.tx.send(Trigger::List);
@@ -337,21 +340,28 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
         }
     }
 
-    let item_rule = MatchRule::builder()
-        .msg_type(zbus::message::Type::Signal)
-        .interface(ITEM_IFACE)?
+    // SNI NewIcon/NewStatus and standard property notifications both
+    // invalidate the snapshot. Restrict PropertiesChanged to SNI objects.
+    let signals = || MatchRule::builder().msg_type(zbus::message::Type::Signal);
+    let item_rule = signals().interface(ITEM_IFACE)?.build();
+    let properties_rule = signals()
+        .interface(PROPERTIES_IFACE)?
+        .member("PropertiesChanged")?
+        .arg(0, ITEM_IFACE)?
         .build();
-    triggers.push(
-        MessageStream::for_match_rule(item_rule, conn, Some(64))
-            .await?
-            .filter_map(|msg| {
-                let sender = msg
-                    .ok()
-                    .and_then(|m| m.header().sender().map(|s| s.to_string()));
-                futures::future::ready(sender.map(Trigger::ItemChanged))
-            })
-            .boxed(),
-    );
+    for rule in [item_rule, properties_rule] {
+        triggers.push(
+            MessageStream::for_match_rule(rule, conn, Some(64))
+                .await?
+                .filter_map(|msg| {
+                    let sender = msg
+                        .ok()
+                        .and_then(|m| m.header().sender().map(|s| s.to_string()));
+                    futures::future::ready(sender.map(Trigger::ItemChanged))
+                })
+                .boxed(),
+        );
+    }
 
     let dbus = DBusProxy::new(conn).await?;
     triggers.push(
@@ -389,7 +399,10 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
                 entries = sync_entries(conn, std::mem::take(&mut entries), registered).await;
             }
             Trigger::ItemChanged(sender) => {
-                for entry in entries.iter_mut().filter(|e| e.owner == sender) {
+                for entry in entries
+                    .iter_mut()
+                    .filter(|e| e.owner == sender || e.bus == sender)
+                {
                     if let Some(item) = fetch_item(conn, &entry.bus, &entry.path).await {
                         entry.item = Some(item);
                     }
@@ -888,6 +901,29 @@ mod tests {
         let bad = (2i32, 2i32, vec![0u8; 3]);
         let value = Value::new(vec![good.clone(), bad]);
         assert_eq!(parse_pixmaps(&value), vec![good]);
+    }
+
+    #[test]
+    fn xembed_pixmap_without_name_or_menu_survives_icon_and_status_changes() {
+        let read = |side: i32, argb: [u8; 4], status: &str| {
+            let pixels = vec![(side, side, argb.repeat((side * side) as usize))];
+            let props = [
+                ("IconName", Value::new("")),
+                ("Status", Value::new(status)),
+                ("IconPixmap", Value::new(pixels)),
+            ]
+            .map(|(key, value)| (key.to_owned(), OwnedValue::try_from(value).unwrap()));
+            item_from_props(":1.42", DEFAULT_ITEM_PATH, &props.into())
+        };
+        let item = read(16, [255, 21, 42, 84], "Active");
+        assert!(item.visible() && item.menu.is_none());
+        let icon = item.icon.unwrap();
+        assert_eq!((icon.width(), icon.height()), (32, 32));
+        assert_eq!(&icon.as_bytes()[..4], &[21, 42, 84, 255]);
+
+        let updated = read(32, [255, 1, 2, 3], "NeedsAttention");
+        assert_eq!(updated.status, ItemStatus::NeedsAttention);
+        assert_eq!(&updated.icon.unwrap().as_bytes()[..4], &[1, 2, 3, 255]);
     }
 
     #[test]

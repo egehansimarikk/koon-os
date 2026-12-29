@@ -178,17 +178,21 @@ if [[ "${1:-}" == "--components" ]]; then
 import ctypes as c, time
 x = c.CDLL("libX11.so.6")
 x.XOpenDisplay.restype = c.c_void_p
-d = c.c_void_p(x.XOpenDisplay(None))
-if not d:
-    raise SystemExit(1)
-atom = x.XInternAtom(d, b"_NET_SYSTEM_TRAY_S0", 0)
+d = None
 for _ in range(100):
-    if x.XGetSelectionOwner(d, atom):
+    # XWayland may still be starting on the first X11 connection.
+    if not d:
+        d = c.c_void_p(x.XOpenDisplay(None))
+        if d:
+            atom = x.XInternAtom(d, b"_NET_SYSTEM_TRAY_S0", 0)
+    if d and x.XGetSelectionOwner(d, atom):
         break
     time.sleep(.05)
 else:
     raise SystemExit(1)
 X11
+        else
+            log "warning: DISPLAY is unset; XEmbed tray icons unavailable"
         fi
     fi
     sh "$KOON_SHARE/hyprland/autostart"

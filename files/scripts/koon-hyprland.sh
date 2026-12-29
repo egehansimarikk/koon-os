@@ -19,7 +19,7 @@ includepkgs=hypr*,aquamarine,glaze,xdg-desktop-portal-hyprland
 REPO
 # Fedora 45 ships its repo files under /usr/share/dnf5/repos.d.
 dnf -y --setopt="reposdir=/etc/yum.repos.d,/etc/distro.repos.d,/usr/share/dnf5/repos.d,$work" --setopt=install_weak_deps=False \
-    install hyprland-0.57.2 xdg-desktop-portal-hyprland-1.5.0
+    install hyprland-0.57.2 hyprland-guiutils xdg-desktop-portal-hyprland-1.5.0
 
 # Fedora ships the standalone proxy in plasma-workspace. Avoid pulling in
 # plasmashell, its autostarts, polkit agent or another login session.
@@ -30,7 +30,7 @@ rpmkeys --checksig "${packages[0]}"
 test ! -e /usr/bin/xembedsniproxy
 rpm2cpio "${packages[0]}" | (cd "$work" && cpio -idm ./usr/bin/xembedsniproxy)
 install -m 0755 "$work/usr/bin/xembedsniproxy" /usr/bin/xembedsniproxy
-for program in Hyprland hyprctl xembedsniproxy; do
+for program in Hyprland hyprctl hyprland-dialog xembedsniproxy; do
     links=$(ldd "/usr/bin/$program")
     [[ $links != *'not found'* ]] || { echo "$links" >&2; exit 1; }
 done
