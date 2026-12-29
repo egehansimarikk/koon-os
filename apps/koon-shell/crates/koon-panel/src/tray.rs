@@ -55,18 +55,28 @@ impl Tray {
     }
 
     /// What the bar shows.
-    pub fn icons(&self, scale: f32) -> Vec<TrayIcon> {
+    pub fn icons(&self, scale: f32, o: &koon_core::impulse::Options) -> Vec<TrayIcon> {
         let items = self.items.iter().zip(&self.pictures);
         let icon = |(item, picture): (&tray::TrayItem, &Option<Scalable>)| TrayIcon {
             key: item.key.as_str().into(),
-            title: truncate(&item.title, LONGEST).into(),
+            title: if o.enabled("tray.showItemId") {
+                format!("{} [{}]", item.title, item.id).into()
+            } else {
+                truncate(&item.title, LONGEST).into()
+            },
             picture: picture
                 .as_ref()
                 .map_or_else(Image::default, |p| p.at(TRAY_PICTURE, scale)),
             attention: item.status == tray::ItemStatus::NeedsAttention,
             open: self.is_open(&item.key),
         };
-        items.filter(|(i, _)| i.visible()).map(icon).collect()
+        let mut visible: Vec<_> = items
+            .filter(|(i, _)| i.visible() || !o.enabled("tray.filterPassive"))
+            .collect();
+        visible.sort_by_key(|(i, _)| {
+            o.strings("tray.pinnedItems").any(|s| s == i.id) == o.enabled("tray.invertPinnedItems")
+        });
+        visible.into_iter().map(icon).collect()
     }
 
     /// The popover's surface has gone.
@@ -246,6 +256,7 @@ mod tests {
     use koon_m3::App;
     use koon_m3::testing::Ui;
     use koon_theme::testing::settle;
+    use slint::ComponentHandle;
 
     use super::*;
     use crate::tests::{bar, panel};
@@ -398,17 +409,28 @@ mod tests {
             percent: 82,
             charging: true,
         })));
-        ui.shot("bar-right", 1280.0, 34.0);
-        let row = ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
-        for pair in row.windows(2) {
-            assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
+        // Ui::new uses a 6000px viewport for scrollable forms. A shot restores
+        // that viewport and is skipped entirely without KOON_SHOTS. Measure
+        // the actual layer size independently of whether a shot was requested.
+        for bar_height in [34.0, crate::HEIGHT as f32, 48.0] {
+            ui.window
+                .window()
+                .set_size(slint::LogicalSize::new(1280.0, bar_height));
+            ui.sync();
+            settle();
+            let row =
+                ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
+            for pair in row.windows(2) {
+                assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
+            }
+            for [_, y, _, height] in row {
+                assert_eq!((y, height), ((bar_height - 28.0) / 2.0, 28.0));
+            }
+            for [_, _, width, _] in &row[..3] {
+                assert_eq!(*width, 28.0, "a target for each icon");
+            }
         }
-        for [_, y, _, height] in row {
-            assert_eq!((y, height), (3.0, 28.0));
-        }
-        for [_, _, width, _] in &row[..3] {
-            assert_eq!(*width, 28.0, "a target for each icon");
-        }
+        ui.shot("bar-right", 1280.0, crate::HEIGHT as f32);
     }
 
     #[test]

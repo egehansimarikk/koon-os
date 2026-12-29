@@ -33,10 +33,24 @@ pub fn to_json(palette: &ThemePalette) -> String {
 /// take `theme.json` for the older format.
 pub async fn save_to(folder: &Path, theme: &ThemeFile) -> Result<(), String> {
     let (target, copy) = (folder.to_owned(), theme.clone());
-    tokio::task::spawn_blocking(move || copy.save_to(&target))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("{}: {e}", folder.join(file::FILE).display()))?;
+    tokio::task::spawn_blocking(move || {
+        for name in [file::FILE, file::LEGACY_FILE] {
+            let path = target.join(name);
+            if let Ok(meta) = path.symlink_metadata() {
+                if !meta.is_file() {
+                    return Err(std::io::Error::other(format!("Not a file: {}", path.display())));
+                }
+                let backup = target.join(format!(".{name}.koon-original"));
+                if !backup.try_exists()? {
+                    std::fs::hard_link(&path, backup)?;
+                }
+            }
+        }
+        copy.save_to(&target)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("{}: {e}", folder.join(file::FILE).display()))?;
     koon_sys::write_file(&folder.join(file::LEGACY_FILE), &to_json(&shared_palette(theme))).await
 }
 
@@ -55,6 +69,24 @@ pub async fn seed_of(path: PathBuf) -> Result<Option<Seed>, String> {
     tokio::task::spawn_blocking(move || gallery::decode(&path).map(|image| Seed::from_image(&image)))
         .await
         .map_err(|e| e.to_string())?
+}
+
+// Hasler–Süsstrunk colourfulness, evaluated on a bounded thumbnail.
+fn image_style(image: &image::DynamicImage) -> koon_theme::Style {
+    let image = image.thumbnail(128, 128).to_rgb8();
+    let n = (image.width() * image.height()).max(1) as f64;
+    let (mut rg, mut yb, mut squares) = (0., 0., 0.);
+    for pixel in image.pixels() {
+        let [r, g, b] = pixel.0.map(f64::from);
+        let x = (r - g).abs();
+        let y = ((r + g) * 0.5 - b).abs();
+        rg += x;
+        yb += y;
+        squares += x * x + y * y;
+    }
+    let mean = rg.hypot(yb) / n;
+    let score = (squares / n - mean * mean).max(0.).sqrt() + 0.3 * mean;
+    if score < 40. { koon_theme::Style::Neutral } else { koon_theme::Style::Tonal }
 }
 
 /// Outcome of [`apply_wallpaper`].
@@ -76,12 +108,27 @@ pub async fn apply_wallpaper(
     if !path.is_file() {
         return Err(format!("{} does not exist", path.display()));
     }
-    let seed = seed_of(path.to_path_buf()).await?;
+    let picture = path.to_path_buf();
+    let (seed, style) = tokio::task::spawn_blocking(move || {
+        let image = gallery::decode(&picture)?;
+        let style = if std::env::var("XDG_CURRENT_DESKTOP").as_deref() == Ok("Koon")
+            && current
+                .style
+                .is_none_or(|s| matches!(s, koon_theme::Style::Neutral | koon_theme::Style::Tonal))
+        {
+            Some(image_style(&image))
+        } else {
+            current.style
+        };
+        Ok::<_, String>((Seed::from_image(&image), style))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let warning = match backend {
         Some(b) => setter::apply(b, path).await.err().map(|e| format!("{}: {e}", b.name())),
         None => Some(setter::MISSING.to_owned()),
     };
-    let theme = ThemeFile { seed, wallpaper: Some(path.to_path_buf()), ..current };
+    let theme = ThemeFile { seed, style, wallpaper: Some(path.to_path_buf()), ..current };
     save(&theme).await?;
     Ok(Applied { theme, warning })
 }

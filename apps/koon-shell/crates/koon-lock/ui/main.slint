@@ -34,6 +34,8 @@ export component LockWindow inherits Window {
     // Goes up when the field is to have the keyboard again.
     in property <int> prompts;
 
+    in property <bool> allow-power;
+    in property <bool> centered;
     in property <bool> show-media;
     in property <Media> media;
     in property <[Action]> actions;
@@ -61,6 +63,7 @@ export component LockWindow inherits Window {
     forward-focus: card;
 
     SessionScreen {
+        centered: root.centered;
         escape => { root.escape(); }
         typed(text, shift) => { root.typed(text, shift); }
         caps-lock-pressed => { root.caps-lock-pressed(); }
@@ -102,7 +105,7 @@ export component LockWindow inherits Window {
                 toggle => { root.toggle-playing(); }
                 next => { root.next(); }
             }
-            HorizontalLayout {
+            if root.allow-power: HorizontalLayout {
                 alignment: center;
                 spacing: 12px;
                 for action[index] in root.actions: GlassButton {

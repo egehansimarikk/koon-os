@@ -88,7 +88,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             places: Vec::new(),
         };
         surface.sync();
-        surface.window.show()?;
+
         Ok((surface, Task::batch([task, overlap])))
     })?;
     Err(koon_core::outputs::surface_lost())
@@ -126,6 +126,13 @@ impl Program for Surface {
 
     fn sync(&mut self) {
         let dock = &self.dock;
+        let enabled = dock.config.impulse.enabled("dock.enable") && !dock.config.impulse.waffle();
+        if !enabled {
+            if self.window.is_shown() {
+                let _ = self.window.hide();
+            }
+            return;
+        }
         let layout = dock.layout();
         // The surface can move on the output without changing the local card.
         let card = (dock.placed && dock.config.dock.intelli_hide)
@@ -139,9 +146,25 @@ impl Program for Surface {
             options.width = Length::Px(width as u32);
             options.height = Length::Px(height as u32);
             options.exclusive_zone = dock.exclusive_zone();
-            options.input = InputRegion::Only(vec![layout.region(dock.input())]);
+            let input = dock.input();
+            let mut region = layout.region(input);
+            if input == Input::Strip {
+                let strip = dock
+                    .config
+                    .impulse
+                    .number("dock.hoverRegionHeight")
+                    .clamp(1., 20.) as i32;
+                region.y += region.height - strip;
+                region.height = strip;
+            }
+            options.input = InputRegion::Only(vec![region]);
         });
         dock.sync(&self.window);
+        if !self.window.is_shown()
+            && let Err(err) = self.window.show()
+        {
+            log::error!("Dock: {err}");
+        }
         self.send_places();
     }
 }
@@ -245,9 +268,15 @@ fn draw_icon(name: &str, icon_size: u16) -> Option<Pixels> {
 /// The pins file, or `[dock].pinned` with its alternatives resolved
 /// against the installed entries.
 fn load_pins(config: &Config, entries: &[DesktopEntry]) -> Vec<String> {
-    dock_pins::choose(dock_pins::load(), &config.dock.pinned, |id| {
-        entries.iter().any(|e| e.id == id)
-    })
+    dock_pins::choose(
+        if config.impulse.changed("dock.pinnedApps") {
+            None
+        } else {
+            dock_pins::load()
+        },
+        &config.dock.pinned,
+        |id| entries.iter().any(|e| e.id == id),
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -888,6 +917,7 @@ impl Dock {
         apply_look(ui, &self.look);
         let layout = self.layout();
         let sizes = ui.global::<DockSizes>();
+        ui.set_monochrome(self.config.impulse.enabled("dock.monochromeIcons"));
         sizes.set_icon(layout.icon);
         sizes.set_card_x(layout.card_x());
         sizes.set_card_width(layout.card_width());

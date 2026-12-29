@@ -39,10 +39,21 @@ impl Look {
     pub fn new(config: &Config, theme: &ThemeFile, light: bool) -> Self {
         let appearance = &config.appearance;
         let calm = light || appearance.performance_mode;
-        let solid = appearance.glass().max(SOLID);
+        let solid = if config.impulse.enabled("appearance.transparency.enable")
+            && config
+                .impulse
+                .changed("appearance.transparency.contentTransparency")
+        {
+            (1. - config
+                .impulse
+                .number("appearance.transparency.contentTransparency") as f32)
+                .clamp(0.4, 1.)
+        } else {
+            appearance.glass().max(SOLID)
+        };
         let blurred = appearance.blur && !calm;
         Self {
-            palette: appearance.accent.palette(theme),
+            palette: crate::theme_sync::palette(config, theme),
             mode: theme.mode(),
             glass: if blurred { appearance.glass() } else { solid },
             solid,

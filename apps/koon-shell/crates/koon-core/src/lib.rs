@@ -39,6 +39,7 @@
 //! | [`sysinfo`]    | OS / CPU / GPU / memory summary for the About page          |
 
 pub mod art;
+pub mod atomic;
 pub mod audio;
 pub mod autostart;
 pub mod brightness;
@@ -52,6 +53,7 @@ pub mod dock_pins;
 pub mod history;
 pub mod hyprland;
 pub mod icons;
+pub mod impulse;
 pub mod ipc;
 pub mod keybinds;
 pub mod keyboard;
@@ -64,12 +66,14 @@ pub mod outputs;
 pub mod pam;
 pub mod perf;
 pub mod pictures;
+pub mod services;
 pub mod session_screen;
 pub mod sessions;
 pub mod setup;
 pub mod state;
 pub mod stream;
 pub mod sysinfo;
+pub mod theme_sync;
 pub mod toplevel;
 pub mod ui;
 pub mod users;

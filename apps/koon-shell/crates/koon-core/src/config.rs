@@ -9,14 +9,15 @@
 //! `org.koon.Shell.ReloadConfig` ([`crate::dbus::shell`]) so the running
 //! panel, dock and notification centre call [`Config::load`] again.
 
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    #[serde(skip)]
+    pub impulse: crate::impulse::Options,
     /// Terminal used for `Terminal=true` apps (invoked as `<terminal> -e <cmd>`).
     pub terminal: String,
     /// Command for the "Lock" entry of the session menu.
@@ -224,6 +225,7 @@ pub struct GreeterConfig {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            impulse: Default::default(),
             terminal: "kitty".into(),
             lock_command: "koon-lock".into(),
             appearance: AppearanceConfig::default(),
@@ -481,37 +483,86 @@ pub fn patch_document(src: &str, edits: &[ConfigEdit]) -> Result<String, String>
 /// so its documented defaults carry over. Blocking: call it from
 /// `tokio::task::spawn_blocking`.
 pub fn save_patch(edits: &[ConfigEdit]) -> Result<PathBuf, String> {
-    // Two changes in quick succession must not start from the same file.
-    static WRITING: Mutex<()> = Mutex::new(());
-    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let path = user_path();
-    let src = match std::fs::read_to_string(&path) {
-        Ok(src) => src,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => candidate_paths()
-            .iter()
-            .skip(1)
-            .find_map(|p| std::fs::read_to_string(p).ok())
-            .unwrap_or_default(),
-        Err(err) => return Err(format!("{}: {err}", path.display())),
-    };
-    let out = patch_document(&src, edits)?;
-    write_atomic(&path, &out).map_err(|e| format!("{}: {e}", path.display()))?;
+    crate::atomic::edit(
+        &path,
+        |old| {
+            let src = old
+                .map(str::to_owned)
+                .or_else(|| {
+                    candidate_paths()
+                        .iter()
+                        .skip(1)
+                        .find_map(|p| std::fs::read_to_string(p).ok())
+                })
+                .unwrap_or_default();
+            patch_document(&src, edits).map_err(std::io::Error::other)
+        },
+        || Ok(()),
+    )
+    .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
-}
-
-fn write_atomic(path: &Path, data: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("toml.tmp");
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path)
 }
 
 impl Config {
     /// Load the first config file that exists; log and fall back to
     /// defaults on parse errors so a typo never takes the shell down.
     pub fn load() -> Self {
+        let mut cfg = Self::read_base();
+        cfg.impulse = crate::impulse::Options::load();
+        let opts = &cfg.impulse;
+        if opts.changed("osd.timeout") || cfg.osd.timeout_ms == OsdConfig::default().timeout_ms {
+            cfg.osd.timeout_ms = (opts.number("osd.timeout") as u64).clamp(100, 60000);
+        }
+        if opts.changed("notifications.timeout")
+            || cfg.notify.default_timeout_ms == NotifyConfig::default().default_timeout_ms
+        {
+            cfg.notify.default_timeout_ms =
+                (opts.number("notifications.timeout") as u32).clamp(100, 600000);
+        }
+        if opts.waffle() && opts.enabled("waffles.bar.bottom") {
+            cfg.notify.position = NotifyPosition::BottomRight;
+        }
+        if opts.changed("dock.height") {
+            cfg.dock.icon_size = (opts.number("dock.height") as u16)
+                .saturating_sub(16)
+                .clamp(24, 96);
+        }
+        if opts.changed("dock.pinnedApps") {
+            cfg.dock.pinned = opts
+                .strings("dock.pinnedApps")
+                .map(|id| format!("{}.desktop", id.trim_end_matches(".desktop")))
+                .collect();
+        }
+        if opts.enabled("dock.pinnedOnStartup") || !opts.enabled("dock.hoverToReveal") {
+            cfg.dock.intelli_hide = false;
+        }
+        if opts.changed("time.format") || opts.enabled("time.secondPrecision") {
+            let mut time = crate::impulse::format_clock(opts.text("time.format"));
+            if opts.enabled("time.secondPrecision") && !time.contains("%S") {
+                time.push_str(":%S");
+            }
+            cfg.panel.clock_format = time.clone();
+            cfg.lock.clock_format = time;
+        }
+        if opts.changed("time.dateFormat") {
+            cfg.panel.date_format = crate::impulse::format_clock(opts.text("time.dateFormat"));
+            cfg.lock.date_format = cfg.panel.date_format.clone();
+        }
+        if opts.changed("appearance.fonts.main") {
+            cfg.appearance.font = opts.text("appearance.fonts.main").to_string();
+        }
+        if opts.enabled("appearance.transparency.enable") {
+            cfg.appearance.glass_opacity =
+                1. - opts.number("appearance.transparency.backgroundTransparency") as f32;
+        }
+        if opts.changed("apps.terminal") {
+            cfg.terminal = opts.text("apps.terminal").to_owned();
+        }
+        cfg
+    }
+
+    fn read_base() -> Self {
         for path in candidate_paths() {
             let Ok(raw) = std::fs::read_to_string(&path) else {
                 continue;

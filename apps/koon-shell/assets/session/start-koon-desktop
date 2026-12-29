@@ -135,7 +135,9 @@ if [[ "${1:-}" == "--greeter" ]]; then
     while :; do
         koon-greeter || true
         sleep 1
-        [[ -n "${KOON_HYPRLAND_PID:-}" ]] && kill -0 "$KOON_HYPRLAND_PID" 2>/dev/null || break
+        if [[ -z "${KOON_HYPRLAND_PID:-}" ]] || ! kill -0 "$KOON_HYPRLAND_PID" 2>/dev/null; then
+            break
+        fi
     done
     exit 0
 fi
@@ -289,6 +291,7 @@ MIGRATE
     esac
 done
 load_environment "$config_dir/environment"
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
 
 # ~/Desktop, ~/Downloads… for a new home directory. Hyprland runs no XDG
 # autostart, where other desktops do this. Existing (customised) entries of

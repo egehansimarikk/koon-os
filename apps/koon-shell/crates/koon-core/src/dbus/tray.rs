@@ -23,12 +23,12 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures::stream::{self, BoxStream};
 use futures::{SinkExt, Stream, StreamExt};
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
@@ -142,8 +142,15 @@ fn item_key(bus: &str, path: &str) -> String {
 // org.kde.StatusNotifierWatcher
 // ---------------------------------------------------------------------------
 
-/// Registered items as `(bus, path)`, in registration order.
-type Registry = Arc<Mutex<Vec<(String, String)>>>;
+// Bind registrations to the unique owner, even before GetAll finishes.
+#[derive(Clone)]
+struct Registration {
+    bus: String,
+    path: String,
+    owner: String,
+}
+
+type Registry = Arc<Mutex<Vec<Registration>>>;
 
 #[derive(PartialEq)]
 enum Trigger {
@@ -152,7 +159,7 @@ enum Trigger {
     /// An item emitted a signal or its service registered again.
     ItemChanged(String),
     /// A bus name lost its owner.
-    NameGone(String),
+    NameGone(String, String),
 }
 
 struct Watcher {
@@ -170,16 +177,28 @@ impl Watcher {
     ) {
         let sender = header.sender().map(|s| s.to_string()).unwrap_or_default();
         let (bus, path) = parse_service(service, &sender);
-        if bus.is_empty() {
+        if ObjectPath::try_from(path.as_str()).is_err() {
             return;
         }
+        // Serialize the owner lookup with NameOwnerChanged. A disconnect
+        // before the lookup fails it, a later one removes this exact owner.
+        let mut reg = self.registry.lock().await;
+        let Some(owner) = name_owner(emitter.connection(), &bus).await else {
+            log::debug!("tray: ignoring unowned {bus}{path}");
+            return;
+        };
         let key = item_key(&bus, &path);
-        let added = match self.registry.lock() {
-            Ok(mut reg) if !reg.iter().any(|(b, p)| *b == bus && *p == path) => {
-                reg.push((bus.clone(), path));
-                true
-            }
-            _ => false,
+        let added = if let Some(old) = reg.iter_mut().find(|r| r.bus == bus && r.path == path) {
+            let replaced = old.owner != owner;
+            old.owner = owner;
+            replaced
+        } else {
+            reg.push(Registration {
+                bus: bus.clone(),
+                path,
+                owner,
+            });
+            true
         };
         if !added {
             // A bridge can re-register the same object after publishing its icon.
@@ -195,11 +214,13 @@ impl Watcher {
     fn register_status_notifier_host(&self, _service: &str) {}
 
     #[zbus(property)]
-    fn registered_status_notifier_items(&self) -> Vec<String> {
+    async fn registered_status_notifier_items(&self) -> Vec<String> {
         self.registry
             .lock()
-            .map(|reg| reg.iter().map(|(b, p)| item_key(b, p)).collect())
-            .unwrap_or_default()
+            .await
+            .iter()
+            .map(|r| item_key(&r.bus, &r.path))
+            .collect()
     }
 
     #[zbus(property)]
@@ -282,7 +303,13 @@ pub fn stream() -> impl Stream<Item = TrayEvent> {
 }
 
 async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Result<Exit> {
-    let conn = session_bus().await?;
+    run_on(session_bus().await?, output).await
+}
+
+async fn run_on(
+    conn: &zbus::Connection,
+    output: &mut futures::channel::mpsc::Sender<TrayEvent>,
+) -> zbus::Result<Exit> {
     let (tx, rx) = mpsc::unbounded_channel();
     let registry = Registry::default();
 
@@ -299,46 +326,9 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
         )
         .await?;
 
-    let mode = match conn
-        .request_name_with_flags(WATCHER_NAME, RequestNameFlags::DoNotQueue.into())
-        .await
-    {
-        Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => Mode::Watcher,
-        Ok(_) | Err(zbus::Error::NameTaken) => Mode::Host,
-        Err(err) => return Err(err),
-    };
-
     let mut triggers: Vec<BoxStream<'static, Trigger>> = Vec::new();
     triggers
         .push(stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|t| (t, rx)) }).boxed());
-
-    match mode {
-        Mode::Watcher => {
-            log::info!("tray: serving {WATCHER_NAME}");
-            let emitter = SignalEmitter::new(conn, WATCHER_PATH)?;
-            let _ = Watcher::status_notifier_host_registered(&emitter).await;
-        }
-        Mode::Host => {
-            log::info!("tray: {WATCHER_NAME} is owned elsewhere; running as host only");
-            let host = format!("org.kde.StatusNotifierHost-{}", std::process::id());
-            let _ = conn.request_name(host.as_str()).await;
-            let watcher =
-                proxy(conn, WATCHER_NAME, static_path(WATCHER_PATH), WATCHER_IFACE).await?;
-            let _ = watcher
-                .call_method("RegisterStatusNotifierHost", &(host.as_str(),))
-                .await;
-            let rule = MatchRule::builder()
-                .msg_type(zbus::message::Type::Signal)
-                .interface(WATCHER_IFACE)?
-                .build();
-            triggers.push(
-                MessageStream::for_match_rule(rule, conn, Some(32))
-                    .await?
-                    .map(|_| Trigger::List)
-                    .boxed(),
-            );
-        }
-    }
 
     // SNI NewIcon/NewStatus and standard property notifications both
     // invalidate the snapshot. Restrict PropertiesChanged to SNI objects.
@@ -368,15 +358,53 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
         dbus.receive_name_owner_changed()
             .await?
             .filter_map(|signal| {
-                let gone = signal
-                    .args()
-                    .ok()
-                    .filter(|a| a.new_owner().is_none())
-                    .map(|a| a.name().to_string());
-                futures::future::ready(gone.map(Trigger::NameGone))
+                let gone = signal.args().ok().and_then(|a| {
+                    a.old_owner()
+                        .as_ref()
+                        .map(|old| Trigger::NameGone(a.name().to_string(), old.to_string()))
+                });
+                futures::future::ready(gone)
             })
             .boxed(),
     );
+
+    // Publish the watcher only after all match rules are installed.
+    let mode = match conn
+        .request_name_with_flags(WATCHER_NAME, RequestNameFlags::DoNotQueue.into())
+        .await
+    {
+        Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => Mode::Watcher,
+        Ok(_) | Err(zbus::Error::NameTaken) => Mode::Host,
+        Err(err) => return Err(err),
+    };
+
+    match mode {
+        Mode::Watcher => {
+            log::info!("tray: serving {WATCHER_NAME}");
+            let emitter = SignalEmitter::new(conn, WATCHER_PATH)?;
+            let _ = Watcher::status_notifier_host_registered(&emitter).await;
+        }
+        Mode::Host => {
+            log::info!("tray: {WATCHER_NAME} is owned elsewhere; running as host only");
+            let host = format!("org.kde.StatusNotifierHost-{}", std::process::id());
+            let _ = conn.request_name(host.as_str()).await;
+            let watcher =
+                proxy(conn, WATCHER_NAME, static_path(WATCHER_PATH), WATCHER_IFACE).await?;
+            let _ = watcher
+                .call_method("RegisterStatusNotifierHost", &(host.as_str(),))
+                .await;
+            let rule = MatchRule::builder()
+                .msg_type(zbus::message::Type::Signal)
+                .interface(WATCHER_IFACE)?
+                .build();
+            triggers.push(
+                MessageStream::for_match_rule(rule, conn, Some(32))
+                    .await?
+                    .map(|_| Trigger::List)
+                    .boxed(),
+            );
+        }
+    }
 
     let mut triggers = drain(stream::select_all(triggers).boxed());
     let mut entries: Vec<Entry> = Vec::new();
@@ -393,7 +421,7 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
         match trigger {
             Trigger::List => {
                 let registered = match mode {
-                    Mode::Watcher => registry.lock().map(|r| r.clone()).unwrap_or_default(),
+                    Mode::Watcher => registry.lock().await.clone(),
                     Mode::Host => external_items(conn).await,
                 };
                 entries = sync_entries(conn, std::mem::take(&mut entries), registered).await;
@@ -403,32 +431,31 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
                     .iter_mut()
                     .filter(|e| e.owner == sender || e.bus == sender)
                 {
-                    if let Some(item) = fetch_item(conn, &entry.bus, &entry.path).await {
-                        entry.item = Some(item);
+                    if let Some(item) = fetch_item(conn, &entry.owner, &entry.path).await {
+                        entry.item = Some(TrayItem {
+                            key: item_key(&entry.bus, &entry.path),
+                            ..item
+                        });
                     }
                 }
             }
-            Trigger::NameGone(name) => {
+            Trigger::NameGone(name, previous) => {
                 if mode == Mode::Host && name == WATCHER_NAME {
                     return Ok(Exit::WatcherGone);
                 }
-                let gone = |bus: &str, owner: &str| bus == name || owner == name;
+                let gone =
+                    |bus: &str, owner: &str| owner == previous && (bus == name || owner == name);
                 if mode == Mode::Watcher {
-                    let removed: Vec<String> = entries
-                        .iter()
-                        .filter(|e| gone(&e.bus, &e.owner))
-                        .map(|e| item_key(&e.bus, &e.path))
-                        .collect();
-                    if let Ok(mut reg) = registry.lock() {
-                        reg.retain(|(bus, path)| {
-                            let owner = entries
-                                .iter()
-                                .find(|e| e.bus == *bus && e.path == *path)
-                                .map(|e| e.owner.as_str())
-                                .unwrap_or("");
-                            !gone(bus, owner)
-                        });
-                    }
+                    let mut reg = registry.lock().await;
+                    let mut removed = Vec::new();
+                    reg.retain(|r| {
+                        if gone(&r.bus, &r.owner) {
+                            removed.push(item_key(&r.bus, &r.path));
+                            false
+                        } else {
+                            true
+                        }
+                    });
                     if !removed.is_empty() {
                         let emitter = SignalEmitter::new(conn, WATCHER_PATH)?;
                         for key in &removed {
@@ -457,7 +484,7 @@ async fn run(output: &mut futures::channel::mpsc::Sender<TrayEvent>) -> zbus::Re
 }
 
 /// `RegisteredStatusNotifierItems` of an external watcher.
-async fn external_items(conn: &zbus::Connection) -> Vec<(String, String)> {
+async fn external_items(conn: &zbus::Connection) -> Vec<Registration> {
     let Ok(watcher) = proxy(conn, WATCHER_NAME, static_path(WATCHER_PATH), WATCHER_IFACE).await
     else {
         return Vec::new();
@@ -467,7 +494,14 @@ async fn external_items(conn: &zbus::Connection) -> Vec<(String, String)> {
         .await
         .unwrap_or_else(|_| Ok(Vec::new()))
         .unwrap_or_default();
-    list.iter().map(|s| parse_service(s, "")).collect()
+    let mut live = Vec::new();
+    for service in list {
+        let (bus, path) = parse_service(&service, "");
+        if let Some(owner) = name_owner(conn, &bus).await {
+            live.push(Registration { bus, path, owner });
+        }
+    }
+    live
 }
 
 /// Rebuild the entry list for `registered`, keeping already-known items and
@@ -475,20 +509,21 @@ async fn external_items(conn: &zbus::Connection) -> Vec<(String, String)> {
 async fn sync_entries(
     conn: &zbus::Connection,
     mut old: Vec<Entry>,
-    registered: Vec<(String, String)>,
+    registered: Vec<Registration>,
 ) -> Vec<Entry> {
     let mut out = Vec::with_capacity(registered.len());
-    for (bus, path) in registered {
-        if let Some(pos) = old.iter().position(|e| e.bus == bus && e.path == path) {
+    for Registration { bus, path, owner } in registered {
+        if let Some(pos) = old
+            .iter()
+            .position(|e| e.bus == bus && e.path == path && e.owner == owner && e.item.is_some())
+        {
             out.push(old.swap_remove(pos));
             continue;
         }
-        let owner = if bus.starts_with(':') {
-            bus.clone()
-        } else {
-            name_owner(conn, &bus).await.unwrap_or_default()
-        };
-        let item = fetch_item(conn, &bus, &path).await;
+        let item = fetch_item(conn, &owner, &path).await.map(|mut item| {
+            item.key = item_key(&bus, &path);
+            item
+        });
         out.push(Entry {
             bus,
             path,
@@ -1021,5 +1056,88 @@ mod tests {
         assert_eq!(out[0].label, "Show");
         assert_eq!(out[2].toggle, Toggle::Radio(true));
         assert!(!out[4].enabled);
+    }
+}
+
+#[cfg(test)]
+mod bus_tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::process::{Child, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct Bus(Child);
+    impl Drop for Bus {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    struct Bridge(Arc<AtomicBool>);
+    #[zbus::interface(name = "org.kde.StatusNotifierItem")]
+    impl Bridge {
+        #[zbus(property)]
+        fn icon_pixmap(&self) -> Vec<(i32, i32, Vec<u8>)> {
+            if self.0.load(Ordering::Acquire) {
+                vec![(1, 1, vec![255, 12, 34, 56])]
+            } else {
+                vec![]
+            }
+        }
+        #[zbus(signal)]
+        async fn new_icon(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+    }
+
+    #[tokio::test]
+    async fn owner_lifetime_and_late_xembed_icon() {
+        // Never register a watcher on the developer's desktop.
+        let mut bus = match Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address=1"])
+            .stdout(Stdio::piped())
+            .spawn()
+        {
+            Ok(child) => Bus(child),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                eprintln!("dbus-daemon unavailable");
+                return;
+            }
+            Err(e) => panic!("{e}"),
+        };
+        let address = BufReader::new(bus.0.stdout.take().unwrap())
+            .lines()
+            .next()
+            .unwrap()
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(8), async {
+            let connect = || zbus::connection::Builder::address(address.as_str()).unwrap();
+            let host = connect().build().await.unwrap();
+            let (mut tx,mut rx) = futures::channel::mpsc::channel(16);
+            let runner = tokio::spawn(async move {run_on(&host,&mut tx).await.unwrap();});
+            assert!(matches!(rx.next().await,Some(TrayEvent::Items(v)) if v.is_empty()));
+            let inspector = connect().build().await.unwrap();
+            let watcher = proxy(&inspector,WATCHER_NAME,static_path(WATCHER_PATH),WATCHER_IFACE).await.unwrap();
+            let items = || watcher.get_property::<Vec<String>>("RegisteredStatusNotifierItems");
+            let ready = Arc::new(AtomicBool::new(false));
+            let bridge = connect().serve_at(DEFAULT_ITEM_PATH, Bridge(ready.clone())).unwrap().build().await.unwrap();
+            let key = item_key(bridge.unique_name().unwrap().as_str(),DEFAULT_ITEM_PATH);
+            let sender = proxy(&bridge,WATCHER_NAME,static_path(WATCHER_PATH),WATCHER_IFACE).await.unwrap();
+            sender.call_method("RegisterStatusNotifierItem",&(DEFAULT_ITEM_PATH,)).await.unwrap();
+            assert_eq!(items().await.unwrap(),[key.as_str()]);
+            assert!(matches!(rx.next().await, Some(TrayEvent::Items(v)) if v.len()==1 && v[0].icon.is_none()));
+            ready.store(true,Ordering::Release);
+            Bridge::new_icon(&SignalEmitter::new(&bridge,DEFAULT_ITEM_PATH).unwrap()).await.unwrap();
+            let Some(TrayEvent::Items(v))=rx.next().await else {panic!()};
+            assert_eq!(&v[0].icon.as_ref().unwrap().as_bytes()[..4], &[12,34,56,255]);
+            assert!(v[0].menu.is_none() && v[0].visible());
+            drop(sender);
+            bridge.close().await.unwrap();
+            assert!(matches!(rx.next().await,Some(TrayEvent::Items(v)) if v.is_empty()));
+            assert!(items().await.unwrap().is_empty());
+            // Replaying a dead unique name cannot produce another NameOwnerChanged.
+            watcher.call_method("RegisterStatusNotifierItem",&(key,)).await.unwrap();
+            assert!(items().await.unwrap().is_empty());
+            runner.abort();
+        }).await.unwrap();
     }
 }

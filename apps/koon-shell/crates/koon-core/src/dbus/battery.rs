@@ -58,14 +58,17 @@ const REARM_PERCENT: u8 = 20;
 /// Edge-triggered low-battery warning: returns `true` exactly once per
 /// discharge below [`LOW_PERCENT`]. `warned` is the caller's latch.
 pub fn should_warn(bat: Option<Battery>, warned: &mut bool) -> bool {
+    warn_at(bat, warned, LOW_PERCENT, REARM_PERCENT)
+}
+pub fn warn_at(bat: Option<Battery>, warned: &mut bool, low: u8, rearm: u8) -> bool {
     let Some(bat) = bat else {
         return false;
     };
-    if bat.charging || bat.percent >= REARM_PERCENT {
+    if bat.charging || bat.percent >= rearm {
         *warned = false;
         return false;
     }
-    if bat.percent < LOW_PERCENT && !*warned {
+    if bat.percent < low && !*warned {
         *warned = true;
         return true;
     }

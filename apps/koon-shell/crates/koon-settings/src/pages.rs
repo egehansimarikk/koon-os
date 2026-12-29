@@ -2,6 +2,7 @@
 //! describes its cards with a [`Form`]; nothing is changed here.
 
 mod datetime;
+pub mod impulse;
 mod power;
 mod sound;
 mod startup;
@@ -31,6 +32,13 @@ pub fn form(app: &App, dark: bool, scale: f32) -> Form {
     let mut form = Form::default();
     let page = &mut form;
     match app.page {
+        Page::Quick
+        | Page::General
+        | Page::Bar
+        | Page::Background
+        | Page::Interface
+        | Page::Services
+        | Page::Advanced => impulse::form(app, page),
         Page::Network => network(app, page),
         Page::Display => display(app, page),
         Page::Sound => sound::form(app, page),

@@ -7,7 +7,7 @@
 //! Right: system tray icons (StatusNotifierItem, see [`tray`]), the
 //! notification bell and one system capsule with network, volume (scroll to
 //! change it) and battery, which opens **Quick Settings**. They share one pill,
-//! with 28 px from icon to icon. Everything is a 28 px target in the 34 px bar
+//! with 28 px from icon to icon. Everything is a 28 px target in the 40 px bar
 //! and fills in on hover; the item whose popover is open is filled.
 //!
 //! The koon-apps services ([`koon_core::dbus::apps`]) add a recording dot
@@ -27,6 +27,7 @@
 //! (media keys in `settings.ini` use it); see [`ctl`].
 
 mod ctl;
+mod deck;
 mod osd;
 mod quick_settings;
 mod tray;
@@ -74,7 +75,7 @@ slint::include_modules!();
 koon_core::ui_bindings!();
 koon_core::media_bindings!();
 
-const HEIGHT: u32 = 34;
+const HEIGHT: u32 = 40;
 /// Of a picture in the tray, as in `bar.slint`.
 pub(crate) const TRAY_PICTURE: f32 = 14.0;
 const TITLE_MAX_CHARS: usize = 72;
@@ -121,6 +122,9 @@ fn output(args: &[String]) -> OutputChoice {
 struct Surfaces {
     panel: Panel,
     bar: LayerWindow<BarWindow>,
+    deck: LayerWindow<DeckWindow>,
+    current_view: String,
+    desktop: LayerWindow<DesktopWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
@@ -163,6 +167,19 @@ impl Surfaces {
             ..LayerOptions::new(namespace)
         };
         let mut surfaces = Self {
+            current_view: String::new(),
+            deck: shell.layer(LayerOptions::overlay("koon-overview"), || {
+                deck::window(dispatch)
+            })?,
+            desktop: shell.layer(
+                LayerOptions {
+                    layer: Layer::Bottom,
+                    keyboard: KeyboardInteractivity::None,
+                    input: InputRegion::Only(vec![]),
+                    ..LayerOptions::overlay("koon-widgets")
+                },
+                DesktopWindow::new,
+            )?,
             bar: shell.layer(bar, || bar_window(dispatch))?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
             quick_settings: shell.layer(popover("koon-quick-settings"), || {
@@ -195,7 +212,90 @@ impl Program for Surfaces {
 
     fn sync(&mut self) {
         let panel = &self.panel;
+        let opts = &panel.config.impulse;
+        let vertical = !opts.waffle() && opts.enabled("bar.vertical");
+        let bottom = opts.enabled(if opts.waffle() {
+            "waffles.bar.bottom"
+        } else {
+            "bar.bottom"
+        });
+        let floating = !opts.waffle() && opts.number("bar.cornerStyle") == 1.;
+        let gap = if floating { 5 } else { 0 };
+        let depth = if opts.waffle() { 48 } else { HEIGHT };
+        let auto = opts.enabled("bar.autoHide.enable") && !opts.waffle();
+        let visible =
+            !auto || panel.revealed || panel.qs_popover.is_open() || panel.tray.popover.is_open();
+        let size = if visible {
+            depth
+        } else {
+            opts.number("bar.autoHide.hoverRegionWidth").clamp(1., 8.) as u32
+        };
+        self.bar.update(|bar| {
+            bar.anchor = if vertical {
+                Anchor::TOP | Anchor::BOTTOM | if bottom { Anchor::RIGHT } else { Anchor::LEFT }
+            } else {
+                Anchor::LEFT | Anchor::RIGHT | if bottom { Anchor::BOTTOM } else { Anchor::TOP }
+            };
+            bar.height = if vertical {
+                Length::Fill
+            } else {
+                Length::Px(size)
+            };
+            bar.width = if vertical {
+                Length::Px(size)
+            } else {
+                Length::Fill
+            };
+            bar.margin = Margin {
+                left: gap,
+                right: gap,
+                top: gap,
+                bottom: gap,
+            };
+            bar.exclusive_zone = if auto && !opts.enabled("bar.autoHide.pushWindows") {
+                0
+            } else {
+                size as i32 + gap
+            };
+        });
+        self.bar.set_revealed(visible);
         panel.sync_bar(&self.bar);
+
+        present(
+            &self.desktop,
+            opts.enabled("background.widgets.clock.enable")
+                || opts.enabled("background.widgets.weather.enable"),
+            |ui| panel.sync_desktop(ui),
+            |_| {},
+        );
+        let name = panel.deck.view.as_str();
+        self.deck.update(|l| {
+            l.keyboard = if matches!(name, "osk" | "crosshair" | "image") {
+                KeyboardInteractivity::None
+            } else {
+                KeyboardInteractivity::Exclusive
+            };
+            l.input = if matches!(name, "crosshair" | "image") {
+                InputRegion::Only(vec![])
+            } else {
+                InputRegion::Everywhere
+            };
+        });
+        let switched = self.current_view != name;
+        present(
+            &self.deck,
+            !name.is_empty(),
+            |ui| {
+                panel.sync_deck(ui);
+                if switched {
+                    ui.invoke_opening();
+                }
+            },
+            |_| {},
+        );
+        if switched {
+            name.clone_into(&mut self.current_view);
+        }
         let any = panel.qs_popover.is_open() || panel.tray.popover.is_open();
         present(&self.catcher, any, |_| {}, |_| {});
         present_popover(
@@ -239,6 +339,9 @@ struct Status {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
+    Deck(deck::Event),
+    Hover(bool),
+    DeckUtility(String),
     Clock(DateTime<Local>),
     /// A system call finished and there is nothing left to do.
     Finished,
@@ -346,6 +449,8 @@ pub(crate) enum Message {
 }
 
 pub(crate) struct Panel {
+    deck: deck::Deck,
+    revealed: bool,
     config: Config,
     look: ShellLook,
     locale: Locale,
@@ -354,6 +459,8 @@ pub(crate) struct Panel {
     status: Status,
     /// Latch for the low-battery notification.
     battery_warned: bool,
+    critical_warned: bool,
+    suspended: bool,
     /// The notification centre, followed live over D-Bus.
     center: Option<CenterState>,
     /// Pending updates; kept when koon-hub quits, as it only serves while
@@ -379,15 +486,61 @@ pub(crate) struct Panel {
     volume_poll: Option<(Duration, Job)>,
 }
 
+fn services_sound(
+    o: &koon_core::impulse::Options,
+    key: &str,
+    event: &'static str,
+) -> Task<Message> {
+    if !o.enabled(key) {
+        return Task::none();
+    }
+    let theme = o.text("sounds.theme").to_owned();
+    Task::perform(
+        async move {
+            if theme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            {
+                for extension in ["oga", "ogg", "wav"] {
+                    let path = std::path::PathBuf::from(format!(
+                        "/usr/share/sounds/{theme}/stereo/{event}.{extension}"
+                    ));
+                    if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+                        let _ = tokio::process::Command::new("pw-play")
+                            .arg(path)
+                            .kill_on_drop(true)
+                            .status()
+                            .await;
+                        break;
+                    }
+                }
+            }
+        },
+        |_| Message::Finished,
+    )
+}
+
 impl Panel {
     fn new() -> (Self, Task<Message>) {
         let mut panel = Panel::with(Config::load());
+        let startup = if panel.config.impulse.enabled("osk.pinnedOnStartup") {
+            Task::done(Message::Deck(deck::Event::Open("osk".into())))
+        } else {
+            Task::none()
+        };
         let tasks = [
+            startup,
             panel.follow_config(),
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(network::stream(), Message::Network),
             Task::run(battery::stream(), Message::Battery),
-            Task::run(toplevel::active_stream(), Message::Toplevel),
+            Task::run(toplevel::stream(), Message::Toplevel),
+            Task::run(koon_core::dbus::mpris::stream(), |info| {
+                Message::Deck(deck::Event::Track(
+                    info.map(|m| format!("{} · {}", m.artist, m.title))
+                        .unwrap_or_default(),
+                ))
+            }),
             Task::run(workspace::stream(), Message::Workspace),
             Task::run(koon_core::dbus::tray::stream(), Message::Tray),
             Task::run(notify_center::stream(), Message::Center),
@@ -405,6 +558,8 @@ impl Panel {
 
     fn with(config: Config) -> Self {
         Panel {
+            deck: Default::default(),
+            revealed: false,
             config,
             look: ShellLook::load(),
             locale: koon_core::locale::system_locale(),
@@ -412,6 +567,8 @@ impl Panel {
             windows: Arc::default(),
             status: Status::default(),
             battery_warned: false,
+            critical_warned: false,
+            suspended: false,
             center: None,
             updates: 0,
             replay: false,
@@ -434,7 +591,50 @@ impl Panel {
     fn follow_config(&mut self) -> Task<Message> {
         let panel = &self.config.panel;
         let mut tasks = Vec::new();
-        let precision = Precision::of(&panel.clock_format);
+        let options = self.config.impulse.clone();
+        self.deck.samples = None;
+        self.deck.forecast = None;
+        if options.enabled("bar.verbose") && !options.waffle() {
+            let (task, job) = Task::job(koon_core::services::resources(options.clone()), |s| {
+                Message::Deck(deck::Event::Stats(s))
+            });
+            self.deck.samples = Some(job);
+            tasks.push(task);
+        }
+        if options.enabled("bar.weather.enable")
+            || options.enabled("background.widgets.weather.enable")
+        {
+            let weather = options.clone();
+            let stream = futures::stream::unfold((weather, false), |(o, wait)| async move {
+                if wait {
+                    tokio::time::sleep(Duration::from_secs(
+                        60 * o.number("bar.weather.fetchInterval").clamp(5., 1440.) as u64,
+                    ))
+                    .await;
+                }
+                let opts = o.clone();
+                let result =
+                    tokio::task::spawn_blocking(move || koon_core::services::weather(&opts))
+                        .await
+                        .ok()?
+                        .unwrap_or_else(|e| e);
+                Some((result, (o, true)))
+            });
+            let (task, job) = Task::job(stream, |s| Message::Deck(deck::Event::Weather(s)));
+            self.deck.forecast = Some(job);
+            tasks.push(task);
+        }
+        let cookie_seconds = !options.waffle()
+            && options.enabled("background.widgets.clock.enable")
+            && !options.enabled("background.widgets.clock.showOnlyWhenLocked")
+            && options.text("background.widgets.clock.style") == "cookie"
+            && (options.text("background.widgets.clock.cookie.secondHandStyle") != "none"
+                || options.enabled("background.widgets.clock.cookie.constantlyRotate"));
+        let precision = if options.enabled("time.secondPrecision") || cookie_seconds {
+            Precision::Second
+        } else {
+            Precision::of(&panel.clock_format)
+        };
         if self.clock.as_ref().is_none_or(|(p, _)| *p != precision) {
             let (task, job) = Task::job(clock::stream(precision), Message::Clock);
             self.clock = Some((precision, job));
@@ -452,6 +652,18 @@ impl Panel {
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::Deck(event) => self.deck_event(event),
+            Message::DeckUtility(cmd) => match cmd.as_str() {
+                "color" => self.deck_event(deck::Event::Action(deck::Action::PickColor)),
+                "capture" => Task::done(Message::Launch("koon-capture --region")),
+                "record" => Task::done(Message::Launch("koon-capture")),
+                "osk" => self.deck_event(deck::Event::Open(cmd)),
+                _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
+            },
+            Message::Hover(inside) => {
+                self.revealed = inside;
+                Task::none()
+            }
             Message::Clock(now) => {
                 self.now = now;
                 Task::none()
@@ -497,10 +709,65 @@ impl Panel {
                 Task::none()
             }
             Message::Battery(battery) => {
+                let previous = self.status.battery;
                 self.status.battery = battery;
-                if battery::should_warn(battery, &mut self.battery_warned) {
-                    let percent = battery.map_or(0, |b| b.percent);
-                    return Task::perform(battery::notify_low(percent), |()| Message::Finished);
+                let o = &self.config.impulse;
+                let Some(bat) = battery else {
+                    return Task::none();
+                };
+                let low = o.number("battery.low").clamp(1., 95.) as u8;
+                let critical = (o.number("battery.critical") as u8).min(low);
+                let full = o.number("battery.full") as u8;
+                let suspend = (o.number("battery.suspend") as u8).min(critical);
+                if bat.charging || bat.percent > suspend {
+                    self.suspended = false;
+                }
+                if o.enabled("battery.automaticSuspend")
+                    && !bat.charging
+                    && bat.percent <= suspend
+                    && !self.suspended
+                {
+                    self.suspended = true;
+                    return Task::done(Message::Session(SessionAction::Suspend));
+                }
+                let warning = battery::warn_at(battery, &mut self.battery_warned, low, low + 5);
+                let critical = battery::warn_at(
+                    battery,
+                    &mut self.critical_warned,
+                    critical + 1,
+                    critical + 5,
+                );
+                let full = bat.charging
+                    && bat.percent >= full
+                    && previous.is_some_and(|p| p.percent < full);
+                if warning || critical || full {
+                    let title = if critical {
+                        "Battery critical"
+                    } else if full {
+                        "Battery charged"
+                    } else {
+                        "Battery low"
+                    };
+                    let icon = if full {
+                        "battery-full-charged-symbolic"
+                    } else {
+                        "battery-caution-symbolic"
+                    };
+                    let sound = services_sound(
+                        o,
+                        "sounds.battery",
+                        if full { "battery-full" } else { "battery-low" },
+                    );
+                    return Task::batch([
+                        sound,
+                        Task::perform(
+                            async move {
+                                notify_center::alert(icon, title, &format!("{}%", bat.percent))
+                                    .await
+                            },
+                            |_| Message::Finished,
+                        ),
+                    ]);
                 }
                 Task::none()
             }
@@ -512,7 +779,10 @@ impl Panel {
                 log::warn!("active window title disabled: {reason}");
                 Task::none()
             }
-            Message::Toplevel(ToplevelEvent::Ready(_)) => Task::none(),
+            Message::Toplevel(ToplevelEvent::Ready(c)) => {
+                self.deck.control = Some(c);
+                Task::none()
+            }
             Message::OpenLauncher => {
                 if let Err(err) = koon_core::launch::spawn_shell("koon-launcher", None) {
                     log::error!("cannot start koon-launcher: {err}");
@@ -631,6 +901,7 @@ impl Panel {
     fn run_command(&mut self, cmd: Command) -> Task<Message> {
         let step = self.config.osd.step.clamp(1, 50) as i8;
         match cmd {
+            Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),
             Command::ReloadConfig => Task::done(Message::ReloadConfig),
@@ -662,12 +933,79 @@ impl Panel {
         let panel = &self.config.panel;
         let scale = ui.window().scale_factor();
 
-        ui.set_show_workspaces(panel.show_workspaces && self.workspaces.len() > 1);
-        let workspaces = self.workspaces.iter().map(|w| Workspace {
-            id: w.id.cast_signed(),
-            name: w.name.as_str().into(),
-            urgent: w.urgent,
+        let o = &self.config.impulse;
+        ui.set_waffle(o.waffle());
+        ui.set_vertical(!o.waffle() && o.enabled("bar.vertical"));
+        ui.set_monochrome(o.enabled("tray.monochromeIcons"));
+        ui.set_left_symbol(o.text("bar.topLeftIcon").into());
+        ui.set_borderless(o.enabled("bar.borderless"));
+        ui.set_float_shadow(o.enabled("bar.floatStyleShadow"));
+        ui.set_number_family(
+            if o.enabled("bar.workspaces.useNerdFont") {
+                o.text("appearance.fonts.iconNerd")
+            } else {
+                o.text("appearance.fonts.numbers")
+            }
+            .into(),
+        );
+        ui.set_number_map(refreshed(
+            ui.get_number_map(),
+            o.strings("bar.workspaces.numberMap")
+                .map(Into::into)
+                .collect(),
+        ));
+        ui.set_group_style(o.number("bar.cornerStyle") as i32);
+        ui.set_bar_background(o.enabled("bar.showBackground"));
+        ui.set_left_align(o.enabled("waffles.bar.leftAlignApps"));
+        ui.set_media_text(self.deck.media.as_str().into());
+        ui.set_resources(if o.enabled("bar.verbose") {
+            self.deck.resources.as_str().into()
+        } else {
+            Default::default()
         });
+        ui.set_weather(if o.enabled("bar.weather.enable") {
+            self.deck.weather.as_str().into()
+        } else {
+            Default::default()
+        });
+        ui.set_utilities(refreshed(
+            ui.get_utilities(),
+            [
+                ("ScreenSnip", "capture"),
+                ("ColorPicker", "color"),
+                ("MicToggle", "mic"),
+                ("KeyboardToggle", "osk"),
+                ("DarkModeToggle", "darkMode"),
+                ("PerformanceProfileToggle", "powerProfile"),
+                ("ScreenRecord", "record"),
+            ]
+            .into_iter()
+            .filter(|(k, _)| o.enabled(&format!("bar.utilButtons.show{k}")))
+            .map(|(_, v)| v.into())
+            .collect(),
+        ));
+        ui.set_numbers(o.enabled("bar.workspaces.alwaysShowNumbers"));
+        ui.set_tasks(refreshed(
+            ui.get_tasks(),
+            self.windows
+                .iter()
+                .map(|w| Workspace {
+                    id: w.id.cast_signed(),
+                    name: w.app_id.as_str().into(),
+                    urgent: w.activated,
+                })
+                .collect(),
+        ));
+        ui.set_show_workspaces(panel.show_workspaces && self.workspaces.len() > 1);
+        let workspaces = self
+            .workspaces
+            .iter()
+            .take(o.number("bar.workspaces.shown") as usize)
+            .map(|w| Workspace {
+                id: w.id.cast_signed(),
+                name: w.name.as_str().into(),
+                urgent: w.urgent,
+            });
         ui.set_workspaces(refreshed(ui.get_workspaces(), workspaces.collect()));
         ui.set_current_workspace(self.workspace as i32);
         ui.set_workspace_active(self.workspaces.iter().any(|w| w.active));
@@ -691,7 +1029,7 @@ impl Panel {
 
         ui.set_recording(self.replay);
         let tray = if panel.show_tray {
-            self.tray.icons(scale)
+            self.tray.icons(scale, o)
         } else {
             Vec::new()
         };
@@ -704,7 +1042,11 @@ impl Panel {
         ui.set_show_perf(perf.is_some());
         ui.set_perf(perf.map(perf_badge).unwrap_or_default());
         ui.set_show_bell(self.center.is_some());
-        ui.set_bell(self.center.map(bell).unwrap_or_default());
+        let mut indicator = self.center.map(bell).unwrap_or_default();
+        if !o.enabled("bar.indicators.notifications.showUnreadCount") {
+            indicator.text = Default::default();
+        }
+        ui.set_bell(indicator);
         ui.set_system(refreshed(ui.get_system(), self.system_glyphs()));
         ui.set_system_open(self.qs_popover.is_open());
     }
@@ -837,6 +1179,10 @@ fn bar_window(dispatch: &Dispatch<Message>) -> Result<BarWindow, PlatformError> 
     ui.set_system_label(strings::QUICK_SETTINGS.into());
     connect!(ui, dispatch, {
         on_open_launcher() => Message::OpenLauncher,
+        on_deck(name)=>Message::Deck(deck::Event::Open(name.into())),
+        on_utility(cmd)=>Message::DeckUtility(cmd.into()),
+        on_hover(inside)=>Message::Hover(inside),
+        on_task(id)=>Message::Deck(deck::Event::Action(deck::Action::Window(id.cast_unsigned()))),
         on_activate_workspace(id) => Message::WorkspaceActivate(id.cast_unsigned()),
         on_open_recorder() => Message::Launch("koon-capture"),
         on_open_updates() => Message::Launch("koon-hub"),

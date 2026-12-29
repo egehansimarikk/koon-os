@@ -148,6 +148,12 @@ pub fn stream(poll: Duration) -> impl Stream<Item = Option<Volume>> {
 
 /// Change volume by `delta` percent (clamped to 0–100 %).
 pub async fn change(delta: i8) {
+    if delta > 0 && crate::impulse::Options::load().enabled("audio.protection.enable") {
+        if let Some(vol) = get().await {
+            set_volume(vol.percent.saturating_add(delta as u8)).await;
+        }
+        return;
+    }
     let sign = if delta >= 0 { '+' } else { '-' };
     let step = delta.unsigned_abs();
     let wp = format!("{step}%{sign}");
@@ -165,7 +171,17 @@ pub async fn change(delta: i8) {
 
 /// Set the default-sink volume to `percent` (0–100).
 pub async fn set_volume(percent: u8) {
-    let percent = percent.min(100);
+    let mut percent = percent.min(100);
+    let o = crate::impulse::Options::load();
+    if o.enabled("audio.protection.enable") {
+        let Some(vol) = get().await else { return };
+        percent = percent
+            .min(o.number("audio.protection.maxAllowed") as u8)
+            .min(
+                vol.percent
+                    .saturating_add(o.number("audio.protection.maxAllowedIncrease") as u8),
+            );
+    }
     let level = format!("{:.2}", f32::from(percent) / 100.0);
     if output("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &level])
         .await
