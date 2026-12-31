@@ -514,6 +514,7 @@ pub(crate) enum Message {
     Tool(tools::Tool),
     Osk(osk::Event),
     Overlay(overlay::Event),
+    Recorder,
     Usage(koon_core::usage::Usage),
     Hover(bool),
     DeckUtility(String),
@@ -629,6 +630,8 @@ pub(crate) struct Panel {
     deck: deck::Deck,
     desktop: desktop::Desktop,
     osk: osk::Osk,
+    /// `koon-capture --record` is at work.
+    recording: bool,
     overlay: overlay::Overlay,
     /// How busy the computer was, while something shows it.
     usage: koon_core::usage::History,
@@ -784,6 +787,7 @@ impl Panel {
             volume_poll: None,
             usage: koon_core::usage::History::default(),
             usage_job: None,
+            recording: koon_core::services::is_recording(),
             overlay: overlay::Overlay::default(),
         }
     }
@@ -855,7 +859,7 @@ impl Panel {
             Message::DeckUtility(cmd) => match cmd.as_str() {
                 "color" => self.use_tool(tools::Tool::Color),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
-                "record" => Task::done(Message::Launch("koon-capture")),
+                "record" => Task::done(Message::Recorder),
                 "osk" => self.update_osk(osk::Event::Toggle),
                 _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
             },
@@ -1030,6 +1034,9 @@ impl Panel {
                 }
                 Task::none()
             }
+            // It ends a recording; the replay buffer is the app's.
+            Message::Recorder if self.recording => tools::record("screen"),
+            Message::Recorder => self.update(Message::Launch("koon-capture")),
             Message::Replay(active) => {
                 self.replay = active.unwrap_or(false);
                 Task::none()
@@ -1114,6 +1121,10 @@ impl Panel {
             Command::Tool(tool) => self.use_tool(tool),
             Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::Keyboard => self.update_osk(osk::Event::Toggle),
+            Command::Recording => {
+                self.recording = koon_core::services::is_recording();
+                Task::none()
+            }
             Command::Overlay => self.update_overlay(overlay::Event::Toggle),
             Command::Widget(kind) => self.update_overlay(overlay::Event::Show(kind)),
             Command::QuickSettings => self.toggle_quick_settings(),
@@ -1243,7 +1254,7 @@ impl Panel {
         ui.set_time(refreshed(ui.get_time(), characters(&time)));
         ui.set_time_text(time.into());
 
-        ui.set_recording(self.replay);
+        ui.set_recording(self.replay || self.recording);
         let tray = if panel.show_tray {
             self.tray.icons(scale, o)
         } else {
@@ -1400,7 +1411,7 @@ fn bar_window(dispatch: &Dispatch<Message>) -> Result<BarWindow, PlatformError> 
         on_hover(inside)=>Message::Hover(inside),
         on_task(id)=>Message::Deck(deck::Event::Action(deck::Action::Window(id.cast_unsigned()))),
         on_activate_workspace(id) => Message::WorkspaceActivate(id.cast_unsigned()),
-        on_open_recorder() => Message::Launch("koon-capture"),
+        on_open_recorder() => Message::Recorder,
         on_open_updates() => Message::Launch("koon-hub"),
         on_open_perf() => Message::Launch("koon-perf"),
         on_open_notifications() => Message::Bell,

@@ -1,6 +1,7 @@
 //! Command-line flags. Parsing is pure so it can be unit-tested.
 
 use std::fmt;
+use std::path::PathBuf;
 
 /// Replay buffer lengths offered in the UI and accepted on the CLI.
 pub const REPLAY_LENGTHS: [u32; 3] = [15, 30, 60];
@@ -19,6 +20,13 @@ Screenshots (saved to ~/Pictures/Screenshots and copied to the clipboard):
   --window                Capture the focused window (Hyprland, Sway, niri)
   --no-clipboard          Do not copy the screenshot to the clipboard
   --copy                  Copy it to the clipboard without saving a file
+  --output FILE           With --region: only write it to FILE, at once
+  --circle                With --output: draw around what is wanted
+  --pick-color            Print and copy the colour of a pixel
+
+Recordings (saved to ~/Videos):
+  --record region|screen  Record until it is called again
+  --sound                 With the sound of the computer
 
 Instant replay (clips saved to ~/Videos/Clips):
   --save-replay           Save the last N seconds of the replay buffer
@@ -67,10 +75,23 @@ impl Target {
 }
 
 /// What the process should do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
     Gui,
-    Shot { kind: ShotKind, target: Target },
+    Shot {
+        kind: ShotKind,
+        target: Target,
+    },
+    /// A region in a file, for another program.
+    Cut {
+        output: PathBuf,
+        circle: bool,
+    },
+    Color,
+    Record {
+        screen: bool,
+        sound: bool,
+    },
     SaveReplay,
     ReplayStart(u32),
     ReplayStop,
@@ -87,6 +108,9 @@ pub enum CliError {
     Unexpected(String),
     /// This option says what to do with a screenshot, but none is taken.
     WithoutShot(&'static str),
+    /// This option needs the other one.
+    Without(&'static str, &'static str),
+    BadRecording(String),
 }
 
 impl fmt::Display for CliError {
@@ -96,6 +120,8 @@ impl fmt::Display for CliError {
             Self::Conflict(a, b) => write!(f, "`{a}` cannot be combined with `{b}`"),
             Self::BadSeconds(s) => write!(f, "invalid replay length `{s}` (expected 15, 30 or 60)"),
             Self::Unexpected(a) => write!(f, "unexpected argument `{a}`"),
+            Self::Without(flag, other) => write!(f, "`{flag}` requires {other}"),
+            Self::BadRecording(what) => write!(f, "cannot record `{what}` (expected region or screen)"),
             Self::WithoutShot(flag) => {
                 write!(f, "`{flag}` requires --fullscreen, --region or --window")
             }
@@ -138,6 +164,8 @@ where
     let mut action: Option<(String, Mode)> = None;
     let mut target: Option<(&'static str, Target)> = None;
 
+    let (mut output, mut circle, mut sound) = (None, false, false);
+
     while let Some(arg) = args.next() {
         // Accept `--flag=value` for the flags that take a value.
         let (flag, inline) = match arg.split_once('=') {
@@ -149,6 +177,29 @@ where
             "--region" => Mode::Shot { kind: ShotKind::Region, target: Target::default() },
             "--window" | "--active-window" => {
                 Mode::Shot { kind: ShotKind::Window, target: Target::default() }
+            }
+            "--circle" if inline.is_none() => {
+                circle = true;
+                continue;
+            }
+            "--sound" if inline.is_none() => {
+                sound = true;
+                continue;
+            }
+            "--output" => {
+                let file = inline.or_else(|| args.next()).filter(|file| !file.is_empty());
+                output = Some(PathBuf::from(file.ok_or(CliError::Without("--output", "a file"))?));
+                continue;
+            }
+            "--pick-color" => Mode::Color,
+            "--record" => {
+                let what = inline.clone().or_else(|| args.next()).unwrap_or_default();
+                let screen = match what.as_str() {
+                    "screen" => true,
+                    "region" => false,
+                    _ => return Err(CliError::BadRecording(what)),
+                };
+                Mode::Record { screen, sound: false }
             }
             "--save-replay" => Mode::SaveReplay,
             "--replay-start" => Mode::ReplayStart(
@@ -174,7 +225,7 @@ where
             other if other.starts_with('-') => return Err(CliError::Unknown(arg)),
             _ => return Err(CliError::Unexpected(arg)),
         };
-        if inline.is_some() && !matches!(mode, Mode::ReplayStart(_) | Mode::Daemon(_)) {
+        if inline.is_some() && !matches!(mode, Mode::ReplayStart(_) | Mode::Daemon(_) | Mode::Record { .. }) {
             return Err(CliError::Unexpected(arg));
         }
         if let Some((prev, _)) = &action {
@@ -183,7 +234,22 @@ where
         action = Some((flag, mode));
     }
 
-    match (action.map(|(_, m)| m), target) {
+    let action = action.map(|(_, mode)| mode);
+    if sound && !matches!(action, Some(Mode::Record { .. })) {
+        return Err(CliError::Without("--sound", "--record"));
+    }
+    if let Some(output) = output {
+        return match (action, target) {
+            (Some(Mode::Shot { kind: ShotKind::Region, .. }), None) => Ok(Mode::Cut { output, circle }),
+            (_, Some((flag, _))) => Err(CliError::Conflict("--output".into(), flag.into())),
+            _ => Err(CliError::Without("--output", "--region")),
+        };
+    }
+    if circle {
+        return Err(CliError::Without("--circle", "--output"));
+    }
+    match (action, target) {
+        (Some(Mode::Record { screen, .. }), None) => Ok(Mode::Record { screen, sound }),
         (Some(Mode::Shot { kind, .. }), Some((_, target))) => Ok(Mode::Shot { kind, target }),
         (_, Some((flag, _))) => Err(CliError::WithoutShot(flag)),
         (mode, None) => Ok(mode.unwrap_or(Mode::Gui)),
@@ -230,7 +296,7 @@ mod tests {
     #[test]
     fn a_screenshot_can_go_to_the_clipboard_only() {
         let copy = Mode::Shot { kind: ShotKind::Fullscreen, target: Target::Clipboard };
-        assert_eq!(p(&["--fullscreen", "--copy"]), Ok(copy));
+        assert_eq!(p(&["--fullscreen", "--copy"]), Ok(copy.clone()));
         assert_eq!(p(&["--copy", "--fullscreen", "--copy"]), Ok(copy));
         assert_eq!(p(&["--copy"]), Err(CliError::WithoutShot("--copy")));
         assert_eq!(p(&["--copy=1", "--region"]), Err(CliError::Unexpected("--copy=1".into())));
@@ -238,6 +304,27 @@ mod tests {
             p(&["--region", "--copy", "--no-clipboard"]),
             Err(CliError::Conflict("--copy".into(), "--no-clipboard".into()))
         );
+    }
+
+    #[test]
+    fn other_uses_of_a_region() {
+        let cut = |circle| Ok(Mode::Cut { output: "/tmp/a.png".into(), circle });
+        assert_eq!(p(&["--region", "--output", "/tmp/a.png"]), cut(false));
+        assert_eq!(p(&["--circle", "--output=/tmp/a.png", "--region"]), cut(true));
+        assert_eq!(p(&["--region", "--output"]), Err(CliError::Without("--output", "a file")));
+        assert_eq!(p(&["--output", "a"]), Err(CliError::Without("--output", "--region")));
+        assert!(p(&["--region", "--copy", "--output", "a"]).is_err());
+        assert_eq!(p(&["--circle", "--region"]), Err(CliError::Without("--circle", "--output")));
+        assert_eq!(p(&["--pick-color"]), Ok(Mode::Color));
+    }
+
+    #[test]
+    fn recordings() {
+        assert_eq!(p(&["--record", "region"]), Ok(Mode::Record { screen: false, sound: false }));
+        assert_eq!(p(&["--sound", "--record=screen"]), Ok(Mode::Record { screen: true, sound: true }));
+        assert_eq!(p(&["--record", "all"]), Err(CliError::BadRecording("all".into())));
+        assert_eq!(p(&["--record"]), Err(CliError::BadRecording(String::new())));
+        assert_eq!(p(&["--sound"]), Err(CliError::Without("--sound", "--record")));
     }
 
     #[test]

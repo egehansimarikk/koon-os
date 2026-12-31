@@ -199,7 +199,6 @@ pub struct Overlay {
     turn: u32,
     /// The highest of the processor.
     speed: String,
-    recording: bool,
     notes: String,
     notes_turn: u32,
     notes_saved: bool,
@@ -220,7 +219,6 @@ impl Default for Overlay {
             picture_of: Default::default(),
             turn: 0,
             speed: String::new(),
-            recording: false,
             notes: String::new(),
             notes_turn: 0,
             notes_saved: true,
@@ -259,15 +257,6 @@ fn note_lines(notes: &str) -> Vec<NoteRow> {
         }
     };
     notes.split('\n').map(line).collect()
-}
-
-/// Whether koon-capture records now.
-fn is_recording() -> bool {
-    std::env::var_os("XDG_RUNTIME_DIR").is_some_and(|folder| {
-        std::path::Path::new(&folder)
-            .join("koon-capture/recording.pid")
-            .exists()
-    })
 }
 
 fn icons(apps: &[App]) -> Vec<(String, Option<Pixels>)> {
@@ -540,7 +529,6 @@ impl Panel {
             Event::Close => return self.close_overlay(),
             Event::Toggle => {
                 overlay.open = true;
-                overlay.recording = is_recording();
                 let others = [self.close_view(), self.close_popovers()];
                 return Task::batch(others.into_iter().chain([self.follow_overlay()]));
             }
@@ -743,8 +731,8 @@ impl Panel {
         let command = match what {
             0 => return Task::batch([closing, self.use_tool(crate::tools::Tool::Screenshot)]),
             1 => "koon-capture --fullscreen --copy",
-            2 => "koon-capture --record region --sound",
-            3 => "koon-capture --record screen --sound",
+            2 => return Task::batch([closing, crate::tools::record("region --sound")]),
+            3 => return Task::batch([closing, crate::tools::record("screen --sound")]),
             _ => {
                 let folder = if folder.is_empty() {
                     folders::user_folder("VIDEOS", "Videos")
@@ -823,7 +811,7 @@ impl Panel {
         ui.set_crosshair(refreshed(ui.get_crosshair(), parts.collect()));
         ui.set_limit_state(overlay.limit as i32);
         ui.set_picture(overlay.picture.clone().unwrap_or_default());
-        ui.set_recording(overlay.recording);
+        ui.set_recording(self.recording);
         ui.set_notes(overlay.notes.as_str().into());
         ui.set_note_lines(overlay.lines.clone());
         ui.set_notes_saved(overlay.notes_saved);

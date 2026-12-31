@@ -162,9 +162,10 @@ pub fn parse_niri_focused(window_json: &str, output_json: &str) -> Option<Geomet
     Geometry::new(lx + tx + ox, ly + ty + oy, w, h)
 }
 
-/// `~/Pictures/Screenshots`.
+/// The folder of Kōon Settings, else `~/Pictures/Screenshots`.
 pub fn screenshot_dir() -> PathBuf {
-    home_dir().join("Pictures/Screenshots")
+    let chosen = crate::options::Options::load().screenshots;
+    chosen.unwrap_or_else(|| home_dir().join("Pictures/Screenshots"))
 }
 
 /// Builds a timestamped path in `dir`, adding `-1`, `-2`, … if taken.
@@ -274,6 +275,31 @@ pub async fn copy_to_clipboard(path: &Path) -> Result<(), ShotError> {
         Ok(Err(e)) => Err(ShotError::Failed(format!("wl-copy: {e}"))),
         Err(_) => Err(ShotError::Failed("wl-copy timed out".into())),
     }
+}
+
+pub async fn copy_text(text: &str) -> Result<(), ShotError> {
+    // Not through a pipe: wl-copy stays behind and would keep it open.
+    let mut command = Command::new("wl-copy");
+    command.args(["--", text]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let status = command.status().await.map_err(|e| ShotError::Failed(format!("wl-copy: {e}")))?;
+    if status.success() { Ok(()) } else { Err(ShotError::Failed("wl-copy failed".into())) }
+}
+
+/// The program to draw on a screenshot with.
+pub fn editor(satty: bool) -> Option<&'static str> {
+    let order = if satty { ["satty", "swappy"] } else { ["swappy", "satty"] };
+    order.into_iter().find(|program| which(program).is_some())
+}
+
+/// Lets the user draw on the picture in `from`, and save it to `to`.
+pub async fn edit(from: &Path, to: &Path) -> Result<(), ShotError> {
+    let satty = crate::options::Options::load().satty;
+    let program = editor(satty).ok_or(ShotError::MissingTool("swappy"))?;
+    let [read, write] = if program == "satty" { ["--filename", "--output-filename"] } else { ["-f", "-o"] };
+    let mut command = Command::new(program);
+    command.arg(read).arg(from).arg(write).arg(to).stdin(Stdio::null()).stdout(Stdio::null());
+    let status = command.status().await.map_err(|e| ShotError::Failed(format!("{program}: {e}")))?;
+    if status.success() { Ok(()) } else { Err(ShotError::Failed(format!("{program} failed"))) }
 }
 
 /// Outcome of a successful capture.

@@ -80,8 +80,8 @@ modules:
         # the clipboard history picker, cliphist for the history (Super+V),
         # and wlsunset, the night light of Kōon Settings, off by default (location from
         # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/hyprland/environment).
-        # satty, its screenshot editor, is not in Fedora; Print falls back to
-        # koon-capture.
+        # satty is not in Fedora: swappy is what koon-capture's Edit opens.
+        - swappy
         - fuzzel
         - cliphist
         - wlsunset

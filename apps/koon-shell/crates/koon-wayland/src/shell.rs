@@ -63,6 +63,8 @@ pub struct Output {
     pub size: (i32, i32),
     /// Its own pixels, as it stands.
     pub pixels: (i32, i32),
+    /// Of its upper left corner among the other screens, in logical pixels.
+    pub position: (i32, i32),
 }
 
 impl Output {
@@ -122,6 +124,7 @@ impl Shared {
                 name: info.name.unwrap_or_default(),
                 size,
                 pixels: if turned { (h, w) } else { (w, h) },
+                position: info.logical_position.unwrap_or_default(),
             })
         };
         state.outputs.outputs().filter_map(output).collect()

@@ -303,50 +303,136 @@ pub fn resources(usage: &crate::usage::Usage, o: &Options) -> String {
     parts.join(" · ")
 }
 
-/// User-selected region only. OCR stays local until the user explicitly asks
-/// to translate the recognised text.
-pub async fn screen_text(color: bool) -> Result<String, String> {
-    use tokio::process::Command;
-    let shot = Command::new("koon-capture")
-        .args(["--region", "--no-clipboard"])
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !shot.status.success() {
-        return Err("Selection cancelled".into());
+/// The region that the user selects, in a file that goes with the value.
+/// `None` if they gave up.
+async fn region(circle: bool) -> Result<Option<Leftover>, String> {
+    let file = Leftover(runtime_dir().join(format!("koon-region-{}.png", next())));
+    let mut capture = tokio::process::Command::new("koon-capture");
+    capture.arg("--region").arg("--output").arg(&file.0);
+    if circle {
+        capture.arg("--circle");
     }
-    let path = String::from_utf8(shot.stdout).map_err(|e| e.to_string())?;
-    let path = std::path::Path::new(path.trim_end());
-    if !path.is_absolute() || !path.is_file() {
-        return Err("No screenshot returned".into());
+    let done = capture.kill_on_drop(true).status().await;
+    match done.map_err(|e| format!("koon-capture: {e}"))?.code() {
+        Some(0) => Ok(Some(file)),
+        Some(130) => Ok(None),
+        _ => Err("koon-capture failed".into()),
     }
-    if color {
-        let file = path.to_owned();
-        return tokio::task::spawn_blocking(move || {
-            let img = crate::pictures::read(&file)
-                .ok_or("Invalid image")?
-                .to_rgb8();
-            let [r, g, b] = img
-                .get_pixel_checked(img.width() / 2, img.height() / 2)
-                .ok_or("Empty selection")?
-                .0;
-            Ok(format!("#{r:02X}{g:02X}{b:02X}"))
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+}
+
+fn runtime_dir() -> std::path::PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, Into::into)
+}
+
+fn next() -> String {
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}-{count}", std::process::id())
+}
+
+/// A file that is removed when nobody needs it.
+struct Leftover(std::path::PathBuf);
+
+impl Drop for Leftover {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
-    let output = Command::new("tesseract")
-        .arg(path)
-        .args(["stdout", "-l", "eng+tur"])
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
+}
+
+async fn read_out(program: &mut tokio::process::Command) -> Result<String, String> {
+    let output = program.kill_on_drop(true).output().await;
+    let output = output.map_err(|e| e.to_string())?;
     if !output.status.success() {
-        return Err("Could not read screenshot".into());
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// The text in a region that the user selects; `None` if they gave up. It
+/// stays on this computer.
+pub async fn screen_text() -> Result<Option<String>, String> {
+    let Some(file) = region(false).await? else {
+        return Ok(None);
+    };
+    let mut ask = tokio::process::Command::new("tesseract");
+    let languages = read_out(ask.arg("--list-langs")).await.unwrap_or_default();
+    let languages: Vec<&str> = languages.lines().skip(1).filter(|l| *l != "osd").collect();
+    let mut read = tokio::process::Command::new("tesseract");
+    read.arg(&file.0).arg("stdout");
+    if !languages.is_empty() {
+        read.args(["-l", &languages.join("+")]);
+    }
+    read_out(&mut read).await.map(Some)
+}
+
+/// Lets the user point at something and opens what Google Lens says about it.
+/// The browser itself sends the picture there: results belong to who asked.
+pub async fn search_picture(o: &Options) -> Result<(), String> {
+    if !o
+        .text("search.imageSearch.imageSearchEngineBaseUrl")
+        .contains("lens.google.com")
+    {
+        return Err("only Google Lens takes pictures from a page".into());
+    }
+    let circle = o.enabled("search.imageSearch.useCircleSelection");
+    let Some(file) = region(circle).await? else {
+        return Ok(());
+    };
+    let picture = read_out(
+        tokio::process::Command::new("base64")
+            .arg("-w0")
+            .arg(&file.0),
+    )
+    .await?;
+    let page = Leftover(file.0.with_extension("html"));
+    std::fs::write(&page.0, lens_page(&picture)).map_err(|e| e.to_string())?;
+    let url = crate::launch::shell_quote(&page.0.to_string_lossy());
+    crate::launch::spawn_shell(&format!("xdg-open {url}"), None).map_err(|e| e.to_string())?;
+    // The browser has read it by then.
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    drop(page);
+    Ok(())
+}
+
+/// Sends the picture to Lens as a form as soon as it is open.
+fn lens_page(picture: &str) -> String {
+    format!(
+        r#"<!doctype html><html><head><meta charset="utf-8"><title>Google Lens</title>
+<meta name="color-scheme" content="dark light"></head><body>
+<form method="POST" enctype="multipart/form-data"><input type="file" name="encoded_image" hidden></form>
+<script>
+const bytes = Uint8Array.from(atob("{picture}"), c => c.charCodeAt(0));
+const files = new DataTransfer();
+files.items.add(new File([bytes], "image.png", {{ type: "image/png" }}));
+const form = document.forms[0];
+form.encoded_image.files = files.files;
+form.action = "https://lens.google.com/v3/upload?ep=ccm&s=&st=" + Date.now();
+form.submit();
+</script></body></html>
+"#
+    )
+}
+
+/// A colour of the screen, such as `#38BDF8`, which is on the clipboard then.
+pub async fn pick_color() -> Result<Option<String>, String> {
+    let mut pick = tokio::process::Command::new("koon-capture");
+    let picked = pick.arg("--pick-color").kill_on_drop(true).output().await;
+    let picked = picked.map_err(|e| format!("koon-capture: {e}"))?;
+    match picked.status.code() {
+        Some(0) => Ok(Some(String::from_utf8_lossy(&picked.stdout).trim().into())),
+        Some(130) => Ok(None),
+        _ => Err(String::from_utf8_lossy(&picked.stderr).trim().to_owned()),
+    }
+}
+
+/// Whether `koon-capture --record` records now.
+pub fn is_recording() -> bool {
+    let file = runtime_dir().join("koon-capture/recording.pid");
+    let Ok(pid) = std::fs::read_to_string(file) else {
+        return false;
+    };
+    let name = std::fs::read_to_string(format!("/proc/{}/comm", pid.trim()));
+    name.is_ok_and(|name| name.trim() == "wf-recorder")
 }
 
 /// The engine of Kōon DSP.

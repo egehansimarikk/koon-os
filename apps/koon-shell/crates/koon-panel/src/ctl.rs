@@ -30,6 +30,8 @@ pub enum Command {
     Overlay,
     /// One of them, which stays there until it is asked for again.
     Widget(Kind),
+    /// A recording began or ended.
+    Recording,
     QuickSettings,
     Notifications,
     /// Re-read `shell.toml` (koon-settings broadcasts this over D-Bus too).
@@ -37,13 +39,14 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [(&'static str, Command); 16] = [
+    pub const ALL: [(&'static str, Command); 17] = [
         ("volume-up", Command::VolumeUp),
         ("volume-down", Command::VolumeDown),
         ("volume-mute", Command::VolumeMute),
         ("brightness-up", Command::BrightnessUp),
         ("brightness-down", Command::BrightnessDown),
         ("osk", Command::Keyboard),
+        ("recording", Command::Recording),
         ("overlay", Command::Overlay),
         // Its name in the past.
         ("tools", Command::Overlay),
@@ -146,6 +149,7 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         Command::BrightnessDown => (OsdKind::Brightness, brightness::change(-step).await, false),
         Command::View(_)
         | Command::SideTab(_)
+        | Command::Recording
         | Command::Overlay
         | Command::Widget(_)
         | Command::Tool(_)

@@ -22,13 +22,16 @@ pub enum Tool {
     Text,
     Translate,
     Color,
+    Search,
     Record,
+    RecordScreen,
+    RecordSound,
     TaskManager,
     VolumeMixer,
 }
 
 impl Tool {
-    pub const ALL: [(&'static str, Tool); 11] = [
+    pub const ALL: [(&'static str, Tool); 14] = [
         ("bar", Tool::Bar),
         ("wallpaper-random", Tool::RandomWallpaper),
         ("dark-mode", Tool::DarkMode),
@@ -37,7 +40,10 @@ impl Tool {
         ("region-text", Tool::Text),
         ("region-translate", Tool::Translate),
         ("pick-color", Tool::Color),
+        ("region-search", Tool::Search),
         ("region-record", Tool::Record),
+        ("screen-record", Tool::RecordScreen),
+        ("screen-record-sound", Tool::RecordSound),
         ("task-manager", Tool::TaskManager),
         ("volume-mixer", Tool::VolumeMixer),
     ];
@@ -47,9 +53,11 @@ impl Tool {
 pub const CLEARED: Duration = Duration::from_millis(160);
 
 /// Puts what is read from the screen on the clipboard.
-async fn read_screen(color: bool) -> Result<(), String> {
+async fn read_screen() -> Result<(), String> {
     tokio::time::sleep(CLEARED).await;
-    let found = services::screen_text(color).await?;
+    let Some(found) = services::screen_text().await? else {
+        return Ok(());
+    };
     if found.is_empty() {
         let nothing = text("No text found", "Yazı bulunamadı");
         notify_center::alert("edit-find-symbolic", nothing, "").await;
@@ -63,6 +71,24 @@ async fn read_screen(color: bool) -> Result<(), String> {
     let title = text("Copied to the clipboard", "Panoya kopyalandı");
     notify_center::alert("edit-copy-symbolic", title, &found).await;
     Ok(())
+}
+
+async fn pick_color() -> Result<(), String> {
+    tokio::time::sleep(CLEARED).await;
+    if let Some(color) = services::pick_color().await? {
+        let title = text("Copied to the clipboard", "Panoya kopyalandı");
+        notify_center::alert("edit-copy-symbolic", title, &color).await;
+    }
+    Ok(())
+}
+
+/// Starts or ends a recording.
+pub fn record(what: &'static str) -> Task<Message> {
+    quietly(async move {
+        tokio::time::sleep(CLEARED).await;
+        let command = format!("koon-capture --record {what}");
+        launch::spawn_shell(&command, None).map_err(|err| err.to_string())
+    })
 }
 
 /// The folders with wallpapers: the user's, then the system's.
@@ -132,14 +158,15 @@ impl Panel {
                     launch::spawn_shell("koon-capture --region", None).map_err(|e| e.to_string())
                 });
             }
-            Tool::Text => return quietly(read_screen(false)),
+            Tool::Text => return quietly(read_screen()),
             Tool::Translate => {
                 let read = async {
                     tokio::time::sleep(CLEARED).await;
-                    services::screen_text(false).await
+                    services::screen_text().await
                 };
                 return Task::perform(read, |read| match read {
-                    Ok(read) => Message::View(crate::views::Event::SidebarLeft(
+                    Ok(None) => Message::Finished,
+                    Ok(Some(read)) => Message::View(crate::views::Event::SidebarLeft(
                         crate::views::sidebar_left::Event::Take(read),
                     )),
                     Err(err) => {
@@ -148,8 +175,17 @@ impl Panel {
                     }
                 });
             }
-            Tool::Color => return quietly(read_screen(true)),
-            Tool::Record => self.start("koon-capture"),
+            Tool::Color => return quietly(pick_color()),
+            Tool::Search => {
+                let options = options.clone();
+                return quietly(async move {
+                    tokio::time::sleep(CLEARED).await;
+                    services::search_picture(&options).await
+                });
+            }
+            Tool::Record => return record("region"),
+            Tool::RecordScreen => return record("screen"),
+            Tool::RecordSound => return record("screen --sound"),
             Tool::TaskManager => self.start(options.text("apps.taskManager")),
             Tool::VolumeMixer => self.start(options.text("apps.volumeMixer")),
         }
