@@ -13,6 +13,7 @@ pub mod session;
 pub mod sidebar_left;
 pub mod sidebar_right;
 pub mod timers;
+pub mod wallpapers;
 
 use chrono::{DateTime, Local, Locale};
 use koon_core::dbus::session::SessionAction;
@@ -28,16 +29,18 @@ pub enum View {
     SidebarLeft,
     SidebarRight,
     Media,
+    Wallpapers,
 }
 
 impl View {
-    pub const ALL: [(&'static str, View); 6] = [
+    pub const ALL: [(&'static str, View); 7] = [
         ("overview", View::Overview),
         ("session", View::Session),
         ("cheatsheet", View::Cheatsheet),
         ("sidebar-left", View::SidebarLeft),
         ("sidebar-right", View::SidebarRight),
         ("media", View::Media),
+        ("wallpaper-selector", View::Wallpapers),
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -59,6 +62,7 @@ pub enum Event {
     SidebarLeft(sidebar_left::Event),
     SidebarRight(sidebar_right::Event),
     Media(media::Event),
+    Wallpapers(wallpapers::Event),
 }
 
 #[derive(Default)]
@@ -70,6 +74,7 @@ pub struct Views {
     pub sidebar_left: sidebar_left::Sidebar,
     pub sidebar_right: sidebar_right::Sidebar,
     pub media: media::Media,
+    pub wallpapers: wallpapers::Picker,
 }
 
 impl Views {
@@ -110,6 +115,7 @@ impl Panel {
             Some(View::Session) => self.views.session = session::Session::default(),
             Some(View::Cheatsheet) => self.views.cheatsheet.close(),
             Some(View::Media) => self.views.media.close(),
+            Some(View::Wallpapers) => self.views.wallpapers.close(),
             // Pinned, it stays beside the windows.
             Some(View::SidebarLeft) if self.views.sidebar_left.pinned => {}
             Some(View::SidebarLeft) => return self.close_sidebar_left(),
@@ -141,6 +147,7 @@ impl Panel {
                     View::SidebarLeft => self.open_sidebar_left(),
                     View::SidebarRight => self.open_sidebar_right(),
                     View::Media => self.open_media(),
+                    View::Wallpapers => self.open_wallpapers(),
                 };
                 Task::batch([closing, popovers, opening])
             }
@@ -165,6 +172,7 @@ impl Panel {
             Event::SidebarLeft(event) => self.update_sidebar_left(event),
             Event::SidebarRight(event) => self.update_sidebar_right(event),
             Event::Media(event) => self.update_media(event),
+            Event::Wallpapers(event) => self.update_wallpapers(event),
             Event::Cheatsheet(event) => {
                 self.views.cheatsheet.update(event, &self.config.impulse);
                 Task::none()

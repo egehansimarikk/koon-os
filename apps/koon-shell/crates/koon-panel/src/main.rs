@@ -144,6 +144,7 @@ struct Surfaces {
     sidebar_left: LayerWindow<SidebarLeftWindow>,
     sidebar_right: LayerWindow<SidebarRightWindow>,
     media: LayerWindow<MediaWindow>,
+    wallpapers: LayerWindow<WallpaperWindow>,
     osk: LayerWindow<OskWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
@@ -210,6 +211,14 @@ impl Surfaces {
             cheatsheet: shell.layer(LayerOptions::overlay("koon-cheatsheet"), || {
                 views::cheatsheet::window(dispatch)
             })?,
+            wallpapers: shell.layer(
+                LayerOptions {
+                    // Beside the bar and the dock.
+                    exclusive_zone: 0,
+                    ..LayerOptions::overlay("koon-wallpaper-selector")
+                },
+                || views::wallpapers::window(dispatch),
+            )?,
             sidebar_left: shell.layer(sidebar(Anchor::LEFT, "koon-sidebar-left"), || {
                 views::sidebar_left::window(dispatch)
             })?,
@@ -425,6 +434,12 @@ impl Program for Surfaces {
             &self.media,
             panel.views.is_open(View::Media),
             |ui| panel.sync_media(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present(
+            &self.wallpapers,
+            panel.views.is_open(View::Wallpapers),
+            |ui| panel.sync_wallpapers(ui),
             |ui| ui.invoke_opening(),
         );
         self.osk.update(|options| {

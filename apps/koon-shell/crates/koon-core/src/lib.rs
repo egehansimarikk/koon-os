@@ -53,6 +53,7 @@ pub mod dbus;
 pub mod desktop;
 pub mod display;
 pub mod dock_pins;
+pub mod folders;
 pub mod history;
 pub mod hyprland;
 pub mod icons;

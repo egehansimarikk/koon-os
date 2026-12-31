@@ -67,12 +67,10 @@ async fn read_screen(color: bool) -> Result<(), String> {
 
 /// The folders with wallpapers: the user's, then the system's.
 pub fn wallpaper_folders() -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let pictures = home.map(|home| home.join("Pictures/Wallpapers"));
-    pictures
-        .into_iter()
-        .chain(["/usr/share/wallpapers".into()])
-        .collect()
+    vec![
+        koon_core::folders::wallpapers(),
+        "/usr/share/wallpapers".into(),
+    ]
 }
 
 pub fn is_picture(path: &Path) -> bool {
@@ -119,9 +117,7 @@ impl Panel {
                         .await
                         .flatten();
                     let path = path.ok_or("no other wallpaper found")?;
-                    let path = launch::shell_quote(&path.to_string_lossy());
-                    launch::spawn_shell(&format!("koon-wall --set {path}"), None)
-                        .map_err(|err| err.to_string())
+                    crate::views::wallpapers::apply(path).await
                 });
             }
             Tool::DarkMode => return quietly(services::toggle("darkMode", options.clone())),

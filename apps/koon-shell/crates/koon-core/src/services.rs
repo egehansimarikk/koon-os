@@ -16,6 +16,26 @@ pub fn encode(s: &str) -> String {
     out
 }
 
+/// What [`encode`] was given.
+pub fn decode(text: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = text.as_bytes();
+    while let [first, after @ ..] = rest {
+        let hex = after.get(..2).and_then(|hex| std::str::from_utf8(hex).ok());
+        match hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+            Some(byte) if *first == b'%' => {
+                bytes.push(byte);
+                rest = &after[2..];
+            }
+            _ => {
+                bytes.push(*first);
+                rest = after;
+            }
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// How programs of the shell introduce themselves to web pages. Zerochan wants
 /// to know who asks, if the user has told that in the options.
 fn introduction(o: &Options, url: &str) -> String {
@@ -423,6 +443,29 @@ fn song(answer: &str) -> Option<String> {
     })
 }
 
+/// Dark or light colours, here and in the apps.
+pub async fn set_dark(dark: bool) -> Result<(), String> {
+    crate::setup::set_prefers_dark(dark).await?;
+    tokio::task::spawn_blocking(move || {
+        let path = koon_theme::file::folder().join(koon_theme::file::FILE);
+        crate::atomic::edit(
+            &path,
+            |old| {
+                let mut doc = old
+                    .unwrap_or_default()
+                    .parse::<toml_edit::DocumentMut>()
+                    .map_err(io::Error::other)?;
+                doc["mode"] = toml_edit::value(if dark { "dark" } else { "light" });
+                Ok(doc.to_string())
+            },
+            || Ok(()),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
 pub async fn toggle(name: &str, opts: Options) -> Result<(), String> {
     use crate::dbus::{bluetooth, network, notify_center, power_profiles};
     match name {
@@ -453,25 +496,7 @@ pub async fn toggle(name: &str, opts: Options) -> Result<(), String> {
         }
         "darkMode" => {
             let dark = !crate::setup::prefers_dark().await.unwrap_or(true);
-            crate::setup::set_prefers_dark(dark).await?;
-            tokio::task::spawn_blocking(move || {
-                let path = koon_theme::file::folder().join(koon_theme::file::FILE);
-                crate::atomic::edit(
-                    &path,
-                    |old| {
-                        let mut doc = old
-                            .unwrap_or_default()
-                            .parse::<toml_edit::DocumentMut>()
-                            .map_err(io::Error::other)?;
-                        doc["mode"] = toml_edit::value(if dark { "dark" } else { "light" });
-                        Ok(doc.to_string())
-                    },
-                    || Ok(()),
-                )
-            })
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())
+            set_dark(dark).await
         }
         "gameMode" => {
             tokio::task::spawn_blocking(|| {

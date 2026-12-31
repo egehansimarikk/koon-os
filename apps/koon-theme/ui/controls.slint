@@ -498,12 +498,11 @@ export component M3Input inherits Rectangle {
     // What the program wants in the field. Unlike a binding of `text`, it
     // keeps its effect after the user has typed.
     in property <string> value;
-    changed value => {
-        if (input.text != root.value) {
-            input.text = root.value;
-            // One goes on writing after it.
-            input.set-selection-offsets(100000, 100000);
-        }
+    changed value => { if (input.text != root.value) { root.write(root.value); } }
+    // Puts a text in it; one goes on writing after it.
+    public function write(text: string) {
+        input.text = text;
+        input.set-selection-offsets(100000, 100000);
     }
     init => { if (root.value != "") { input.text = root.value; } }
     in property <string> placeholder;

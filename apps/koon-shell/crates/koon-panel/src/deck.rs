@@ -3,16 +3,8 @@
 use super::*;
 use crate::tools::Tool;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
-use std::path::PathBuf;
 
-pub const VIEWS: [&str; 6] = [
-    "start",
-    "action-center",
-    "wallpaper-selector",
-    "crosshair",
-    "image",
-    "tools",
-];
+pub const VIEWS: [&str; 5] = ["start", "action-center", "crosshair", "image", "tools"];
 
 #[derive(Clone, Debug)]
 pub enum Action {
@@ -22,7 +14,6 @@ pub enum Action {
     App(usize),
     Toggle(String),
     Tool(Tool),
-    Choose(String),
     Switch,
 }
 
@@ -50,7 +41,6 @@ pub struct Deck {
 pub enum Loaded {
     Apps(Vec<desktop::DesktopEntry>),
     Image(Option<Pixels>),
-    Wallpapers(Vec<(String, Pixels)>),
 }
 #[derive(Clone, Debug)]
 pub enum Event {
@@ -89,43 +79,6 @@ fn load(view: &str, o: &Options) -> Result<Loaded, String> {
             ))
             .and_then(|p| pictures::middle(&p, 1200)),
         )),
-        "wallpaper-selector" => {
-            let mut found = Vec::new();
-            let mut dirs = vec![PathBuf::from("/usr/share/wallpapers")];
-            if let Some(home) = std::env::var_os("HOME") {
-                dirs.push(PathBuf::from(home).join("Pictures/Wallpapers"));
-            }
-            while let Some(dir) = dirs.pop() {
-                let Ok(files) = std::fs::read_dir(dir) else {
-                    continue;
-                };
-                for entry in files.flatten() {
-                    let path = entry.path();
-                    let Ok(kind) = entry.file_type() else {
-                        continue;
-                    };
-                    if kind.is_dir() {
-                        dirs.push(path);
-                        continue;
-                    }
-                    if !kind.is_file()
-                        || !matches!(
-                            path.extension().and_then(|s| s.to_str()),
-                            Some("png" | "jpg" | "webp" | "jpeg")
-                        )
-                    {
-                        continue;
-                    }
-                    if let Some(p) = pictures::read(&path) {
-                        found.push((
-                            path.to_string_lossy().into_owned(),
-                            pictures::cover(&p, 64, 64),
-                        ));
-                    }
-                }
-            }
-            Ok(Loaded::Wallpapers(found))
-        }
         _ => Err("Unknown view".into()),
     }
 }
@@ -185,18 +138,6 @@ impl Deck {
             }
             Ok(Loaded::Image(Some(p))) => self.preview = pictures::image(p),
             Ok(Loaded::Image(None)) => self.detail = "Choose a local image in Interface".into(),
-            Ok(Loaded::Wallpapers(images)) => {
-                self.command("Browse…", "koon-wall");
-                for (path, p) in images {
-                    let label = std::path::Path::new(&path)
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned();
-                    self.push(&label, "", Action::Choose(path));
-                    self.items.last_mut().unwrap().0.image = pictures::image(p);
-                }
-            }
         }
     }
     fn worker(
@@ -363,12 +304,6 @@ impl Panel {
                     }
                     d.close();
                 }
-                Action::Choose(path) => {
-                    return self.deck_event(Event::Action(Action::Run(format!(
-                        "koon-wall --set {}",
-                        launch::shell_quote(&path)
-                    ))));
-                }
                 Action::Switch => {
                     let family = if o.waffle() { "ii" } else { "waffle" };
                     d.close();
@@ -400,8 +335,10 @@ impl Panel {
                     "osk" => return self.update_osk(crate::osk::Event::Toggle),
                     "quick-settings" => return Task::done(Message::ToggleQuickSettings),
                     "notifications" => return Task::done(Message::Bell),
-                    "wallpaper-selector" if o.enabled("wallpaperSelector.useSystemFileDialog") => {
-                        return Task::done(Message::Launch("koon-wall"));
+                    "wallpaper-selector" => {
+                        return Task::done(Message::View(crate::views::Event::Toggle(
+                            crate::views::View::Wallpapers,
+                        )));
                     }
                     _ => (),
                 }
@@ -518,7 +455,7 @@ impl Panel {
                         d.command("Updates", "koon-hub");
                         d.command("Night light", "koon-settings --page display");
                     }
-                    "start" | "wallpaper-selector" | "image" => {
+                    "start" | "image" => {
                         if view == "start" {
                             d.columns = 4;
                         }
@@ -579,7 +516,7 @@ impl Panel {
             opts.enabled("bar.bottom")
         });
         ui.set_left(false);
-        ui.set_wide(matches!(view, "start" | "wallpaper-selector"));
+        ui.set_wide(view == "start");
         ui.set_centered(false);
         ui.set_editable(view == "start");
         ui.set_hint("Find an app".into());
