@@ -1,8 +1,8 @@
 import { CheatsheetWindow, Element, Shortcut, ShortcutColumn, ShortcutGroup } from "cheatsheet.slint";
 import { OverviewWindow, SpaceCell, SpaceWindow } from "overview.slint";
 import { SessionChoice, SessionWindow } from "session.slint";
-import { DeckWindow, DesktopWindow, TileInfo } from "surfaces.slint";
-export { DeckWindow, DesktopWindow, TileInfo }
+import { DeckWindow, TileInfo } from "surfaces.slint";
+export { DeckWindow, TileInfo }
 import { Kind, Scheme, Theme } from "@koon-theme";
 import { Look } from "@koon-shell/shell.slint";
 import { Media } from "@koon-shell/media.slint";
@@ -41,3 +41,8 @@ export { MediaWindow, MediaWords, PlayerCard }
 
 import { OskKey, OskWindow } from "osk.slint";
 export { OskKey, OskWindow }
+
+import { ClockDigits, ClockFace, ClockLayer } from "@koon-shell/clock.slint";
+import { DesktopWindow } from "desktop.slint";
+import { CornerWindow } from "corners.slint";
+export { ClockDigits, ClockFace, ClockLayer, CornerWindow, DesktopWindow }

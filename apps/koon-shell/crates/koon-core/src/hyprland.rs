@@ -24,6 +24,7 @@ use crate::config::config_home;
 
 pub mod ipc;
 pub mod overlap;
+pub mod screens;
 
 /// Hyprland configuration directory of the running Kōon session.
 pub fn config_dir() -> PathBuf {

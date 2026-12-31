@@ -1,0 +1,266 @@
+// The clock on the wallpaper and on the lock screen. What it shows comes from
+// `koon_core::clock_face`.
+
+import { Curve, Theme } from "@koon-theme";
+import { Entrance, Look } from "shell.slint";
+
+export struct ClockLayer { path: string, ink: int }
+export struct ClockDigits { path: string, width: float, height: float }
+export struct ClockFace {
+    cookie: bool,
+    layers: [ClockLayer],
+    hour: float,
+    minute: float,
+    second: float,
+    hour-hand: string,
+    minute-hand: string,
+    second-hand: string,
+    digits: [ClockDigits],
+    date: string,
+    quote: string,
+    time: string,
+    moves: bool,
+}
+
+component Layer inherits Path {
+    x: 0px;
+    y: 0px;
+    width: 230px;
+    height: 230px;
+    viewbox-width: 230;
+    viewbox-height: 230;
+}
+
+// A line on the dial from `from` to `to` away from its middle.
+component Hand inherits Layer {
+    in property <float> degrees;
+    in property <float> from;
+    in property <float> to;
+    in property <bool> round: true;
+    in property <duration> pace: Look.calm ? 0ms : Theme.medium;
+    property <angle> direction: root.degrees * 1deg;
+    animate direction { duration: root.pace; easing: Curve.decelerate; }
+    stroke-line-cap: root.round ? LineCap.round : LineCap.butt;
+    MoveTo { x: 115 + root.from * sin(root.direction); y: 115 - root.from * cos(root.direction); }
+    LineTo { x: 115 + root.to * sin(root.direction); y: 115 - root.to * cos(root.direction); }
+}
+
+// A disc on the dial.
+component Dot inherits Rectangle {
+    in property <float> degrees;
+    in property <length> distance;
+    in property <length> size;
+    x: 115px + root.distance * sin(root.degrees * 1deg) - root.size / 2;
+    y: 115px - root.distance * cos(root.degrees * 1deg) - root.size / 2;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+}
+
+component Cookie inherits Rectangle {
+    in property <ClockFace> face;
+    property <color> cookie: Theme.primary-container;
+    property <color> dial: Theme.secondary.mix(Theme.primary-container, 0.15);
+    property <color> info: Theme.primary.mix(Theme.primary-container, 0.55);
+    pure function ink(kind: int) -> color {
+        if (kind == 0) { return root.cookie; }
+        if (kind == 1) { return root.dial; }
+        if (kind == 2) { return root.info; }
+        if (kind == 3) { return root.info.mix(root.dial, 0.5); }
+        if (kind == 4) { return root.info.mix(Theme.secondary-container, 0.5); }
+        if (kind == 5) { return Theme.on-secondary-container; }
+        if (kind == 6) { return Theme.tertiary-container; }
+        if (kind == 7) { return Theme.on-tertiary-container; }
+        if (kind == 8) { return Theme.secondary-container; }
+        return Theme.on-secondary-container;
+    }
+    width: 230px;
+    height: 230px;
+    // Its shadow. The renderer blurs none, so two faint ones lie there.
+    for step in root.face.layers.length > 0 ? 2 : 0: Layer {
+        y: 2px + step * 2px;
+        fill: Theme.shadow.with-alpha(0.12);
+        commands: root.face.layers[0].path;
+    }
+    for layer in root.face.layers: Layer {
+        fill: root.ink(layer.ink);
+        commands: layer.path;
+    }
+    if root.face.hour-hand == "hollow": Hand {
+        degrees: root.face.hour;
+        to: 52;
+        stroke: Theme.primary;
+        stroke-width: 20px;
+    }
+    if root.face.hour-hand == "hollow": Hand {
+        degrees: root.face.hour;
+        to: 52;
+        stroke: root.cookie;
+        stroke-width: 12px;
+    }
+    if root.face.minute-hand != "hide" && root.face.minute-hand != "none": Hand {
+        property <bool> classic: root.face.minute-hand == "classic";
+        property <float> thick: root.face.minute-hand == "bold" ? 20 : root.face.minute-hand == "medium" ? 12 : 5;
+        degrees: root.face.minute;
+        round: !self.classic;
+        from: self.classic ? -17.5 : 0;
+        to: self.classic ? 77.5 : 95 - self.thick;
+        stroke: Theme.tertiary;
+        stroke-width: self.thick * 1px;
+    }
+    if root.face.hour-hand == "fill" || root.face.hour-hand == "classic": Hand {
+        property <bool> classic: root.face.hour-hand == "classic";
+        degrees: root.face.hour;
+        round: !self.classic;
+        from: self.classic ? -25 : 0;
+        to: self.classic ? 47 : 52;
+        stroke: Theme.primary;
+        stroke-width: self.classic ? 8px : 20px;
+    }
+    if root.face.second-hand == "line" || root.face.second-hand == "classic": Hand {
+        pace: 0ms;
+        degrees: root.face.second;
+        from: 10;
+        to: 105;
+        stroke: Theme.primary;
+        stroke-width: 2px;
+    }
+    if root.face.second-hand == "dot" || root.face.second-hand == "classic": Dot {
+        degrees: root.face.second;
+        distance: root.face.second-hand == "dot" ? 75px : 68px;
+        size: root.face.second-hand == "dot" ? 20px : 14px;
+        background: Theme.primary;
+    }
+    if root.face.minute-hand != "bold": Dot {
+        size: 6px;
+        background: root.face.minute-hand == "medium" ? root.cookie : Theme.tertiary;
+    }
+}
+
+// Text on a wallpaper, with a shadow that keeps it readable.
+component Written inherits Rectangle {
+    in property <string> text;
+    in property <color> ink;
+    in property <length> size;
+    in property <TextHorizontalAlignment> alignment: center;
+    min-width: front.min-width;
+    preferred-width: front.preferred-width;
+    height: front.preferred-height;
+    Text {
+        x: 0px;
+        y: 1px;
+        width: parent.width;
+        text: root.text;
+        color: Theme.shadow;
+        font-size: root.size;
+        horizontal-alignment: root.alignment;
+        accessible-role: none;
+    }
+    front := Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        text: root.text;
+        color: root.ink;
+        font-size: root.size;
+        horizontal-alignment: root.alignment;
+    }
+}
+
+export component DesktopClock inherits VerticalLayout {
+    in property <ClockFace> face;
+    // Of digits, on a wallpaper that they have to stand out from.
+    in property <color> ink: Theme.on-surface;
+    in property <TextHorizontalAlignment> align: center;
+    // Under the clock, such as that the screen is locked.
+    in property <string> status;
+    in property <image> status-icon;
+    spacing: 10px;
+    alignment: start;
+    accessible-role: text;
+    accessible-label: root.face.time;
+    if root.face.cookie: HorizontalLayout {
+        alignment: center;
+        Cookie { face: root.face; }
+    }
+    if root.face.cookie && root.face.quote != "": HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            border-radius: Look.round-small;
+            background: Theme.secondary-container;
+            HorizontalLayout {
+                padding: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                Text {
+                    text: "“" + root.face.quote + "”";
+                    color: Theme.on-secondary-container;
+                    font-size: Theme.text-title;
+                }
+            }
+        }
+    }
+    if !root.face.cookie: VerticalLayout {
+        spacing: 8px;
+        for line in root.face.digits: HorizontalLayout {
+            alignment: root.align == TextHorizontalAlignment.left ? start : root.align == TextHorizontalAlignment.right ? end : center;
+            Rectangle {
+                property <string> path: line.path;
+                width: line.width * 1px;
+                height: line.height * 1px;
+                changed path => {
+                    if (root.face.moves && !Look.calm) { entrance.play(); }
+                }
+                entrance := Entrance { }
+                for step in 2: Path {
+                    x: 0px;
+                    y: (1 - step) * 1px + (1 - entrance.progress) * 8px;
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: line.width;
+                    viewbox-height: line.height;
+                    fill: step == 0 ? Theme.shadow : root.ink;
+                    opacity: entrance.progress;
+                    commands: line.path;
+                }
+            }
+        }
+        if root.face.date != "": Written {
+            text: root.face.date;
+            ink: root.ink;
+            size: 20px;
+            alignment: root.align;
+        }
+        if root.face.quote != "": Written {
+            text: root.face.quote;
+            ink: root.ink;
+            size: Theme.text-body;
+            alignment: root.align;
+        }
+    }
+    if root.status != "": HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            border-radius: Look.round-small;
+            background: root.face.cookie ? Theme.secondary-container : transparent;
+            HorizontalLayout {
+                padding: 5px;
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 4px;
+                Image {
+                    width: 22px;
+                    height: 22px;
+                    source: root.status-icon;
+                    colorize: words.color;
+                }
+                words := Text {
+                    vertical-alignment: center;
+                    text: root.status;
+                    color: root.face.cookie ? Theme.on-secondary-container : root.ink;
+                    font-size: Theme.text-title;
+                }
+            }
+        }
+    }
+}

@@ -2925,6 +2925,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "skrifa 0.44.0",
  "slint",
  "tokio",
  "toml",

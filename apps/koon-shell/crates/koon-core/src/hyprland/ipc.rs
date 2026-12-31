@@ -94,6 +94,8 @@ pub struct Client {
     pub workspace: WorkspaceRef,
     pub floating: bool,
     pub pinned: bool,
+    /// 0 for a normal window, 1 for a maximized one, 2 for one without a bar.
+    pub fullscreen: i64,
     pub monitor: i64,
     pub class: String,
     pub title: String,

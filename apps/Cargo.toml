@@ -111,6 +111,8 @@ calloop-wayland-source = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
 # The virtual keyboard of koon-wayland's tests.
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
+# As Slint has it.
+skrifa = "0.44"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # ext-workspace-v1 (staging) for the panel's workspace indicator.
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }

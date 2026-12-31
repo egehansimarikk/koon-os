@@ -2,7 +2,6 @@
 //! generation counter. Old asynchronous replies cannot reopen a closed page.
 use super::*;
 use crate::tools::Tool;
-use chrono::Timelike;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 use std::path::PathBuf;
 
@@ -45,7 +44,6 @@ pub struct Deck {
     pub control: Option<toplevel::ToplevelControl>,
     levels: [Option<u8>; 3],
     pub samples: Option<Job>,
-    pub forecast: Option<Job>,
 }
 
 #[derive(Clone, Debug)]
@@ -68,7 +66,6 @@ pub enum Event {
     Loaded(u64, Result<Loaded, String>),
     Track(String),
     Stats(String),
-    Weather(String),
 }
 
 pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError> {
@@ -237,7 +234,6 @@ impl Panel {
             Event::Close => d.close(),
             Event::Track(s) => d.media = s,
             Event::Stats(s) => d.resources = s,
-            Event::Weather(s) => d.weather = s,
             Event::Icons(n, icons) => {
                 if n == d.generation {
                     d.icons
@@ -597,99 +593,5 @@ impl Panel {
             ui.get_tiles(),
             d.items.iter().map(|(t, _)| t.clone()).collect(),
         ));
-    }
-
-    pub fn sync_desktop(&self, ui: &DesktopWindow) {
-        apply_look(ui, &self.look);
-        let o = &self.config.impulse;
-        let fullscreen = self.windows.iter().any(|w| w.activated && w.fullscreen)
-            && o.enabled("background.hideWhenFullscreen");
-        let clock = |key: &str| o.enabled(&format!("background.widgets.clock.{key}"));
-        let number = |key: &str| o.number(&format!("background.widgets.clock.{key}")) as f32;
-        let cookie = !o.waffle() && o.text("background.widgets.clock.style") == "cookie";
-        ui.set_cookie(cookie);
-        ui.set_ticks(clock("cookie.timeIndicators"));
-        ui.set_marks(clock("cookie.hourMarks"));
-        ui.set_dial(
-            o.text("background.widgets.clock.cookie.dialNumberStyle")
-                .into(),
-        );
-        ui.set_fill(o.text("background.widgets.clock.cookie.hourHandStyle") == "fill");
-        ui.set_minute_style(
-            o.text("background.widgets.clock.cookie.minuteHandStyle")
-                .into(),
-        );
-        ui.set_second_style(
-            o.text("background.widgets.clock.cookie.secondHandStyle")
-                .into(),
-        );
-        ui.set_second(self.now.second() as f32);
-        ui.set_bubble(o.text("background.widgets.clock.cookie.dateStyle") == "bubble");
-        ui.set_rotate(clock("cookie.constantlyRotate") && !self.look.calm);
-        ui.set_vertical(clock("digital.vertical"));
-        ui.set_roundness(number("digital.font.roundness").clamp(0., 100.));
-        ui.set_stretch(number("digital.font.width").clamp(50., 150.) / 100.);
-        ui.set_adaptive(clock("digital.adaptiveAlignment"));
-        ui.set_sides(number("cookie.sides").clamp(4., 36.) as i32);
-        ui.set_clock_visible(!fullscreen && clock("enable") && !clock("showOnlyWhenLocked"));
-        ui.set_date_visible(if cookie {
-            clock("cookie.dateInClock")
-        } else {
-            clock("digital.showDate")
-        });
-        ui.set_clock_size(number("digital.font.size").clamp(18., 220.));
-        ui.set_family(
-            o.text("background.widgets.clock.digital.font.family")
-                .into(),
-        );
-        ui.set_weight(number("digital.font.weight") as i32);
-        ui.set_hour((self.now.hour() % 12) as f32 + self.now.minute() as f32 / 60.);
-        ui.set_minute(self.now.minute() as f32);
-        ui.set_clock_x(number("x"));
-        ui.set_clock_y(number("y"));
-        let shift = if o.enabled("background.parallax.enableWorkspace") {
-            self.workspace as f32 * 12. * o.number("background.parallax.widgetsFactor") as f32
-        } else {
-            0.
-        };
-        let side = if !self.deck.view.is_empty() && o.enabled("background.parallax.enableSidebar") {
-            24.
-        } else {
-            0.
-        };
-        let vertical = o.enabled("background.parallax.vertical")
-            || (o.enabled("background.parallax.autoVertical")
-                && ui.window().size().height > ui.window().size().width);
-        ui.set_offset_x(if vertical { side } else { shift + side });
-        ui.set_offset_y(if vertical { shift } else { 0. });
-        let time = self.now.format(&self.config.panel.clock_format).to_string();
-        ui.set_time(
-            if clock("digital.vertical") {
-                time.replacen(':', "\n", 1)
-            } else {
-                time
-            }
-            .into(),
-        );
-        ui.set_date(
-            self.now
-                .format_localized(&self.config.panel.date_format, self.locale)
-                .to_string()
-                .into(),
-        );
-        ui.set_quote(if clock("quote.enable") {
-            o.text("background.widgets.clock.quote.text").into()
-        } else {
-            Default::default()
-        });
-        ui.set_weather_x(o.number("background.widgets.weather.x") as f32);
-        ui.set_weather_y(o.number("background.widgets.weather.y") as f32);
-        ui.set_weather(
-            if !fullscreen && o.enabled("background.widgets.weather.enable") {
-                self.deck.weather.as_str().into()
-            } else {
-                Default::default()
-            },
-        );
     }
 }

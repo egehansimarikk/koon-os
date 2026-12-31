@@ -25,6 +25,7 @@ wayland-client.workspace = true
 wayland-protocols-wlr.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-misc.workspace = true
+skrifa.workspace = true
 serde.workspace = true
 toml.workspace = true
 toml_edit.workspace = true

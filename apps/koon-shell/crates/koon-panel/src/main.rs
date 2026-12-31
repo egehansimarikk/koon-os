@@ -26,8 +26,10 @@
 //! `koon-panel --ctl <command>` forwards a command to the running panel
 //! (media keys in `settings.ini` use it); see [`ctl`].
 
+mod corners;
 mod ctl;
 mod deck;
+mod desktop;
 mod osd;
 mod osk;
 mod quick_settings;
@@ -132,7 +134,10 @@ struct Surfaces {
     bar: LayerWindow<BarWindow>,
     deck: LayerWindow<DeckWindow>,
     current_view: String,
-    desktop: LayerWindow<DesktopWindow>,
+    shell: Shell,
+    dispatch: Dispatch<Message>,
+    desktops: desktop::Desktops,
+    corners: corners::Corners,
     overview: LayerWindow<OverviewWindow>,
     session: LayerWindow<SessionWindow>,
     cheatsheet: LayerWindow<CheatsheetWindow>,
@@ -192,15 +197,10 @@ impl Surfaces {
             deck: shell.layer(LayerOptions::overlay("koon-overview"), || {
                 deck::window(dispatch)
             })?,
-            desktop: shell.layer(
-                LayerOptions {
-                    layer: Layer::Bottom,
-                    keyboard: KeyboardInteractivity::None,
-                    input: InputRegion::Only(vec![]),
-                    ..LayerOptions::overlay("koon-widgets")
-                },
-                DesktopWindow::new,
-            )?,
+            shell: shell.clone(),
+            dispatch: dispatch.clone(),
+            desktops: desktop::Desktops::new(),
+            corners: corners::Corners::new(),
             overview: shell.layer(LayerOptions::overlay("koon-overview"), || {
                 views::overview::window(dispatch)
             })?,
@@ -252,6 +252,14 @@ impl Surfaces {
         surfaces.sidebar_right.on_closed(lost.clone());
         surfaces.media.on_closed(lost.clone());
         surfaces.osd.on_closed(lost);
+        let (send, screens) = (dispatch.clone(), shell.clone());
+        let outputs = move || {
+            send.send(Message::Desktop(desktop::Event::Screens(
+                desktop::Screen::all(&screens),
+            )));
+        };
+        outputs();
+        shell.on_outputs_changed(outputs);
         surfaces.sync();
         surfaces.bar.show()?;
         Ok((surfaces, task))
@@ -319,13 +327,8 @@ impl Program for Surfaces {
         self.bar.set_revealed(visible);
         panel.sync_bar(&self.bar);
 
-        present(
-            &self.desktop,
-            opts.enabled("background.widgets.clock.enable")
-                || opts.enabled("background.widgets.weather.enable"),
-            |ui| panel.sync_desktop(ui),
-            |_| {},
-        );
+        self.desktops.sync(&self.shell, &self.dispatch, panel);
+        self.corners.sync(&self.shell, &self.dispatch, panel);
         let name = panel.deck.view.as_str();
         self.deck.update(|l| {
             l.keyboard = if matches!(name, "crosshair" | "image") {
@@ -503,6 +506,8 @@ pub(crate) enum Message {
     OpenLauncher,
     /// Mouse wheel over the system capsule; `true` is up.
     VolumeScroll(bool),
+    Desktop(desktop::Event),
+    Corner(corners::Event),
     Bell,
     /// `org.koon.Shell.ReloadConfig` or `--ctl reload-config`.
     ReloadConfig,
@@ -598,6 +603,7 @@ pub(crate) enum Message {
 
 pub(crate) struct Panel {
     deck: deck::Deck,
+    desktop: desktop::Desktop,
     osk: osk::Osk,
     views: Views,
     revealed: bool,
@@ -698,6 +704,9 @@ impl Panel {
                 ))
             }),
             Task::run(workspace::stream(), Message::Workspace),
+            Task::run(koon_core::hyprland::screens::stream(), |states| {
+                Message::Desktop(desktop::Event::States(states))
+            }),
             Task::run(koon_core::dbus::tray::stream(), Message::Tray),
             Task::run(notify_center::stream(), Message::Center),
             Task::run(apps::perf_stream(), Message::Perf),
@@ -715,6 +724,7 @@ impl Panel {
     fn with(config: Config) -> Self {
         Panel {
             deck: Default::default(),
+            desktop: desktop::Desktop::default(),
             osk: osk::Osk::default(),
             views: Views::default(),
             revealed: false,
@@ -748,11 +758,9 @@ impl Panel {
 
     /// (Re)starts the streams that the config changes.
     fn follow_config(&mut self) -> Task<Message> {
-        let panel = &self.config.panel;
         let mut tasks = Vec::new();
         let options = self.config.impulse.clone();
         self.deck.samples = None;
-        self.deck.forecast = None;
         if options.enabled("bar.verbose") && !options.waffle() {
             let (task, job) = Task::job(koon_core::services::resources(options.clone()), |s| {
                 Message::Deck(deck::Event::Stats(s))
@@ -760,36 +768,14 @@ impl Panel {
             self.deck.samples = Some(job);
             tasks.push(task);
         }
-        if options.enabled("bar.weather.enable")
-            || options.enabled("background.widgets.weather.enable")
-        {
-            let weather = options.clone();
-            let stream = futures::stream::unfold((weather, false), |(o, wait)| async move {
-                if wait {
-                    tokio::time::sleep(Duration::from_secs(
-                        60 * o.number("bar.weather.fetchInterval").clamp(5., 1440.) as u64,
-                    ))
-                    .await;
-                }
-                let opts = o.clone();
-                let result =
-                    tokio::task::spawn_blocking(move || koon_core::services::weather(&opts))
-                        .await
-                        .ok()?
-                        .unwrap_or_else(|e| e);
-                Some((result, (o, true)))
-            });
-            let (task, job) = Task::job(stream, |s| Message::Deck(deck::Event::Weather(s)));
-            self.deck.forecast = Some(job);
-            tasks.push(task);
-        }
-        let cookie_seconds = !options.waffle()
+        tasks.push(self.follow_weather());
+        tasks.push(self.refresh_scenery());
+        let panel = &self.config.panel;
+        let seconds = !options.waffle()
             && options.enabled("background.widgets.clock.enable")
             && !options.enabled("background.widgets.clock.showOnlyWhenLocked")
-            && options.text("background.widgets.clock.style") == "cookie"
-            && (options.text("background.widgets.clock.cookie.secondHandStyle") != "none"
-                || options.enabled("background.widgets.clock.cookie.constantlyRotate"));
-        let precision = if options.enabled("time.secondPrecision") || cookie_seconds {
+            && koon_core::clock_face::needs_seconds(&options);
+        let precision = if options.enabled("time.secondPrecision") || seconds {
             Precision::Second
         } else {
             Precision::of(&panel.clock_format)
@@ -815,6 +801,8 @@ impl Panel {
             Message::View(event) => self.update_view(event),
             Message::Tool(tool) => self.use_tool(tool),
             Message::Osk(event) => self.update_osk(event),
+            Message::Desktop(event) => self.update_desktop(event),
+            Message::Corner(event) => self.update_corner(event),
             Message::DeckUtility(cmd) => match cmd.as_str() {
                 "color" => self.use_tool(tools::Tool::Color),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
@@ -835,11 +823,14 @@ impl Panel {
             Message::Look(look) => {
                 let repaint = self.look.palette != look.palette || self.look.mode != look.mode;
                 self.look = *look;
+                // The palette comes with a new wallpaper.
+                let scenery = self.refresh_scenery();
                 // Hyprland uses the palette for borders; writes nothing if they fit.
                 if repaint || !std::mem::replace(&mut self.title_bars_checked, true) {
-                    Task::perform(koon_core::perf::sync_compositor(), Message::Done)
+                    let borders = Task::perform(koon_core::perf::sync_compositor(), Message::Done);
+                    Task::batch([scenery, borders])
                 } else {
-                    Task::none()
+                    scenery
                 }
             }
             Message::Workspace(WorkspaceEvent::Ready(control)) => {

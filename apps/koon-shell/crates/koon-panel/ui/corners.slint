@@ -1,0 +1,61 @@
+// A corner of a screen.
+
+import { Theme } from "@koon-theme";
+
+export component CornerWindow inherits Window {
+    in property <bool> right;
+    in property <bool> bottom;
+    in property <bool> round;
+    // A part of it opens the sidebar.
+    in property <bool> opens;
+    in property <float> region-width;
+    in property <float> region-height;
+    // Without a click: anywhere in it, or only at its very end.
+    in property <bool> clickless;
+    in property <bool> clickless-end;
+    in property <float> end-offset;
+    in property <bool> scrolls;
+    in property <bool> visualize;
+    callback open();
+    callback scrolled(bool);
+    background: transparent;
+    if root.round: Path {
+        x: root.right ? parent.width - 23px : 0px;
+        y: root.bottom ? parent.height - 23px : 0px;
+        width: 23px;
+        height: 23px;
+        viewbox-width: 23;
+        viewbox-height: 23;
+        // As dark as what is around the screen, whatever the palette.
+        fill: black;
+        commands: root.right
+            ? (root.bottom ? "M23 0L23 23L0 23A23 23 0 0 0 23 0Z" : "M0 0L23 0L23 23A23 23 0 0 0 0 0Z")
+            : (root.bottom ? "M0 0L0 23L23 23A23 23 0 0 1 0 0Z" : "M0 23L0 0L23 0A23 23 0 0 0 0 23Z");
+    }
+    if root.opens: Rectangle {
+        x: root.right ? parent.width - self.width : 0px;
+        y: root.bottom ? parent.height - self.height : 0px;
+        width: root.region-width * 1px;
+        height: root.region-height * 1px;
+        background: root.visualize ? Theme.primary : transparent;
+        area := TouchArea {
+            property <bool> at-end: self.has-hover
+                && (root.right ? self.mouse-x >= self.width - 2px : self.mouse-x <= 2px)
+                && (root.bottom ? self.mouse-y < self.height - root.end-offset * 1px : self.mouse-y > root.end-offset * 1px);
+            changed has-hover => {
+                if (self.has-hover && root.clickless) { root.open(); }
+            }
+            changed at-end => {
+                if (self.at-end && root.clickless-end && !root.clickless) { root.open(); }
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { root.open(); }
+            }
+            scroll-event(event) => {
+                if (!root.scrolls || event.delta-y == 0px) { return EventResult.reject; }
+                root.scrolled(event.delta-y > 0px);
+                return EventResult.accept;
+            }
+        }
+    }
+}

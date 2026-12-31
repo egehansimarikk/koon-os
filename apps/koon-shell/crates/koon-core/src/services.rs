@@ -40,27 +40,11 @@ fn agent_for(o: &Options, url: &str) -> ureq::Agent {
         .into()
 }
 
-pub fn weather(o: &Options) -> Result<String, String> {
-    let city = o.text("bar.weather.city");
-    if city.is_empty() && !o.enabled("bar.weather.enableGPS") {
-        return Err("Choose a city in Bar settings".into());
-    }
-    let unit = if o.enabled("bar.weather.useUSCS") {
-        "u"
-    } else {
-        "m"
-    };
-    let url = format!("https://wttr.in/{}?format=%l+%c+%t&{unit}", encode(city));
-    let text = agent(o)
-        .get(&url)
-        .call()
-        .map_err(|e| e.to_string())?
-        .body_mut()
-        .with_config()
-        .limit(4096)
-        .read_to_string()
-        .map_err(|e| e.to_string())?;
-    Ok(text.trim().chars().take(64).collect())
+/// The text at `url`, of at most `limit` bytes.
+pub(crate) fn get(o: &Options, url: &str, limit: u64) -> Result<String, String> {
+    let mut answer = agent(o).get(url).call().map_err(|e| e.to_string())?;
+    let body = answer.body_mut().with_config().limit(limit);
+    body.read_to_string().map_err(|e| e.to_string())
 }
 
 /// Languages of the translator: code and name. `auto` recognises the source, and
