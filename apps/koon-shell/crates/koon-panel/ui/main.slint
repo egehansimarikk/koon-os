@@ -1,3 +1,6 @@
+import { CheatsheetWindow, Element, Shortcut, ShortcutColumn, ShortcutGroup } from "cheatsheet.slint";
+import { OverviewWindow, SpaceCell, SpaceWindow } from "overview.slint";
+import { SessionChoice, SessionWindow } from "session.slint";
 import { DeckWindow, DesktopWindow, TileInfo } from "surfaces.slint";
 export { DeckWindow, DesktopWindow, TileInfo }
 import { Kind, Scheme, Theme } from "@koon-theme";
@@ -21,3 +24,6 @@ export component CatcherWindow inherits Window {
         }
     }
 }
+
+export { CheatsheetWindow, OverviewWindow, SessionWindow }
+export { Element, SessionChoice, Shortcut, ShortcutColumn, ShortcutGroup, SpaceCell, SpaceWindow }

@@ -1118,7 +1118,8 @@ fn action(action: SessionAction) -> Action {
         SessionAction::Lock => symbolic::LOCK,
         SessionAction::Suspend => symbolic::SUSPEND,
         SessionAction::Logout => symbolic::LOGOUT,
-        SessionAction::Reboot => symbolic::RESTART,
+        SessionAction::Reboot | SessionAction::Firmware => symbolic::RESTART,
+        SessionAction::Hibernate => symbolic::MOON,
         SessionAction::PowerOff => symbolic::POWER,
     };
     Action {

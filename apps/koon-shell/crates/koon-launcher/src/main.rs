@@ -116,12 +116,21 @@ mod strings {
 fn main() -> Result<(), String> {
     koon_core::init_logging();
 
-    let daemon_mode = std::env::args().skip(1).any(|a| a == "--daemon");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let daemon_mode = args.iter().any(|a| a == "--daemon");
     DAEMON.store(daemon_mode, Ordering::Relaxed);
+    // What was typed before the launcher opened, e.g. in the overview.
+    let typed = args.iter().position(|a| a == "--query");
+    let typed = typed.and_then(|at| args.get(at + 1)).cloned();
 
     // Toggle: if an instance is running, ask it to open or close and exit.
     // (`--daemon` with a running instance is a no-op.)
-    if ipc::send(IPC_NAME, if daemon_mode { "ping" } else { "toggle" }).is_ok() {
+    let message = match &typed {
+        _ if daemon_mode => "ping".into(),
+        Some(text) => format!("query {}", text.replace('\n', " ")),
+        None => "toggle".to_owned(),
+    };
+    if ipc::send(IPC_NAME, &message).is_ok() {
         return Ok(());
     }
     if daemon_mode {
@@ -130,7 +139,17 @@ fn main() -> Result<(), String> {
 
     // Full screen: a click beside the card closes the launcher.
     let options = LayerOptions::overlay("koon-launcher");
-    let result = run_overlay(options, |_| Launcher::new(), new_window);
+    let result = run_overlay(
+        options,
+        |_| {
+            let (mut launcher, task) = Launcher::new();
+            if let Some(text) = typed {
+                launcher.search(text);
+            }
+            (launcher, task)
+        },
+        new_window,
+    );
     ipc::cleanup(IPC_NAME);
     result
 }
@@ -300,7 +319,8 @@ fn action_info(action: SessionAction) -> (&'static str, &'static str, &'static [
         SessionAction::Lock => symbolic::LOCK,
         SessionAction::Logout => symbolic::LOGOUT,
         SessionAction::Suspend => symbolic::SUSPEND,
-        SessionAction::Reboot => symbolic::RESTART,
+        SessionAction::Reboot | SessionAction::Firmware => symbolic::RESTART,
+        SessionAction::Hibernate => symbolic::MOON,
         SessionAction::PowerOff => symbolic::POWER,
     };
     (label, subtitle, icon)
@@ -466,6 +486,12 @@ impl Launcher {
                 None => Message::Done(Ok(())),
             },
         )
+    }
+
+    /// As if this had been typed.
+    fn search(&mut self, text: String) {
+        self.query = text;
+        self.rebuild();
     }
 
     /// Reads the icons of all apps, those in the results first.
@@ -702,10 +728,7 @@ impl Launcher {
             Message::ReloadConfig => self.config = Config::load(),
             Message::Look(look) => self.look = *look,
             Message::SurfaceClosed => return self.close(),
-            Message::Query(query) => {
-                self.query = query;
-                self.rebuild();
-            }
+            Message::Query(query) => self.search(query),
             Message::Move(delta) => {
                 if !self.items.is_empty() {
                     self.pointing = false;
@@ -738,7 +761,13 @@ impl Launcher {
             Message::Ipc(line) => match line.as_str() {
                 "toggle" | "show" if !self.open => return self.show(),
                 "toggle" | "close" if self.open => return self.close(),
-                _ => {}
+                line => {
+                    if let Some(text) = line.strip_prefix("query") {
+                        let opening = if self.open { Task::none() } else { self.show() };
+                        self.search(text.trim_start().to_owned());
+                        return opening;
+                    }
+                }
             },
             Message::Saved => {
                 self.saving = false;
@@ -1208,5 +1237,18 @@ mod tests {
         assert_eq!(selected(&ui), "Browser");
         ui.send(Message::Ipc("toggle".into()));
         assert!(!ui.app.open);
+    }
+
+    #[test]
+    fn it_opens_with_what_was_typed_elsewhere() {
+        let mut ui = ui();
+        ui.send(Message::Close);
+        ui.send(Message::Ipc("query brow".into()));
+        assert!(ui.app.open);
+        assert_eq!(ui.window.get_query(), "brow");
+        assert_eq!(selected(&ui), "Browser");
+        // Once more while it is open: it stays.
+        ui.send(Message::Ipc("query zzzz".into()));
+        ui.assert_shows(strings::NO_RESULTS);
     }
 }

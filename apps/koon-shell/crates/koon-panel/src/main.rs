@@ -31,6 +31,7 @@ mod deck;
 mod osd;
 mod quick_settings;
 mod tray;
+mod views;
 
 use std::error::Error;
 use std::sync::Arc;
@@ -70,6 +71,7 @@ use ctl::Command;
 use osd::{Osd, OsdKind};
 use quick_settings::{QuickSettings, SliderKind, Snapshot};
 use tray::Tray;
+use views::{View, Views};
 
 slint::include_modules!();
 koon_core::ui_bindings!();
@@ -125,6 +127,9 @@ struct Surfaces {
     deck: LayerWindow<DeckWindow>,
     current_view: String,
     desktop: LayerWindow<DesktopWindow>,
+    overview: LayerWindow<OverviewWindow>,
+    session: LayerWindow<SessionWindow>,
+    cheatsheet: LayerWindow<CheatsheetWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
@@ -180,6 +185,15 @@ impl Surfaces {
                 },
                 DesktopWindow::new,
             )?,
+            overview: shell.layer(LayerOptions::overlay("koon-overview"), || {
+                views::overview::window(dispatch)
+            })?,
+            session: shell.layer(LayerOptions::overlay("koon-session"), || {
+                views::session::window(dispatch)
+            })?,
+            cheatsheet: shell.layer(LayerOptions::overlay("koon-cheatsheet"), || {
+                views::cheatsheet::window(dispatch)
+            })?,
             bar: shell.layer(bar, || bar_window(dispatch))?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
             quick_settings: shell.layer(popover("koon-quick-settings"), || {
@@ -296,6 +310,24 @@ impl Program for Surfaces {
         if switched {
             name.clone_into(&mut self.current_view);
         }
+        present(
+            &self.overview,
+            panel.views.is_open(View::Overview),
+            |ui| panel.sync_overview(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present(
+            &self.session,
+            panel.views.is_open(View::Session),
+            |ui| panel.sync_session(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present(
+            &self.cheatsheet,
+            panel.views.is_open(View::Cheatsheet),
+            |ui| panel.sync_cheatsheet(ui),
+            |ui| ui.invoke_opening(),
+        );
         let any = panel.qs_popover.is_open() || panel.tray.popover.is_open();
         present(&self.catcher, any, |_| {}, |_| {});
         present_popover(
@@ -340,6 +372,7 @@ struct Status {
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
     Deck(deck::Event),
+    View(views::Event),
     Hover(bool),
     DeckUtility(String),
     Clock(DateTime<Local>),
@@ -450,6 +483,7 @@ pub(crate) enum Message {
 
 pub(crate) struct Panel {
     deck: deck::Deck,
+    views: Views,
     revealed: bool,
     config: Config,
     look: ShellLook,
@@ -559,6 +593,7 @@ impl Panel {
     fn with(config: Config) -> Self {
         Panel {
             deck: Default::default(),
+            views: Views::default(),
             revealed: false,
             config,
             look: ShellLook::load(),
@@ -653,6 +688,7 @@ impl Panel {
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Deck(event) => self.deck_event(event),
+            Message::View(event) => self.update_view(event),
             Message::DeckUtility(cmd) => match cmd.as_str() {
                 "color" => self.deck_event(deck::Event::Action(deck::Action::PickColor)),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
@@ -773,7 +809,7 @@ impl Panel {
             }
             Message::Toplevel(ToplevelEvent::Changed(windows)) => {
                 self.windows = windows;
-                Task::none()
+                self.refresh_overview()
             }
             Message::Toplevel(ToplevelEvent::Unavailable(reason)) => {
                 log::warn!("active window title disabled: {reason}");
@@ -901,6 +937,7 @@ impl Panel {
     fn run_command(&mut self, cmd: Command) -> Task<Message> {
         let step = self.config.osd.step.clamp(1, 50) as i8;
         match cmd {
+            Command::View(view) => self.update_view(views::Event::Toggle(view)),
             Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),

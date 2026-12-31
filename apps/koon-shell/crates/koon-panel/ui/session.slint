@@ -1,0 +1,122 @@
+// What ends or interrupts the session, over everything.
+
+import { Icon, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+
+export struct SessionChoice {
+    label: string,
+    icon: image,
+}
+
+export component SessionWindow inherits Window {
+    in property <[SessionChoice]> choices;
+    in property <string> heading;
+    in property <string> hint;
+    // What should be finished first, such as a download.
+    in property <[string]> warnings;
+    in property <bool> blurred;
+    callback leave();
+    callback chosen(index: int);
+    property <int> at: 0;
+    public function opening() {
+        root.at = 0;
+        entrance.play();
+        keys.focus();
+    }
+    background: Theme.surface.with-alpha(root.blurred ? (Theme.dark ? 0.72 : 0.8) : 0.95);
+    entrance := Entrance { }
+    TouchArea { clicked => { root.leave(); } }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            if (event.text == Key.LeftArrow) { root.at = max(0, root.at - 1); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.Tab) { root.at = min(root.choices.length - 1, root.at + 1); return accept; }
+            if (event.text == Key.UpArrow && root.at >= 4) { root.at -= 4; return accept; }
+            if (event.text == Key.DownArrow && root.at + 4 < root.choices.length) { root.at += 4; return accept; }
+            if (event.text == Key.Return || event.text == " ") { root.chosen(root.at); return accept; }
+            return reject;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 15px;
+        Text {
+            text: root.heading;
+            color: Theme.on-surface;
+            font-size: 34px;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.hint;
+            color: Theme.on-surface;
+            font-size: 15px;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 4 * 120px + 3 * 15px;
+                height: 2 * 120px + 15px;
+                opacity: Look.calm ? 1 : entrance.progress;
+                for choice[i] in root.choices: Press {
+                    property <bool> current: root.at == i;
+                    x: mod(i, 4) * 135px;
+                    y: floor(i / 4) * 135px;
+                    width: 120px;
+                    height: 120px;
+                    focusable: false;
+                    label: choice.label;
+                    on: self.current || self.hovered;
+                    radius: self.current ? 60px : Look.round-huge;
+                    radius-pressed: 60px;
+                    base: Theme.secondary-container;
+                    ink-off: Theme.on-secondary-container;
+                    clicked => { root.chosen(i); }
+                    changed hovered => { if (self.hovered) { root.at = i; } }
+                    Icon {
+                        source: choice.icon;
+                        size: 44px;
+                        colorize: parent.ink;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                height: 36px;
+                border-radius: Look.round;
+                background: Theme.inverse-surface;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    Label {
+                        text: root.at < root.choices.length ? root.choices[root.at].label : "";
+                        color: Theme.inverse-on-surface;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+        for warning in root.warnings: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                height: 36px;
+                border-radius: Look.round;
+                background: Theme.error-container;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: @image-url("../../koon-core/ui/icons/alert.svg"); size: 18px; colorize: Theme.on-error-container; }
+                    }
+                    Label { text: warning; color: Theme.on-error-container; }
+                }
+            }
+        }
+    }
+}

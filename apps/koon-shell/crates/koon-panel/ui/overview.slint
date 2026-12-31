@@ -1,0 +1,273 @@
+// All workspaces with their windows, each in its place.
+
+import { Curve, Icon, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { IconPress, Label, Panel } from "@koon-shell/ii.slint";
+
+export struct SpaceCell {
+    id: int,
+    x: length,
+    y: length,
+    // Which corners of the grid it has, for the round ones.
+    top-left: bool,
+    top-right: bool,
+    bottom-left: bool,
+    bottom-right: bool,
+}
+
+export struct SpaceWindow {
+    address: string,
+    title: string,
+    program: string,
+    icon: image,
+    // What is in it, if that could be captured.
+    picture: image,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    focused: bool,
+    floating: bool,
+    xwayland: bool,
+}
+
+export component OverviewWindow inherits Window {
+    in property <[SpaceCell]> cells;
+    in property <[SpaceWindow]> windows;
+    in property <length> cell-width: 260px;
+    in property <length> cell-height: 146px;
+    in property <length> grid-width: 600px;
+    in property <length> grid-height: 300px;
+    // The workspace in use, and whether it is on this page.
+    in property <length> active-x;
+    in property <length> active-y;
+    in property <bool> has-active;
+    in property <bool> center-icons: true;
+    in property <bool> grid: true;
+    in property <string> hint;
+    in property <string> close-label;
+    in property <length> top-gap: 8px;
+    // Kōon Waffle's task view is in the middle of a dimmed screen.
+    in property <bool> waffle;
+
+    callback leave();
+    callback search(text: string);
+    callback step(by: int);
+    callback chosen(id: int);
+    callback window-chosen(address: string);
+    callback window-closed(address: string);
+    // Where it was let go, and how far that is from where it was.
+    callback window-dropped(address: string, x: length, y: length, by-x: length, by-y: length);
+    public function opening() {
+        entrance.play();
+        root.held = -1;
+        keys.focus();
+    }
+
+    property <int> held: -1;
+    property <length> held-x;
+    property <length> held-y;
+    property <int> pointed: -1;
+    property <length> pad: 10px;
+
+    background: transparent;
+    entrance := Entrance { }
+    TouchArea { clicked => { root.leave(); } }
+    if root.waffle: Rectangle { background: Look.scrim; }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            if (event.text == Key.LeftArrow) { root.step(-1); return accept; }
+            if (event.text == Key.RightArrow) { root.step(1); return accept; }
+            if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta) { return reject; }
+            if (event.text == "" || event.text == Key.Tab || event.text == Key.Return
+                || event.text == Key.UpArrow || event.text == Key.DownArrow
+                || event.text == Key.Shift || event.text == Key.Backspace) { return reject; }
+            root.search(event.text);
+            return accept;
+        }
+    }
+    VerticalLayout {
+        y: root.waffle ? (root.height - self.preferred-height) / 2
+            : root.top-gap - (Look.calm ? 0px : 24px * (1 - entrance.progress));
+        height: self.preferred-height;
+        spacing: 10px;
+        HorizontalLayout {
+            alignment: center;
+            bar := Panel {
+                width: 360px;
+                height: 52px;
+                border-radius: self.height / 2;
+                accessible-role: button;
+                accessible-label: root.hint;
+                accessible-action-default => { root.search(""); }
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: @image-url("../../koon-core/ui/icons/search.svg"); size: 20px; colorize: Theme.on-surface-variant; }
+                    }
+                    Label { text: root.hint; color: Theme.on-surface-variant; font-size: 15px; horizontal-stretch: 1; accessible-role: none; }
+                }
+                TouchArea { mouse-cursor: text; clicked => { root.search(""); } }
+            }
+        }
+        if root.grid: HorizontalLayout {
+            alignment: center;
+            card := Panel {
+                width: root.grid-width + 2 * root.pad;
+                height: root.grid-height + 2 * root.pad;
+                border-radius: Look.round-large + root.pad;
+                area := Rectangle {
+                    x: root.pad;
+                    y: root.pad;
+                    width: root.grid-width;
+                    height: root.grid-height;
+                    for cell in root.cells: Rectangle {
+                        x: cell.x;
+                        y: cell.y;
+                        width: root.cell-width;
+                        height: root.cell-height;
+                        property <bool> target: root.held >= 0
+                            && root.held-x >= cell.x && root.held-x < cell.x + root.cell-width
+                            && root.held-y >= cell.y && root.held-y < cell.y + root.cell-height;
+                        border-top-left-radius: cell.top-left ? Look.round-large : Look.round-smaller;
+                        border-top-right-radius: cell.top-right ? Look.round-large : Look.round-smaller;
+                        border-bottom-left-radius: cell.bottom-left ? Look.round-large : Look.round-smaller;
+                        border-bottom-right-radius: cell.bottom-right ? Look.round-large : Look.round-smaller;
+                        background: self.target ? Look.layer3 : space.has-hover ? Look.layer2 : Look.layer1;
+                        border-width: self.target ? 2px : 0px;
+                        border-color: Theme.outline;
+                        accessible-role: button;
+                        accessible-label: cell.id;
+                        accessible-action-default => { root.chosen(cell.id); }
+                        Text {
+                            text: cell.id;
+                            color: Theme.on-surface.with-alpha(0.2);
+                            font-size: root.cell-height * 0.42;
+                            font-weight: 600;
+                            accessible-role: none;
+                        }
+                        space := TouchArea { clicked => { root.chosen(cell.id); } }
+                    }
+                    for window[i] in root.windows: Rectangle {
+                        property <bool> dragged: root.held == i;
+                        x: window.x;
+                        y: window.y;
+                        width: window.width;
+                        height: window.height;
+                        opacity: self.dragged ? 0.4 : 1;
+                        border-radius: Look.round-small;
+                        clip: true;
+                        background: touch.has-hover ? Look.layer3 : Look.layer2;
+                        border-width: 1px;
+                        border-color: window.focused ? Theme.secondary : Look.edge;
+                        accessible-role: button;
+                        accessible-label: window.title + " [" + window.program + "]";
+                        accessible-action-default => { root.window-chosen(window.address); }
+                        if window.picture.width > 0: Image {
+                            width: 100%;
+                            height: 100%;
+                            source: window.picture;
+                            image-fit: fill;
+                        }
+                        Image {
+                            property <length> size: max(16px, min(48px, min(parent.width, parent.height) * 0.4));
+                            width: self.size;
+                            height: self.size;
+                            x: root.center-icons || window.picture.width == 0 ? (parent.width - self.width) / 2 : 6px;
+                            y: root.center-icons || window.picture.width == 0 ? (parent.height - self.height) / 2 : parent.height - self.height - 6px;
+                            source: window.icon.width > 0 ? window.icon : @image-url("../../koon-core/ui/icons/app-fallback.svg");
+                            image-fit: contain;
+                            accessible-role: none;
+                        }
+                        touch := TouchArea {
+                            property <bool> moving;
+                            mouse-cursor: self.moving ? grabbing : pointer;
+                            moved => {
+                                if (!self.pressed) { return; }
+                                if (!self.moving && abs((self.mouse-x - self.pressed-x) / 1px) + abs((self.mouse-y - self.pressed-y) / 1px) < 6) { return; }
+                                self.moving = true;
+                                root.held = i;
+                                root.held-x = window.x + self.mouse-x;
+                                root.held-y = window.y + self.mouse-y;
+                            }
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.middle) {
+                                    root.window-closed(window.address);
+                                } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                    if (self.moving) {
+                                        root.window-dropped(window.address, root.held-x, root.held-y,
+                                            self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                                    } else if (self.has-hover) {
+                                        root.window-chosen(window.address);
+                                    }
+                                    self.moving = false;
+                                    root.held = -1;
+                                } else if (event.kind == PointerEventKind.cancel) {
+                                    self.moving = false;
+                                    root.held = -1;
+                                }
+                            }
+                            changed has-hover => {
+                                if (self.has-hover) { root.pointed = i; } else if (root.pointed == i) { root.pointed = -1; }
+                            }
+                        }
+                    }
+                    // Glides to the workspace in use.
+                    if root.has-active: Rectangle {
+                        x: root.active-x;
+                        y: root.active-y;
+                        width: root.cell-width;
+                        height: root.cell-height;
+                        border-radius: Look.round-small;
+                        border-width: 2px;
+                        border-color: Theme.secondary;
+                        animate x, y { duration: Theme.medium; easing: Curve.decelerate; }
+                    }
+                    if root.held >= 0: Rectangle {
+                        property <SpaceWindow> window: root.windows[root.held];
+                        width: self.window.width;
+                        height: self.window.height;
+                        x: root.held-x - self.width / 2;
+                        y: root.held-y - self.height / 2;
+                        border-radius: Look.round-small;
+                        background: Theme.secondary-container;
+                        border-width: 1px;
+                        border-color: Theme.secondary;
+                        Image {
+                            width: 32px;
+                            height: 32px;
+                            source: parent.window.icon.width > 0 ? parent.window.icon : @image-url("../../koon-core/ui/icons/app-fallback.svg");
+                            image-fit: contain;
+                        }
+                    }
+                }
+            }
+        }
+        // The name of the window under the pointer. Its room is kept.
+        HorizontalLayout {
+            alignment: center;
+            height: 28px;
+            if root.pointed >= 0 && root.held < 0 && root.pointed < root.windows.length: tip := Rectangle {
+                property <SpaceWindow> window: root.windows[root.pointed];
+                border-radius: Look.round-smaller;
+                background: Theme.inverse-surface;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Text {
+                        text: tip.window.title + "  [" + tip.window.program + "]" + (tip.window.xwayland ? "  XWayland" : "");
+                        color: Theme.inverse-on-surface;
+                        font-size: Theme.text-caption;
+                        vertical-alignment: center;
+                        max-width: 520px;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

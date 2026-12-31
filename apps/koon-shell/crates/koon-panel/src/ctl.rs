@@ -8,9 +8,11 @@
 use koon_core::{audio, brightness, ipc};
 
 use crate::osd::OsdKind;
+use crate::views::View;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
+    View(View),
     Deck(usize),
     VolumeUp,
     VolumeDown,
@@ -36,6 +38,9 @@ impl Command {
     ];
 
     pub fn parse(s: &str) -> Option<Command> {
+        if let Some(view) = View::parse(s.trim()) {
+            return Some(Self::View(view));
+        }
         if let Some(i) = crate::deck::VIEWS.iter().position(|&v| v == s.trim()) {
             return Some(Self::Deck(i));
         }
@@ -59,7 +64,7 @@ pub fn run(arg: Option<&str>) -> i32 {
     }
     // No panel: do it ourselves.
     match cmd {
-        Command::Deck(_) | Command::QuickSettings => {
+        Command::View(_) | Command::Deck(_) | Command::QuickSettings => {
             eprintln!("koon-panel is not running");
             1
         }
@@ -106,7 +111,8 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         }
         Command::BrightnessUp => (OsdKind::Brightness, brightness::change(step).await, false),
         Command::BrightnessDown => (OsdKind::Brightness, brightness::change(-step).await, false),
-        Command::Deck(_)
+        Command::View(_)
+        | Command::Deck(_)
         | Command::QuickSettings
         | Command::Notifications
         | Command::ReloadConfig => (OsdKind::Volume, None, false),

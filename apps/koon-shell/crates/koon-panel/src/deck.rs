@@ -5,13 +5,10 @@ use chrono::{Datelike, Timelike};
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 use std::path::PathBuf;
 
-pub const VIEWS: [&str; 18] = [
-    "overview",
+pub const VIEWS: [&str; 15] = [
     "sidebar-left",
     "sidebar-right",
-    "cheatsheet",
     "media",
-    "session",
     "osk",
     "calendar",
     "todo",
@@ -30,14 +27,11 @@ pub const VIEWS: [&str; 18] = [
 pub enum Action {
     View(String),
     Run(String),
-    Workspace(u32),
     Window(u32),
     App(usize),
     Timer(u64),
     Delete(usize),
     Key(String),
-    Power(SessionAction),
-    Confirm(SessionAction),
     Toggle(String),
     ScreenText,
     PickColor,
@@ -77,7 +71,6 @@ pub struct Deck {
 pub enum Loaded {
     Apps(Vec<desktop::DesktopEntry>),
     Todos(Vec<String>),
-    Keys(Vec<koon_core::keybinds::Keybind>),
     Image(Option<Pixels>),
     Wallpapers(Vec<(String, Pixels)>),
     Answer(String),
@@ -118,9 +111,6 @@ fn load(view: &str, o: &Options) -> Result<Loaded, String> {
         "start" => Ok(Loaded::Apps(desktop::load_all())),
         "todo" => services::todos(None)
             .map(Loaded::Todos)
-            .map_err(|e| e.to_string()),
-        "cheatsheet" => std::fs::read_to_string(koon_core::hyprland::ini_path())
-            .map(|s| Loaded::Keys(koon_core::keybinds::parse(&s)))
             .map_err(|e| e.to_string()),
         "image" => Ok(Loaded::Image(
             pictures::read(std::path::Path::new(
@@ -226,32 +216,6 @@ impl Deck {
             Ok(Loaded::Apps(apps)) => {
                 self.apps = apps;
                 self.apps(o);
-            }
-            Ok(Loaded::Keys(keys)) => {
-                for k in keys {
-                    let key = k.pretty_key().replace(
-                        "Super",
-                        if o.enabled("cheatsheet.useMacSymbol") {
-                            "⌘"
-                        } else if o.changed("cheatsheet.superKey") {
-                            o.text("cheatsheet.superKey")
-                        } else {
-                            "Super"
-                        },
-                    );
-                    let mut key = key;
-                    if o.enabled("cheatsheet.splitButtons") {
-                        key = key.replace('+', "  ·  ");
-                    }
-                    if o.enabled("cheatsheet.useMouseSymbol") {
-                        key = key.replace("Mouse", "🖱");
-                    }
-                    if o.enabled("cheatsheet.useFnSymbol") {
-                        key = key.replace("Fn", "ƒ");
-                    }
-                    self.push(&key, &k.action, Action::None);
-                }
-                self.command("Edit shortcuts", "koon-settings --page shortcuts");
             }
             Ok(Loaded::Todos(list)) => {
                 self.items.clear();
@@ -497,24 +461,11 @@ impl Panel {
                         );
                     }
                 }
-                Action::Workspace(id) => {
-                    d.close();
-                    return Task::done(Message::WorkspaceActivate(id));
-                }
                 Action::Window(id) => {
                     if let Some(c) = &d.control {
                         c.activate(id);
                     }
                     d.close();
-                }
-                Action::Power(a) => {
-                    d.items.clear();
-                    d.push(a.label(), "Confirm", Action::Confirm(a));
-                    d.view_link("Cancel", "session");
-                }
-                Action::Confirm(a) => {
-                    d.close();
-                    return Task::done(Message::Session(a));
                 }
                 Action::Choose(path) => {
                     return self.deck_event(Event::Action(Action::Run(format!(
@@ -592,6 +543,9 @@ impl Panel {
                 Action::None => {}
             },
             Event::Open(view) => {
+                if let Some(view) = View::parse(&view) {
+                    return self.update_view(views::Event::Toggle(view));
+                }
                 let toggle = view == d.view;
                 d.close();
                 if toggle {
@@ -603,9 +557,6 @@ impl Panel {
                     "notifications" => return Task::done(Message::Bell),
                     "wallpaper-selector" if o.enabled("wallpaperSelector.useSystemFileDialog") => {
                         return Task::done(Message::Launch("koon-wall"));
-                    }
-                    "overview" if !o.enabled("overview.enable") => {
-                        return Task::done(Message::OpenLauncher);
                     }
                     _ => (),
                 }
@@ -619,32 +570,6 @@ impl Panel {
                     s.make_ascii_uppercase();
                 }
                 match view.as_str() {
-                    "overview" => {
-                        d.title = if o.waffle() { "Task view" } else { "Overview" }.into();
-                        d.columns = o.number("overview.columns").clamp(1., 10.) as i32;
-                        let rows = o.number("overview.rows").clamp(1., 10.) as usize;
-                        let cols = d.columns as usize;
-                        for pos in 0..cols * rows {
-                            let x = if o.enabled("overview.orderRightLeft") {
-                                cols - 1 - pos % cols
-                            } else {
-                                pos % cols
-                            };
-                            let y = if o.enabled("overview.orderBottomUp") {
-                                rows - 1 - pos / cols
-                            } else {
-                                pos / cols
-                            };
-                            if let Some(ws) = self.workspaces.get(y * cols + x) {
-                                d.push(&ws.name, "Workspace", Action::Workspace(ws.id));
-                                d.items.last_mut().unwrap().0.active = ws.active;
-                            }
-                        }
-                        for w in self.windows.iter() {
-                            d.push(&w.title, &w.app_id, Action::Window(w.id));
-                        }
-                        d.view_link("Applications", "launcher");
-                    }
                     "sidebar-left" => {
                         d.title = "Assistant".into();
                         d.view_link("AI chat", "assistant");
@@ -758,11 +683,6 @@ impl Panel {
                             d.command(label, &format!("playerctl {cmd}"));
                         }
                     }
-                    "session" => {
-                        for a in SessionAction::ALL {
-                            d.push(a.label(), "", Action::Power(a));
-                        }
-                    }
                     "calendar" => {
                         d.columns = 7;
                         let locale = koon_core::locale::parse_locale(
@@ -839,7 +759,7 @@ impl Panel {
                             d.push(label, "", Action::Key(key.into()));
                         }
                     }
-                    "start" | "todo" | "wallpaper-selector" | "cheatsheet" | "image" => {
+                    "start" | "todo" | "wallpaper-selector" | "image" => {
                         if view == "start" {
                             d.columns = 4;
                         }
@@ -909,23 +829,11 @@ impl Panel {
         ui.set_detail(detail.into());
         ui.set_keyboard(view == "osk");
         ui.set_calendar(view == "calendar");
-        ui.set_overview(view == "overview");
         ui.set_crosshair(view == "crosshair");
         ui.set_preview(d.preview.clone());
         ui.set_image_scale(opts.number("overlay.floatingImage.scale").clamp(0.05, 1.) as f32);
         ui.set_overlay_alpha(opts.number("overlay.clickthroughOpacity").clamp(0.05, 1.) as f32);
         ui.set_zoom(opts.enabled("overlay.openingZoomAnimation"));
-        ui.set_overview_scale(opts.number("overview.scale").clamp(0.08, 0.5) as f32);
-        ui.set_key_size(if view == "cheatsheet" {
-            opts.number("cheatsheet.fontSize.key").clamp(8., 26.) as f32
-        } else {
-            0.
-        });
-        ui.set_comment_size(if view == "cheatsheet" {
-            opts.number("cheatsheet.fontSize.comment").clamp(8., 22.) as f32
-        } else {
-            0.
-        });
         ui.set_title_family(opts.text("appearance.fonts.title").into());
         ui.set_waffle(opts.waffle());
         ui.set_bottom(if opts.waffle() {
@@ -934,11 +842,8 @@ impl Panel {
             opts.enabled("bar.bottom")
         });
         ui.set_left(matches!(view, "sidebar-left" | "assistant" | "translate"));
-        ui.set_wide(matches!(
-            view,
-            "osk" | "cheatsheet" | "overview" | "start" | "wallpaper-selector"
-        ));
-        ui.set_centered(matches!(view, "session" | "media"));
+        ui.set_wide(matches!(view, "osk" | "start" | "wallpaper-selector"));
+        ui.set_centered(view == "media");
         ui.set_editable(matches!(view, "start" | "todo" | "assistant" | "translate"));
         ui.set_hint(
             match view {

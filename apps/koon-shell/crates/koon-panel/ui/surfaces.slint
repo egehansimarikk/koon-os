@@ -10,8 +10,6 @@ export struct TileInfo {
 
 component TileButton inherits Rectangle {
     in property <TileInfo> item;
-    in property <float> key-size;
-    in property <float> comment-size;
     in property <bool> waffle;
     in property <bool> compact;
     callback selected();
@@ -41,7 +39,7 @@ component TileButton inherits Rectangle {
             Text {
                 text: root.item.label;
                 color: root.item.active ? Theme.on-primary-container : Theme.on-surface;
-                font-size: root.key-size > 0 ? root.key-size * 1px : Theme.text-body;
+                font-size: Theme.text-body;
                 font-weight: 600;
                 horizontal-alignment: root.compact ? center : left;
                 overflow: elide;
@@ -50,7 +48,7 @@ component TileButton inherits Rectangle {
             if root.item.detail != "": Text {
                 text: root.item.detail;
                 color: Theme.on-surface-variant;
-                font-size: root.comment-size > 0 ? root.comment-size * 1px : Theme.text-caption;
+                font-size: Theme.text-caption;
                 overflow: elide;
                 min-width: 0px;
             }
@@ -73,14 +71,10 @@ export component DeckWindow inherits Window {
     in property <bool> editable;
     in property <bool> dim;
     in property <bool> calendar;
-    in property <bool> overview;
     in property <string> hint;
     in property <image> preview;
-    in property <float> key-size;
-    in property <float> comment-size;
     in property <float> image-scale;
     in property <float> overlay-alpha;
-    in property <float> overview-scale;
     in property <string> title-family;
     in property <bool> zoom;
     in property <bool> crosshair;
@@ -175,7 +169,7 @@ export component DeckWindow inherits Window {
                 preferred-height: 0px; min-height: 0px; vertical-stretch: 1;
                 grid := Rectangle {
                     property <length> cell-width: (self.width - 8px) / root.columns;
-                    property <length> cell-height: root.keyboard || root.calendar ? 44px : root.overview ? root.overview-scale * 600px : 68px;
+                    property <length> cell-height: root.keyboard || root.calendar ? 44px : 68px;
                     height: ceil(root.tiles.length / root.columns) * self.cell-height;
                     for item[i] in root.tiles: TileButton {
                         x: mod(i,root.columns) * grid.cell-width;
@@ -183,7 +177,7 @@ export component DeckWindow inherits Window {
                         width: grid.cell-width - 4px; height: grid.cell-height - 4px;
                         waffle: root.waffle;
                         compact: root.keyboard || root.calendar;
-                        key-size: root.key-size; comment-size: root.comment-size;
+                        
                         item: item;
                         selected => {root.select(i);}
                     }
