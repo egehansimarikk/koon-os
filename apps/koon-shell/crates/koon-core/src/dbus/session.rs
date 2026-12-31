@@ -25,6 +25,9 @@ pub enum SessionAction {
     Suspend,
     Reboot,
     PowerOff,
+    Hibernate,
+    /// Restart into the settings of the computer's firmware.
+    Firmware,
 }
 
 impl SessionAction {
@@ -43,6 +46,8 @@ impl SessionAction {
             SessionAction::Suspend => "Suspend",
             SessionAction::Reboot => "Restart",
             SessionAction::PowerOff => "Shut Down",
+            SessionAction::Hibernate => "Hibernate",
+            SessionAction::Firmware => "Restart to Firmware",
         }
     }
 }
@@ -69,6 +74,11 @@ pub async fn perform(action: SessionAction, lock_command: &str) -> Result<(), St
         SessionAction::Suspend => login1("Suspend").await,
         SessionAction::Reboot => login1("Reboot").await,
         SessionAction::PowerOff => login1("PowerOff").await,
+        SessionAction::Hibernate => login1("Hibernate").await,
+        SessionAction::Firmware => {
+            login1("SetRebootToFirmwareSetup").await?;
+            login1("Reboot").await
+        }
     }
 }
 

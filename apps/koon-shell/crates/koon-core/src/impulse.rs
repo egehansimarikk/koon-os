@@ -172,6 +172,12 @@ impl Options {
         )?;
         Ok(Self::load())
     }
+    /// The same with another value, which is not saved.
+    pub fn with(&self, key: &str, value: Value) -> Self {
+        let mut values = self.0.clone();
+        Arc::make_mut(&mut values).insert(key.into(), value);
+        Self(values)
+    }
     pub fn value(&self, key: &str) -> &Value {
         self.0.get(key).unwrap_or(&Value::Null)
     }

@@ -28,6 +28,9 @@ pub struct Look {
     pub calm: bool,
     /// Length of animations; 1 is normal.
     pub pace: f32,
+    /// The surfaces that lie on each other, from the background of a panel to
+    /// what is raised most, each as translucent as it is to be drawn.
+    pub layers: [slint::Color; 5],
 }
 
 impl Look {
@@ -52,10 +55,27 @@ impl Look {
             appearance.glass().max(SOLID)
         };
         let blurred = appearance.blur && !calm;
+        let palette = crate::theme_sync::palette(config, theme);
+        let mode = theme.mode();
+        let see_through = Transparency::of(&config.impulse, theme, mode);
+        let glass = match see_through {
+            _ if !blurred => solid,
+            Some(t) => 1. - t.background,
+            None => appearance.glass(),
+        };
+        let scheme = if mode == Mode::Light {
+            &palette.light
+        } else {
+            &palette.dark
+        };
+        let content = see_through.filter(|_| blurred).map_or(0., |t| t.content);
+        let tint = config.impulse.enabled("appearance.extraBackgroundTint");
+        let layers = layers(scheme, tint, glass, content);
         Self {
-            palette: crate::theme_sync::palette(config, theme),
-            mode: theme.mode(),
-            glass: if blurred { appearance.glass() } else { solid },
+            palette,
+            mode,
+            layers,
+            glass,
             solid,
             calm,
             pace: match appearance.motion {
@@ -66,6 +86,104 @@ impl Look {
             },
         }
     }
+}
+
+/// `[appearance.transparency]`: how much shows through a panel, and through
+/// what lies on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Transparency {
+    background: f32,
+    content: f32,
+}
+
+impl Transparency {
+    /// None: the opacity in `shell.toml`.
+    fn of(opts: &crate::impulse::Options, theme: &ThemeFile, mode: Mode) -> Option<Self> {
+        let key = |name: &str| format!("appearance.transparency.{name}");
+        if !opts.enabled(&key("enable")) {
+            return None;
+        }
+        if !opts.enabled(&key("automatic")) {
+            return Some(Self {
+                background: (opts.number(&key("backgroundTransparency")) as f32).clamp(0., 0.6),
+                content: (opts.number(&key("contentTransparency")) as f32).clamp(0., 0.9),
+            });
+        }
+        let vibrancy = theme.wallpaper.as_deref().and_then(vibrancy).unwrap_or(0.5);
+        Some(Self {
+            background: automatic(vibrancy, mode == Mode::Light),
+            content: 0.9,
+        })
+    }
+}
+
+/// The curve that end-4's Appearance.qml fits: a dull or dark wallpaper may
+/// show through more than one that is colourful.
+fn automatic(vibrancy: f32, light: bool) -> f32 {
+    let x = vibrancy.clamp(0., 1.);
+    let y = 0.5768 * x * x - 0.759 * x + 0.2896;
+    (y.clamp(0., 0.22) - if light { 0.12 } else { 0. }).max(0.)
+}
+
+/// How colourful and bright a picture is on the whole, from 0 to 1. The last
+/// one is remembered: every window asks, and it takes a while to read.
+fn vibrancy(path: &std::path::Path) -> Option<f32> {
+    use std::sync::Mutex;
+    type Last = Option<(std::path::PathBuf, std::time::SystemTime, Option<f32>)>;
+    static LAST: Mutex<Last> = Mutex::new(None);
+    let changed = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((p, time, value)) = &*last
+        && p == path
+        && *time == changed
+    {
+        return *value;
+    }
+    let value = crate::pictures::read(path).map(|picture| {
+        let [r, g, b, _] = picture.thumbnail(1, 1).to_rgba8().get_pixel(0, 0).0;
+        let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+        let (max, min) = (f32::from(max) / 255., f32::from(min) / 255.);
+        let lightness = (max + min) / 2.;
+        let spread = 1. - (2. * lightness - 1.).abs();
+        let saturation = if spread > 0. {
+            (max - min) / spread
+        } else {
+            0.
+        };
+        (saturation + lightness) / 2.
+    });
+    *last = Some((path.into(), changed, value));
+    value
+}
+
+/// Each layer looks like its colour on a panel, however translucent it is:
+/// what it does not cover is made up for by a stronger colour.
+fn layers(scheme: &koon_theme::Scheme, tint: bool, glass: f32, content: f32) -> [slint::Color; 5] {
+    let base = if tint {
+        scheme.surface.mix(&scheme.primary, 0.99)
+    } else {
+        scheme.surface
+    };
+    let over = |color: slint::Color| {
+        let alpha = 1. - content.clamp(0., 0.95);
+        let part = |c: u8, b: u8| {
+            let (c, b) = (f32::from(c), f32::from(b));
+            ((c - b * (1. - alpha)) / alpha).clamp(0., 255.).round() as u8
+        };
+        slint::Color::from_argb_u8(
+            (alpha * 255.).round() as u8,
+            part(color.red(), base.red()),
+            part(color.green(), base.green()),
+            part(color.blue(), base.blue()),
+        )
+    };
+    [
+        base.with_alpha(glass),
+        over(scheme.surface_container_low),
+        over(scheme.surface_container),
+        over(scheme.surface_container_high),
+        over(scheme.surface_container_highest),
+    ]
 }
 
 enum Change {
@@ -110,6 +228,42 @@ mod tests {
             let look = look(|c| c.appearance.blur = blur, light);
             assert_eq!(look.glass, SOLID, "blur {blur}, light {light}");
         }
+    }
+
+    #[test]
+    fn transparency_is_what_the_options_say() {
+        let set = |values: &[(&str, serde_json::Value)]| {
+            let mut config = Config::default();
+            for (key, value) in values {
+                config.impulse = config.impulse.with(key, value.clone());
+            }
+            Look::new(&config, &ThemeFile::default(), false)
+        };
+        let plain = set(&[]);
+        assert_eq!(plain.layers[1].alpha(), 255, "opaque unless asked for");
+        let own = set(&[
+            ("appearance.transparency.enable", true.into()),
+            ("appearance.transparency.automatic", false.into()),
+            ("appearance.transparency.backgroundTransparency", 0.2.into()),
+            ("appearance.transparency.contentTransparency", 0.5.into()),
+        ]);
+        assert!((own.glass - 0.8).abs() < 1e-6);
+        assert_eq!(own.layers[0].alpha(), 204);
+        assert_eq!(own.layers[1].alpha(), 128);
+        // On its background it looks as it does without.
+        let base = own.layers[0].with_alpha(1.);
+        let seen = own.layers[2].with_alpha(1.).mix(&base, 0.5);
+        let meant = plain.palette.dark.surface_container;
+        for (a, b) in [
+            (seen.red(), meant.red()),
+            (seen.green(), meant.green()),
+            (seen.blue(), meant.blue()),
+        ] {
+            assert!(a.abs_diff(b) <= 2, "{seen:?} {meant:?}");
+        }
+        assert!((automatic(0.1, false) - 0.2195).abs() < 0.001);
+        assert_eq!(automatic(0.65, true), 0.);
+        assert!(automatic(0.3, false) > automatic(0.6, false));
     }
 
     #[test]

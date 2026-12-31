@@ -211,6 +211,12 @@ macro_rules! ui_bindings {
             global.set_glass(look.glass);
             global.set_solid(look.solid);
             global.set_calm(look.calm);
+            let [layer0, layer1, layer2, layer3, layer4] = look.layers;
+            global.set_layer0(layer0);
+            global.set_layer1(layer1);
+            global.set_layer2(layer2);
+            global.set_layer3(layer3);
+            global.set_layer4(layer4);
         }
     };
 }

@@ -1,0 +1,321 @@
+// The parts of the full desktop: sidebars, overview, session screen and what
+// else opens over the windows. `import { Press } from "@koon-shell/ii.slint";`
+
+import { Curve, FocusRing, Icon, Theme } from "@koon-theme";
+import { Look } from "shell.slint";
+
+// Text on a surface, with nothing to say for itself to a screen reader when
+// the button around it has a name.
+export component Label inherits Text {
+    color: Theme.on-surface;
+    font-size: Theme.text-body;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// The card of a panel: everything else lies on it.
+export component Panel inherits Rectangle {
+    in property <bool> flush;
+    border-radius: root.flush ? 0px : Look.round-large;
+    background: Look.layer0;
+    border-width: root.flush ? 0px : 1px;
+    border-color: Look.edge;
+    // A click beside the controls is not one beside the panel.
+    TouchArea { }
+}
+
+// A group on a panel.
+export component Group inherits Rectangle {
+    border-radius: Look.round;
+    background: Look.layer1;
+}
+
+// Something to press. Round corners tighten under the pointer, as its colour
+// changes.
+export component Press inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <bool> focusable: true;
+    in property <length> radius: Look.round-small;
+    in property <length> radius-pressed: root.radius;
+    in property <color> base: Look.layer2;
+    in property <color> base-on: Theme.primary;
+    in property <color> ink-off: Theme.on-surface;
+    in property <color> ink-on: Theme.on-primary;
+    in property <bool> right-button;
+    out property <color> ink: root.on ? root.ink-on : root.ink-off;
+    out property <bool> hovered: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    out property <bool> focused: scope.has-focus;
+    callback clicked();
+    callback alt-clicked();
+    callback middle-clicked();
+    public function take-focus() { scope.focus(); }
+
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    border-radius: touch.pressed ? root.radius-pressed : root.radius;
+    background: root.on ? root.base-on : root.base;
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.on;
+    accessible-checked: root.on;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    Rectangle {
+        border-radius: root.border-radius;
+        background: root.ink;
+        opacity: touch.pressed ? Theme.press-opacity : touch.has-hover ? Theme.hover-opacity : 0;
+        animate opacity { duration: Theme.fast; easing: ease-out; }
+    }
+    FocusRing { shown: scope.has-focus; radius: root.radius; }
+    scope := FocusScope {
+        enabled: root.enabled && root.focusable;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) { root.alt-clicked(); }
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.middle) { root.middle-clicked(); }
+        }
+    }
+    @children
+}
+
+// One with a picture only.
+export component IconPress inherits Press {
+    in property <image> icon;
+    in property <length> icon-size: 20px;
+    width: 36px;
+    height: 36px;
+    radius: self.height / 2;
+    radius-pressed: Look.round-small;
+    base: transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: root.icon-size;
+        colorize: root.ink;
+    }
+}
+
+// One with words, and a picture before them if there is one.
+export component TextPress inherits Press {
+    in property <image> icon;
+    in property <string> text;
+    in property <length> text-size: Theme.text-body;
+    label: root.text;
+    height: 36px;
+    radius: self.height / 2;
+    radius-pressed: Look.round-small;
+    horizontal-stretch: 0;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 18px; colorize: root.ink; }
+        }
+        if root.text != "": Label {
+            text: root.text;
+            color: root.ink;
+            font-size: root.text-size;
+            font-weight: 500;
+            accessible-role: none;
+        }
+    }
+}
+
+// A key of the keyboard, as in a list of shortcuts.
+export component KeyCap inherits Rectangle {
+    in property <string> key;
+    in property <length> size: 12px;
+    in property <bool> quiet;
+    border-radius: Look.round-tiny;
+    background: Theme.outline;
+    horizontal-stretch: 0;
+    width: cap.preferred-width;
+    height: cap.preferred-height + 3px;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 4px;
+        border-radius: parent.border-radius - 1px;
+        background: Theme.surface-container-low;
+    }
+    cap := HorizontalLayout {
+        y: 0px;
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        Text {
+            text: root.key;
+            font-family: Theme.mono;
+            font-size: root.size;
+            color: root.quiet ? Theme.on-surface-variant : Theme.on-surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A thick slider with a picture in it and a bar for a handle.
+export component FatSlider inherits Rectangle {
+    in property <float> value;
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback changed(value: float);
+    callback released(value: float);
+    property <float> shown: clamp(touch.pressed ? touch.picked : root.value, 0, 100);
+    property <length> handle: 4px;
+    property <length> gap: 4px;
+    property <length> room: root.width - root.handle - 2 * root.gap;
+    property <length> filled: root.room * (root.shown / 100);
+    function set(to: float) {
+        root.changed(clamp(to, 0, 100));
+        root.released(clamp(to, 0, 100));
+    }
+    height: 36px;
+    min-width: 80px;
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.shown);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 5;
+    accessible-action-set-value(value) => { if (value.is-float()) { root.set(value.to-float()); } }
+    accessible-action-increment => { root.set(root.value + 5); }
+    accessible-action-decrement => { root.set(root.value - 5); }
+    Rectangle {
+        x: 0px;
+        width: root.filled;
+        height: 30px;
+        y: 3px;
+        border-radius: min(self.width / 2, 9px);
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: root.filled + root.handle + 2 * root.gap;
+        width: root.room - root.filled;
+        height: 30px;
+        y: 3px;
+        border-radius: min(self.width / 2, 9px);
+        background: Theme.secondary-container;
+    }
+    Rectangle {
+        x: root.filled + root.gap + (root.handle - self.width) / 2;
+        width: touch.pressed ? 2px : 4px;
+        height: 36px;
+        border-radius: self.width / 2;
+        background: Theme.primary;
+    }
+    Icon {
+        property <bool> inside: root.shown >= 88;
+        x: self.inside ? root.filled - self.width - 8px : root.width - self.width - 8px;
+        y: (root.height - self.height) / 2;
+        source: root.icon;
+        size: 18px;
+        colorize: self.inside ? Theme.on-primary : Theme.on-secondary-container;
+    }
+    FocusRing { shown: scope.has-focus; radius: 9px; }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.set(root.value + 5); return accept; }
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.set(root.value - 5); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        property <float> picked;
+        function pick() {
+            let to = round(clamp((self.mouse-x - root.gap) / max(1px, root.room), 0, 1) * 100);
+            if (to != self.picked) {
+                self.picked = to;
+                root.changed(to);
+            }
+        }
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.picked = root.value;
+                self.pick();
+            } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                root.released(self.picked);
+            }
+        }
+        moved => { self.pick(); }
+        scroll-event(event) => {
+            if (event.delta-y == 0px) { return reject; }
+            root.set(root.value + (event.delta-y > 0px ? 5 : -5));
+            return accept;
+        }
+    }
+}
+
+// A share of a whole as an arc, with a picture in it.
+export component Ring inherits Rectangle {
+    in property <float> value;
+    in property <length> size: 20px;
+    in property <length> stroke: 2px;
+    in property <color> tint: Theme.on-secondary-container;
+    in property <image> icon;
+    in property <length> icon-size: 12px;
+    property <float> share: clamp(root.value, 0, 0.999);
+    width: root.size;
+    height: root.size;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Theme.secondary-container;
+        stroke-width: root.stroke;
+        MoveTo { x: 50; y: 8; }
+        ArcTo { x: 49.99; y: 8; radius-x: 42; radius-y: 42; sweep: true; large-arc: true; }
+    }
+    if root.share > 0.001: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: root.tint;
+        stroke-width: root.stroke;
+        MoveTo { x: 50; y: 8; }
+        ArcTo {
+            x: 50 + 42 * sin(root.share * 360deg);
+            y: 50 - 42 * cos(root.share * 360deg);
+            radius-x: 42;
+            radius-y: 42;
+            sweep: true;
+            large-arc: root.share > 0.5;
+        }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: root.icon-size;
+        colorize: root.tint;
+    }
+}

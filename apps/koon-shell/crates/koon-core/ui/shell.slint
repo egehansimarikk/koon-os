@@ -12,6 +12,26 @@ export global Look {
     // No motion that is only decoration.
     in property <bool> calm: false;
 
+    // What lies on what: a panel, the groups on it, what is on those.
+    in property <color> layer0: Theme.surface.with-alpha(root.glass);
+    in property <color> layer1: Theme.surface-container-low;
+    in property <color> layer2: Theme.surface-container;
+    in property <color> layer3: Theme.surface-container-high;
+    in property <color> layer4: Theme.surface-container-highest;
+    out property <color> edge: Theme.outline-variant.mix(Theme.surface, 0.4);
+
+    // Corners, by how large what they belong to is.
+    out property <length> round-tiny: 6px;
+    out property <length> round-smaller: 8px;
+    out property <length> round-small: 12px;
+    out property <length> round: 17px;
+    out property <length> round-large: 23px;
+    out property <length> round-huge: 30px;
+    // Of the screen, where its corners are drawn round.
+    out property <length> round-screen: 23px;
+    // Between a panel and the edge of the screen.
+    out property <length> gap: 5px;
+
     out property <color> glass-surface: Theme.surface.with-alpha(root.glass);
     out property <color> raised-surface: Theme.surface-container.with-alpha(root.solid);
     // The outline of a surface, for windows of the same colour behind it.

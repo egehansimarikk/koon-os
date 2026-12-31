@@ -26,6 +26,27 @@ fn socket() -> io::Result<PathBuf> {
         .join(".socket.sock"))
 }
 
+/// Hyprland's events by name and data (`workspacev2`, `2,2`), from now on. It
+/// ends with the compositor.
+pub fn events() -> impl futures::Stream<Item = (String, String)> {
+    crate::stream::channel(32, async |mut output| {
+        use futures::SinkExt;
+        use tokio::io::AsyncBufReadExt;
+        let Ok(path) = socket() else { return };
+        let Ok(stream) = UnixStream::connect(path.with_file_name(".socket2.sock")).await else {
+            return;
+        };
+        let mut lines = tokio::io::BufReader::new(stream).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Some((name, data)) = line.split_once(">>")
+                && output.send((name.into(), data.into())).await.is_err()
+            {
+                return;
+            }
+        }
+    })
+}
+
 /// Sends one request and returns the answer.
 pub async fn request(text: &str) -> io::Result<String> {
     let path = socket()?;
@@ -121,6 +142,21 @@ pub async fn monitors() -> io::Result<Vec<Monitor>> {
     query("monitors").await
 }
 
+/// A shortcut as Hyprland has it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Bind {
+    pub mouse: bool,
+    pub modmask: u32,
+    pub key: String,
+    pub keycode: i64,
+    pub description: String,
+}
+
+pub async fn binds() -> io::Result<Vec<Bind>> {
+    query("binds").await
+}
+
 /// Where the pointer is.
 pub async fn cursor() -> io::Result<(i32, i32)> {
     #[derive(Deserialize)]
@@ -149,6 +185,20 @@ pub async fn focus_window(address: &str) -> Result<(), String> {
 pub async fn close_window(address: &str) -> Result<(), String> {
     let window = window(address)?;
     dispatch(&format!("hl.dsp.window.close({{window = {window}}})")).await
+}
+
+/// The next (`1`) or previous (`-1`) workspace, also one that is empty.
+pub async fn step_workspace(by: i32) -> Result<(), String> {
+    dispatch(&format!("hl.dsp.focus({{workspace = \"r{by:+}\"}})")).await
+}
+
+/// Moves a window that floats, in logical pixels.
+pub async fn shift_window(address: &str, x: i32, y: i32) -> Result<(), String> {
+    let window = window(address)?;
+    dispatch(&format!(
+        "hl.dsp.window.move({{x = {x}, y = {y}, relative = true, window = {window}}})"
+    ))
+    .await
 }
 
 pub async fn focus_workspace(id: i64) -> Result<(), String> {
