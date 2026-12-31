@@ -61,6 +61,17 @@ pub fn rounded(picture: &DynamicImage, width: u32, height: u32, radius: f32) -> 
     cut
 }
 
+/// The picture as colours without shapes, `width`×`height` pixels, with round
+/// corners: for what lies behind text.
+pub fn backdrop(picture: &Pixels, width: u32, height: u32, radius: f32) -> Option<Pixels> {
+    let bytes = picture.as_bytes().to_vec();
+    let picture = from_rgba(picture.width(), picture.height(), bytes)?;
+    // As small as this, a blur costs nothing and enlarging does the rest.
+    let small = filled(&picture, width / 12, height / 12).blur(1.6);
+    let large = small.resize_exact(width.max(1), height.max(1), FilterType::CatmullRom);
+    Some(rounded(&large, width, height, radius))
+}
+
 /// How much of a pixel is left when the corners of a picture are cut off.
 fn inside((x, y): (u32, u32), (width, height): (u32, u32), radius: f32) -> f32 {
     let (columns, rows) = (width as f32, height as f32);

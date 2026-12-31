@@ -6,9 +6,7 @@ use chrono::Timelike;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 use std::path::PathBuf;
 
-pub const VIEWS: [&str; 8] = [
-    "media",
-    "osk",
+pub const VIEWS: [&str; 6] = [
     "start",
     "action-center",
     "wallpaper-selector",
@@ -23,7 +21,6 @@ pub enum Action {
     Run(String),
     Window(u32),
     App(usize),
-    Key(String),
     Toggle(String),
     Tool(Tool),
     Choose(String),
@@ -376,28 +373,6 @@ impl Panel {
                         launch::shell_quote(&path)
                     ))));
                 }
-                Action::Key(s) => {
-                    return Task::perform(
-                        async move {
-                            let mut cmd = tokio::process::Command::new("wtype");
-                            if matches!(s.as_str(), "Return" | "BackSpace" | "space") {
-                                cmd.arg("-k");
-                            }
-                            if cmd
-                                .arg(s)
-                                .status()
-                                .await
-                                .map_err(|e| e.to_string())?
-                                .success()
-                            {
-                                Ok(())
-                            } else {
-                                Err("Virtual keyboard unavailable".into())
-                            }
-                        },
-                        Message::Done,
-                    );
-                }
                 Action::Switch => {
                     let family = if o.waffle() { "ii" } else { "waffle" };
                     d.close();
@@ -426,6 +401,7 @@ impl Panel {
                 }
                 match view.as_str() {
                     "launcher" => return Task::done(Message::OpenLauncher),
+                    "osk" => return self.update_osk(crate::osk::Event::Toggle),
                     "quick-settings" => return Task::done(Message::ToggleQuickSettings),
                     "notifications" => return Task::done(Message::Bell),
                     "wallpaper-selector" if o.enabled("wallpaperSelector.useSystemFileDialog") => {
@@ -546,36 +522,6 @@ impl Panel {
                         d.command("Updates", "koon-hub");
                         d.command("Night light", "koon-settings --page display");
                     }
-                    "media" => {
-                        d.columns = 3;
-                        for (label, cmd) in [
-                            ("Previous", "previous"),
-                            ("Play / pause", "play-pause"),
-                            ("Next", "next"),
-                        ] {
-                            d.command(label, &format!("playerctl {cmd}"));
-                        }
-                    }
-                    "osk" => {
-                        d.title = "Keyboard".into();
-                        d.columns = 10;
-                        let keys = if o.text("osk.layout").starts_with("azerty") {
-                            "azertyuiopqsdfghjklmwxcvbn"
-                        } else {
-                            "qwertyuiopasdfghjklzxcvbnm"
-                        };
-                        for c in "1234567890".chars().chain(keys.chars()) {
-                            d.push(&c.to_string(), "", Action::Key(c.to_string()));
-                        }
-                        for (label, key) in [
-                            (".", "."),
-                            ("Space", "space"),
-                            ("⌫", "BackSpace"),
-                            ("↵", "Return"),
-                        ] {
-                            d.push(label, "", Action::Key(key.into()));
-                        }
-                    }
                     "start" | "wallpaper-selector" | "image" => {
                         if view == "start" {
                             d.columns = 4;
@@ -621,12 +567,8 @@ impl Panel {
         let view = d.view.as_str();
         apply_look(ui, &self.look);
         ui.set_title_text(d.title.as_str().into());
-        let detail = match view {
-            "media" => d.media.clone(),
-            _ => d.detail.clone(),
-        };
-        ui.set_detail(detail.into());
-        ui.set_keyboard(view == "osk");
+        ui.set_detail(d.detail.as_str().into());
+        ui.set_keyboard(false);
         ui.set_calendar(false);
         ui.set_crosshair(view == "crosshair");
         ui.set_preview(d.preview.clone());
@@ -641,8 +583,8 @@ impl Panel {
             opts.enabled("bar.bottom")
         });
         ui.set_left(false);
-        ui.set_wide(matches!(view, "osk" | "start" | "wallpaper-selector"));
-        ui.set_centered(view == "media");
+        ui.set_wide(matches!(view, "start" | "wallpaper-selector"));
+        ui.set_centered(false);
         ui.set_editable(view == "start");
         ui.set_hint("Find an app".into());
         ui.set_dim(opts.enabled("overlay.darkenScreen"));

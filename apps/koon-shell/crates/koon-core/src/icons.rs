@@ -176,6 +176,8 @@ pub mod symbolic {
     pub const STOP: &[u8] = icon!("stop");
     pub const BRUSH: &[u8] = icon!("brush");
     pub const KEYBOARD_HIDE: &[u8] = icon!("keyboard-hide");
+    pub const BACKSPACE: &[u8] = icon!("backspace");
+    pub const ENTER: &[u8] = icon!("enter");
     pub const CURSOR: &[u8] = icon!("cursor");
     pub const MAGNET: &[u8] = icon!("magnet");
     /// Fallback for applications without a resolvable icon.

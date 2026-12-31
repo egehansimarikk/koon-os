@@ -23,6 +23,8 @@ pub enum Command {
     VolumeMute,
     BrightnessUp,
     BrightnessDown,
+    /// The one on the screen.
+    Keyboard,
     QuickSettings,
     Notifications,
     /// Re-read `shell.toml` (koon-settings broadcasts this over D-Bus too).
@@ -30,12 +32,13 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [(&'static str, Command); 11] = [
+    pub const ALL: [(&'static str, Command); 12] = [
         ("volume-up", Command::VolumeUp),
         ("volume-down", Command::VolumeDown),
         ("volume-mute", Command::VolumeMute),
         ("brightness-up", Command::BrightnessUp),
         ("brightness-down", Command::BrightnessDown),
+        ("osk", Command::Keyboard),
         ("quick-settings", Command::QuickSettings),
         ("notifications", Command::Notifications),
         ("reload-config", Command::ReloadConfig),
@@ -81,6 +84,7 @@ pub fn run(arg: Option<&str>) -> i32 {
         | Command::SideTab(_)
         | Command::Tool(_)
         | Command::Deck(_)
+        | Command::Keyboard
         | Command::QuickSettings => {
             eprintln!("koon-panel is not running");
             1
@@ -132,6 +136,7 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         | Command::SideTab(_)
         | Command::Tool(_)
         | Command::Deck(_)
+        | Command::Keyboard
         | Command::QuickSettings
         | Command::Notifications
         | Command::ReloadConfig => (OsdKind::Volume, None, false),

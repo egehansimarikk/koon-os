@@ -7,6 +7,7 @@
 //! the overlay, the corners) is not among them.
 
 pub mod cheatsheet;
+pub mod media;
 pub mod overview;
 pub mod session;
 pub mod sidebar_left;
@@ -26,15 +27,17 @@ pub enum View {
     Cheatsheet,
     SidebarLeft,
     SidebarRight,
+    Media,
 }
 
 impl View {
-    pub const ALL: [(&'static str, View); 5] = [
+    pub const ALL: [(&'static str, View); 6] = [
         ("overview", View::Overview),
         ("session", View::Session),
         ("cheatsheet", View::Cheatsheet),
         ("sidebar-left", View::SidebarLeft),
         ("sidebar-right", View::SidebarRight),
+        ("media", View::Media),
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -55,6 +58,7 @@ pub enum Event {
     Cheatsheet(cheatsheet::Event),
     SidebarLeft(sidebar_left::Event),
     SidebarRight(sidebar_right::Event),
+    Media(media::Event),
 }
 
 #[derive(Default)]
@@ -65,6 +69,7 @@ pub struct Views {
     pub cheatsheet: cheatsheet::Cheatsheet,
     pub sidebar_left: sidebar_left::Sidebar,
     pub sidebar_right: sidebar_right::Sidebar,
+    pub media: media::Media,
 }
 
 impl Views {
@@ -104,6 +109,7 @@ impl Panel {
             Some(View::Overview) => self.views.overview.close(),
             Some(View::Session) => self.views.session = session::Session::default(),
             Some(View::Cheatsheet) => self.views.cheatsheet.close(),
+            Some(View::Media) => self.views.media.close(),
             // Pinned, it stays beside the windows.
             Some(View::SidebarLeft) if self.views.sidebar_left.pinned => {}
             Some(View::SidebarLeft) => return self.close_sidebar_left(),
@@ -134,6 +140,7 @@ impl Panel {
                     View::Cheatsheet => self.open_cheatsheet(),
                     View::SidebarLeft => self.open_sidebar_left(),
                     View::SidebarRight => self.open_sidebar_right(),
+                    View::Media => self.open_media(),
                 };
                 Task::batch([closing, popovers, opening])
             }
@@ -157,6 +164,7 @@ impl Panel {
             Event::Session(event) => self.update_session(event),
             Event::SidebarLeft(event) => self.update_sidebar_left(event),
             Event::SidebarRight(event) => self.update_sidebar_right(event),
+            Event::Media(event) => self.update_media(event),
             Event::Cheatsheet(event) => {
                 self.views.cheatsheet.update(event, &self.config.impulse);
                 Task::none()

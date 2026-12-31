@@ -79,6 +79,8 @@ pub mod theme_sync;
 pub mod toplevel;
 pub mod ui;
 pub mod users;
+pub mod virtual_keys;
+pub mod wave;
 pub mod workspace;
 
 /// Initialise logging for a shell component. Honours `RUST_LOG`

@@ -26,17 +26,42 @@ pub mod strings {
 #[derive(Debug, Clone)]
 pub struct Art(Source, Option<Pixels>);
 
+impl Art {
+    pub fn picture(&self) -> Option<&Pixels> {
+        self.1.as_ref()
+    }
+}
+
 /// A player and the picture of what it plays.
-#[derive(Default)]
 pub struct NowPlaying {
     info: Option<MediaInfo>,
     source: Option<Source>,
     art: Option<Cover>,
     request: Request,
     offline: bool,
+    /// Size and radius of the picture.
+    size: (f32, f32),
+}
+
+impl Default for NowPlaying {
+    fn default() -> Self {
+        Self::sized(ART, RADIUS)
+    }
 }
 
 impl NowPlaying {
+    /// One with a picture of `size` logical pixels.
+    pub fn sized(size: f32, radius: f32) -> Self {
+        Self {
+            info: None,
+            source: None,
+            art: None,
+            request: Request::default(),
+            offline: false,
+            size: (size, radius),
+        }
+    }
+
     /// One that shows only pictures on this computer, for the lock screen: it
     /// loads nothing from the network.
     pub fn offline() -> Self {
@@ -78,7 +103,7 @@ impl NowPlaying {
         if let Source::Remote(url) = &source
             && let Some(picture) = art::cached(url)
         {
-            self.art = Some(Cover::new(&picture, ART, RADIUS));
+            self.art = Some(Cover::new(&picture, self.size.0, self.size.1));
             return None;
         }
         Some(async move {
@@ -87,10 +112,14 @@ impl NowPlaying {
         })
     }
 
-    pub fn show(&mut self, Art(source, picture): Art) {
-        if self.source.as_ref() == Some(&source) {
-            self.art = picture.as_ref().map(|p| Cover::new(p, ART, RADIUS));
+    /// Whether it was still wanted.
+    pub fn show(&mut self, Art(source, picture): Art) -> bool {
+        let wanted = self.source.as_ref() == Some(&source);
+        if wanted {
+            let (size, radius) = self.size;
+            self.art = picture.as_ref().map(|p| Cover::new(p, size, radius));
         }
+        wanted
     }
 
     /// The picture and its size in logical pixels. Without one, both are empty.

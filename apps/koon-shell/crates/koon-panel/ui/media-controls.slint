@@ -1,0 +1,239 @@
+// What plays: a card for each player, in the colours of its picture.
+
+import { Icon, Scheme, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Label, Panel, Press, WavySlider } from "@koon-shell/ii.slint";
+
+export struct PlayerCard {
+    title: string,
+    artist: string,
+    time: string,
+    progress: float,
+    playing: bool,
+    can-seek: bool,
+    has-previous: bool,
+    has-next: bool,
+    art: image,
+    art-size: length,
+    // The picture without shapes, behind everything.
+    backdrop: image,
+    // Its colours, or those of the shell without one.
+    colors: Scheme,
+}
+
+export struct MediaWords {
+    previous: string,
+    play: string,
+    pause: string,
+    next: string,
+    position: string,
+    nothing: string,
+    hint: string,
+}
+
+component Skip inherits Press {
+    in property <image> icon;
+    width: 28px;
+    height: 28px;
+    radius: 14px;
+    base: transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: 22px;
+        colorize: root.ink;
+    }
+}
+
+component Card inherits Rectangle {
+    in property <PlayerCard> player;
+    in property <MediaWords> words;
+    in property <string> wave;
+    callback previous();
+    callback toggle();
+    callback next();
+    callback sought(to: float);
+    height: 140px;
+    border-radius: 19px;
+    background: root.player.colors.surface;
+    accessible-role: groupbox;
+    accessible-label: root.player.title;
+    TouchArea { }
+    if root.player.backdrop.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.player.backdrop;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: root.player.colors.surface.with-alpha(0.7);
+        clip: true;
+        if root.wave != "" && root.player.playing: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 300;
+            viewbox-height: 100;
+            fill: root.player.colors.primary.with-alpha(0.15);
+            commands: root.wave;
+        }
+    }
+    HorizontalLayout {
+        padding: 13px;
+        spacing: 15px;
+        Rectangle {
+            width: 114px;
+            height: 114px;
+            border-radius: Look.round-smaller;
+            background: root.player.art-size >= self.width ? transparent : root.player.colors.surface-container-low.with-alpha(0.5);
+            if root.player.art-size > 0: Image {
+                width: root.player.art-size;
+                height: root.player.art-size;
+                source: root.player.art;
+                accessible-role: none;
+            }
+            if root.player.art-size == 0: Icon {
+                source: @image-url("../../koon-core/ui/icons/music.svg");
+                size: 40px;
+                colorize: root.player.colors.on-surface-variant;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Label {
+                text: root.player.title;
+                font-size: 17px;
+                color: root.player.colors.on-surface;
+                min-width: 0px;
+            }
+            Label {
+                text: root.player.artist;
+                font-size: 12px;
+                color: root.player.colors.on-surface-variant;
+                min-width: 0px;
+            }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                height: 44px;
+                Label {
+                    text: root.player.time;
+                    font-size: 13px;
+                    color: root.player.colors.on-surface-variant;
+                    vertical-alignment: bottom;
+                    horizontal-stretch: 1;
+                }
+                Press {
+                    label: root.player.playing ? root.words.pause : root.words.play;
+                    width: 44px;
+                    height: 44px;
+                    on: root.player.playing;
+                    radius: root.player.playing ? Look.round : 22px;
+                    radius-pressed: Look.round-small;
+                    base: root.player.colors.secondary-container;
+                    base-on: root.player.colors.primary;
+                    ink-off: root.player.colors.on-secondary-container;
+                    ink-on: root.player.colors.on-primary;
+                    clicked => { root.toggle(); }
+                    Icon {
+                        source: root.player.playing ? @image-url("../../koon-core/ui/icons/pause.svg") : @image-url("../../koon-core/ui/icons/play.svg");
+                        size: 22px;
+                        colorize: parent.ink;
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 28px;
+                spacing: 4px;
+                Skip {
+                    label: root.words.previous;
+                    icon: @image-url("../../koon-core/ui/icons/previous.svg");
+                    enabled: root.player.has-previous;
+                    ink-off: root.player.colors.on-secondary-container;
+                    clicked => { root.previous(); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    WavySlider {
+                        label: root.words.position;
+                        value: root.player.progress;
+                        wavy: root.player.playing;
+                        can-seek: root.player.can-seek;
+                        tint: root.player.colors.primary;
+                        track: root.player.colors.secondary-container;
+                        sought(to) => { root.sought(to); }
+                    }
+                }
+                Skip {
+                    label: root.words.next;
+                    icon: @image-url("../../koon-core/ui/icons/next.svg");
+                    enabled: root.player.has-next;
+                    ink-off: root.player.colors.on-secondary-container;
+                    clicked => { root.next(); }
+                }
+            }
+        }
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: 1px;
+        border-color: Look.rim;
+    }
+}
+
+export component MediaWindow inherits Window {
+    in property <[PlayerCard]> players;
+    in property <string> wave;
+    in property <MediaWords> words;
+    callback leave();
+    callback previous(index: int);
+    callback toggle(index: int);
+    callback next(index: int);
+    callback sought(index: int, to: float);
+    public function opening() { entry.play(); keys.focus(); }
+    background: transparent;
+    width: 440px;
+    preferred-height: cards.preferred-height;
+    entry := Entrance { }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            if (event.text == " " && root.players.length > 0) { root.toggle(0); return accept; }
+            return reject;
+        }
+    }
+    cards := VerticalLayout {
+        y: Look.calm ? 0px : -12px * (1 - entry.progress);
+        width: 100%;
+        height: self.preferred-height;
+        opacity: entry.progress;
+        padding: 10px;
+        spacing: 10px;
+        for player[i] in root.players: Card {
+            player: player;
+            words: root.words;
+            wave: root.wave;
+            previous => { root.previous(i); }
+            toggle => { root.toggle(i); }
+            next => { root.next(i); }
+            sought(to) => { root.sought(i, to); }
+        }
+        if root.players.length == 0: Panel {
+            border-radius: 19px;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 4px;
+                Label { text: root.words.nothing; font-size: 17px; }
+                Text {
+                    text: root.words.hint;
+                    font-size: 13px;
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

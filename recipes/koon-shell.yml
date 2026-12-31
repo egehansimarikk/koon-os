@@ -138,7 +138,8 @@ modules:
         # Used by koon-shell: wl-copy copies results from the launcher,
         # wlr-randr sets resolution, refresh rate and scale in Kōon Settings.
         - wl-clipboard
-        - wtype
+        # The waves behind the media controls (koon-core's wave.rs).
+        - cava
         - libsecret
         - tesseract
         - tesseract-langpack-eng

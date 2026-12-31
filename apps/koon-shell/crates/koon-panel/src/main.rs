@@ -29,6 +29,7 @@
 mod ctl;
 mod deck;
 mod osd;
+mod osk;
 mod quick_settings;
 mod tools;
 mod tray;
@@ -137,6 +138,8 @@ struct Surfaces {
     cheatsheet: LayerWindow<CheatsheetWindow>,
     sidebar_left: LayerWindow<SidebarLeftWindow>,
     sidebar_right: LayerWindow<SidebarRightWindow>,
+    media: LayerWindow<MediaWindow>,
+    osk: LayerWindow<OskWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
@@ -213,6 +216,22 @@ impl Surfaces {
             sidebar_right: shell.layer(sidebar(Anchor::RIGHT, "koon-sidebar-right"), || {
                 views::sidebar_right::window(dispatch)
             })?,
+            media: shell.layer(
+                LayerOptions {
+                    layer: Layer::Overlay,
+                    keyboard: KeyboardInteractivity::OnDemand,
+                    ..LayerOptions::new("koon-media")
+                },
+                || views::media::window(dispatch),
+            )?,
+            osk: shell.layer(
+                LayerOptions {
+                    layer: Layer::Overlay,
+                    anchor: Anchor::BOTTOM,
+                    ..LayerOptions::new("koon-osk")
+                },
+                || osk::window(dispatch),
+            )?,
             bar: shell.layer(bar, || bar_window(dispatch))?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
             quick_settings: shell.layer(popover("koon-quick-settings"), || {
@@ -231,6 +250,7 @@ impl Surfaces {
         surfaces.tray_menu.on_closed(lost.clone());
         surfaces.sidebar_left.on_closed(lost.clone());
         surfaces.sidebar_right.on_closed(lost.clone());
+        surfaces.media.on_closed(lost.clone());
         surfaces.osd.on_closed(lost);
         surfaces.sync();
         surfaces.bar.show()?;
@@ -308,7 +328,7 @@ impl Program for Surfaces {
         );
         let name = panel.deck.view.as_str();
         self.deck.update(|l| {
-            l.keyboard = if matches!(name, "osk" | "crosshair" | "image") {
+            l.keyboard = if matches!(name, "crosshair" | "image") {
                 KeyboardInteractivity::None
             } else {
                 KeyboardInteractivity::Exclusive
@@ -373,7 +393,52 @@ impl Program for Surfaces {
             |ui| panel.sync_sidebar_right(ui),
             |ui| ui.invoke_opening(),
         );
+        // Beside the middle of the bar, where what plays is shown.
+        let screen = {
+            let window = self.bar.window();
+            window.size().to_logical(window.scale_factor())
+        };
+        self.media.update(|options| {
+            options.anchor = match (vertical, bottom) {
+                (false, false) => Anchor::TOP | Anchor::LEFT,
+                (false, true) => Anchor::BOTTOM | Anchor::LEFT,
+                (true, false) => Anchor::TOP | Anchor::LEFT,
+                (true, true) => Anchor::TOP | Anchor::RIGHT,
+            };
+            let beside = |from: f32| from.max(0.) as i32;
+            options.margin = if vertical {
+                Margin {
+                    top: beside(screen.height / 2. - 240.),
+                    ..Margin::default()
+                }
+            } else {
+                Margin {
+                    left: beside(screen.width / 2. - 90. - 440.),
+                    ..Margin::default()
+                }
+            };
+        });
+        present(
+            &self.media,
+            panel.views.is_open(View::Media),
+            |ui| panel.sync_media(ui),
+            |ui| ui.invoke_opening(),
+        );
+        self.osk.update(|options| {
+            options.exclusive_zone = if panel.osk.pinned && panel.osk.is_open() {
+                panel.osk.height() + 5
+            } else {
+                0
+            };
+        });
+        present(
+            &self.osk,
+            panel.osk.is_open(),
+            |ui| panel.sync_osk(ui),
+            |ui| ui.invoke_opening(),
+        );
         let any = panel.qs_popover.is_open()
+            || panel.views.is_open(View::Media)
             || panel.tray.popover.is_open()
             || panel.views.is_open(View::SidebarLeft) && !left.pinned
             || panel.views.is_open(View::SidebarRight);
@@ -422,6 +487,7 @@ pub(crate) enum Message {
     Deck(deck::Event),
     View(views::Event),
     Tool(tools::Tool),
+    Osk(osk::Event),
     Hover(bool),
     DeckUtility(String),
     Clock(DateTime<Local>),
@@ -532,6 +598,7 @@ pub(crate) enum Message {
 
 pub(crate) struct Panel {
     deck: deck::Deck,
+    osk: osk::Osk,
     views: Views,
     revealed: bool,
     /// The bar was put away with a key.
@@ -611,7 +678,8 @@ impl Panel {
         koon_core::locale::set_language(panel.config.impulse.text("language.ui"));
         panel.views.sidebar_right.timers = views::timers::load();
         let startup = if panel.config.impulse.enabled("osk.pinnedOnStartup") {
-            Task::done(Message::Deck(deck::Event::Open("osk".into())))
+            panel.osk.pinned = true;
+            Task::done(Message::Osk(osk::Event::Toggle))
         } else {
             Task::none()
         };
@@ -647,6 +715,7 @@ impl Panel {
     fn with(config: Config) -> Self {
         Panel {
             deck: Default::default(),
+            osk: osk::Osk::default(),
             views: Views::default(),
             revealed: false,
             hidden: false,
@@ -745,11 +814,12 @@ impl Panel {
             Message::Deck(event) => self.deck_event(event),
             Message::View(event) => self.update_view(event),
             Message::Tool(tool) => self.use_tool(tool),
+            Message::Osk(event) => self.update_osk(event),
             Message::DeckUtility(cmd) => match cmd.as_str() {
                 "color" => self.use_tool(tools::Tool::Color),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
                 "record" => Task::done(Message::Launch("koon-capture")),
-                "osk" => self.deck_event(deck::Event::Open(cmd)),
+                "osk" => self.update_osk(osk::Event::Toggle),
                 _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
             },
             Message::Hover(inside) => {
@@ -1003,6 +1073,7 @@ impl Panel {
             )),
             Command::Tool(tool) => self.use_tool(tool),
             Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
+            Command::Keyboard => self.update_osk(osk::Event::Toggle),
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),
             Command::ReloadConfig => Task::done(Message::ReloadConfig),
