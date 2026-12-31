@@ -9,6 +9,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use super::patient_system_bus;
+use crate::locale::text;
 
 const LOGIN1: &str = "org.freedesktop.login1";
 const LOGIN1_PATH: &str = "/org/freedesktop/login1";
@@ -41,13 +42,15 @@ impl SessionAction {
 
     pub fn label(self) -> &'static str {
         match self {
-            SessionAction::Lock => "Lock",
-            SessionAction::Logout => "Log Out",
-            SessionAction::Suspend => "Suspend",
-            SessionAction::Reboot => "Restart",
-            SessionAction::PowerOff => "Shut Down",
-            SessionAction::Hibernate => "Hibernate",
-            SessionAction::Firmware => "Restart to Firmware",
+            SessionAction::Lock => text("Lock", "Kilitle"),
+            SessionAction::Logout => text("Log Out", "Oturumu Kapat"),
+            SessionAction::Suspend => text("Suspend", "Uyut"),
+            SessionAction::Reboot => text("Restart", "Yeniden Başlat"),
+            SessionAction::PowerOff => text("Shut Down", "Kapat"),
+            SessionAction::Hibernate => text("Hibernate", "Hazırda Beklet"),
+            SessionAction::Firmware => {
+                text("Restart to Firmware", "Donanım Ayarlarına Yeniden Başlat")
+            }
         }
     }
 }

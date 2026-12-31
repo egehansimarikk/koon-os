@@ -183,6 +183,10 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   Never animate that size: Quick Settings grows its surface at once and shrinks
   it when the sections have folded.
 - Each expiring toast has one `Task::after`, no tick.
+- What opens over the windows from the panel is a view (`koon-panel/src/views`): one module, one `.slint` file and one
+  surface each, only one open at a time. `views::timers` counts by the clock; only a visible timer has a tick.
+- `$XDG_RUNTIME_DIR/koon-keep-awake` keeps the screens on and unlocked (`services::keep_awake`); swayidle's
+  commands look for it and the session removes it at login.
 - The launcher selects the row under the pointer only after the pointer has
   moved, so rows that appear or scroll beneath a
   resting pointer don't steal the selection.
@@ -233,8 +237,9 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Power profiles: `dbus::power_profiles` merges power-profiles-daemon and
   TuneD. With TuneD running all three profiles are always offered (old
   laptops have no `platform_profile`); never D-Bus-activate PPD next to it.
-- UI strings are English for now (koon-settings: `Text(en, tr)`, both required); keep them in one place per component
-  (a `strings` module).
+- UI strings are English and Turkish: `Text(en, tr)` in koon-settings, `locale::text(en, tr)` or a `strings`
+  module made with `koon_core::texts!` elsewhere (koon-launcher is still English). `language.ui` picks one.
+  Tests call `locale::set_language("en")`.
 - Rust edition 2024, MSRV 1.97 (the workspace's).
 - **Docs are bilingual:** `README.md` (English) and `README.tr.md` (Turkish)
   must describe the same features; update both together, and keep the
@@ -294,7 +299,8 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   on Back and on close). Pairing has no agent yet: Just Works devices only.
 - `koon-notify` always owns `org.koon.Notify` (`/org/koon/Notify`, iface
   `org.koon.Notify`: Get/Set/ToggleDoNotDisturb, `DoNotDisturbChanged`,
-  `Count` with PropertiesChanged, ToggleDrawer, ClearAll) and requests
+  `Count` and `Revision` with PropertiesChanged, ToggleDrawer, ClearAll; the
+  history for the panel's sidebar: List, Picture, Dismiss, Act) and requests
   `org.freedesktop.Notifications` with ReplaceExisting **queued**: next to
   another daemon (plasmashell in a nested KDE test) it keeps running and
   takes over when that one leaves. It exits (status 0, not restarted) only

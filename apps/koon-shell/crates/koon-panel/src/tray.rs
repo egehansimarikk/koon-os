@@ -397,6 +397,7 @@ mod tests {
         ui.send(Message::Center(Some(CenterState {
             dnd: false,
             count: 0,
+            revision: 0,
         })));
         ui.send(Message::Network(NetworkStatus::Wired {
             name: "Wired".into(),

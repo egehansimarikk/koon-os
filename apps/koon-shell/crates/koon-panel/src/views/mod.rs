@@ -9,7 +9,10 @@
 pub mod cheatsheet;
 pub mod overview;
 pub mod session;
+pub mod sidebar_right;
+pub mod timers;
 
+use chrono::{DateTime, Local, Locale};
 use koon_core::dbus::session::SessionAction;
 use koon_m3::Task;
 
@@ -20,13 +23,15 @@ pub enum View {
     Overview,
     Session,
     Cheatsheet,
+    SidebarRight,
 }
 
 impl View {
-    pub const ALL: [(&'static str, View); 3] = [
+    pub const ALL: [(&'static str, View); 4] = [
         ("overview", View::Overview),
         ("session", View::Session),
         ("cheatsheet", View::Cheatsheet),
+        ("sidebar-right", View::SidebarRight),
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -45,6 +50,7 @@ pub enum Event {
     Overview(overview::Event),
     Session(session::Event),
     Cheatsheet(cheatsheet::Event),
+    SidebarRight(sidebar_right::Event),
 }
 
 #[derive(Default)]
@@ -53,11 +59,19 @@ pub struct Views {
     pub overview: overview::Overview,
     pub session: session::Session,
     pub cheatsheet: cheatsheet::Cheatsheet,
+    pub sidebar_right: sidebar_right::Sidebar,
 }
 
 impl Views {
     pub fn is_open(&self, view: View) -> bool {
         self.open == Some(view)
+    }
+
+    /// Another minute.
+    pub fn tick(&mut self, now: DateTime<Local>, locale: Locale) {
+        if self.is_open(View::SidebarRight) {
+            self.sidebar_right.group_notes(now, locale);
+        }
     }
 }
 
@@ -80,22 +94,24 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stat
 }
 
 impl Panel {
-    pub fn close_view(&mut self) {
+    pub fn close_view(&mut self) -> Task<Message> {
         match self.views.open.take() {
             Some(View::Overview) => self.views.overview.close(),
             Some(View::Session) => self.views.session = session::Session::default(),
             Some(View::Cheatsheet) => self.views.cheatsheet.close(),
+            Some(View::SidebarRight) => return self.close_sidebar_right(),
             None => {}
         }
+        Task::none()
     }
 
     pub fn update_view(&mut self, event: Event) -> Task<Message> {
         match event {
             Event::Toggle(view) => {
                 let was_open = self.views.is_open(view);
-                self.close_view();
+                let closing = self.close_view();
                 if was_open {
-                    return Task::none();
+                    return closing;
                 }
                 let popovers = self.close_popovers();
                 let _ = self.deck_event(crate::deck::Event::Close);
@@ -104,15 +120,13 @@ impl Panel {
                     View::Overview => self.open_overview(),
                     View::Session => self.open_session(),
                     View::Cheatsheet => self.open_cheatsheet(),
+                    View::SidebarRight => self.open_sidebar_right(),
                 };
-                Task::batch([popovers, opening])
+                Task::batch([closing, popovers, opening])
             }
-            Event::Close => {
-                self.close_view();
-                Task::none()
-            }
+            Event::Close => self.close_view(),
             Event::Search(text) => {
-                self.close_view();
+                let closing = self.close_view();
                 let command = if text.is_empty() {
                     "koon-launcher".to_owned()
                 } else {
@@ -120,10 +134,11 @@ impl Panel {
                     format!("koon-launcher --query {quoted}")
                 };
                 self.start(&command);
-                Task::none()
+                closing
             }
             Event::Overview(event) => self.update_overview(event),
             Event::Session(event) => self.update_session(event),
+            Event::SidebarRight(event) => self.update_sidebar_right(event),
             Event::Cheatsheet(event) => {
                 self.views.cheatsheet.update(event, &self.config.impulse);
                 Task::none()
@@ -140,7 +155,6 @@ impl Panel {
 
     /// Ends or interrupts the session, once what is open has gone.
     fn end_session(&mut self, action: SessionAction) -> Task<Message> {
-        self.close_view();
-        Task::done(Message::Session(action))
+        Task::batch([self.close_view(), Task::done(Message::Session(action))])
     }
 }

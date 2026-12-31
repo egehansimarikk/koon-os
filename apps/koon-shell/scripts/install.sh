@@ -47,6 +47,7 @@ manifest=(
     "assets/portals/koon-portals.conf|share/xdg-desktop-portal/koon-portals.conf|644"
     "assets/hyprland/hyprland.conf|share/koon-shell/hyprland/hyprland.conf|644"
     "assets/hyprland/invert.frag|share/koon-shell/hyprland/invert.frag|644"
+    "assets/hyprland/dim-bright.frag|share/koon-shell/hyprland/dim-bright.frag|644"
     "assets/hyprland/settings.ini|share/koon-shell/hyprland/settings.ini|644"
     "assets/hyprland/autostart|share/koon-shell/hyprland/autostart|644"
     "assets/hyprland/environment|share/koon-shell/hyprland/environment|644"

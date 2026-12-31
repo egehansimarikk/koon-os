@@ -16,8 +16,10 @@ const BOTTOM_MARGIN: i32 = 16;
 
 /// UI strings.
 mod strings {
-    pub const VOLUME: &str = "Volume";
-    pub const BRIGHTNESS: &str = "Brightness";
+    koon_core::texts! {
+        volume = "Volume", "Ses düzeyi";
+        brightness = "Brightness", "Parlaklık";
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,9 +79,9 @@ impl Panel {
             return;
         };
         let (icon, label) = match (kind, muted) {
-            (OsdKind::Volume, true) => (symbolic::VOLUME_MUTED, strings::VOLUME),
-            (OsdKind::Volume, false) => (symbolic::VOLUME, strings::VOLUME),
-            (OsdKind::Brightness, _) => (symbolic::SUN, strings::BRIGHTNESS),
+            (OsdKind::Volume, true) => (symbolic::VOLUME_MUTED, strings::volume()),
+            (OsdKind::Volume, false) => (symbolic::VOLUME, strings::volume()),
+            (OsdKind::Brightness, _) => (symbolic::SUN, strings::brightness()),
         };
         ui.set_glide(self.osd.glide);
         ui.set_picture(glyph(icon));

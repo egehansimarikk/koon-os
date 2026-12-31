@@ -1,18 +1,14 @@
 //! On-demand surfaces share one overlay, one Wayland input grab and one
 //! generation counter. Old asynchronous replies cannot reopen a closed page.
 use super::*;
-use chrono::{Datelike, Timelike};
+use chrono::Timelike;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 use std::path::PathBuf;
 
-pub const VIEWS: [&str; 15] = [
+pub const VIEWS: [&str; 11] = [
     "sidebar-left",
-    "sidebar-right",
     "media",
     "osk",
-    "calendar",
-    "todo",
-    "pomodoro",
     "start",
     "action-center",
     "translate",
@@ -29,8 +25,6 @@ pub enum Action {
     Run(String),
     Window(u32),
     App(usize),
-    Timer(u64),
-    Delete(usize),
     Key(String),
     Toggle(String),
     ScreenText,
@@ -39,7 +33,6 @@ pub enum Action {
     Choose(String),
     Copy(String),
     Switch,
-    None,
 }
 
 #[derive(Default)]
@@ -58,10 +51,6 @@ pub struct Deck {
     columns: i32,
     title: String,
     pub control: Option<toplevel::ToplevelControl>,
-    timer: Option<Instant>,
-    timer_id: u64,
-    focus_timer: bool,
-    cycles: u32,
     levels: [Option<u8>; 3],
     pub samples: Option<Job>,
     pub forecast: Option<Job>,
@@ -70,7 +59,6 @@ pub struct Deck {
 #[derive(Clone, Debug)]
 pub enum Loaded {
     Apps(Vec<desktop::DesktopEntry>),
-    Todos(Vec<String>),
     Image(Option<Pixels>),
     Wallpapers(Vec<(String, Pixels)>),
     Answer(String),
@@ -88,7 +76,6 @@ pub enum Event {
     Icons(u64, Vec<(usize, Pixels)>),
     Ocr(u64, Result<String, String>),
     Loaded(u64, Result<Loaded, String>),
-    Elapsed(u64),
     Track(String),
     Stats(String),
     Weather(String),
@@ -109,9 +96,6 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError>
 fn load(view: &str, o: &Options) -> Result<Loaded, String> {
     match view {
         "start" => Ok(Loaded::Apps(desktop::load_all())),
-        "todo" => services::todos(None)
-            .map(Loaded::Todos)
-            .map_err(|e| e.to_string()),
         "image" => Ok(Loaded::Image(
             pictures::read(std::path::Path::new(
                 o.text("overlay.floatingImage.imageSource"),
@@ -216,12 +200,6 @@ impl Deck {
             Ok(Loaded::Apps(apps)) => {
                 self.apps = apps;
                 self.apps(o);
-            }
-            Ok(Loaded::Todos(list)) => {
-                self.items.clear();
-                for (n, item) in list.into_iter().enumerate() {
-                    self.push(&item, "Mark complete", Action::Delete(n));
-                }
             }
             Ok(Loaded::Image(Some(p))) => self.preview = pictures::image(p),
             Ok(Loaded::Image(None)) => self.detail = "Choose a local image in Interface".into(),
@@ -367,9 +345,6 @@ impl Panel {
                 return d.worker(move || match view.as_str() {
                     "assistant" => services::ask(&o, &s).map(Loaded::Answer),
                     "translate" => services::translate(&o, &s).map(Loaded::Answer),
-                    "todo" => services::todos(Some((&s, 0)))
-                        .map(Loaded::Todos)
-                        .map_err(|e| e.to_string()),
                     _ => Err("Unavailable".into()),
                 });
             }
@@ -392,31 +367,6 @@ impl Panel {
                         },
                         Message::Done,
                     );
-                }
-            }
-            Event::Elapsed(id) => {
-                if d.timer_id == id {
-                    d.timer = None;
-                    let msg = if d.focus_timer {
-                        d.cycles += 1;
-                        if d.cycles
-                            >= o.number("time.pomodoro.cyclesBeforeLongBreak").max(1.) as u32
-                        {
-                            d.cycles = 0;
-                            "Time for a long break"
-                        } else {
-                            "Time for a short break"
-                        }
-                    } else {
-                        "Break complete"
-                    };
-                    return Task::batch([
-                        services_sound(o, "sounds.pomodoro", "complete"),
-                        Task::perform(
-                            async move { notify_center::alert("clock", "Pomodoro", msg).await },
-                            |_| Message::Finished,
-                        ),
-                    ]);
                 }
             }
             Event::Action(action) => match action {
@@ -480,13 +430,6 @@ impl Panel {
                         Message::Done,
                     );
                 }
-                Action::Delete(i) => {
-                    return d.worker(move || {
-                        services::todos(Some(("", i)))
-                            .map(Loaded::Todos)
-                            .map_err(|e| e.to_string())
-                    });
-                }
                 Action::Key(s) => {
                     return Task::perform(
                         async move {
@@ -525,22 +468,6 @@ impl Panel {
                         Message::Done,
                     );
                 }
-                Action::Timer(seconds) => {
-                    d.focus_timer = seconds == o.number("time.pomodoro.focus") as u64;
-                    d.timer_id += 1;
-                    let id = d.timer_id;
-                    if seconds == 0 {
-                        d.timer = None;
-                        return Task::none();
-                    }
-                    let delay = Duration::from_secs(seconds);
-                    d.timer = Some(Instant::now() + delay);
-                    return Task::perform(
-                        async move { tokio::time::sleep(delay).await },
-                        move |_| Message::Deck(Event::Elapsed(id)),
-                    );
-                }
-                Action::None => {}
             },
             Event::Open(view) => {
                 if let Some(view) = View::parse(&view) {
@@ -579,7 +506,7 @@ impl Panel {
                         d.command("Clipboard", "koon-clip --toggle");
                         d.view_link("Wallpaper", "wallpaper-selector");
                     }
-                    "action-center" | "sidebar-right" => {
+                    "action-center" => {
                         d.title = if o.waffle() { "Action center" } else { "Today" }.into();
                         d.detail = format!("{}\n{}", self.now.format("%A, %d %B"), d.weather);
                         if !o.waffle()
@@ -633,9 +560,6 @@ impl Panel {
                         }
                         d.view_link("Quick Settings", "quick-settings");
                         d.view_link("Notifications", "notifications");
-                        d.view_link("Calendar", "calendar");
-                        d.view_link("To-do", "todo");
-                        d.view_link("Pomodoro", "pomodoro");
                         d.view_link("Now playing", "media");
                         d.view_link("Keyboard", "osk");
                         d.view_link("Tools", "tools");
@@ -683,62 +607,6 @@ impl Panel {
                             d.command(label, &format!("playerctl {cmd}"));
                         }
                     }
-                    "calendar" => {
-                        d.columns = 7;
-                        let locale = koon_core::locale::parse_locale(
-                            &o.text("calendar.locale").replace('-', "_"),
-                        )
-                        .unwrap_or(self.locale);
-                        let count =
-                            if o.waffle() && o.enabled("waffles.calendar.force2CharDayOfWeek") {
-                                2
-                            } else {
-                                usize::MAX
-                            };
-                        d.title = self.now.format_localized("%B %Y", locale).to_string();
-                        let first = self.now.date_naive().with_day(1).unwrap();
-                        for n in 0..7 {
-                            d.push(
-                                &(first
-                                    - chrono::Duration::days(
-                                        first.weekday().num_days_from_monday().into(),
-                                    )
-                                    + chrono::Duration::days(n))
-                                .format_localized("%a", locale)
-                                .to_string()
-                                .chars()
-                                .take(count)
-                                .collect::<String>(),
-                                "",
-                                Action::None,
-                            );
-                        }
-                        for _ in 0..first.weekday().num_days_from_monday() {
-                            d.push("", "", Action::None);
-                        }
-                        for day in 1..=31 {
-                            if first.with_day(day).is_some() {
-                                d.push(&day.to_string(), "", Action::None);
-                                d.items.last_mut().unwrap().0.active = day == self.now.day();
-                            }
-                        }
-                    }
-                    "pomodoro" => {
-                        for (label, key) in [
-                            ("Focus", "focus"),
-                            ("Short break", "breakTime"),
-                            ("Long break", "longBreak"),
-                        ] {
-                            let seconds =
-                                o.number(&format!("time.pomodoro.{key}")).clamp(1., 86400.) as u64;
-                            d.push(
-                                label,
-                                &format!("{} min", seconds / 60),
-                                Action::Timer(seconds),
-                            );
-                        }
-                        d.push("Stop", "", Action::Timer(0));
-                    }
                     "osk" => {
                         d.title = "Keyboard".into();
                         d.columns = 10;
@@ -759,12 +627,9 @@ impl Panel {
                             d.push(label, "", Action::Key(key.into()));
                         }
                     }
-                    "start" | "todo" | "wallpaper-selector" | "image" => {
+                    "start" | "wallpaper-selector" | "image" => {
                         if view == "start" {
                             d.columns = 4;
-                        }
-                        if view == "todo" {
-                            d.columns = 1;
                         }
                         d.detail = "…".into();
                         let o = o.clone();
@@ -774,9 +639,7 @@ impl Panel {
                     "translate" => d.detail = "Enter sends the text to Google Translate.".into(),
                     _ => (),
                 }
-                if matches!(view.as_str(), "sidebar-right" | "action-center")
-                    && o.enabled("sidebar.quickSliders.enable")
-                {
+                if view == "action-center" && o.enabled("sidebar.quickSliders.enable") {
                     let n = d.generation;
                     let (v, m, b) = (
                         o.enabled("sidebar.quickSliders.showVolume"),
@@ -813,22 +676,11 @@ impl Panel {
         ui.set_title_text(d.title.as_str().into());
         let detail = match view {
             "media" => d.media.clone(),
-            "pomodoro" => d
-                .timer
-                .map(|end| {
-                    format!(
-                        "{} min",
-                        end.saturating_duration_since(Instant::now())
-                            .as_secs()
-                            .div_ceil(60)
-                    )
-                })
-                .unwrap_or_default(),
             _ => d.detail.clone(),
         };
         ui.set_detail(detail.into());
         ui.set_keyboard(view == "osk");
-        ui.set_calendar(view == "calendar");
+        ui.set_calendar(false);
         ui.set_crosshair(view == "crosshair");
         ui.set_preview(d.preview.clone());
         ui.set_image_scale(opts.number("overlay.floatingImage.scale").clamp(0.05, 1.) as f32);
@@ -844,11 +696,10 @@ impl Panel {
         ui.set_left(matches!(view, "sidebar-left" | "assistant" | "translate"));
         ui.set_wide(matches!(view, "osk" | "start" | "wallpaper-selector"));
         ui.set_centered(view == "media");
-        ui.set_editable(matches!(view, "start" | "todo" | "assistant" | "translate"));
+        ui.set_editable(matches!(view, "start" | "assistant" | "translate"));
         ui.set_hint(
             match view {
                 "start" => "Find an app",
-                "todo" => "Add a task",
                 "assistant" => "Ask…",
                 _ => "Translate…",
             }

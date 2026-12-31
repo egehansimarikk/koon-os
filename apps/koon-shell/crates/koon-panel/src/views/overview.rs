@@ -271,13 +271,12 @@ impl Panel {
             }
             Event::Again => load(),
             Event::Choose(id) => {
-                self.close_view();
-                quietly(ipc::focus_workspace(id))
+                Task::batch([self.close_view(), quietly(ipc::focus_workspace(id))])
             }
             Event::Step(by) => then_again(Box::pin(ipc::step_workspace(by)) as Work),
             Event::Focus(address) => {
-                self.close_view();
-                quietly(async move { ipc::focus_window(&address).await })
+                let focus = quietly(async move { ipc::focus_window(&address).await });
+                Task::batch([self.close_view(), focus])
             }
             Event::CloseWindow(address) => {
                 then_again(Box::pin(async move { ipc::close_window(&address).await }))

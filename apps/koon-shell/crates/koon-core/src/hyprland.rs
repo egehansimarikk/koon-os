@@ -291,6 +291,20 @@ pub fn set_effects(effects: Effects) -> io::Result<()> {
     }
 }
 
+/// Has the compositor darken what is very bright (`dim-bright.frag`). Writes
+/// nothing if it does already. Blocking.
+pub fn set_dim_bright(on: bool) -> io::Result<()> {
+    let is = value_now("effects", "dim_bright");
+    if is.as_deref().unwrap_or("false") == on.to_string() {
+        return Ok(());
+    }
+    update(&[("effects", "dim_bright", &on.to_string())])
+}
+
+fn value_now(section: &str, key: &str) -> Option<String> {
+    get(&std::fs::read_to_string(ini_path()).ok()?, section, key)
+}
+
 /// Pure part of [`set_effects`]: the new ini and the new state file (`None`
 /// = delete it). The state file is itself ini-formatted.
 pub fn effects_patch(ini: &str, saved: Option<&str>, effects: Effects) -> (String, Option<String>) {

@@ -25,6 +25,31 @@ pub struct NightLight {
     pub temperature: u16,
     /// Warm colours all day instead of from sunset to sunrise.
     pub all_day: bool,
+    /// From and to when, instead of sunset and sunrise: minutes of the day.
+    pub hours: Option<(u16, u16)>,
+}
+
+impl NightLight {
+    /// As the options of the desktop have it.
+    pub fn of(options: &crate::impulse::Options, enabled: bool) -> Self {
+        let hours = minutes(options.text("light.night.from"))
+            .zip(minutes(options.text("light.night.to")))
+            .filter(|(from, to)| from != to);
+        let automatic = options.enabled("light.night.automatic");
+        Self {
+            enabled,
+            temperature: options.number("light.night.colorTemperature") as u16,
+            all_day: !automatic,
+            hours: hours.filter(|_| automatic),
+        }
+    }
+}
+
+/// The minute of the day of `19:00`.
+pub fn minutes(time: &str) -> Option<u16> {
+    let (hour, minute) = time.trim().split_once(':')?;
+    let (hour, minute) = (hour.parse::<u16>().ok()?, minute.parse::<u16>().ok()?);
+    (hour < 24 && minute < 60).then_some(hour * 60 + minute)
 }
 
 impl Default for NightLight {
@@ -33,6 +58,7 @@ impl Default for NightLight {
             enabled: false,
             temperature: NIGHT,
             all_day: false,
+            hours: None,
         }
     }
 }
@@ -46,7 +72,12 @@ pub fn command(settings: NightLight) -> String {
     let night = settings.temperature.clamp(TEMPERATURE.0, TEMPERATURE.1);
     // wlsunset needs a day temperature above the night one.
     let day = if settings.all_day { night + 1 } else { DAY };
-    let args = format!("wlsunset {LOCATION} -t {night} -T {day}");
+    let clock = |minute: u16| format!("{:02}:{:02}", minute / 60, minute % 60);
+    let when = match settings.hours {
+        Some((from, to)) => format!("-s {} -S {}", clock(from), clock(to)),
+        None => LOCATION.to_owned(),
+    };
+    let args = format!("wlsunset {when} -t {night} -T {day}");
     if settings.enabled {
         format!("command -v wlsunset >/dev/null 2>&1 && exec {args}")
     } else {
@@ -59,13 +90,17 @@ pub fn parse(command: &str) -> NightLight {
     let words: Vec<&str> = command.split_whitespace().collect();
     let option = |flag: &str| {
         let at = words.iter().position(|w| *w == flag)?;
-        words.get(at + 1)?.parse::<u16>().ok()
+        words.get(at + 1).copied()
     };
-    let temperature = option("-t").unwrap_or(NIGHT);
+    let number = |flag: &str| option(flag)?.parse::<u16>().ok();
+    let temperature = number("-t").unwrap_or(NIGHT);
     NightLight {
         enabled: command.contains("wlsunset") && words.first() != Some(&":"),
         temperature: temperature.clamp(TEMPERATURE.0, TEMPERATURE.1),
-        all_day: option("-T").is_some_and(|day| day <= temperature + 1),
+        all_day: number("-T").is_some_and(|day| day <= temperature + 1),
+        hours: option("-s")
+            .and_then(minutes)
+            .zip(option("-S").and_then(minutes)),
     }
 }
 
@@ -103,12 +138,15 @@ mod tests {
     fn command_round_trip() {
         for enabled in [true, false] {
             for all_day in [true, false] {
-                let n = NightLight {
-                    enabled,
-                    temperature: 3400,
-                    all_day,
-                };
-                assert_eq!(parse(&command(n)), n);
+                for hours in [None, Some((19 * 60, 6 * 60 + 30))] {
+                    let n = NightLight {
+                        enabled,
+                        temperature: 3400,
+                        all_day,
+                        hours,
+                    };
+                    assert_eq!(parse(&command(n)), n);
+                }
             }
         }
     }

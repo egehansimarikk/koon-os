@@ -24,8 +24,9 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use koon_core::config::{Config, NotifyConfig, NotifyPosition};
+use koon_core::dbus::notify_center;
 use koon_core::look::{self, Look as ShellLook};
-use koon_core::pictures::Scalable;
+use koon_core::pictures::{Pixels, Scalable};
 use koon_core::ui::{self, Popover, present, truncate};
 use koon_m3::{Dispatch, Program, Task, sync_keyed};
 use koon_wayland::{
@@ -41,13 +42,15 @@ koon_core::ui_bindings!();
 
 /// UI strings.
 mod strings {
-    pub const TITLE: &str = "Notifications";
-    pub const EMPTY: &str = "No notifications";
-    pub const CLEAR_ALL: &str = "Clear All";
-    pub const DND: &str = "Do Not Disturb";
-    pub const UNNAMED: &str = "Notification";
-    pub const DISMISS: &str = "Dismiss";
-    pub const CLOSE: &str = "Close";
+    koon_core::texts! {
+        title = "Notifications", "Bildirimler";
+        empty = "No notifications", "Bildirim yok";
+        clear_all = "Clear All", "Tümünü Temizle";
+        dnd = "Do Not Disturb", "Rahatsız Etme";
+        unnamed = "Notification", "Bildirim";
+        dismiss = "Dismiss", "Kapat";
+        close = "Close", "Kapat";
+    }
 }
 
 /// Width of a popup and its distance from the panel and the screen's edge.
@@ -188,10 +191,27 @@ impl Entry {
         })
     }
 
+    /// What other programs get to see.
+    fn public(&self) -> (notify_center::Note, Option<Pixels>) {
+        let n = &self.n;
+        let note = notify_center::Note {
+            id: n.id,
+            app: n.app_name.clone(),
+            summary: n.summary.clone(),
+            body: n.body.clone(),
+            time: n.received.timestamp(),
+            critical: n.urgency == Urgency::Critical,
+            opens: n.has_default_action(),
+            actions: n.buttons().map(|(_, label)| label.clone()).collect(),
+            pictured: n.drawn.is_some(),
+        };
+        (note, n.drawn.clone())
+    }
+
     fn note(&self, scale: f32) -> Note {
         let n = &self.n;
         let app = if n.app_name.is_empty() {
-            strings::UNNAMED
+            strings::unnamed()
         } else {
             &n.app_name
         };
@@ -311,10 +331,6 @@ impl Center {
         self.leave(|n| old.contains(&n.id))
     }
 
-    fn sync_count(&self) {
-        server::COUNT.store(self.history.len() as u32, Ordering::Relaxed);
-    }
-
     fn emit(&self, fut: impl FnOnce(zbus::Connection) -> Task<Message>) -> Task<Message> {
         match &self.conn {
             Some(conn) => fut(conn.clone()),
@@ -326,16 +342,14 @@ impl Center {
         self.emit(|conn| Task::perform(server::emit_closed(conn, id, reason), Message::Emitted))
     }
 
-    /// Handle `message`, then tell D-Bus clients if the history count
-    /// changed.
+    /// Handle `message`, then tell D-Bus clients if the history changed.
     fn update(&mut self, message: Message) -> Task<Message> {
-        let before = self.history.len();
         let task = self.handle(message);
-        if self.history.len() == before {
+        if !server::publish(self.history.iter().map(|e| e.public()).collect()) {
             return task;
         }
-        let count = self.emit(|conn| Task::perform(server::emit_count(conn), Message::Emitted));
-        Task::batch([task, count])
+        let changed = self.emit(|conn| Task::perform(server::emit_history(conn), Message::Emitted));
+        Task::batch([task, changed])
     }
 
     fn handle(&mut self, message: Message) -> Task<Message> {
@@ -366,7 +380,6 @@ impl Center {
                 // Transient notifications vanish entirely once their popup ends.
                 self.history
                     .retain(|e| !(e.n.transient && expired.contains(&e.n.id)));
-                self.sync_count();
                 let mut tasks: Vec<Task<Message>> = expired
                     .into_iter()
                     .map(|id| self.emit_closed(id, CloseReason::Expired))
@@ -398,7 +411,6 @@ impl Center {
             Message::ClearAll => {
                 let ids: Vec<u32> = self.history.iter().map(|e| e.n.id).collect();
                 self.history.clear();
-                self.sync_count();
                 let leave = self.leave(|_| true);
                 let mut tasks: Vec<Task<Message>> = ids
                     .into_iter()
@@ -432,7 +444,6 @@ impl Center {
                 log::info!("reloading config");
                 self.config = Config::load().notify;
                 self.history.truncate(self.config.history_limit.max(1));
-                self.sync_count();
                 self.leave_surplus()
             }
             Message::Saved(result) => {
@@ -510,7 +521,6 @@ impl Center {
                 self.history.retain(|old| old.n.id != id);
                 self.history.insert(0, entry.clone());
                 self.history.truncate(self.config.history_limit.max(1));
-                self.sync_count();
                 let old = |t: &&mut Toast| t.entry.n.id == id && !t.leaving;
                 if let Some(toast) = self.toasts.iter_mut().find(old) {
                     toast.entry = entry;
@@ -539,6 +549,9 @@ impl Center {
                 }
                 Task::batch([leave, self.emit_closed(id, CloseReason::Requested)])
             }
+            ServerEvent::Dismiss(id) => self.handle(Message::Dismiss(id)),
+            ServerEvent::Act(id, None) => self.handle(Message::Click(id)),
+            ServerEvent::Act(id, Some(button)) => self.handle(Message::Act(id, button)),
             ServerEvent::ToggleDrawer => self.toggle_drawer(),
             ServerEvent::ClearAll => self.handle(Message::ClearAll),
             ServerEvent::SetDnd(enabled) => self.handle(Message::SetDnd(enabled)),
@@ -547,7 +560,6 @@ impl Center {
 
     fn remove(&mut self, id: u32) -> Task<Message> {
         self.history.retain(|e| e.n.id != id);
-        self.sync_count();
         self.leave(|n| n.id == id)
     }
 
@@ -610,12 +622,12 @@ where
     Strings<'a>: slint::Global<'a, W>,
 {
     let text = ui.global::<Strings>();
-    text.set_title(strings::TITLE.into());
-    text.set_empty(strings::EMPTY.into());
-    text.set_clear_all(strings::CLEAR_ALL.into());
-    text.set_do_not_disturb(strings::DND.into());
-    text.set_dismiss(strings::DISMISS.into());
-    text.set_close(strings::CLOSE.into());
+    text.set_title(strings::title().into());
+    text.set_empty(strings::empty().into());
+    text.set_clear_all(strings::clear_all().into());
+    text.set_do_not_disturb(strings::dnd().into());
+    text.set_dismiss(strings::dismiss().into());
+    text.set_close(strings::close().into());
 }
 
 fn toast_window(dispatch: &Dispatch<Message>) -> Result<ToastWindow, PlatformError> {
@@ -821,8 +833,8 @@ mod tests {
         let mut center = center();
         center.drawer.open();
         let mut ui = Ui::new(Drawer(center), |_, dispatch| drawer_window(&dispatch));
-        ui.assert_shows(strings::EMPTY);
-        assert!(!ui.can_click(strings::CLEAR_ALL));
+        ui.assert_shows(strings::empty());
+        assert!(!ui.can_click(strings::clear_all()));
         ui.shot("drawer-empty", 380.0, 500.0);
         let actions = ["default", "Open", "reply", "Reply"];
         ui.send(notify(notification::RawNotification {
@@ -839,13 +851,13 @@ mod tests {
         assert!(ui.press("Another one").is_empty());
         assert!(matches!(ui.press("A message")[..], [Message::Click(1)]));
         assert!(matches!(ui.press("Reply")[..], [Message::Act(1, 0)]));
-        ui.click(strings::DND);
+        ui.click(strings::dnd());
         assert!(ui.app.0.dnd);
         ui.shot("drawer", 380.0, 700.0);
         ui.click("Reply");
         assert!(!ui.shows("A message"));
-        ui.click(strings::CLEAR_ALL);
-        ui.assert_shows(strings::EMPTY);
+        ui.click(strings::clear_all());
+        ui.assert_shows(strings::empty());
     }
 
     #[test]
@@ -870,5 +882,20 @@ mod tests {
         ui.send(Message::Server(ServerEvent::Notify(Box::new(photo))));
         settle();
         ui.shot("toasts", 340.0, height(&ui));
+    }
+
+    #[test]
+    fn other_programs_see_the_history() {
+        let mut center = center();
+        let _ = center.update(notify(raw(41, "One")));
+        let _ = center.update(notify(raw(42, "Two")));
+        let (note, picture) = center.history[0].public();
+        assert_eq!((note.id, note.summary.as_str()), (42, "Two"));
+        assert_eq!(note.pictured, picture.is_some());
+        // As the panel's sidebar asks for it.
+        let _ = center.update(Message::Server(ServerEvent::Dismiss(42)));
+        assert_eq!(center.history.len(), 1);
+        let _ = center.update(Message::Server(ServerEvent::Act(41, None)));
+        assert!(center.history.is_empty());
     }
 }

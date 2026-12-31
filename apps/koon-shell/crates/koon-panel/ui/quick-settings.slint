@@ -1,9 +1,10 @@
 // The control centre that opens from the bar: a page with toggles, levels and
 // what plays, and one each for the networks and the Bluetooth devices.
 
-import { ButtonStyle, Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Input, M3Slider, M3Toggle, PillButton, PillIconButton, PillScroll, StateLayer, Theme } from "@koon-theme";
+import { Caption, Curve, Dots, FocusRing, Heading, Icon, Kind, M3Slider, M3Toggle, PillIconButton, StateLayer, Theme } from "@koon-theme";
 import { Avatar, Look, MenuRow, Slide } from "@koon-shell/shell.slint";
 import { Media, MediaCard } from "@koon-shell/media.slint";
+import { Access, BluetoothDevices, Device, Failure, Mark, Networks, Strings } from "connections.slint";
 
 export enum Page { main, wifi, bluetooth }
 
@@ -24,66 +25,11 @@ export struct Output {
     chosen: bool,
 }
 
-// A Wi-Fi network.
-export struct Access {
-    ssid: string,
-    icon: image,
-    strength: string,
-    secured: bool,
-    active: bool,
-    // Its password is being asked for.
-    picked: bool,
-}
-
-// A Bluetooth device.
-export struct Device {
-    path: string,
-    icon: image,
-    name: string,
-    status: string,
-    highlighted: bool,
-    enabled: bool,
-    connected: bool,
-    battery: string,
-    battery-low: bool,
-    // The button that forgets it is shown.
-    menu: bool,
-    busy: bool,
-}
-
+// What ends or interrupts the session.
 export struct Action {
     icon: image,
     label: string,
     danger: bool,
-}
-
-export global Strings {
-    in property <string> settings;
-    in property <string> details;
-    in property <string> graphics;
-    in property <string> volume;
-    in property <string> mute;
-    in property <string> brightness;
-    in property <string> output;
-    in property <string> advanced-audio;
-    in property <string> lock;
-    in property <string> power;
-    in property <string> back;
-    in property <string> wifi;
-    in property <string> no-networks;
-    in property <string> password;
-    in property <string> show-password;
-    in property <string> hide-password;
-    in property <string> connect;
-    in property <string> connecting;
-    in property <string> rescan;
-    in property <string> bluetooth;
-    in property <string> my-devices;
-    in property <string> no-devices;
-    in property <string> available-devices;
-    in property <string> options;
-    in property <string> forget;
-    in property <string> close;
 }
 
 component QuickTile inherits Rectangle {
@@ -373,103 +319,6 @@ component PageHeader inherits HorizontalLayout {
     }
 }
 
-// Two lines about a network or a device.
-component Entry inherits Rectangle {
-    in property <image> icon;
-    in property <string> title;
-    in property <string> detail;
-    in property <bool> highlighted;
-    in property <bool> enabled: true;
-    callback clicked();
-    property <color> ink: root.highlighted ? Theme.on-secondary-container : Theme.on-surface;
-    property <color> soft: root.highlighted ? Theme.on-secondary-container : Theme.on-surface-variant;
-    height: 44px;
-    min-width: 0px;
-    horizontal-stretch: 1;
-    border-radius: self.height / 2;
-    background: Theme.secondary-container.with-alpha(root.highlighted ? 1 : 0);
-    animate background { duration: Theme.fast; easing: ease-out; }
-    accessible-role: button;
-    accessible-label: root.title;
-    accessible-description: root.detail;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if (root.enabled) { root.clicked(); } }
-    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; }
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            Icon { source: root.icon; size: 16px; colorize: root.ink; }
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            Text {
-                min-width: 0px;
-                text: root.title;
-                color: root.ink;
-                font-size: Theme.text-body;
-                font-weight: 500;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Text {
-                min-width: 0px;
-                text: root.detail;
-                color: root.soft;
-                font-size: 11px;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-        @children
-    }
-    FocusRing { shown: scope.has-focus; }
-    scope := FocusScope {
-        enabled: root.enabled;
-        focus-on-click: false;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                if (!event.repeat) { root.clicked(); }
-                return EventResult.accept;
-            }
-            return EventResult.reject;
-        }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component Mark inherits VerticalLayout {
-    in property <image> source;
-    in property <color> ink;
-    alignment: center;
-    Icon { source: root.source; size: 16px; colorize: root.ink; }
-}
-
-// In the place of the first row of an empty list.
-component Nothing inherits Text {
-    height: 44px;
-    color: Theme.on-surface-variant;
-    font-size: Theme.text-caption;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-}
-
-// NetworkManager and BlueZ explain failures in whole sentences.
-component Failure inherits Text {
-    min-height: 16px;
-    min-width: 0px;
-    color: Theme.error;
-    font-size: Theme.text-caption;
-    wrap: word-wrap;
-}
-
 // A page comes from the side that it lies on.
 component PageFrame inherits Rectangle {
     in property <bool> current;
@@ -483,75 +332,6 @@ component PageFrame inherits Rectangle {
     opacity: root.shown;
     // The first half is read also while it is hidden, for the next time.
     visible: root.shown > 0 && root.current;
-}
-
-component Devices inherits VerticalLayout {
-    in property <string> title;
-    in property <string> nothing;
-    in property <[Device]> devices;
-    // They can be forgotten.
-    in property <bool> known;
-    callback chosen(path: string, connected: bool);
-    callback menu-toggled(path: string, open: bool);
-    callback forgotten(path: string);
-    spacing: 2px;
-    HorizontalLayout {
-        height: 20px;
-        padding-left: 16px;
-        Text {
-            text: root.title;
-            color: Theme.on-surface-variant;
-            font-size: Theme.text-caption;
-            font-weight: 600;
-            vertical-alignment: center;
-        }
-    }
-    if root.devices.length == 0: Nothing { text: root.nothing; }
-    for device in root.devices: HorizontalLayout {
-        spacing: 4px;
-        Entry {
-            icon: device.icon;
-            title: device.name;
-            detail: device.status;
-            highlighted: device.highlighted;
-            enabled: device.enabled;
-            clicked => { root.chosen(device.path, device.connected); }
-            if device.battery != "": HorizontalLayout {
-                property <color> ink: device.battery-low ? Theme.error : Theme.on-secondary-container;
-                spacing: 4px;
-                Mark { source: @image-url("../../koon-core/ui/icons/battery.svg"); ink: parent.ink; }
-                Text {
-                    text: device.battery;
-                    color: parent.ink;
-                    font-size: Theme.text-caption;
-                    vertical-alignment: center;
-                }
-            }
-        }
-        if root.known && device.menu: VerticalLayout {
-            alignment: center;
-            PillButton {
-                compact: true;
-                style: ButtonStyle.danger;
-                icon: @image-url("../../koon-core/ui/icons/trash.svg");
-                text: Strings.forget;
-                enabled: !device.busy;
-                clicked => { root.forgotten(device.path); }
-            }
-        }
-        if root.known: VerticalLayout {
-            alignment: center;
-            PillIconButton {
-                icon: device.menu ? @image-url("../../koon-core/ui/icons/close.svg")
-                    : @image-url("../../koon-core/ui/icons/more.svg");
-                label: device.menu ? Strings.close : device.name + " · " + Strings.options;
-                size: 32px;
-                icon-size: 16px;
-                enabled: device.menu || !device.busy;
-                clicked => { root.menu-toggled(device.path, !device.menu); }
-            }
-        }
-    }
 }
 
 // Whose session this is.
@@ -934,67 +714,16 @@ export component QuickSettingsWindow inherits Window {
                         back => { root.back(); }
                         toggled => { root.toggle-wifi(); }
                     }
-                    if root.networks.length == 0: Nothing { text: Strings.no-networks; }
-                    if root.networks.length > 0: PillScroll {
-                        // Six rows; more scroll.
-                        height: min(6 * 44px + 5 * 2px, self.content-height);
-                        VerticalLayout {
-                            spacing: 2px;
-                            for network in root.networks: Entry {
-                                icon: network.icon;
-                                title: network.ssid;
-                                detail: network.strength;
-                                highlighted: network.active || network.picked;
-                                enabled: !root.connecting;
-                                clicked => { root.pick-network(network.ssid); }
-                                if network.secured: Mark {
-                                    source: @image-url("../../koon-core/ui/icons/lock.svg");
-                                    ink: network.active || network.picked ? Theme.on-secondary-container
-                                        : Theme.on-surface-variant;
-                                }
-                                if network.active: Mark {
-                                    source: @image-url("../../koon-core/ui/icons/check.svg");
-                                    ink: Theme.on-secondary-container;
-                                }
-                            }
-                        }
-                    }
-                    if root.asks-password: HorizontalLayout {
-                        spacing: 8px;
-                        field := M3Input {
-                            horizontal-stretch: 1;
-                            label: Strings.password;
-                            placeholder: Strings.password;
-                            password: true;
-                            reveal-label: Strings.show-password;
-                            hide-label: Strings.hide-password;
-                            value: root.password;
-                            enabled: !root.connecting;
-                            invalid: root.wifi-error != "";
-                            edited(text) => { root.password-edited(text); }
-                            accepted => { root.connect-network(); }
-                            init => { self.focus(); }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            PillButton {
-                                text: root.connecting ? Strings.connecting : Strings.connect;
-                                enabled: root.password != "" && !root.connecting;
-                                busy: root.connecting;
-                                clicked => { root.connect-network(); }
-                            }
-                        }
-                    }
-                    if root.wifi-error != "": Failure { text: root.wifi-error; }
-                    HorizontalLayout {
-                        alignment: end;
-                        PillButton {
-                            compact: true;
-                            style: ButtonStyle.plain;
-                            icon: @image-url("../../koon-core/ui/icons/restart.svg");
-                            text: Strings.rescan;
-                            clicked => { root.rescan(); }
-                        }
+                    Networks {
+                        networks: root.networks;
+                        asks-password: root.asks-password;
+                        password: root.password;
+                        connecting: root.connecting;
+                        error: root.wifi-error;
+                        chosen(ssid) => { root.pick-network(ssid); }
+                        password-edited(text) => { root.password-edited(text); }
+                        accepted => { root.connect-network(); }
+                        rescan => { root.rescan(); }
                     }
                 }
             }
@@ -1021,26 +750,14 @@ export component QuickSettingsWindow inherits Window {
                             clicked => { root.scan(); }
                         }
                     }
-                    PillScroll {
-                        height: min(340px, self.content-height);
-                        VerticalLayout {
-                            spacing: 12px;
-                            Devices {
-                                title: Strings.my-devices;
-                                nothing: Strings.no-devices;
-                                devices: root.devices;
-                                known: true;
-                                chosen(path, connected) => { root.use-device(path, connected); }
-                                menu-toggled(path, open) => { root.device-menu(path, open); }
-                                forgotten(path) => { root.forget-device(path); }
-                            }
-                            Devices {
-                                title: Strings.available-devices;
-                                nothing: root.nothing-available;
-                                devices: root.available;
-                                chosen(path, connected) => { root.pair-device(path); }
-                            }
-                        }
+                    BluetoothDevices {
+                        devices: root.devices;
+                        available: root.available;
+                        nothing-available: root.nothing-available;
+                        used(path, connected) => { root.use-device(path, connected); }
+                        paired(path) => { root.pair-device(path); }
+                        menu-toggled(path, open) => { root.device-menu(path, open); }
+                        forgotten(path) => { root.forget-device(path); }
                     }
                     if root.bluetooth-error != "": Failure { text: root.bluetooth-error; }
                 }

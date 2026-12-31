@@ -35,6 +35,17 @@ pub fn text(en: &'static str, tr: &'static str) -> &'static str {
     if turkish() { tr } else { en }
 }
 
+/// Functions that give texts in the language of the shell:
+/// `texts! { back = "Back", "Geri"; }`.
+#[macro_export]
+macro_rules! texts {
+    ($($(#[$about:meta])* $name:ident = $en:literal, $tr:literal;)*) => {
+        $($(#[$about])* pub fn $name() -> &'static str {
+            $crate::locale::text($en, $tr)
+        })*
+    };
+}
+
 /// Map `$LC_ALL` / `$LC_TIME` / `$LANG` (e.g. `tr_TR.UTF-8`) to a chrono
 /// locale for localised day and month names.
 pub fn system_locale() -> Locale {

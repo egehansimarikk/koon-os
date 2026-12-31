@@ -142,9 +142,8 @@ impl Panel {
             Event::Choose(index) => match CHOICES.get(index) {
                 Some(Choice::End(action)) => self.end_session(*action),
                 Some(Choice::Tasks) => {
-                    self.close_view();
                     self.start(self.config.impulse.text("apps.taskManager"));
-                    Task::none()
+                    self.close_view()
                 }
                 None => Task::none(),
             },

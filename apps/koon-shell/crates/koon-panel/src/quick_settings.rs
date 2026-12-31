@@ -42,7 +42,7 @@ use koon_core::pictures::{self, Scalable};
 use koon_core::ui::{refreshed, truncate};
 use koon_core::users::{self, UserAccount};
 use koon_m3::{Dispatch, Job, Task};
-use slint::{ComponentHandle, Image, PlatformError, SharedString};
+use slint::{ComponentHandle, Global, Image, PlatformError, SharedString};
 
 use crate::{
     Access, Action, Device, Message, Output, Page, Panel, QuickSettingsWindow, Strings, Tile,
@@ -51,55 +51,57 @@ use crate::{
 
 /// UI strings.
 mod strings {
-    pub const WIFI: &str = "Wi-Fi";
-    pub const BLUETOOTH: &str = "Bluetooth";
-    pub const DND: &str = "Do Not Disturb";
-    pub const POWER_MODE: &str = "Power Mode";
-    pub const ON: &str = "On";
-    pub const OFF: &str = "Off";
-    pub const UNAVAILABLE: &str = "Unavailable";
-    pub const NOT_CONNECTED: &str = "Not connected";
-    /// An output with nothing in its jack.
-    pub const UNPLUGGED: &str = "not plugged in";
-    pub const NO_NETWORKS: &str = "No networks found";
-    pub const NO_DEVICES: &str = "No paired devices";
-    pub const MY_DEVICES: &str = "My Devices";
-    pub const AVAILABLE_DEVICES: &str = "Available Devices";
-    pub const SEARCHING: &str = "Searching…";
-    pub const NO_NEW_DEVICES: &str = "No new devices found";
-    pub const BLUETOOTH_OFF: &str = "Bluetooth is off";
-    pub const CONNECTED: &str = "Connected";
-    pub const PAIRED: &str = "Paired";
-    pub const PAIRING: &str = "Pairing…";
-    pub const DISCONNECTING: &str = "Disconnecting…";
-    pub const FORGETTING: &str = "Forgetting…";
-    pub const FORGET: &str = "Forget";
-    pub const TAP_TO_PAIR: &str = "Click to pair";
-    pub const PASSWORD: &str = "Password";
-    pub const CONNECT: &str = "Connect";
-    pub const CONNECTING: &str = "Connecting…";
-    pub const RESCAN: &str = "Scan again";
-    pub const OUTPUT: &str = "Output";
-    pub const ADVANCED_AUDIO: &str = "Advanced audio settings";
-    pub const GPU: &str = "Graphics";
-    pub const GPU_UNKNOWN: &str = "Unknown";
-    pub const RESTART_NEEDED: &str = "Log out or reboot to apply";
-    pub const CHARGING: &str = "Charging";
-    pub const FAILED: &str = "Connection failed";
-    // Names of what has only a picture, or no words of its own.
-    pub const SETTINGS: &str = "Settings";
-    pub const DETAILS: &str = "Details";
-    pub const VOLUME: &str = "Volume";
-    pub const MUTE: &str = "Mute";
-    pub const BRIGHTNESS: &str = "Brightness";
-    pub const LOCK: &str = "Lock Screen";
-    pub const POWER: &str = "Power Menu";
-    pub const BACK: &str = "Back";
-    pub const SHOW_PASSWORD: &str = "Show password";
-    pub const HIDE_PASSWORD: &str = "Hide password";
-    pub const SCAN: &str = "Scan for devices";
-    pub const OPTIONS: &str = "Options";
-    pub const CLOSE: &str = "Close";
+    koon_core::texts! {
+        wifi = "Wi-Fi", "Wi-Fi";
+        bluetooth = "Bluetooth", "Bluetooth";
+        dnd = "Do Not Disturb", "Rahatsız Etme";
+        power_mode = "Power Mode", "Güç Modu";
+        on = "On", "Açık";
+        off = "Off", "Kapalı";
+        unavailable = "Unavailable", "Kullanılamıyor";
+        not_connected = "Not connected", "Bağlı değil";
+        /// An output with nothing in its jack.
+        unplugged = "not plugged in", "takılı değil";
+        no_networks = "No networks found", "Ağ bulunamadı";
+        no_devices = "No paired devices", "Eşleşmiş cihaz yok";
+        my_devices = "My Devices", "Cihazlarım";
+        available_devices = "Available Devices", "Kullanılabilir Cihazlar";
+        searching = "Searching…", "Aranıyor…";
+        no_new_devices = "No new devices found", "Yeni cihaz bulunamadı";
+        bluetooth_off = "Bluetooth is off", "Bluetooth kapalı";
+        connected = "Connected", "Bağlı";
+        paired = "Paired", "Eşleşmiş";
+        pairing = "Pairing…", "Eşleştiriliyor…";
+        disconnecting = "Disconnecting…", "Bağlantı kesiliyor…";
+        forgetting = "Forgetting…", "Unutuluyor…";
+        forget = "Forget", "Unut";
+        tap_to_pair = "Click to pair", "Eşleştirmek için tıkla";
+        password = "Password", "Parola";
+        connect = "Connect", "Bağlan";
+        connecting = "Connecting…", "Bağlanıyor…";
+        rescan = "Scan again", "Yeniden tara";
+        output = "Output", "Çıkış";
+        advanced_audio = "Advanced audio settings", "Gelişmiş ses ayarları";
+        gpu = "Graphics", "Ekran kartı";
+        gpu_unknown = "Unknown", "Bilinmiyor";
+        restart_needed = "Log out or reboot to apply", "Uygulamak için oturumu kapat ya da yeniden başlat";
+        charging = "Charging", "Şarj oluyor";
+        failed = "Connection failed", "Bağlanılamadı";
+        // Names of what has only a picture, or no words of its own.
+        settings = "Settings", "Ayarlar";
+        details = "Details", "Ayrıntılar";
+        volume = "Volume", "Ses düzeyi";
+        mute = "Mute", "Sesi kapat";
+        brightness = "Brightness", "Parlaklık";
+        lock = "Lock Screen", "Ekranı Kilitle";
+        power = "Power Menu", "Güç Menüsü";
+        back = "Back", "Geri";
+        show_password = "Show password", "Parolayı göster";
+        hide_password = "Hide password", "Parolayı gizle";
+        scan = "Scan for devices", "Cihaz ara";
+        options = "Options", "Seçenekler";
+        close = "Close", "Kapat";
+    }
 }
 
 /// Size of the picture in the header (`Avatar`).
@@ -124,10 +126,10 @@ pub enum BtOp {
 impl BtOp {
     fn label(self) -> &'static str {
         match self {
-            BtOp::Pairing => strings::PAIRING,
-            BtOp::Connecting => strings::CONNECTING,
-            BtOp::Disconnecting => strings::DISCONNECTING,
-            BtOp::Forgetting => strings::FORGETTING,
+            BtOp::Pairing => strings::pairing(),
+            BtOp::Connecting => strings::connecting(),
+            BtOp::Disconnecting => strings::disconnecting(),
+            BtOp::Forgetting => strings::forgetting(),
         }
     }
 }
@@ -315,7 +317,7 @@ impl QuickSettings {
     }
 
     /// A Bluetooth scan we started is running.
-    fn scanning(&self) -> bool {
+    pub(crate) fn scanning(&self) -> bool {
         self.scan.is_some()
     }
 
@@ -353,12 +355,12 @@ impl QuickSettings {
         }
     }
 
-    fn volume_level(&self) -> Option<u8> {
+    pub(crate) fn volume_level(&self) -> Option<u8> {
         let vol = self.data.volume?;
         Some(self.volume_drag.unwrap_or(vol.percent).min(100))
     }
 
-    fn brightness_level(&self) -> Option<u8> {
+    pub(crate) fn brightness_level(&self) -> Option<u8> {
         let level = self.data.brightness?;
         Some(self.brightness_drag.unwrap_or(level).min(100))
     }
@@ -385,6 +387,20 @@ impl QuickSettings {
 }
 
 impl Panel {
+    /// Picture, status and whether it is on, for the network's toggle.
+    pub(crate) fn network_state(&self) -> (&'static [u8], String, bool) {
+        let on = self.qs.has_wifi() && self.qs.wifi_on();
+        match &self.status.network {
+            Some(NetworkStatus::Wired { name }) => (symbolic::ETHERNET, name.clone(), true),
+            _ if !self.qs.has_wifi() => (symbolic::OFFLINE, strings::unavailable().into(), false),
+            _ if !on => (symbolic::OFFLINE, strings::off().into(), false),
+            Some(NetworkStatus::Wifi { ssid, strength }) => {
+                (symbolic::wifi(*strength), ssid.clone(), true)
+            }
+            _ => (symbolic::WIFI, strings::not_connected().into(), true),
+        }
+    }
+
     pub(crate) fn toggle_quick_settings(&mut self) -> Task<Message> {
         if self.qs_popover.is_open() {
             self.close_quick_settings()
@@ -489,7 +505,9 @@ impl Panel {
                 Task::none()
             }
             Message::QsRefresh => {
-                if !self.qs_popover.is_open() {
+                if !self.qs_popover.is_open()
+                    && !self.views.is_open(crate::views::View::SidebarRight)
+                {
                     return Task::none();
                 }
                 let mut tasks = vec![Task::perform(fetch(), |s| Message::QsSnapshot(Box::new(s)))];
@@ -793,7 +811,7 @@ impl Panel {
                 if let Err(err) = koon_core::launch::spawn_shell("koon-settings", None) {
                     log::error!("cannot start koon-settings: {err}");
                 }
-                self.close_quick_settings()
+                Task::batch([self.close_view(), self.close_quick_settings()])
             }
             Message::DndToggle => match self.qs.data.center {
                 Some(mut center) => {
@@ -899,9 +917,9 @@ impl Panel {
         let shown = self.qs.perf.as_ref().filter(|_| self.qs.gpu_row_shown());
         ui.set_show_graphics(shown.is_some());
         if let Some(perf) = shown {
-            ui.set_graphics(text(perf.gpu.as_deref().unwrap_or(strings::GPU_UNKNOWN)));
+            ui.set_graphics(text(perf.gpu.as_deref().unwrap_or(strings::gpu_unknown())));
             ui.set_graphics_note(match perf.action_required {
-                true => strings::RESTART_NEEDED.into(),
+                true => strings::restart_needed().into(),
                 false => SharedString::new(),
             });
         }
@@ -912,7 +930,7 @@ impl Panel {
             Some(Battery {
                 percent,
                 charging: true,
-            }) => format!("{percent}% · {}", strings::CHARGING).into(),
+            }) => format!("{percent}% · {}", strings::charging()).into(),
             Some(Battery { percent, .. }) => format!("{percent}%").into(),
             None => SharedString::new(),
         });
@@ -931,14 +949,14 @@ impl Panel {
             Quick::Wifi => {
                 let on = d.has_wifi && d.wifi_enabled.unwrap_or(false);
                 let status = match &self.status.network {
-                    _ if !d.has_wifi => strings::UNAVAILABLE,
-                    _ if !on => strings::OFF,
+                    _ if !d.has_wifi => strings::unavailable(),
+                    _ if !on => strings::off(),
                     Some(NetworkStatus::Wifi { ssid, .. }) => ssid,
-                    _ => strings::NOT_CONNECTED,
+                    _ => strings::not_connected(),
                 };
                 Tile {
                     icon: glyph(symbolic::WIFI),
-                    title: strings::WIFI.into(),
+                    title: strings::wifi().into(),
                     status: text(status),
                     on,
                     enabled: d.has_wifi,
@@ -948,14 +966,14 @@ impl Panel {
             Quick::Bluetooth => {
                 let bt = &d.bluetooth;
                 let status = match bt.devices.iter().find(|d| d.connected) {
-                    _ if bt.adapter.is_none() => strings::UNAVAILABLE,
-                    _ if !bt.powered => strings::OFF,
+                    _ if bt.adapter.is_none() => strings::unavailable(),
+                    _ if !bt.powered => strings::off(),
                     Some(device) => &device.name,
-                    None => strings::ON,
+                    None => strings::on(),
                 };
                 Tile {
                     icon: glyph(symbolic::BLUETOOTH),
-                    title: strings::BLUETOOTH.into(),
+                    title: strings::bluetooth().into(),
                     status: text(status),
                     on: bt.powered,
                     enabled: bt.adapter.is_some(),
@@ -964,13 +982,13 @@ impl Panel {
             }
             Quick::Dnd => {
                 let status = match d.center {
-                    Some(c) if c.dnd => strings::ON,
-                    Some(_) => strings::OFF,
-                    None => strings::UNAVAILABLE,
+                    Some(c) if c.dnd => strings::on(),
+                    Some(_) => strings::off(),
+                    None => strings::unavailable(),
                 };
                 Tile {
                     icon: glyph(symbolic::MOON),
-                    title: strings::DND.into(),
+                    title: strings::dnd().into(),
                     status: status.into(),
                     on: d.center.is_some_and(|c| c.dnd),
                     enabled: d.center.is_some(),
@@ -984,9 +1002,9 @@ impl Panel {
                         Some(PowerProfile::PowerSaver) => symbolic::LEAF,
                         _ => symbolic::GAUGE,
                     }),
-                    title: strings::POWER_MODE.into(),
+                    title: strings::power_mode().into(),
                     status: active
-                        .map_or(strings::UNAVAILABLE, PowerProfile::label)
+                        .map_or(strings::unavailable(), PowerProfile::label)
                         .into(),
                     on: active.is_some_and(|p| p != PowerProfile::Balanced),
                     enabled: active.is_some(),
@@ -1016,7 +1034,7 @@ impl Panel {
             name: if s.plugged {
                 text(&s.name)
             } else {
-                text(&format!("{} ({})", s.name, strings::UNPLUGGED))
+                text(&format!("{} ({})", s.name, strings::unplugged()))
             },
             chosen: s.default,
         });
@@ -1032,44 +1050,118 @@ impl Panel {
 
     fn sync_wifi(&self, ui: &QuickSettingsWindow) {
         let qs = &self.qs;
-        ui.set_wifi(qs.data.wifi_enabled.unwrap_or(false));
-        let networks = qs.access_points.iter().map(|ap| Access {
+        ui.set_wifi(qs.wifi_on());
+        ui.set_networks(refreshed(ui.get_networks(), qs.networks()));
+        ui.set_asks_password(qs.asks_password());
+        ui.set_password(qs.password().into());
+        ui.set_connecting(qs.connecting());
+        ui.set_wifi_error(qs.wifi_error());
+    }
+
+    fn sync_bluetooth(&self, ui: &QuickSettingsWindow) {
+        let qs = &self.qs;
+        ui.set_bluetooth(qs.bluetooth_on());
+        ui.set_scanning(qs.scanning());
+        ui.set_nothing_available(qs.nothing_available().into());
+        ui.set_devices(refreshed(ui.get_devices(), qs.paired()));
+        ui.set_available(refreshed(ui.get_available(), qs.available()));
+        ui.set_bluetooth_error(qs.bluetooth_error());
+    }
+}
+
+/// What the sidebar shows too.
+impl QuickSettings {
+    /// What is known already, for whoever opens.
+    pub(crate) fn prepare(&mut self, volume: Option<Volume>, center: Option<CenterState>) {
+        self.reset_transient();
+        self.view = View::Main;
+        self.data.volume = volume;
+        self.data.center = center;
+    }
+
+    pub(crate) fn wifi_on(&self) -> bool {
+        self.data.wifi_enabled.unwrap_or(false)
+    }
+
+    pub(crate) fn has_wifi(&self) -> bool {
+        self.data.has_wifi
+    }
+
+    pub(crate) fn networks(&self) -> Vec<Access> {
+        let networks = self.access_points.iter().map(|ap| Access {
             ssid: ap.ssid.as_str().into(),
             icon: glyph(symbolic::wifi(ap.strength)),
             strength: format!("{}%", ap.strength).into(),
             secured: ap.secured,
             active: ap.active,
-            picked: qs.selected.as_deref() == Some(ap.ssid.as_str()),
+            picked: self.selected.as_deref() == Some(ap.ssid.as_str()),
         });
-        ui.set_networks(refreshed(ui.get_networks(), networks.collect()));
-        ui.set_asks_password(qs.asks_password());
-        ui.set_password(qs.password.as_str().into());
-        ui.set_connecting(qs.connecting);
-        ui.set_wifi_error(reason(qs.wifi_error.as_deref()));
+        networks.collect()
     }
 
-    fn sync_bluetooth(&self, ui: &QuickSettingsWindow) {
-        let qs = &self.qs;
-        let bt = &qs.data.bluetooth;
-        ui.set_bluetooth(bt.powered);
-        ui.set_scanning(qs.scanning());
-        ui.set_nothing_available(match () {
-            () if !bt.powered => strings::BLUETOOTH_OFF.into(),
-            () if qs.scanning() || bt.discovering => strings::SEARCHING.into(),
-            () => strings::NO_NEW_DEVICES.into(),
-        });
-        let paired = bt.devices.iter().map(|d| qs.device(d, true));
-        ui.set_devices(refreshed(ui.get_devices(), paired.collect()));
-        let available = bt.available.iter().map(|d| qs.device(d, false));
-        ui.set_available(refreshed(ui.get_available(), available.collect()));
-        ui.set_bluetooth_error(reason(qs.bt_error.as_deref()));
+    pub(crate) fn password(&self) -> &str {
+        &self.password
+    }
+
+    pub(crate) fn connecting(&self) -> bool {
+        self.connecting
+    }
+
+    pub(crate) fn wifi_error(&self) -> SharedString {
+        reason(self.wifi_error.as_deref())
+    }
+
+    pub(crate) fn bluetooth_on(&self) -> bool {
+        self.data.bluetooth.powered
+    }
+
+    /// Its status, whether it is on, and whether there is any.
+    pub(crate) fn bluetooth(&self) -> (String, bool, bool) {
+        let bt = &self.data.bluetooth;
+        let status = match bt.devices.iter().find(|d| d.connected) {
+            _ if bt.adapter.is_none() => strings::unavailable(),
+            _ if !bt.powered => strings::off(),
+            Some(device) => &device.name,
+            None => strings::on(),
+        };
+        (status.to_owned(), bt.powered, bt.adapter.is_some())
+    }
+
+    pub(crate) fn nothing_available(&self) -> &'static str {
+        match () {
+            () if !self.data.bluetooth.powered => strings::bluetooth_off(),
+            () if self.scanning() || self.data.bluetooth.discovering => strings::searching(),
+            () => strings::no_new_devices(),
+        }
+    }
+
+    pub(crate) fn paired(&self) -> Vec<Device> {
+        let devices = self.data.bluetooth.devices.iter();
+        devices.map(|d| self.device(d, true)).collect()
+    }
+
+    pub(crate) fn available(&self) -> Vec<Device> {
+        let devices = self.data.bluetooth.available.iter();
+        devices.map(|d| self.device(d, false)).collect()
+    }
+
+    pub(crate) fn bluetooth_error(&self) -> SharedString {
+        reason(self.bt_error.as_deref())
+    }
+
+    pub(crate) fn sinks(&self) -> &[Sink] {
+        &self.data.sinks
+    }
+
+    pub(crate) fn profile(&self) -> Option<PowerProfile> {
+        self.data.profiles.as_ref().map(|p| p.active)
     }
 }
 
 impl QuickSettings {
     /// The password of the picked network is needed: it is new here, or its
     /// saved profile didn't connect.
-    fn asks_password(&self) -> bool {
+    pub(crate) fn asks_password(&self) -> bool {
         self.access_points.iter().any(|ap| {
             self.selected.as_ref() == Some(&ap.ssid)
                 && ap.secured
@@ -1083,9 +1175,9 @@ impl QuickSettings {
         let op = self.bt_ops.get(&dev.path).copied();
         let status = match op {
             Some(op) => op.label(),
-            None if !paired => strings::TAP_TO_PAIR,
-            None if dev.connected => strings::CONNECTED,
-            None => strings::PAIRED,
+            None if !paired => strings::tap_to_pair(),
+            None if dev.connected => strings::connected(),
+            None => strings::paired(),
         };
         let battery = dev.battery.filter(|_| paired && dev.connected);
         Device {
@@ -1129,36 +1221,44 @@ fn action(action: SessionAction) -> Action {
     }
 }
 
+/// The texts of `connections.slint` and of the card.
+pub fn fill_strings<'a, W: ComponentHandle>(ui: &'a W)
+where
+    Strings<'a>: Global<'a, W>,
+{
+    let names = ui.global::<Strings>();
+    names.set_settings(strings::settings().into());
+    names.set_details(strings::details().into());
+    names.set_graphics(strings::gpu().into());
+    names.set_volume(strings::volume().into());
+    names.set_mute(strings::mute().into());
+    names.set_brightness(strings::brightness().into());
+    names.set_output(strings::output().into());
+    names.set_advanced_audio(strings::advanced_audio().into());
+    names.set_lock(strings::lock().into());
+    names.set_power(strings::power().into());
+    names.set_back(strings::back().into());
+    names.set_wifi(strings::wifi().into());
+    names.set_no_networks(strings::no_networks().into());
+    names.set_password(strings::password().into());
+    names.set_show_password(strings::show_password().into());
+    names.set_hide_password(strings::hide_password().into());
+    names.set_connect(strings::connect().into());
+    names.set_connecting(strings::connecting().into());
+    names.set_rescan(strings::rescan().into());
+    names.set_bluetooth(strings::bluetooth().into());
+    names.set_my_devices(strings::my_devices().into());
+    names.set_no_devices(strings::no_devices().into());
+    names.set_available_devices(strings::available_devices().into());
+    names.set_options(strings::options().into());
+    names.set_forget(strings::forget().into());
+    names.set_close(strings::close().into());
+}
+
 pub fn window(dispatch: &Dispatch<Message>) -> Result<QuickSettingsWindow, PlatformError> {
     let ui = QuickSettingsWindow::new()?;
-    let names = ui.global::<Strings>();
-    names.set_settings(strings::SETTINGS.into());
-    names.set_details(strings::DETAILS.into());
-    names.set_graphics(strings::GPU.into());
-    names.set_volume(strings::VOLUME.into());
-    names.set_mute(strings::MUTE.into());
-    names.set_brightness(strings::BRIGHTNESS.into());
-    names.set_output(strings::OUTPUT.into());
-    names.set_advanced_audio(strings::ADVANCED_AUDIO.into());
-    names.set_lock(strings::LOCK.into());
-    names.set_power(strings::POWER.into());
-    names.set_back(strings::BACK.into());
-    names.set_wifi(strings::WIFI.into());
-    names.set_no_networks(strings::NO_NETWORKS.into());
-    names.set_password(strings::PASSWORD.into());
-    names.set_show_password(strings::SHOW_PASSWORD.into());
-    names.set_hide_password(strings::HIDE_PASSWORD.into());
-    names.set_connect(strings::CONNECT.into());
-    names.set_connecting(strings::CONNECTING.into());
-    names.set_rescan(strings::RESCAN.into());
-    names.set_bluetooth(strings::BLUETOOTH.into());
-    names.set_my_devices(strings::MY_DEVICES.into());
-    names.set_no_devices(strings::NO_DEVICES.into());
-    names.set_available_devices(strings::AVAILABLE_DEVICES.into());
-    names.set_options(strings::OPTIONS.into());
-    names.set_forget(strings::FORGET.into());
-    names.set_close(strings::CLOSE.into());
-    ui.set_scan_label(strings::SCAN.into());
+    fill_strings(&ui);
+    ui.set_scan_label(strings::scan().into());
     let actions = SessionAction::ALL.map(action);
     ui.set_actions(refreshed(ui.get_actions(), actions.into()));
 
@@ -1212,7 +1312,7 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<QuickSettingsWindow, Platf
 fn short_error(err: &str) -> String {
     let msg = err.rsplit(": ").next().unwrap_or(err).trim();
     if msg.is_empty() {
-        strings::FAILED.to_string()
+        strings::failed().to_string()
     } else {
         msg.to_string()
     }
@@ -1385,6 +1485,7 @@ mod tests {
         let center = CenterState {
             dnd: true,
             count: 2,
+            revision: 0,
         };
         ui.send(Message::Center(Some(center)));
         ui.send(Message::Battery(Some(Battery {

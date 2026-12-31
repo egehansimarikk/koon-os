@@ -111,7 +111,9 @@ pub async fn sync_compositor() -> Result<(), String> {
             Mode::Light => look.palette.light,
         };
         crate::hyprland::set_title_bars(&TitleBars::new(&scheme))?;
-        crate::hyprland::set_effects(effects)
+        crate::hyprland::set_effects(effects)?;
+        let dim = config.impulse.enabled("light.antiFlashbang.enable");
+        crate::hyprland::set_dim_bright(dim)
     })
     .await
     .map_err(|e| e.to_string())?

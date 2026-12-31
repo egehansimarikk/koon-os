@@ -3110,6 +3110,8 @@ dependencies = [
  "koon-theme",
  "koon-wayland",
  "log",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",

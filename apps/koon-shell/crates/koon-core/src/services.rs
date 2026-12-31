@@ -142,27 +142,83 @@ pub fn ask(o: &Options, input: &str) -> Result<String, String> {
         .ok_or("No reply".into())
 }
 
-pub fn todos(edit: Option<(&str, usize)>) -> io::Result<Vec<String>> {
-    let path = crate::config::config_home().join("koon/todo.json");
-    if let Some((new, index)) = edit {
-        crate::atomic::edit(
-            &path,
-            |old| {
-                let mut list: Vec<String> = serde_json::from_str(old.unwrap_or("[]"))?;
-                if !new.trim().is_empty() {
-                    list.push(new.trim().into());
-                } else if index < list.len() {
-                    list.remove(index);
-                }
-                Ok(serde_json::to_string_pretty(&list)?)
-            },
-            || Ok(()),
-        )?;
+/// Something to do, as in the file.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "TodoFile")]
+pub struct Todo {
+    pub content: String,
+    pub done: bool,
+}
+
+/// Older lists have only the texts.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum TodoFile {
+    Text(String),
+    Full {
+        content: String,
+        #[serde(default)]
+        done: bool,
+    },
+}
+
+impl From<TodoFile> for Todo {
+    fn from(file: TodoFile) -> Self {
+        let (content, done) = match file {
+            TodoFile::Text(content) => (content, false),
+            TodoFile::Full { content, done } => (content, done),
+        };
+        Self { content, done }
     }
-    if !path.try_exists()? {
-        return Ok(vec![]);
+}
+
+fn todo_path() -> std::path::PathBuf {
+    crate::config::config_home().join("koon/todo.json")
+}
+
+pub fn todos() -> io::Result<Vec<Todo>> {
+    match std::fs::read_to_string(todo_path()) {
+        Ok(list) => Ok(serde_json::from_str(&list)?),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(err),
     }
-    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+}
+
+/// Changes the list in the file, which something else may have changed too.
+pub fn edit_todos(change: impl FnOnce(&mut Vec<Todo>)) -> io::Result<Vec<Todo>> {
+    let mut list = Vec::new();
+    crate::atomic::edit(
+        &todo_path(),
+        |old| {
+            list = serde_json::from_str(old.unwrap_or("[]"))?;
+            change(&mut list);
+            Ok(serde_json::to_string_pretty(&list)?)
+        },
+        || Ok(()),
+    )?;
+    Ok(list)
+}
+
+/// The screens stay on and unlocked while this file is there. The session
+/// removes it at login (`start-koon-desktop`).
+fn awake_path() -> Option<std::path::PathBuf> {
+    let folder = std::env::var_os("XDG_RUNTIME_DIR")?;
+    Some(std::path::PathBuf::from(folder).join("koon-keep-awake"))
+}
+
+pub fn kept_awake() -> bool {
+    awake_path().is_some_and(|path| path.exists())
+}
+
+pub fn keep_awake(on: bool) -> io::Result<()> {
+    let path = awake_path().ok_or(io::ErrorKind::NotFound)?;
+    if on {
+        return std::fs::write(path, "");
+    }
+    match std::fs::remove_file(path) {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+        _ => Ok(()),
+    }
 }
 
 pub fn resources(o: Options) -> impl futures::Stream<Item = String> {
@@ -283,6 +339,72 @@ pub async fn screen_text(color: bool) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// The engine of Kōon DSP.
+pub const DSP_UNIT: &str = "koondsp-daemon.service";
+
+async fn done(program: &str, args: &[&str]) -> Result<(), String> {
+    let run = tokio::process::Command::new(program)
+        .args(args)
+        .kill_on_drop(true)
+        .output();
+    let output = run.await.map_err(|err| format!("{program}: {err}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+}
+
+/// Listens to what plays and asks Shazam, through SongRec, what it is.
+pub async fn recognise(options: Options) -> Result<String, String> {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let sink = tokio::process::Command::new("pactl")
+        .arg("get-default-sink")
+        .output()
+        .await
+        .map_err(|err| format!("pactl: {err}"))?;
+    let source = format!("{}.monitor", String::from_utf8_lossy(&sink.stdout).trim());
+    let interval = options.number("musicRecognition.interval").clamp(1., 60.);
+    let timeout = options.number("musicRecognition.timeout").clamp(4., 120.);
+    let mut songrec = tokio::process::Command::new("songrec")
+        .args([
+            "listen",
+            "--json",
+            "--disable-mpris",
+            "--audio-device",
+            &source,
+        ])
+        .args(["--request-interval", &interval.to_string()])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|err| format!("songrec: {err}"))?;
+    let output = songrec.stdout.take().ok_or("songrec has no output")?;
+    let mut lines = BufReader::new(output).lines();
+    let song = async {
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Some(song) = song(&line) {
+                return Some(song);
+            }
+        }
+        None
+    };
+    let song = tokio::time::timeout(Duration::from_secs_f64(timeout), song).await;
+    let unknown = crate::locale::text("Nothing was found", "Bir şey bulunamadı");
+    song.ok().flatten().ok_or_else(|| unknown.to_owned())
+}
+
+/// Title and artist in an answer of SongRec.
+fn song(answer: &str) -> Option<String> {
+    let answer: Value = serde_json::from_str(answer).ok()?;
+    let track = &answer["track"];
+    let title = track["title"].as_str()?;
+    Some(match track["subtitle"].as_str() {
+        Some(artist) if !artist.is_empty() => format!("{title} — {artist}"),
+        _ => title.to_owned(),
+    })
+}
+
 pub async fn toggle(name: &str, opts: Options) -> Result<(), String> {
     use crate::dbus::{bluetooth, network, notify_center, power_profiles};
     match name {
@@ -308,11 +430,8 @@ pub async fn toggle(name: &str, opts: Options) -> Result<(), String> {
             Ok(())
         }
         "nightLight" => {
-            let mut night = crate::night_light::read().await;
-            night.enabled = !night.enabled;
-            night.temperature = opts.number("light.night.colorTemperature") as u16;
-            night.all_day = !opts.enabled("light.night.automatic");
-            crate::night_light::apply(night).await
+            let on = crate::night_light::read().await.enabled;
+            crate::night_light::apply(crate::night_light::NightLight::of(&opts, !on)).await
         }
         "darkMode" => {
             let dark = !crate::setup::prefers_dark().await.unwrap_or(true);
@@ -349,6 +468,29 @@ pub async fn toggle(name: &str, opts: Options) -> Result<(), String> {
             .map_err(|e| e.to_string())??;
             crate::dbus::shell::emit_reload().await
         }
+        "easyEffects" => {
+            let is_active = ["--user", "is-active", "--quiet", DSP_UNIT];
+            let command = match done("systemctl", &is_active).await {
+                Ok(()) => "stop",
+                Err(_) => "start",
+            };
+            done("systemctl", &["--user", command, DSP_UNIT]).await
+        }
+        "cloudflareWarp" => {
+            let status = tokio::process::Command::new("warp-cli")
+                .arg("status")
+                .output();
+            let status = status.await.map_err(|err| format!("warp-cli: {err}"))?;
+            let status = String::from_utf8_lossy(&status.stdout).into_owned();
+            let on = status
+                .lines()
+                .any(|line| line.trim().ends_with("Connected"));
+            done("warp-cli", &[if on { "disconnect" } else { "connect" }]).await
+        }
+        "idleInhibitor" => tokio::task::spawn_blocking(|| keep_awake(!kept_awake()))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string()),
         _ => Err(format!("Unavailable action {name}")),
     }
 }
@@ -361,5 +503,21 @@ mod tests {
         assert_eq!(encode("a&b=? +"), "a%26b%3D%3F%20%2B");
         assert!(ask(&Options::default(), "test").is_err());
         assert!(translate(&Options::default(), "test").is_err());
+    }
+
+    #[test]
+    fn songs_have_a_title_and_perhaps_an_artist() {
+        let answer = r#"{"matches": [1], "track": {"title": "Aja", "subtitle": "Steely Dan"}}"#;
+        assert_eq!(song(answer).as_deref(), Some("Aja — Steely Dan"));
+        assert_eq!(song(r#"{"matches": []}"#), None);
+    }
+
+    #[test]
+    fn lists_from_before_are_still_read() {
+        let list: Vec<Todo> =
+            serde_json::from_str(r#"["Tea", {"content": "Bread", "done": true}]"#).unwrap();
+        let expected = [("Tea", false), ("Bread", true)];
+        let list: Vec<_> = list.iter().map(|t| (t.content.as_str(), t.done)).collect();
+        assert_eq!(list, expected);
     }
 }

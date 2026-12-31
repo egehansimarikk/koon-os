@@ -8,7 +8,9 @@ import { Look } from "@koon-shell/shell.slint";
 import { Media } from "@koon-shell/media.slint";
 import { BarWindow, Glyph, TrayIcon, Workspace } from "bar.slint";
 import { MenuLine, OsdWindow, TrayMenuWindow } from "popups.slint";
-import { Access, Action, Device, Output, Page, QuickSettingsWindow, Strings, Tile } from "quick-settings.slint";
+import { Action, Output, Page, QuickSettingsWindow, Tile } from "quick-settings.slint";
+import { Access, Device, Strings } from "connections.slint";
+import { AudioDevice, DayCell, NoteGroup, NoteLine, QuickToggle, SideDialog, SideWords, SidebarRightWindow, TodoLine } from "sidebar-right.slint";
 
 export { Kind, Look, Media, Scheme, Strings, Theme }
 export { BarWindow, OsdWindow, QuickSettingsWindow, TrayMenuWindow }
@@ -27,3 +29,5 @@ export component CatcherWindow inherits Window {
 
 export { CheatsheetWindow, OverviewWindow, SessionWindow }
 export { Element, SessionChoice, Shortcut, ShortcutColumn, ShortcutGroup, SpaceCell, SpaceWindow }
+export { SidebarRightWindow }
+export { AudioDevice, DayCell, NoteGroup, NoteLine, QuickToggle, SideDialog, SideWords, TodoLine }

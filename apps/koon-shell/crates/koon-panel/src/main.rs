@@ -30,6 +30,7 @@ mod ctl;
 mod deck;
 mod osd;
 mod quick_settings;
+mod tools;
 mod tray;
 mod views;
 
@@ -83,19 +84,23 @@ pub(crate) const TRAY_PICTURE: f32 = 14.0;
 const TITLE_MAX_CHARS: usize = 72;
 /// Between a popover and the bar or the edge of the screen.
 const POPOVER_MARGIN: i32 = 8;
+/// Width of a sidebar with the gap beside it.
+const SIDEBAR: u32 = 460;
 pub(crate) const IPC_NAME: &str = "panel";
 
 /// UI strings.
 mod strings {
-    /// Title without a focused window.
-    pub const DESKTOP: &str = "Desktop";
-    // Names of what has only a picture.
-    pub const LAUNCHER: &str = "Applications";
-    pub const RECORDING: &str = "Instant replay is recording";
-    pub const UPDATES: &str = "Updates available";
-    pub const PERFORMANCE: &str = "Performance";
-    pub const NOTIFICATIONS: &str = "Notifications";
-    pub const QUICK_SETTINGS: &str = "Quick Settings";
+    koon_core::texts! {
+        /// Title without a focused window.
+        desktop = "Desktop", "Masaüstü";
+        // Names of what has only a picture.
+        launcher = "Applications", "Uygulamalar";
+        recording = "Instant replay is recording", "Anında tekrar kaydediyor";
+        updates = "Updates available", "Güncelleme var";
+        performance = "Performance", "Performans";
+        notifications = "Notifications", "Bildirimler";
+        quick_settings = "Quick Settings", "Hızlı Ayarlar";
+    }
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -130,6 +135,7 @@ struct Surfaces {
     overview: LayerWindow<OverviewWindow>,
     session: LayerWindow<SessionWindow>,
     cheatsheet: LayerWindow<CheatsheetWindow>,
+    sidebar_right: LayerWindow<SidebarRightWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
@@ -160,6 +166,14 @@ impl Surfaces {
             width: Length::Fill,
             height: Length::Fill,
             ..LayerOptions::new("koon-panel-catcher")
+        };
+        // Its card has a gap of its own on the outer side, where it slides out.
+        let sidebar = |side, namespace| LayerOptions {
+            layer: Layer::Overlay,
+            anchor: Anchor::TOP | Anchor::BOTTOM | side,
+            width: Length::Px(SIDEBAR),
+            height: Length::Fill,
+            ..LayerOptions::new(namespace)
         };
         let popover = |namespace| LayerOptions {
             layer: Layer::Overlay,
@@ -194,6 +208,9 @@ impl Surfaces {
             cheatsheet: shell.layer(LayerOptions::overlay("koon-cheatsheet"), || {
                 views::cheatsheet::window(dispatch)
             })?,
+            sidebar_right: shell.layer(sidebar(Anchor::RIGHT, "koon-sidebar-right"), || {
+                views::sidebar_right::window(dispatch)
+            })?,
             bar: shell.layer(bar, || bar_window(dispatch))?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
             quick_settings: shell.layer(popover("koon-quick-settings"), || {
@@ -210,6 +227,7 @@ impl Surfaces {
         let lost = move || send.send(Message::PopoversLost);
         surfaces.quick_settings.on_closed(lost.clone());
         surfaces.tray_menu.on_closed(lost.clone());
+        surfaces.sidebar_right.on_closed(lost.clone());
         surfaces.osd.on_closed(lost);
         surfaces.sync();
         surfaces.bar.show()?;
@@ -237,8 +255,11 @@ impl Program for Surfaces {
         let gap = if floating { 5 } else { 0 };
         let depth = if opts.waffle() { 48 } else { HEIGHT };
         let auto = opts.enabled("bar.autoHide.enable") && !opts.waffle();
-        let visible =
-            !auto || panel.revealed || panel.qs_popover.is_open() || panel.tray.popover.is_open();
+        let visible = !panel.hidden
+            && (!auto
+                || panel.revealed
+                || panel.qs_popover.is_open()
+                || panel.tray.popover.is_open());
         let size = if visible {
             depth
         } else {
@@ -328,7 +349,15 @@ impl Program for Surfaces {
             |ui| panel.sync_cheatsheet(ui),
             |ui| ui.invoke_opening(),
         );
-        let any = panel.qs_popover.is_open() || panel.tray.popover.is_open();
+        present_popover(
+            &self.sidebar_right,
+            &panel.views.sidebar_right.popover,
+            |ui| panel.sync_sidebar_right(ui),
+            |ui| ui.invoke_opening(),
+        );
+        let any = panel.qs_popover.is_open()
+            || panel.tray.popover.is_open()
+            || panel.views.is_open(View::SidebarRight);
         present(&self.catcher, any, |_| {}, |_| {});
         present_popover(
             &self.quick_settings,
@@ -373,6 +402,7 @@ struct Status {
 pub(crate) enum Message {
     Deck(deck::Event),
     View(views::Event),
+    Tool(tools::Tool),
     Hover(bool),
     DeckUtility(String),
     Clock(DateTime<Local>),
@@ -485,6 +515,8 @@ pub(crate) struct Panel {
     deck: deck::Deck,
     views: Views,
     revealed: bool,
+    /// The bar was put away with a key.
+    hidden: bool,
     config: Config,
     look: ShellLook,
     locale: Locale,
@@ -557,6 +589,8 @@ fn services_sound(
 impl Panel {
     fn new() -> (Self, Task<Message>) {
         let mut panel = Panel::with(Config::load());
+        koon_core::locale::set_language(panel.config.impulse.text("language.ui"));
+        panel.views.sidebar_right.timers = views::timers::load();
         let startup = if panel.config.impulse.enabled("osk.pinnedOnStartup") {
             Task::done(Message::Deck(deck::Event::Open("osk".into())))
         } else {
@@ -565,6 +599,7 @@ impl Panel {
         let tasks = [
             startup,
             panel.follow_config(),
+            panel.follow_timers(),
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(network::stream(), Message::Network),
             Task::run(battery::stream(), Message::Battery),
@@ -595,6 +630,7 @@ impl Panel {
             deck: Default::default(),
             views: Views::default(),
             revealed: false,
+            hidden: false,
             config,
             look: ShellLook::load(),
             locale: koon_core::locale::system_locale(),
@@ -689,8 +725,9 @@ impl Panel {
         match message {
             Message::Deck(event) => self.deck_event(event),
             Message::View(event) => self.update_view(event),
+            Message::Tool(tool) => self.use_tool(tool),
             Message::DeckUtility(cmd) => match cmd.as_str() {
-                "color" => self.deck_event(deck::Event::Action(deck::Action::PickColor)),
+                "color" => self.use_tool(tools::Tool::Color),
                 "capture" => Task::done(Message::Launch("koon-capture --region")),
                 "record" => Task::done(Message::Launch("koon-capture")),
                 "osk" => self.deck_event(deck::Event::Open(cmd)),
@@ -702,6 +739,7 @@ impl Panel {
             }
             Message::Clock(now) => {
                 self.now = now;
+                self.views.tick(now, self.locale);
                 Task::none()
             }
             Message::Finished => Task::none(),
@@ -834,12 +872,13 @@ impl Panel {
             Message::ReloadConfig => {
                 log::info!("reloading config");
                 self.config = Config::load();
+                koon_core::locale::set_language(self.config.impulse.text("language.ui"));
                 // Kōon Settings may have changed the time zone, which the clock
                 // would otherwise show only at the next minute.
                 self.clock = None;
                 // `[appearance].blur` may have changed; writes nothing if not.
                 let compositor = Task::perform(koon_core::perf::sync_compositor(), Message::Done);
-                Task::batch([self.follow_config(), compositor])
+                Task::batch([self.follow_config(), self.follow_timers(), compositor])
             }
             Message::Light(on) => {
                 log::info!("light mode {}", if on { "on" } else { "off" });
@@ -850,7 +889,7 @@ impl Panel {
             Message::Center(center) => {
                 self.center = center;
                 self.qs.set_center(center);
-                Task::none()
+                self.notes_changed()
             }
             Message::Perf(perf) => {
                 self.qs.set_perf(perf);
@@ -907,11 +946,12 @@ impl Panel {
                 }
                 Task::done(Message::QsRefresh)
             }
-            Message::ClosePopovers => self.close_popovers(),
+            Message::ClosePopovers => Task::batch([self.close_view(), self.close_popovers()]),
             Message::PopoversLost => {
                 self.osd.popover = Popover::Closed;
                 // Its message comes too late for these.
-                let task = self.close_popovers();
+                let task = Task::batch([self.close_view(), self.close_popovers()]);
+                self.views.sidebar_right.popover.gone();
                 self.tray.gone();
                 self.quick_settings_gone();
                 task
@@ -938,6 +978,10 @@ impl Panel {
         let step = self.config.osd.step.clamp(1, 50) as i8;
         match cmd {
             Command::View(view) => self.update_view(views::Event::Toggle(view)),
+            Command::SideTab(tab) => self.update_view(views::Event::SidebarRight(
+                views::sidebar_right::Event::OpenTab(tab),
+            )),
+            Command::Tool(tool) => self.use_tool(tool),
             Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),
@@ -1050,7 +1094,7 @@ impl Panel {
         ui.set_window_title(match active {
             Some(w) if !w.title.is_empty() => truncate(&w.title, TITLE_MAX_CHARS).into(),
             Some(w) => w.app_id.as_str().into(),
-            None => strings::DESKTOP.into(),
+            None => strings::desktop().into(),
         });
         ui.set_title_faint(active.is_none());
 
@@ -1208,12 +1252,12 @@ pub(crate) fn battery_look(battery: Battery) -> (&'static [u8], Kind) {
 fn bar_window(dispatch: &Dispatch<Message>) -> Result<BarWindow, PlatformError> {
     let ui = BarWindow::new()?;
     ui.set_logo(glyph(symbolic::LOGO));
-    ui.set_logo_label(strings::LAUNCHER.into());
-    ui.set_recording_label(strings::RECORDING.into());
-    ui.set_updates_label(strings::UPDATES.into());
-    ui.set_perf_label(strings::PERFORMANCE.into());
-    ui.set_bell_label(strings::NOTIFICATIONS.into());
-    ui.set_system_label(strings::QUICK_SETTINGS.into());
+    ui.set_logo_label(strings::launcher().into());
+    ui.set_recording_label(strings::recording().into());
+    ui.set_updates_label(strings::updates().into());
+    ui.set_perf_label(strings::performance().into());
+    ui.set_bell_label(strings::notifications().into());
+    ui.set_system_label(strings::quick_settings().into());
     connect!(ui, dispatch, {
         on_open_launcher() => Message::OpenLauncher,
         on_deck(name)=>Message::Deck(deck::Event::Open(name.into())),
@@ -1264,6 +1308,7 @@ pub(crate) mod tests {
     }
 
     pub fn panel() -> Panel {
+        koon_core::locale::set_language("en");
         Panel::with(Config::default())
     }
 
@@ -1299,6 +1344,7 @@ pub(crate) mod tests {
         ui.send(Message::Center(Some(CenterState {
             dnd: false,
             count: 3,
+            revision: 0,
         })));
         ui.send(Message::Updates(Some(12)));
         ui.send(Message::Updates(None));

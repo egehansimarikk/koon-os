@@ -80,6 +80,9 @@ check_portal() {
     log "warning: $backend.portal not found. Install xdg-desktop-portal-$backend for $2."
 }
 
+# The screens stay on and unlocked while it is there (`koon_core::services`).
+awake="${XDG_RUNTIME_DIR:-/tmp}/koon-keep-awake"
+
 # What says where the session is; wrong once its compositor has gone.
 display_names=(WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE)
 
@@ -129,7 +132,7 @@ if [[ "${1:-}" == "--dpms" ]]; then
     settings="${XDG_CONFIG_HOME:-$HOME/.config}/koon/hyprland/settings.ini"
     seconds=$(sed -n 's/^dpms_timeout *= *//p' "$settings")
     [[ $seconds =~ ^[1-9][0-9]*$ ]] || exit 0
-    exec swayidle -w timeout "$seconds" "hyprctl dispatch 'hl.dsp.dpms({action=\"off\"})'" \
+    exec swayidle -w timeout "$seconds" "[ -e '$awake' ] || hyprctl dispatch 'hl.dsp.dpms({action=\"off\"})'" \
         resume "hyprctl dispatch 'hl.dsp.dpms({action=\"on\"})'"
 fi
 
@@ -188,8 +191,9 @@ if [[ "${1:-}" == "--components" ]]; then
     supervise koon-notify &
     { supervise koon-panel; close_graphical_session; } &
     supervise koon-dock &
+    rm -f "$awake"
     # Locking is independent of portal, tray and user autostart failures.
-    supervise swayidle -w timeout 600 'koon-lock --wait-locked' \
+    supervise swayidle -w timeout 600 "[ -e '$awake' ] || koon-lock --wait-locked" \
         before-sleep 'koon-lock --wait-locked' lock 'koon-lock --wait-locked' &
     supervise koon-launcher --daemon &
     if [[ -n "${KOON_OWNS_SESSION:-}" ]]; then

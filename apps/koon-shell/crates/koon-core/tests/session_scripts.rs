@@ -172,6 +172,7 @@ fn polkit_agent_comes_back_after_a_crash() {
 #[test]
 fn idle_locking_comes_back_after_a_crash() {
     let mut session = Session::new("idle");
+    std::fs::write(session.dir.join("koon-keep-awake"), "").unwrap();
     session.program("koon-lock", "");
     session.program("swayidle", r#"[ "$n" -ge 2 ]"#);
     let mut command = session.command(r#""$KOON_SESSION_SCRIPT" --components"#);
@@ -183,6 +184,11 @@ fn idle_locking_comes_back_after_a_crash() {
         starts[1].contains("before-sleep koon-lock --wait-locked"),
         "{starts:?}"
     );
+    // Not while the screens are to stay on, which ends with the session.
+    let awake = session.dir.join("koon-keep-awake");
+    let lock = format!("timeout 600 [ -e '{}' ] || koon-lock", awake.display());
+    assert!(starts[1].contains(&lock), "{starts:?}");
+    assert!(!awake.exists());
 }
 
 #[test]
