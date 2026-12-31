@@ -1,6 +1,6 @@
 //! Blocking desktop service adapters. Run only on worker threads.
 use crate::impulse::Options;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::io;
 use std::time::Duration;
 
@@ -16,10 +16,25 @@ pub fn encode(s: &str) -> String {
     out
 }
 
+/// How programs of the shell introduce themselves to web pages. Zerochan wants
+/// to know who asks, if the user has told that in the options.
+fn introduction(o: &Options, url: &str) -> String {
+    let name = o.text("networking.userAgent");
+    let user = o.text("sidebar.booru.zerochan.username");
+    if url.starts_with("https://www.zerochan.net/") && !["", "[unset]"].contains(&user) {
+        return format!("{name} picture viewer - {user}");
+    }
+    name.to_owned()
+}
+
 fn agent(o: &Options) -> ureq::Agent {
+    agent_for(o, "")
+}
+
+fn agent_for(o: &Options, url: &str) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(15)))
-        .user_agent(o.text("networking.userAgent"))
+        .user_agent(introduction(o, url))
         .max_redirects(0)
         .build()
         .into()
@@ -48,98 +63,117 @@ pub fn weather(o: &Options) -> Result<String, String> {
     Ok(text.trim().chars().take(64).collect())
 }
 
+/// Languages of the translator: code and name. `auto` recognises the source, and
+/// stands for the language of the desktop as the target.
+pub const LANGUAGES: [(&str, &str); 48] = [
+    ("auto", "Auto"),
+    ("af", "Afrikaans"),
+    ("sq", "Shqip"),
+    ("ar", "العربية"),
+    ("hy", "Հայերեն"),
+    ("az", "Azərbaycanca"),
+    ("eu", "Euskara"),
+    ("be", "Беларуская"),
+    ("bn", "বাংলা"),
+    ("bs", "Bosanski"),
+    ("bg", "Български"),
+    ("ca", "Català"),
+    ("zh-CN", "简体中文"),
+    ("zh-TW", "繁體中文"),
+    ("hr", "Hrvatski"),
+    ("cs", "Čeština"),
+    ("da", "Dansk"),
+    ("nl", "Nederlands"),
+    ("en", "English"),
+    ("et", "Eesti"),
+    ("fi", "Suomi"),
+    ("fr", "Français"),
+    ("ka", "ქართული"),
+    ("de", "Deutsch"),
+    ("el", "Ελληνικά"),
+    ("he", "עברית"),
+    ("hi", "हिन्दी"),
+    ("hu", "Magyar"),
+    ("is", "Íslenska"),
+    ("id", "Indonesia"),
+    ("ga", "Gaeilge"),
+    ("it", "Italiano"),
+    ("ja", "日本語"),
+    ("kk", "Қазақша"),
+    ("ko", "한국어"),
+    ("ku", "Kurdî"),
+    ("lv", "Latviešu"),
+    ("lt", "Lietuvių"),
+    ("no", "Norsk"),
+    ("fa", "فارسی"),
+    ("pl", "Polski"),
+    ("pt", "Português"),
+    ("ro", "Română"),
+    ("ru", "Русский"),
+    ("es", "Español"),
+    ("sv", "Svenska"),
+    ("tr", "Türkçe"),
+    ("uk", "Українська"),
+];
+
 pub fn translate(o: &Options, input: &str) -> Result<String, String> {
     if !o.enabled("sidebar.translator.enable") {
-        return Err("Enable translation in Interface first".into());
+        let off = "The translator is off in the settings";
+        return Err(crate::locale::text(off, "Çevirici ayarlarda kapalı").into());
     }
-    let language = |key: &str, default: &str| {
-        let s = o.text(key);
-        if s == "auto" {
-            default.to_owned()
-        } else {
-            encode(s)
-        }
+    let to = match o.text("language.translator.targetLanguage") {
+        "auto" | "" => crate::locale::text("en", "tr"),
+        to => to,
     };
-    let to = language(
-        "language.translator.targetLanguage",
-        if std::env::var("LANG").unwrap_or_default().starts_with("tr") {
-            "tr"
-        } else {
-            "en"
-        },
-    );
-    let from = language("language.translator.sourceLanguage", "auto");
-    let url = format!(
-        "https://translate.googleapis.com/translate_a/single?client=gtx&sl={from}&tl={to}&dt=t&q={}",
-        encode(input)
-    );
-    let data = agent(o)
-        .get(&url)
-        .call()
-        .map_err(|e| e.to_string())?
-        .body_mut()
-        .with_config()
-        .limit(262144)
-        .read_to_string()
-        .map_err(|e| e.to_string())?;
-    let v: Value = serde_json::from_str(&data).map_err(|e| e.to_string())?;
-    let lines = v[0].as_array().ok_or("Translation unavailable")?;
-    Ok(lines.iter().filter_map(|l| l[0].as_str()).collect())
+    let from = match o.text("language.translator.sourceLanguage") {
+        "" => "auto",
+        from => from,
+    };
+    let my_memory = o.text("language.translator.engine") == "mymemory";
+    let url = if my_memory {
+        let from = if from == "auto" { "Autodetect" } else { from };
+        let pair = encode(&format!("{from}|{to}"));
+        let input = encode(input);
+        format!("https://api.mymemory.translated.net/get?langpair={pair}&q={input}")
+    } else {
+        format!(
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl={}&tl={}&dt=t&q={}",
+            encode(from),
+            encode(to),
+            encode(input)
+        )
+    };
+    let answer = json_from(o, &url)?;
+    let none = crate::locale::text("No translation", "Çeviri yok");
+    if my_memory {
+        let translated = answer["responseData"]["translatedText"].as_str();
+        return translated.map(str::to_owned).ok_or_else(|| none.into());
+    }
+    let lines = answer[0].as_array().ok_or(none)?;
+    Ok(lines.iter().filter_map(|line| line[0].as_str()).collect())
 }
 
-// Model endpoints are configured explicitly. No ambient credentials, shell commands,
-// screenshots or window metadata are sent. Secrets never go in impulse.json.
-pub fn ask(o: &Options, input: &str) -> Result<String, String> {
-    let policy = o.number("policies.ai") as u8;
-    if policy == 0 {
-        return Err("AI is off in General".into());
-    }
-    let model = &o.value("ai.extraModels")[0];
-    let endpoint = model["endpoint"]
-        .as_str()
-        .ok_or("Configure a model in Services")?;
-    let local = ["http://localhost:", "http://127.0.0.1:"]
-        .iter()
-        .any(|prefix| {
-            endpoint
-                .strip_prefix(prefix)
-                .and_then(|s| s.split_once('/'))
-                .is_some_and(|(port, _)| port.parse::<u16>().is_ok())
-        });
-    if !local && (policy != 1 || !endpoint.starts_with("https://")) {
-        return Err("Model endpoint blocked by AI policy".into());
-    }
-    let mut req = agent(o)
-        .post(endpoint)
-        .header("Content-Type", "application/json");
-    if model["requires_key"].as_bool() == Some(true) {
-        let id = model["key_id"].as_str().ok_or("Missing key id")?;
-        let output = std::process::Command::new("secret-tool")
-            .args(["lookup", "application", "koon-shell", "model", id])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !output.status.success() {
-            return Err("No model credential found in keyring".into());
-        }
-        req = req.header(
-            "Authorization",
-            format!("Bearer {}", String::from_utf8_lossy(&output.stdout).trim()),
-        );
-    }
-    let body = json!({"model":model["model"],"messages":[{"role":"system","content":o.text("ai.systemPrompt")},{"role":"user","content":input}]});
-    let text = req
-        .send(body.to_string())
-        .map_err(|_| "Model request failed")?
-        .body_mut()
-        .with_config()
-        .limit(1048576)
-        .read_to_string()
-        .map_err(|e| e.to_string())?;
-    let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    v["choices"][0]["message"]["content"]
-        .as_str()
-        .map(str::to_string)
-        .ok_or("No reply".into())
+/// What a page has to say, as JSON.
+pub(crate) fn json_from(o: &Options, url: &str) -> Result<Value, String> {
+    let agent = agent_for(o, url);
+    let mut answer = agent.get(url).call().map_err(|err| err.to_string())?;
+    let body = answer.body_mut().with_config().limit(4 * 1024 * 1024);
+    let body = body.read_to_string().map_err(|err| err.to_string())?;
+    // Alcy sends a list of addresses.
+    Ok(serde_json::from_str(&body).unwrap_or(Value::String(body)))
+}
+
+pub(crate) fn bytes_from(o: &Options, url: &str) -> Result<Vec<u8>, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(60)))
+        .user_agent(o.text("networking.userAgent"))
+        .https_only(true)
+        .max_redirects(3)
+        .build()
+        .into();
+    let mut answer = agent.get(url).call().map_err(|err| err.to_string())?;
+    let body = answer.body_mut().with_config().limit(48 * 1024 * 1024);
+    body.read_to_vec().map_err(|err| err.to_string())
 }
 
 /// Something to do, as in the file.
@@ -501,7 +535,6 @@ mod tests {
     #[test]
     fn query_text_cannot_add_parameters() {
         assert_eq!(encode("a&b=? +"), "a%26b%3D%3F%20%2B");
-        assert!(ask(&Options::default(), "test").is_err());
         assert!(translate(&Options::default(), "test").is_err());
     }
 

@@ -1,18 +1,16 @@
 //! On-demand surfaces share one overlay, one Wayland input grab and one
 //! generation counter. Old asynchronous replies cannot reopen a closed page.
 use super::*;
+use crate::tools::Tool;
 use chrono::Timelike;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 use std::path::PathBuf;
 
-pub const VIEWS: [&str; 11] = [
-    "sidebar-left",
+pub const VIEWS: [&str; 8] = [
     "media",
     "osk",
     "start",
     "action-center",
-    "translate",
-    "assistant",
     "wallpaper-selector",
     "crosshair",
     "image",
@@ -27,11 +25,8 @@ pub enum Action {
     App(usize),
     Key(String),
     Toggle(String),
-    ScreenText,
-    PickColor,
-    Translate(String),
+    Tool(Tool),
     Choose(String),
-    Copy(String),
     Switch,
 }
 
@@ -61,7 +56,6 @@ pub enum Loaded {
     Apps(Vec<desktop::DesktopEntry>),
     Image(Option<Pixels>),
     Wallpapers(Vec<(String, Pixels)>),
-    Answer(String),
 }
 #[derive(Clone, Debug)]
 pub enum Event {
@@ -74,7 +68,6 @@ pub enum Event {
     Levels(u64, [Option<u8>; 3]),
     Level(usize, u8),
     Icons(u64, Vec<(usize, Pixels)>),
-    Ocr(u64, Result<String, String>),
     Loaded(u64, Result<Loaded, String>),
     Track(String),
     Stats(String),
@@ -192,11 +185,6 @@ impl Deck {
         self.detail.clear();
         match r {
             Err(e) => self.detail = e,
-            Ok(Loaded::Answer(text)) => {
-                self.detail = text.clone();
-                self.items.clear();
-                self.push("Copy reply", "", Action::Copy(text));
-            }
             Ok(Loaded::Apps(apps)) => {
                 self.apps = apps;
                 self.apps(o);
@@ -250,23 +238,6 @@ impl Panel {
         let d = &mut self.deck;
         match event {
             Event::Close => d.close(),
-            Event::Ocr(n, result) => {
-                if d.generation == n {
-                    d.view = "translate".into();
-                    d.title = "Screen selection".into();
-                    d.columns = 2;
-                    match result {
-                        Ok(text) => {
-                            d.detail = text.clone();
-                            d.push("Copy", "", Action::Copy(text.clone()));
-                            if o.enabled("sidebar.translator.enable") {
-                                d.push("Translate", "Google Translate", Action::Translate(text));
-                            }
-                        }
-                        Err(e) => d.detail = e,
-                    }
-                }
-            }
             Event::Track(s) => d.media = s,
             Event::Stats(s) => d.resources = s,
             Event::Weather(s) => d.weather = s,
@@ -338,15 +309,6 @@ impl Panel {
                 if d.view == "start" {
                     return Task::done(Message::Deck(Event::Pick(0)));
                 }
-                let o = o.clone();
-                let view = d.view.clone();
-                d.generation += 1;
-                d.detail = "…".into();
-                return d.worker(move || match view.as_str() {
-                    "assistant" => services::ask(&o, &s).map(Loaded::Answer),
-                    "translate" => services::translate(&o, &s).map(Loaded::Answer),
-                    _ => Err("Unavailable".into()),
-                });
             }
             Event::Levels(n, levels) => {
                 if n == d.generation {
@@ -370,19 +332,10 @@ impl Panel {
                 }
             }
             Event::Action(action) => match action {
-                Action::ScreenText | Action::PickColor => {
-                    let color = matches!(action, Action::PickColor);
+                Action::Tool(tool) => {
                     d.close();
-                    let n = d.generation;
-                    return Task::perform(
-                        async move {
-                            tokio::time::sleep(Duration::from_millis(160)).await;
-                            services::screen_text(color).await
-                        },
-                        move |r| Message::Deck(Event::Ocr(n, r)),
-                    );
+                    return self.use_tool(tool);
                 }
-                Action::Translate(s) => return self.deck_event(Event::Submit(s)),
                 Action::Toggle(key) => {
                     d.close();
                     let opts = o.clone();
@@ -422,13 +375,6 @@ impl Panel {
                         "koon-wall --set {}",
                         launch::shell_quote(&path)
                     ))));
-                }
-                Action::Copy(s) => {
-                    d.close();
-                    return Task::perform(
-                        async move { launch::copy_to_clipboard(&s).map_err(|e| e.to_string()) },
-                        Message::Done,
-                    );
                 }
                 Action::Key(s) => {
                     return Task::perform(
@@ -497,15 +443,6 @@ impl Panel {
                     s.make_ascii_uppercase();
                 }
                 match view.as_str() {
-                    "sidebar-left" => {
-                        d.title = "Assistant".into();
-                        d.view_link("AI chat", "assistant");
-                        d.view_link("Translate", "translate");
-                        d.view_link("Shortcuts", "cheatsheet");
-                        d.view_link("Screen tools", "tools");
-                        d.command("Clipboard", "koon-clip --toggle");
-                        d.view_link("Wallpaper", "wallpaper-selector");
-                    }
                     "action-center" => {
                         d.title = if o.waffle() { "Action center" } else { "Today" }.into();
                         d.detail = format!("{}\n{}", self.now.format("%A, %d %B"), d.weather);
@@ -539,7 +476,11 @@ impl Panel {
                                 "nightLight" => "Night light",
                                 "gameMode" => "Game mode",
                                 "colorPicker" => {
-                                    d.push("Pick colour", "Centre of selection", Action::PickColor);
+                                    d.push(
+                                        "Pick colour",
+                                        "Centre of selection",
+                                        Action::Tool(Tool::Color),
+                                    );
                                     continue;
                                 }
                                 "screenSnip" => {
@@ -580,17 +521,25 @@ impl Panel {
                         d.command("Bluetooth settings", o.text("apps.bluetooth"));
                     }
                     "tools" => {
-                        d.push("Read screen text", "English · Türkçe", Action::ScreenText);
+                        d.push(
+                            "Read screen text",
+                            "English · Türkçe",
+                            Action::Tool(Tool::Text),
+                        );
                         d.command("Save replay", "koon-capture --save-replay");
                         d.command("Screen snip", "koon-capture --region");
                         d.command("Capture", "koon-capture");
                         d.view_link("Crosshair", "crosshair");
                         d.view_link("Floating image", "image");
-                        d.view_link("Translate text", "translate");
+                        d.push("Translate the screen", "", Action::Tool(Tool::Translate));
                         d.view_link("Wallpaper", "wallpaper-selector");
                         d.command("Kōon DSP", "koondsp");
                         d.command("Performance", "koon-perf");
-                        d.push("Pick colour", "Centre of selection", Action::PickColor);
+                        d.push(
+                            "Pick colour",
+                            "Centre of selection",
+                            Action::Tool(Tool::Color),
+                        );
                         d.command("Task manager", o.text("apps.taskManager"));
                         d.command("User settings", o.text("apps.manageUser"));
                         d.command("Change password", o.text("apps.changePassword"));
@@ -635,8 +584,6 @@ impl Panel {
                         let o = o.clone();
                         return d.worker(move || load(&view, &o));
                     }
-                    "assistant" => d.detail = "A message is sent only when you press Enter.".into(),
-                    "translate" => d.detail = "Enter sends the text to Google Translate.".into(),
                     _ => (),
                 }
                 if view == "action-center" && o.enabled("sidebar.quickSliders.enable") {
@@ -693,18 +640,11 @@ impl Panel {
         } else {
             opts.enabled("bar.bottom")
         });
-        ui.set_left(matches!(view, "sidebar-left" | "assistant" | "translate"));
+        ui.set_left(false);
         ui.set_wide(matches!(view, "osk" | "start" | "wallpaper-selector"));
         ui.set_centered(view == "media");
-        ui.set_editable(matches!(view, "start" | "assistant" | "translate"));
-        ui.set_hint(
-            match view {
-                "start" => "Find an app",
-                "assistant" => "Ask…",
-                _ => "Translate…",
-            }
-            .into(),
-        );
+        ui.set_editable(view == "start");
+        ui.set_hint("Find an app".into());
         ui.set_dim(opts.enabled("overlay.darkenScreen"));
         ui.set_levels(refreshed(
             ui.get_levels(),

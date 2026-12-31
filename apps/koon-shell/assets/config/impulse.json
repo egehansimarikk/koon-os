@@ -1,6 +1,6 @@
 {
   "panelFamily": "ii",
-  "policies.ai": 0,
+  "policies.ai": 1,
   "policies.weeb": 1,
   "ai.systemPrompt": "You are a desktop assistant. Reply briefly in the user’s language.",
   "ai.tool": "functions",
@@ -244,6 +244,9 @@
   "sidebar.keepRightSidebarLoaded": true,
   "sidebar.translator.enable": false,
   "sidebar.translator.delay": 300,
+  "sidebar.booru.defaultProvider": "yandere",
+  "sidebar.booru.limit": 20,
+  "sidebar.booru.zerochan.username": "[unset]",
   "sidebar.ai.textFadeIn": false,
   "sidebar.cornerOpen.enable": true,
   "sidebar.cornerOpen.bottom": false,

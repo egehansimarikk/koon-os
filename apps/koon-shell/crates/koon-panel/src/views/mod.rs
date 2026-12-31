@@ -9,6 +9,7 @@
 pub mod cheatsheet;
 pub mod overview;
 pub mod session;
+pub mod sidebar_left;
 pub mod sidebar_right;
 pub mod timers;
 
@@ -23,14 +24,16 @@ pub enum View {
     Overview,
     Session,
     Cheatsheet,
+    SidebarLeft,
     SidebarRight,
 }
 
 impl View {
-    pub const ALL: [(&'static str, View); 4] = [
+    pub const ALL: [(&'static str, View); 5] = [
         ("overview", View::Overview),
         ("session", View::Session),
         ("cheatsheet", View::Cheatsheet),
+        ("sidebar-left", View::SidebarLeft),
         ("sidebar-right", View::SidebarRight),
     ];
 
@@ -50,6 +53,7 @@ pub enum Event {
     Overview(overview::Event),
     Session(session::Event),
     Cheatsheet(cheatsheet::Event),
+    SidebarLeft(sidebar_left::Event),
     SidebarRight(sidebar_right::Event),
 }
 
@@ -59,6 +63,7 @@ pub struct Views {
     pub overview: overview::Overview,
     pub session: session::Session,
     pub cheatsheet: cheatsheet::Cheatsheet,
+    pub sidebar_left: sidebar_left::Sidebar,
     pub sidebar_right: sidebar_right::Sidebar,
 }
 
@@ -99,6 +104,9 @@ impl Panel {
             Some(View::Overview) => self.views.overview.close(),
             Some(View::Session) => self.views.session = session::Session::default(),
             Some(View::Cheatsheet) => self.views.cheatsheet.close(),
+            // Pinned, it stays beside the windows.
+            Some(View::SidebarLeft) if self.views.sidebar_left.pinned => {}
+            Some(View::SidebarLeft) => return self.close_sidebar_left(),
             Some(View::SidebarRight) => return self.close_sidebar_right(),
             None => {}
         }
@@ -108,8 +116,12 @@ impl Panel {
     pub fn update_view(&mut self, event: Event) -> Task<Message> {
         match event {
             Event::Toggle(view) => {
-                let was_open = self.views.is_open(view);
-                let closing = self.close_view();
+                let left = view == View::SidebarLeft && self.views.sidebar_left.is_open();
+                let was_open = left || self.views.is_open(view);
+                let mut closing = self.close_view();
+                if left {
+                    closing = Task::batch([closing, self.close_sidebar_left()]);
+                }
                 if was_open {
                     return closing;
                 }
@@ -120,9 +132,14 @@ impl Panel {
                     View::Overview => self.open_overview(),
                     View::Session => self.open_session(),
                     View::Cheatsheet => self.open_cheatsheet(),
+                    View::SidebarLeft => self.open_sidebar_left(),
                     View::SidebarRight => self.open_sidebar_right(),
                 };
                 Task::batch([closing, popovers, opening])
+            }
+            // Escape in the pinned one.
+            Event::Close if self.views.sidebar_left.pinned && self.views.open.is_none() => {
+                self.close_sidebar_left()
             }
             Event::Close => self.close_view(),
             Event::Search(text) => {
@@ -138,6 +155,7 @@ impl Panel {
             }
             Event::Overview(event) => self.update_overview(event),
             Event::Session(event) => self.update_session(event),
+            Event::SidebarLeft(event) => self.update_sidebar_left(event),
             Event::SidebarRight(event) => self.update_sidebar_right(event),
             Event::Cheatsheet(event) => {
                 self.views.cheatsheet.update(event, &self.config.impulse);

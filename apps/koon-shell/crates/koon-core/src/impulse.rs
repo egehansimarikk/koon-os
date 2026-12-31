@@ -181,6 +181,15 @@ impl Options {
     pub fn value(&self, key: &str) -> &Value {
         self.0.get(key).unwrap_or(&Value::Null)
     }
+    /// Every option with its value.
+    pub fn all(&self) -> Value {
+        Value::Object(
+            self.0
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        )
+    }
     pub fn text(&self, key: &str) -> &str {
         self.value(key).as_str().unwrap_or_default()
     }
@@ -247,7 +256,7 @@ mod tests {
     use super::*;
     #[test]
     fn defaults_are_valid() {
-        assert_eq!(DEFAULTS.len(), 280);
+        assert_eq!(DEFAULTS.len(), 283);
         assert!(DEFAULTS.keys().eq(ACTIVATION.keys()));
         assert_eq!(activation("unlisted"), Activation::Stored);
         assert_eq!(activation("bar.vertical"), Activation::Reload);

@@ -135,6 +135,7 @@ struct Surfaces {
     overview: LayerWindow<OverviewWindow>,
     session: LayerWindow<SessionWindow>,
     cheatsheet: LayerWindow<CheatsheetWindow>,
+    sidebar_left: LayerWindow<SidebarLeftWindow>,
     sidebar_right: LayerWindow<SidebarRightWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
@@ -150,8 +151,6 @@ impl Surfaces {
         dispatch: &Dispatch<Message>,
         output: OutputChoice,
     ) -> Result<(Self, Task<Message>), PlatformError> {
-        // Only the Wi-Fi password can be typed here.
-        shell.refuse_clipboard();
         let (panel, task) = Panel::new();
         let bar = LayerOptions {
             anchor: Anchor::TOP | Anchor::LEFT | Anchor::RIGHT,
@@ -208,6 +207,9 @@ impl Surfaces {
             cheatsheet: shell.layer(LayerOptions::overlay("koon-cheatsheet"), || {
                 views::cheatsheet::window(dispatch)
             })?,
+            sidebar_left: shell.layer(sidebar(Anchor::LEFT, "koon-sidebar-left"), || {
+                views::sidebar_left::window(dispatch)
+            })?,
             sidebar_right: shell.layer(sidebar(Anchor::RIGHT, "koon-sidebar-right"), || {
                 views::sidebar_right::window(dispatch)
             })?,
@@ -227,6 +229,7 @@ impl Surfaces {
         let lost = move || send.send(Message::PopoversLost);
         surfaces.quick_settings.on_closed(lost.clone());
         surfaces.tray_menu.on_closed(lost.clone());
+        surfaces.sidebar_left.on_closed(lost.clone());
         surfaces.sidebar_right.on_closed(lost.clone());
         surfaces.osd.on_closed(lost);
         surfaces.sync();
@@ -349,6 +352,21 @@ impl Program for Surfaces {
             |ui| panel.sync_cheatsheet(ui),
             |ui| ui.invoke_opening(),
         );
+        let left = &panel.views.sidebar_left;
+        self.sidebar_left.update(|options| {
+            options.width = Length::Px(left.width());
+            options.exclusive_zone = if left.pinned && left.is_open() {
+                left.width() as i32
+            } else {
+                0
+            };
+        });
+        present_popover(
+            &self.sidebar_left,
+            &left.popover,
+            |ui| panel.sync_sidebar_left(ui),
+            |ui| ui.invoke_opening(),
+        );
         present_popover(
             &self.sidebar_right,
             &panel.views.sidebar_right.popover,
@@ -357,6 +375,7 @@ impl Program for Surfaces {
         );
         let any = panel.qs_popover.is_open()
             || panel.tray.popover.is_open()
+            || panel.views.is_open(View::SidebarLeft) && !left.pinned
             || panel.views.is_open(View::SidebarRight);
         present(&self.catcher, any, |_| {}, |_| {});
         present_popover(
@@ -951,6 +970,7 @@ impl Panel {
                 self.osd.popover = Popover::Closed;
                 // Its message comes too late for these.
                 let task = Task::batch([self.close_view(), self.close_popovers()]);
+                self.views.sidebar_left.popover = Popover::Closed;
                 self.views.sidebar_right.popover.gone();
                 self.tray.gone();
                 self.quick_settings_gone();

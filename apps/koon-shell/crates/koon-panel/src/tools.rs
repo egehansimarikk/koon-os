@@ -20,6 +20,7 @@ pub enum Tool {
     PanelFamily,
     Screenshot,
     Text,
+    Translate,
     Color,
     Record,
     TaskManager,
@@ -27,13 +28,14 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [(&'static str, Tool); 10] = [
+    pub const ALL: [(&'static str, Tool); 11] = [
         ("bar", Tool::Bar),
         ("wallpaper-random", Tool::RandomWallpaper),
         ("dark-mode", Tool::DarkMode),
         ("panel-family", Tool::PanelFamily),
         ("region-screenshot", Tool::Screenshot),
         ("region-text", Tool::Text),
+        ("region-translate", Tool::Translate),
         ("pick-color", Tool::Color),
         ("region-record", Tool::Record),
         ("task-manager", Tool::TaskManager),
@@ -135,6 +137,21 @@ impl Panel {
                 });
             }
             Tool::Text => return quietly(read_screen(false)),
+            Tool::Translate => {
+                let read = async {
+                    tokio::time::sleep(CLEARED).await;
+                    services::screen_text(false).await
+                };
+                return Task::perform(read, |read| match read {
+                    Ok(read) => Message::View(crate::views::Event::SidebarLeft(
+                        crate::views::sidebar_left::Event::Take(read),
+                    )),
+                    Err(err) => {
+                        log::warn!("{err}");
+                        Message::Finished
+                    }
+                });
+            }
             Tool::Color => return quietly(read_screen(true)),
             Tool::Record => self.start("koon-capture"),
             Tool::TaskManager => self.start(options.text("apps.taskManager")),
