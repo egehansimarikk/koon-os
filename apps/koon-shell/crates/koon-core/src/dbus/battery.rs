@@ -38,6 +38,61 @@ pub async fn status() -> Option<Battery> {
     })
 }
 
+/// What the bar tells about the battery when asked.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Details {
+    pub charging: bool,
+    pub full: bool,
+    /// Seconds until it is full or empty; 0 if unknown.
+    pub left: u64,
+    pub watts: f64,
+    /// Of what it held when it was new, in percent; 0 if unknown.
+    pub health: f64,
+}
+
+pub async fn details() -> Option<Details> {
+    async fn of<T>(path: &str, name: &str) -> Option<T>
+    where
+        T: TryFrom<zbus::zvariant::OwnedValue>,
+        T::Error: Into<zbus::Error>,
+    {
+        let path = zbus::zvariant::ObjectPath::try_from(path).ok()?;
+        property(UPOWER, path, DEVICE, name).await.ok()
+    }
+    let state: u32 = of(DISPLAY_DEVICE, "State").await?;
+    let charging = matches!(state, 1 | 5);
+    let left = if charging {
+        "TimeToFull"
+    } else {
+        "TimeToEmpty"
+    };
+    let left: i64 = of(DISPLAY_DEVICE, left).await.unwrap_or(0);
+    // Only the batteries themselves know how old they are.
+    let conn = super::system_bus().await.ok()?;
+    let upower = super::proxy(conn, UPOWER, static_path(UPOWER_PATH), UPOWER);
+    let devices: Vec<zbus::zvariant::OwnedObjectPath> = match upower.await {
+        Ok(upower) => upower
+            .call("EnumerateDevices", &())
+            .await
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+    let mut health = Vec::new();
+    for device in &devices {
+        let own: bool = of(device, "PowerSupply").await.unwrap_or(false);
+        if own && of::<u32>(device, "Type").await == Some(2) {
+            health.extend(of::<f64>(device, "Capacity").await.filter(|c| *c > 0.));
+        }
+    }
+    Some(Details {
+        charging,
+        full: state == 4,
+        left: left.max(0).cast_unsigned(),
+        watts: of(DISPLAY_DEVICE, "EnergyRate").await.unwrap_or(0.),
+        health: health.iter().sum::<f64>() / health.len().max(1) as f64,
+    })
+}
+
 /// The battery now and after every change UPower reports.
 pub fn stream() -> impl Stream<Item = Option<Battery>> {
     watch(

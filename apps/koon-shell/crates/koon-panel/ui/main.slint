@@ -6,7 +6,9 @@ export { DeckWindow, TileInfo }
 import { Kind, Scheme, Theme } from "@koon-theme";
 import { Look } from "@koon-shell/shell.slint";
 import { Media } from "@koon-shell/media.slint";
-import { BarWindow, Glyph, TrayIcon, Workspace } from "bar.slint";
+import { BarSpace, BarWindow, BarWords, Glyph, Meter, TrayIcon, Utility } from "bar.slint";
+import { BarPopupWindow, PopupGroup, PopupLine } from "bar-popup.slint";
+import { WaffleBarWindow, Workspace } from "waffle-bar.slint";
 import { MenuLine, OsdWindow, TrayMenuWindow } from "popups.slint";
 import { Action, Output, Page, QuickSettingsWindow, Tile } from "quick-settings.slint";
 import { Access, Device, Strings } from "connections.slint";
@@ -15,6 +17,7 @@ import { AudioDevice, DayCell, NoteGroup, NoteLine, QuickToggle, SideDialog, Sid
 import { BlockKind, BoardAnswer, BoardPicture, ChatBlock, ChatLine, LeftPage, LeftTab, LeftWords, SidebarLeftWindow, Suggestion } from "sidebar-left.slint";
 
 export { Kind, Look, Media, Scheme, Strings, Theme }
+export { BarPopupWindow, BarSpace, BarWords, Meter, PopupGroup, PopupLine, Utility, WaffleBarWindow }
 export { BarWindow, OsdWindow, QuickSettingsWindow, TrayMenuWindow }
 export { Access, Action, Device, Glyph, MenuLine, Output, Page, Tile, TrayIcon, Workspace }
 

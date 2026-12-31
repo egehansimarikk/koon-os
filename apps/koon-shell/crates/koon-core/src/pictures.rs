@@ -226,6 +226,55 @@ impl Scalable {
     }
 }
 
+/// An icon in its own colours, or in few that fit what is around it.
+pub struct Tinted {
+    source: Pixels,
+    plain: Scalable,
+    toned: RefCell<Option<(slint::Color, Scalable)>>,
+}
+
+impl Tinted {
+    pub fn new(source: &Pixels) -> Self {
+        Self {
+            source: source.clone(),
+            plain: Scalable::new(source),
+            toned: RefCell::default(),
+        }
+    }
+
+    /// The picture for a square of `size` logical pixels: nearly grey and with
+    /// a hint of `ink`, if there is one.
+    pub fn at(&self, size: f32, scale: f32, ink: Option<slint::Color>) -> Image {
+        let Some(ink) = ink else {
+            return self.plain.at(size, scale);
+        };
+        let known = self.toned.take().filter(|(color, _)| *color == ink);
+        let toned = known.unwrap_or_else(|| {
+            let mut picture = self.source.clone();
+            for pixel in picture.make_mut_slice() {
+                *pixel = tone(*pixel, ink);
+            }
+            (ink, Scalable::new(&picture))
+        });
+        let image = toned.1.at(size, scale);
+        self.toned.replace(Some(toned));
+        image
+    }
+}
+
+/// Four fifths of the colour go, and a tenth of `ink` comes.
+fn tone(pixel: slint::Rgba8Pixel, ink: slint::Color) -> slint::Rgba8Pixel {
+    let [r, g, b] = [pixel.r, pixel.g, pixel.b].map(f32::from);
+    let grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let mix = |own: f32, ink: u8| ((own * 0.2 + grey * 0.8) * 0.9 + f32::from(ink) * 0.1).round();
+    slint::Rgba8Pixel {
+        r: mix(r, ink.red()) as u8,
+        g: mix(g, ink.green()) as u8,
+        b: mix(b, ink.blue()) as u8,
+        a: pixel.a,
+    }
+}
+
 /// A square picture with round corners (a cover) that is shown in one size, on
 /// outputs of any scale. Scaled once from the best there is to exactly the
 /// pixels it covers, and never enlarged: a smaller one stays small.

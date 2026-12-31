@@ -82,6 +82,10 @@ impl Views {
         self.open == Some(view)
     }
 
+    pub fn any_is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
     /// Another minute.
     pub fn tick(&mut self, now: DateTime<Local>, locale: Locale) {
         if self.is_open(View::SidebarRight) {

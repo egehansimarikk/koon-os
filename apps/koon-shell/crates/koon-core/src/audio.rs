@@ -108,12 +108,19 @@ impl Events {
 /// Is a `pactl subscribe` line about an output device or the choice of the
 /// default one? (Not about a playing stream, a `sink-input`.)
 fn concerns_volume(line: &str) -> bool {
-    line.contains(" on sink #") || line.contains(" on server")
+    line.contains(" on sink #") || line.contains(" on source #") || line.contains(" on server")
 }
 
-/// The output volume now and after every change, whoever made it. Without
+/// The level of the default output and that of the default microphone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Levels {
+    pub output: Option<Volume>,
+    pub input: Option<Volume>,
+}
+
+/// Both levels now and after every change, whoever made it. Without
 /// `pactl` (or while the sound server is down) it is read every `poll`.
-pub fn stream(poll: Duration) -> impl Stream<Item = Option<Volume>> {
+pub fn stream(poll: Duration) -> impl Stream<Item = Levels> {
     crate::stream::channel(4, async move |mut output| {
         let mut events = Events::open();
         if events.is_none() {
@@ -121,7 +128,11 @@ pub fn stream(poll: Duration) -> impl Stream<Item = Option<Volume>> {
         }
         let mut last = None;
         loop {
-            let now = get().await;
+            let (output_level, input) = futures::join!(get(), get_input());
+            let now = Levels {
+                output: output_level,
+                input,
+            };
             if last != Some(now) {
                 last = Some(now);
                 if output.send(now).await.is_err() {
@@ -817,12 +828,14 @@ mod tests {
     }
 
     #[test]
-    fn only_output_events_refresh_the_volume() {
+    fn only_devices_refresh_the_levels() {
         assert!(concerns_volume("Event 'change' on sink #54"));
         assert!(concerns_volume("Event 'change' on server #4294967295"));
         assert!(!concerns_volume("Event 'change' on sink-input #181"));
         assert!(!concerns_volume("Event 'new' on client #181"));
-        assert!(!concerns_volume("Event 'change' on source #55"));
+        // The microphone is shown while it is muted.
+        assert!(concerns_volume("Event 'change' on source #55"));
+        assert!(!concerns_volume("Event 'new' on source-output #55"));
     }
 
     #[test]

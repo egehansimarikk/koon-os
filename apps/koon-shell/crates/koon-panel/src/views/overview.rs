@@ -183,7 +183,7 @@ impl Grid {
 }
 
 /// The pictures of the programs, by the class of their windows.
-fn icons(classes: Vec<String>) -> Vec<(String, Option<Pixels>)> {
+pub(crate) fn icons(classes: Vec<String>) -> Vec<(String, Option<Pixels>)> {
     let entries = koon_core::desktop::load_all();
     let icon = |class: &str| {
         let entry = entries.iter().find(|e| e.matches_app_id(class));

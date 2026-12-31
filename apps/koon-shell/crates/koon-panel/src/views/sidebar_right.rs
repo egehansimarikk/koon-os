@@ -405,6 +405,7 @@ impl Panel {
         let (refresh, job) = Task::job(koon_m3::ticks(REFRESH), |()| event(Event::Refresh));
         side.refresh = Some(job);
         self.qs.prepare(self.status.volume, self.center);
+        self.bar.see(self.center);
         self.views.sidebar_right.group_notes(self.now, self.locale);
         Task::batch([
             refresh,

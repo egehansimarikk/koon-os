@@ -1,31 +1,29 @@
-//! koon-panel: the thin status bar anchored to the top edge, plus the
-//! surfaces it opens.
+//! koon-panel: the bar of each screen, and the surfaces it opens.
 //!
-//! Left: Kōon logo (opens the launcher), workspace pills (`ext-workspace-v1`;
-//! a pill glides to the active one) and the focused window's title.
-//! Centre: date and clock.
-//! Right: system tray icons (StatusNotifierItem, see [`tray`]), the
-//! notification bell and one system capsule with network, volume (scroll to
-//! change it) and battery, which opens **Quick Settings**. They share one pill,
-//! with 28 px from icon to icon. Everything is a 28 px target in the 40 px bar
-//! and fills in on hover; the item whose popover is open is filled.
+//! The bar ([`bar`]) lies along any edge: at its start the left sidebar and the
+//! focused window, in the middle what the computer is busy with, what plays, the
+//! workspaces and the clock, at its end the tray ([`tray`]) and the state of the
+//! computer, which opens the right sidebar. A turn of the wheel changes the
+//! brightness on the one side and the volume on the other.
 //!
 //! The koon-apps services ([`koon_core::dbus::apps`]) add a recording dot
 //! (replay buffer), the pending update count and a power profile / GPU mode
 //! badge. Clicking a dot or badge opens its app.
 //!
-//! Nothing here polls: the clock ticks when its text changes
-//! ([`koon_core::clock`]), and volume, network, battery, tray, notifications
-//! and the window title arrive as events. A bar at rest doesn't redraw.
+//! What can report its changes is not asked: the clock ticks when its text
+//! changes ([`koon_core::clock`]), and volume, network, battery, tray,
+//! notifications, workspaces and the window title arrive as events. Only the
+//! load of the processor and the memory is read every few seconds.
 //!
-//! The panel owns several layer surfaces ([`koon_wayland`]): the bar itself,
-//! the Quick Settings popover or a tray menu (with a shared transparent
-//! click-catcher behind it) and the volume/brightness OSD. Each exists only
-//! while it is seen.
+//! The panel owns many layer surfaces ([`koon_wayland`]): the bars, the views
+//! over the windows ([`views`]), what lies on the wallpaper ([`desktop`]),
+//! popovers with a shared transparent click-catcher behind them, and the
+//! volume/brightness OSD. Each exists only while it is seen.
 //!
 //! `koon-panel --ctl <command>` forwards a command to the running panel
 //! (media keys in `settings.ini` use it); see [`ctl`].
 
+mod bar;
 mod corners;
 mod ctl;
 mod deck;
@@ -64,7 +62,6 @@ use koon_core::pictures::Pixels;
 use koon_core::session_screen::characters;
 use koon_core::toplevel::{self, Toplevel, ToplevelEvent};
 use koon_core::ui::{self, Popover, present, refreshed, truncate};
-use koon_core::workspace::{self, WorkspaceControl, WorkspaceEvent};
 use koon_m3::{Dispatch, Job, Program, Task};
 use koon_wayland::{
     Anchor, InputRegion, KeyboardInteractivity, Layer, LayerOptions, LayerWindow, Length, Margin,
@@ -82,30 +79,12 @@ slint::include_modules!();
 koon_core::ui_bindings!();
 koon_core::media_bindings!();
 
-const HEIGHT: u32 = 40;
-/// Of a picture in the tray, as in `bar.slint`.
-pub(crate) const TRAY_PICTURE: f32 = 14.0;
 const TITLE_MAX_CHARS: usize = 72;
 /// Between a popover and the bar or the edge of the screen.
 const POPOVER_MARGIN: i32 = 8;
 /// Width of a sidebar with the gap beside it.
 const SIDEBAR: u32 = 460;
 pub(crate) const IPC_NAME: &str = "panel";
-
-/// UI strings.
-mod strings {
-    koon_core::texts! {
-        /// Title without a focused window.
-        desktop = "Desktop", "Masaüstü";
-        // Names of what has only a picture.
-        launcher = "Applications", "Uygulamalar";
-        recording = "Instant replay is recording", "Anında tekrar kaydediyor";
-        updates = "Updates available", "Güncelleme var";
-        performance = "Performance", "Performans";
-        notifications = "Notifications", "Bildirimler";
-        quick_settings = "Quick Settings", "Hızlı Ayarlar";
-    }
-}
 
 fn main() -> Result<(), Box<dyn Error>> {
     koon_core::init_logging();
@@ -132,7 +111,7 @@ fn output(args: &[String]) -> OutputChoice {
 /// The panel on its layer surfaces.
 struct Surfaces {
     panel: Panel,
-    bar: LayerWindow<BarWindow>,
+    bars: bar::Bars,
     deck: LayerWindow<DeckWindow>,
     current_view: String,
     shell: Shell,
@@ -163,14 +142,6 @@ impl Surfaces {
         output: OutputChoice,
     ) -> Result<(Self, Task<Message>), PlatformError> {
         let (panel, task) = Panel::new();
-        let bar = LayerOptions {
-            anchor: Anchor::TOP | Anchor::LEFT | Anchor::RIGHT,
-            width: Length::Fill,
-            height: Length::Px(HEIGHT),
-            exclusive_zone: HEIGHT as i32,
-            output,
-            ..LayerOptions::new("koon-panel")
-        };
         let catcher = LayerOptions {
             anchor: Anchor::TOP | Anchor::LEFT | Anchor::RIGHT | Anchor::BOTTOM,
             width: Length::Fill,
@@ -250,7 +221,7 @@ impl Surfaces {
                 },
                 || overlay::window(dispatch),
             )?,
-            bar: shell.layer(bar, || bar_window(dispatch))?,
+            bars: bar::Bars::new(shell, dispatch, output)?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
             quick_settings: shell.layer(popover("koon-quick-settings"), || {
                 quick_settings::window(dispatch)
@@ -259,8 +230,6 @@ impl Surfaces {
             osd: shell.layer(osd::options(), OsdWindow::new)?,
             panel,
         };
-        let send = dispatch.clone();
-        surfaces.bar.on_closed(move || send.send(Message::Lost));
         // Only with their screen, so they go at once.
         let send = dispatch.clone();
         let lost = move || send.send(Message::PopoversLost);
@@ -279,7 +248,6 @@ impl Surfaces {
         outputs();
         shell.on_outputs_changed(outputs);
         surfaces.sync();
-        surfaces.bar.show()?;
         Ok((surfaces, task))
     }
 }
@@ -294,57 +262,7 @@ impl Program for Surfaces {
     fn sync(&mut self) {
         let panel = &self.panel;
         let opts = &panel.config.impulse;
-        let vertical = !opts.waffle() && opts.enabled("bar.vertical");
-        let bottom = opts.enabled(if opts.waffle() {
-            "waffles.bar.bottom"
-        } else {
-            "bar.bottom"
-        });
-        let floating = !opts.waffle() && opts.number("bar.cornerStyle") == 1.;
-        let gap = if floating { 5 } else { 0 };
-        let depth = if opts.waffle() { 48 } else { HEIGHT };
-        let auto = opts.enabled("bar.autoHide.enable") && !opts.waffle();
-        let visible = !panel.hidden
-            && (!auto
-                || panel.revealed
-                || panel.qs_popover.is_open()
-                || panel.tray.popover.is_open());
-        let size = if visible {
-            depth
-        } else {
-            opts.number("bar.autoHide.hoverRegionWidth").clamp(1., 8.) as u32
-        };
-        self.bar.update(|bar| {
-            bar.anchor = if vertical {
-                Anchor::TOP | Anchor::BOTTOM | if bottom { Anchor::RIGHT } else { Anchor::LEFT }
-            } else {
-                Anchor::LEFT | Anchor::RIGHT | if bottom { Anchor::BOTTOM } else { Anchor::TOP }
-            };
-            bar.height = if vertical {
-                Length::Fill
-            } else {
-                Length::Px(size)
-            };
-            bar.width = if vertical {
-                Length::Px(size)
-            } else {
-                Length::Fill
-            };
-            bar.margin = Margin {
-                left: gap,
-                right: gap,
-                top: gap,
-                bottom: gap,
-            };
-            bar.exclusive_zone = if auto && !opts.enabled("bar.autoHide.pushWindows") {
-                0
-            } else {
-                size as i32 + gap
-            };
-        });
-        self.bar.set_revealed(visible);
-        panel.sync_bar(&self.bar);
-
+        self.bars.sync(&self.shell, &self.dispatch, panel);
         self.desktops.sync(&self.shell, &self.dispatch, panel);
         self.corners.sync(&self.shell, &self.dispatch, panel);
         let name = panel.deck.view.as_str();
@@ -403,30 +321,29 @@ impl Program for Surfaces {
             |ui| ui.invoke_opening(),
         );
         // Beside the middle of the bar, where what plays is shown.
-        let screen = {
-            let window = self.bar.window();
-            window.size().to_logical(window.scale_factor())
-        };
-        self.media.update(|options| {
-            options.anchor = match (vertical, bottom) {
-                (false, false) => Anchor::TOP | Anchor::LEFT,
-                (false, true) => Anchor::BOTTOM | Anchor::LEFT,
-                (true, false) => Anchor::TOP | Anchor::LEFT,
-                (true, true) => Anchor::TOP | Anchor::RIGHT,
-            };
-            let beside = |from: f32| from.max(0.) as i32;
-            options.margin = if vertical {
-                Margin {
-                    top: beside(screen.height / 2. - 240.),
-                    ..Margin::default()
-                }
+        if let Some(place) = panel.media_place() {
+            let along = if bar::Edge::of(opts).vertical {
+                480
             } else {
-                Margin {
-                    left: beside(screen.width / 2. - 90. - 440.),
-                    ..Margin::default()
-                }
+                440
             };
-        });
+            let (anchor, mut margin, _) = panel.beside_bar(&place, along);
+            // It has a margin of its own.
+            for side in [
+                &mut margin.top,
+                &mut margin.bottom,
+                &mut margin.left,
+                &mut margin.right,
+            ] {
+                *side = (*side - 5).max(0);
+            }
+            self.media.update(|options| {
+                options.anchor = anchor;
+                options.margin = margin;
+                options.exclusive_zone = -1;
+                options.output = OutputChoice::Named(place.screen.clone());
+            });
+        }
         present(
             &self.media,
             panel.views.is_open(View::Media),
@@ -465,6 +382,7 @@ impl Program for Surfaces {
         let any = panel.qs_popover.is_open()
             || panel.views.is_open(View::Media)
             || panel.tray.popover.is_open()
+            || panel.bar.takes_clicks()
             || panel.views.is_open(View::SidebarLeft) && !left.pinned
             || panel.views.is_open(View::SidebarRight);
         present(&self.catcher, any, |_| {}, |_| {});
@@ -475,6 +393,15 @@ impl Program for Surfaces {
             |ui| ui.invoke_opening(),
         );
         let menu = &panel.tray.popover;
+        if let Some(place) = &panel.bar.menu {
+            let (anchor, margin, _) = panel.beside_bar(place, tray::MENU);
+            self.tray_menu.update(|options| {
+                options.anchor = anchor;
+                options.margin = margin;
+                options.exclusive_zone = -1;
+                options.output = OutputChoice::Named(place.screen.clone());
+            });
+        }
         let sync = |ui: &TrayMenuWindow| panel.sync_tray_menu(ui);
         present_popover(&self.tray_menu, menu, sync, |_| {});
         let osd = panel.osd.popover.is_shown();
@@ -516,19 +443,15 @@ pub(crate) enum Message {
     Overlay(overlay::Event),
     Recorder,
     Usage(koon_core::usage::Usage),
-    Hover(bool),
+    Bar(bar::Event),
     DeckUtility(String),
     Clock(DateTime<Local>),
     /// A system call finished and there is nothing left to do.
     Finished,
     Look(Box<ShellLook>),
-    Workspace(WorkspaceEvent),
-    WorkspaceActivate(u32),
-    Volume(Option<Volume>),
     Network(NetworkStatus),
     Battery(Option<Battery>),
     Toplevel(ToplevelEvent),
-    OpenLauncher,
     /// Mouse wheel over the system capsule; `true` is up.
     VolumeScroll(bool),
     Desktop(desktop::Event),
@@ -570,8 +493,6 @@ pub(crate) enum Message {
     ClosePopovers,
     /// The compositor took the surface of a popover away.
     PopoversLost,
-    /// The compositor took the bar away.
-    Lost,
 
     // Quick Settings
     ToggleQuickSettings,
@@ -637,7 +558,7 @@ pub(crate) struct Panel {
     usage: koon_core::usage::History,
     usage_job: Option<(Duration, Job)>,
     views: Views,
-    revealed: bool,
+    bar: bar::Bar,
     /// The bar was put away with a key.
     hidden: bool,
     config: Config,
@@ -664,15 +585,12 @@ pub(crate) struct Panel {
     tray: Tray,
     osd: Osd,
     last_live_apply: Instant,
-    workspaces: Arc<Vec<workspace::Workspace>>,
-    workspace_control: Option<WorkspaceControl>,
-    /// Index of the workspace that is or was last active.
-    workspace: usize,
     /// Streams that depend on the config, and on what in it.
     clock: Option<(Precision, Job)>,
     /// The compositor's title bars were compared with the palette once.
     title_bars_checked: bool,
     volume_poll: Option<(Duration, Job)>,
+    player_poll: Option<(Duration, Job)>,
 }
 
 fn services_sound(
@@ -729,13 +647,7 @@ impl Panel {
             Task::run(battery::stream(), Message::Battery),
             Panel::load_overlay(),
             Task::run(toplevel::stream(), Message::Toplevel),
-            Task::run(koon_core::dbus::mpris::stream(), |info| {
-                Message::Deck(deck::Event::Track(
-                    info.map(|m| format!("{} · {}", m.artist, m.title))
-                        .unwrap_or_default(),
-                ))
-            }),
-            Task::run(workspace::stream(), Message::Workspace),
+            bar::streams(),
             Task::run(koon_core::hyprland::screens::stream(), |states| {
                 Message::Desktop(desktop::Event::States(states))
             }),
@@ -759,7 +671,7 @@ impl Panel {
             desktop: desktop::Desktop::default(),
             osk: osk::Osk::default(),
             views: Views::default(),
-            revealed: false,
+            bar: bar::Bar::default(),
             hidden: false,
             config,
             look: ShellLook::load(),
@@ -779,12 +691,10 @@ impl Panel {
             tray: Tray::default(),
             osd: Osd::default(),
             last_live_apply: Instant::now(),
-            workspaces: Arc::default(),
-            workspace_control: None,
-            workspace: 0,
             clock: None,
             title_bars_checked: false,
             volume_poll: None,
+            player_poll: None,
             usage: koon_core::usage::History::default(),
             usage_job: None,
             recording: koon_core::services::is_recording(),
@@ -817,8 +727,18 @@ impl Panel {
         // Only without `pactl`; everything else reports its own changes.
         let poll = Duration::from_secs(panel.status_interval_secs.max(1));
         if self.volume_poll.as_ref().is_none_or(|(p, _)| *p != poll) {
-            let (task, job) = Task::job(audio::stream(poll), Message::Volume);
+            let (task, job) = Task::job(audio::stream(poll), |levels| {
+                Message::Bar(bar::Event::Levels(levels))
+            });
             self.volume_poll = Some((poll, job));
+            tasks.push(task);
+        }
+        let refresh = self.config.impulse.number("resources.updateInterval");
+        let refresh = Duration::from_millis(refresh.clamp(1000., 60_000.) as u64);
+        if self.player_poll.as_ref().is_none_or(|(p, _)| *p != refresh) {
+            let players = koon_core::dbus::mpris::first_stream(refresh);
+            let (task, job) = Task::job(players, |p| Message::Bar(bar::Event::Player(p)));
+            self.player_poll = Some((refresh, job));
             tasks.push(task);
         }
         Task::batch(tasks)
@@ -827,7 +747,7 @@ impl Panel {
     /// Reads how busy the processor and the memory are while something shows it.
     fn follow_usage(&mut self) -> Task<Message> {
         let options = &self.config.impulse;
-        let bar = options.enabled("bar.verbose") && !options.waffle();
+        let bar = !options.waffle() && !self.hidden;
         if !bar && !self.overlay.shows(overlay::Kind::Resources) {
             self.usage_job = None;
             return Task::none();
@@ -863,10 +783,7 @@ impl Panel {
                 "osk" => self.update_osk(osk::Event::Toggle),
                 _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
             },
-            Message::Hover(inside) => {
-                self.revealed = inside;
-                Task::none()
-            }
+            Message::Bar(event) => self.update_bar(event),
             Message::Clock(now) => {
                 self.now = now;
                 self.views.tick(now, self.locale);
@@ -885,31 +802,6 @@ impl Panel {
                 } else {
                     scenery
                 }
-            }
-            Message::Workspace(WorkspaceEvent::Ready(control)) => {
-                self.workspace_control = Some(control);
-                Task::none()
-            }
-            Message::Workspace(WorkspaceEvent::Changed(list)) => {
-                if let Some(active) = list.iter().position(|w| w.active) {
-                    self.workspace = active;
-                }
-                self.workspaces = list;
-                Task::none()
-            }
-            Message::Workspace(WorkspaceEvent::Unavailable(reason)) => {
-                log::info!("workspace pills hidden: {reason}");
-                Task::none()
-            }
-            Message::WorkspaceActivate(id) => {
-                if let Some(control) = &self.workspace_control {
-                    control.activate(id);
-                }
-                Task::none()
-            }
-            Message::Volume(volume) => {
-                self.set_volume(volume);
-                Task::none()
             }
             Message::Network(network) => {
                 self.status.network = Some(network);
@@ -990,12 +882,6 @@ impl Panel {
                 self.deck.control = Some(c);
                 Task::none()
             }
-            Message::OpenLauncher => {
-                if let Err(err) = koon_core::launch::spawn_shell("koon-launcher", None) {
-                    log::error!("cannot start koon-launcher: {err}");
-                }
-                Task::none()
-            }
             Message::VolumeScroll(up) => self.run_command(if up {
                 Command::VolumeUp
             } else {
@@ -1021,6 +907,10 @@ impl Panel {
             }
             Message::Center(center) => {
                 self.center = center;
+                let count = center.map_or(0, |c| c.count);
+                if self.views.is_open(View::SidebarRight) || count < self.bar.seen() {
+                    self.bar.see(center);
+                }
                 self.qs.set_center(center);
                 self.notes_changed()
             }
@@ -1090,10 +980,10 @@ impl Panel {
                 self.views.sidebar_left.popover = Popover::Closed;
                 self.views.sidebar_right.popover.gone();
                 self.tray.gone();
+                self.bar.lost();
                 self.quick_settings_gone();
                 task
             }
-            Message::Lost => Task::exit(),
             message @ (Message::Tray(_)
             | Message::TrayActivate(_)
             | Message::TrayActivated(..)
@@ -1107,7 +997,11 @@ impl Panel {
     }
 
     fn close_popovers(&mut self) -> Task<Message> {
-        Task::batch([self.close_quick_settings(), self.close_tray_menu()])
+        Task::batch([
+            self.close_quick_settings(),
+            self.close_tray_menu(),
+            self.close_card(),
+        ])
     }
 
     /// Execute a media-key style command and show the OSD for it.
@@ -1127,6 +1021,10 @@ impl Panel {
             }
             Command::Overlay => self.update_overlay(overlay::Event::Toggle),
             Command::Widget(kind) => self.update_overlay(overlay::Event::Show(kind)),
+            // The other family has a sidebar for them.
+            Command::QuickSettings if !self.config.impulse.waffle() => {
+                self.update_view(views::Event::Toggle(View::SidebarRight))
+            }
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),
             Command::ReloadConfig => Task::done(Message::ReloadConfig),
@@ -1153,131 +1051,6 @@ impl Panel {
     // Bar
     // -----------------------------------------------------------------------
 
-    fn sync_bar(&self, ui: &BarWindow) {
-        apply_look(ui, &self.look);
-        let panel = &self.config.panel;
-        let scale = ui.window().scale_factor();
-
-        let o = &self.config.impulse;
-        ui.set_waffle(o.waffle());
-        ui.set_vertical(!o.waffle() && o.enabled("bar.vertical"));
-        ui.set_monochrome(o.enabled("tray.monochromeIcons"));
-        ui.set_left_symbol(o.text("bar.topLeftIcon").into());
-        ui.set_borderless(o.enabled("bar.borderless"));
-        ui.set_float_shadow(o.enabled("bar.floatStyleShadow"));
-        ui.set_number_family(
-            if o.enabled("bar.workspaces.useNerdFont") {
-                o.text("appearance.fonts.iconNerd")
-            } else {
-                o.text("appearance.fonts.numbers")
-            }
-            .into(),
-        );
-        ui.set_number_map(refreshed(
-            ui.get_number_map(),
-            o.strings("bar.workspaces.numberMap")
-                .map(Into::into)
-                .collect(),
-        ));
-        ui.set_group_style(o.number("bar.cornerStyle") as i32);
-        ui.set_bar_background(o.enabled("bar.showBackground"));
-        ui.set_left_align(o.enabled("waffles.bar.leftAlignApps"));
-        ui.set_media_text(self.deck.media.as_str().into());
-        ui.set_resources(if o.enabled("bar.verbose") {
-            let usage = self.usage.last();
-            let text = |usage| koon_core::services::resources(&usage, o);
-            usage.map(text).unwrap_or_default().into()
-        } else {
-            Default::default()
-        });
-        ui.set_weather(if o.enabled("bar.weather.enable") {
-            self.deck.weather.as_str().into()
-        } else {
-            Default::default()
-        });
-        ui.set_utilities(refreshed(
-            ui.get_utilities(),
-            [
-                ("ScreenSnip", "capture"),
-                ("ColorPicker", "color"),
-                ("MicToggle", "mic"),
-                ("KeyboardToggle", "osk"),
-                ("DarkModeToggle", "darkMode"),
-                ("PerformanceProfileToggle", "powerProfile"),
-                ("ScreenRecord", "record"),
-            ]
-            .into_iter()
-            .filter(|(k, _)| o.enabled(&format!("bar.utilButtons.show{k}")))
-            .map(|(_, v)| v.into())
-            .collect(),
-        ));
-        ui.set_numbers(o.enabled("bar.workspaces.alwaysShowNumbers"));
-        ui.set_tasks(refreshed(
-            ui.get_tasks(),
-            self.windows
-                .iter()
-                .map(|w| Workspace {
-                    id: w.id.cast_signed(),
-                    name: w.app_id.as_str().into(),
-                    urgent: w.activated,
-                })
-                .collect(),
-        ));
-        ui.set_show_workspaces(panel.show_workspaces && self.workspaces.len() > 1);
-        let workspaces = self
-            .workspaces
-            .iter()
-            .take(o.number("bar.workspaces.shown") as usize)
-            .map(|w| Workspace {
-                id: w.id.cast_signed(),
-                name: w.name.as_str().into(),
-                urgent: w.urgent,
-            });
-        ui.set_workspaces(refreshed(ui.get_workspaces(), workspaces.collect()));
-        ui.set_current_workspace(self.workspace as i32);
-        ui.set_workspace_active(self.workspaces.iter().any(|w| w.active));
-        let active = self.windows.iter().find(|w| w.activated);
-        ui.set_window_title(match active {
-            Some(w) if !w.title.is_empty() => truncate(&w.title, TITLE_MAX_CHARS).into(),
-            Some(w) => w.app_id.as_str().into(),
-            None => strings::desktop().into(),
-        });
-        ui.set_title_faint(active.is_none());
-
-        let date = self.now.format_localized(&panel.date_format, self.locale);
-        ui.set_date(if panel.show_date {
-            date.to_string().into()
-        } else {
-            SharedString::new()
-        });
-        let time = self.now.format(&panel.clock_format).to_string();
-        ui.set_time(refreshed(ui.get_time(), characters(&time)));
-        ui.set_time_text(time.into());
-
-        ui.set_recording(self.replay || self.recording);
-        let tray = if panel.show_tray {
-            self.tray.icons(scale, o)
-        } else {
-            Vec::new()
-        };
-        ui.set_tray(refreshed(ui.get_tray(), tray));
-        ui.set_updates(match self.updates {
-            0 => SharedString::new(),
-            count => count.to_string().into(),
-        });
-        let perf = self.qs.perf();
-        ui.set_show_perf(perf.is_some());
-        ui.set_perf(perf.map(perf_badge).unwrap_or_default());
-        ui.set_show_bell(self.center.is_some());
-        let mut indicator = self.center.map(bell).unwrap_or_default();
-        if !o.enabled("bar.indicators.notifications.showUnreadCount") {
-            indicator.text = Default::default();
-        }
-        ui.set_bell(indicator);
-        ui.set_system(refreshed(ui.get_system(), self.system_glyphs()));
-        ui.set_system_open(self.qs_popover.is_open());
-    }
-
     /// Network, volume and battery at a glance.
     fn system_glyphs(&self) -> Vec<Glyph> {
         let panel = &self.config.panel;
@@ -1286,20 +1059,7 @@ impl Panel {
         if panel.show_network
             && let Some(network) = &status.network
         {
-            let (icon, kind) = match network {
-                NetworkStatus::Wifi { strength, .. } => (symbolic::wifi(*strength), Kind::Idle),
-                NetworkStatus::Wired { .. } | NetworkStatus::Other { .. } => {
-                    (symbolic::ETHERNET, Kind::Idle)
-                }
-                NetworkStatus::Disconnected => (symbolic::OFFLINE, Kind::Warn),
-                NetworkStatus::Unknown => (symbolic::OFFLINE, Kind::Idle),
-            };
-            items.push(Glyph {
-                icon: glyph(icon),
-                kind,
-                faint: *network == NetworkStatus::Unknown,
-                ..Glyph::default()
-            });
+            items.push(network_glyph(network));
         }
         if panel.show_volume
             && let Some(volume) = status.volume
@@ -1331,6 +1091,23 @@ impl Panel {
             });
         }
         items
+    }
+}
+
+fn network_glyph(network: &NetworkStatus) -> Glyph {
+    let (icon, kind) = match network {
+        NetworkStatus::Wifi { strength, .. } => (symbolic::wifi(*strength), Kind::Idle),
+        NetworkStatus::Wired { .. } | NetworkStatus::Other { .. } => {
+            (symbolic::ETHERNET, Kind::Idle)
+        }
+        NetworkStatus::Disconnected => (symbolic::OFFLINE, Kind::Warn),
+        NetworkStatus::Unknown => (symbolic::OFFLINE, Kind::Idle),
+    };
+    Glyph {
+        icon: glyph(icon),
+        kind,
+        faint: *network == NetworkStatus::Unknown,
+        ..Glyph::default()
     }
 }
 
@@ -1395,35 +1172,6 @@ pub(crate) fn battery_look(battery: Battery) -> (&'static [u8], Kind) {
     (symbolic::battery(battery.percent, battery.charging), kind)
 }
 
-fn bar_window(dispatch: &Dispatch<Message>) -> Result<BarWindow, PlatformError> {
-    let ui = BarWindow::new()?;
-    ui.set_logo(glyph(symbolic::LOGO));
-    ui.set_logo_label(strings::launcher().into());
-    ui.set_recording_label(strings::recording().into());
-    ui.set_updates_label(strings::updates().into());
-    ui.set_perf_label(strings::performance().into());
-    ui.set_bell_label(strings::notifications().into());
-    ui.set_system_label(strings::quick_settings().into());
-    connect!(ui, dispatch, {
-        on_open_launcher() => Message::OpenLauncher,
-        on_deck(name)=>Message::Deck(deck::Event::Open(name.into())),
-        on_utility(cmd)=>Message::DeckUtility(cmd.into()),
-        on_hover(inside)=>Message::Hover(inside),
-        on_task(id)=>Message::Deck(deck::Event::Action(deck::Action::Window(id.cast_unsigned()))),
-        on_activate_workspace(id) => Message::WorkspaceActivate(id.cast_unsigned()),
-        on_open_recorder() => Message::Recorder,
-        on_open_updates() => Message::Launch("koon-hub"),
-        on_open_perf() => Message::Launch("koon-perf"),
-        on_open_notifications() => Message::Bell,
-        on_open_quick_settings() => Message::ToggleQuickSettings,
-        on_scroll_volume(up) => Message::VolumeScroll(up),
-        on_tray_clicked(key) => Message::TrayActivate(key.into()),
-        on_tray_middle_clicked(key) => Message::TraySecondary(key.into()),
-        on_tray_right_clicked(key) => Message::TrayMenuOpen(key.into()),
-    });
-    Ok(ui)
-}
-
 fn catcher_window(dispatch: &Dispatch<Message>) -> Result<CatcherWindow, PlatformError> {
     let ui = CatcherWindow::new()?;
     connect!(ui, dispatch, { on_leave() => Message::ClosePopovers });
@@ -1432,7 +1180,6 @@ fn catcher_window(dispatch: &Dispatch<Message>) -> Result<CatcherWindow, Platfor
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use koon_core::workspace::Workspace;
     use koon_m3::App;
     use koon_m3::testing::Ui;
 
@@ -1449,7 +1196,16 @@ pub(crate) mod tests {
         }
 
         fn sync(&self, ui: &BarWindow) {
-            self.0.sync_bar(ui);
+            self.0.sync_bar(ui, &screen());
+        }
+    }
+
+    /// The only screen of a test.
+    pub fn screen() -> desktop::Screen {
+        desktop::Screen {
+            name: "DP-1".into(),
+            size: (1920, 1080),
+            pixels: (1920, 1080),
         }
     }
 
@@ -1459,99 +1215,7 @@ pub(crate) mod tests {
     }
 
     pub fn bar(panel: Panel) -> Ui<Bar> {
-        Ui::new(Bar(panel), |_, dispatch| bar_window(&dispatch))
-    }
-
-    fn workspaces(active: Option<usize>, count: usize) -> Message {
-        let list = (0..count).map(|i| Workspace {
-            id: 10 + i as u32,
-            name: format!("Workspace {}", i + 1),
-            active: active == Some(i),
-            urgent: i == 3,
-            hidden: false,
-            coordinates: Vec::new(),
-        });
-        Message::Workspace(WorkspaceEvent::Changed(Arc::new(list.collect())))
-    }
-
-    #[test]
-    fn the_bar_shows_what_is_there() {
-        let mut ui = bar(panel());
-        for absent in [
-            "Performance",
-            "Notifications",
-            "Updates available",
-            "Workspace 1",
-        ] {
-            assert!(!ui.shows(absent), "{absent}");
-        }
-        assert_eq!(ui.window.get_window_title(), "Desktop");
-        ui.send(workspaces(Some(1), 4));
-        ui.send(Message::Center(Some(CenterState {
-            dnd: false,
-            count: 3,
-            revision: 0,
-        })));
-        ui.send(Message::Updates(Some(12)));
-        ui.send(Message::Updates(None));
-        ui.send(Message::Replay(Some(true)));
-        ui.send(Message::Network(NetworkStatus::Wifi {
-            ssid: "Home".into(),
-            strength: 80,
-        }));
-        ui.send(Message::Perf(Some(apps::Perf {
-            profile: Some(PowerProfile::PowerSaver),
-            gpu: Some("Hybrid".into()),
-            action_required: false,
-        })));
-        ui.app.0.status.battery = Some(Battery {
-            percent: 24,
-            charging: false,
-        });
-        ui.sync();
-        ui.shot("bar", 1280.0, HEIGHT as f32);
-        assert!(matches!(
-            ui.press("Workspace 3")[..],
-            [Message::WorkspaceActivate(12)]
-        ));
-        assert!(matches!(
-            ui.press("Updates available")[..],
-            [Message::Launch("koon-hub")]
-        ));
-        assert!(matches!(
-            ui.press("Performance")[..],
-            [Message::Launch("koon-perf")]
-        ));
-        assert!(matches!(ui.press("Notifications")[..], [Message::Bell]));
-        ui.click("Quick Settings");
-        assert!(ui.window.get_system_open());
-    }
-
-    #[test]
-    fn the_pill_stays_where_the_last_active_workspace_was() {
-        let mut ui = bar(panel());
-        ui.send(workspaces(Some(2), 3));
-        ui.send(workspaces(None, 3));
-        assert_eq!(ui.window.get_current_workspace(), 2);
-        assert!(!ui.window.get_workspace_active());
-        ui.send(workspaces(Some(0), 1));
-        assert!(!ui.shows("Workspace 1"), "one alone says nothing");
-    }
-
-    #[test]
-    fn quick_settings_stay_reachable() {
-        let mut config = Config::default();
-        config.panel.show_network = false;
-        config.panel.show_volume = false;
-        let mut ui = bar(Panel::with(config));
-        let glyphs = |ui: &Ui<Bar>| ui.app.0.system_glyphs().len();
-        ui.send(Message::Volume(Some(Volume {
-            percent: 40,
-            muted: false,
-        })));
-        assert_eq!(glyphs(&ui), 1, "a picture of settings");
-        ui.click("Quick Settings");
-        assert!(ui.app.0.qs_popover.is_open());
+        Ui::new(Bar(panel), |_, dispatch| bar::window(&dispatch))
     }
 
     #[test]

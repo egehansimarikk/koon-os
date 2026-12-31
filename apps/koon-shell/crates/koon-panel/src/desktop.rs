@@ -100,6 +100,7 @@ pub struct Desktop {
     pub screens: Vec<Screen>,
     states: Vec<State>,
     pub weather: Option<Weather>,
+    pub weather_read: Option<DateTime<Local>>,
     scenery: Scenery,
     backdrops: HashMap<String, Backdrop>,
     /// What the scenery was made from.
@@ -112,6 +113,13 @@ pub struct Desktop {
 impl Desktop {
     pub fn state(&self, screen: &str) -> Option<&State> {
         self.states.iter().find(|s| s.name == screen)
+    }
+
+    /// The screen in use.
+    pub fn focused(&self) -> Option<&Screen> {
+        let focused = |s: &&Screen| self.state(&s.name).is_some_and(|s| s.focused);
+        let mut screens = self.screens.iter();
+        screens.clone().find(focused).or_else(|| screens.next())
     }
 
     pub fn is_fullscreen(&self, screen: &str) -> bool {
@@ -194,10 +202,14 @@ impl Panel {
                 self.desktop.screens = screens;
                 return self.refresh_scenery();
             }
-            Event::States(states) => self.desktop.states = states,
+            Event::States(states) => {
+                self.desktop.states = states;
+                return self.bar.load_icons(&self.desktop.states);
+            }
             Event::Weather(Ok(weather)) => {
                 self.deck.weather.clone_from(&weather.temperature);
                 self.desktop.weather = Some(*weather);
+                self.desktop.weather_read = Some(Local::now());
             }
             // The last one stays.
             Event::Weather(Err(err)) => {
@@ -306,6 +318,11 @@ impl Panel {
         let (task, job) = Task::job(stream, |weather| Message::Desktop(Event::Weather(weather)));
         self.desktop.forecast = Some((key, job));
         task
+    }
+
+    pub fn refresh_weather(&mut self) -> Task<Message> {
+        self.desktop.forecast = None;
+        self.follow_weather()
     }
 
     /// The wallpaper is nothing for the network it is shown in.

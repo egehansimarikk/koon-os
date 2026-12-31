@@ -79,7 +79,7 @@ fn scenery(picture: &Pixels) -> Option<Box<Scenery>> {
 }
 
 /// Without what sites put before the title of a song: `[MV]`, `【…】`.
-fn clean_title(title: &str) -> &str {
+pub(crate) fn clean_title(title: &str) -> &str {
     const BRACKETS: [(char, char); 7] = [
         ('(', ')'),
         ('[', ']'),

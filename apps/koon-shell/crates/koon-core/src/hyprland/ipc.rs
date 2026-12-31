@@ -120,6 +120,8 @@ pub struct Monitor {
     /// What bars and docks keep: left, top, right, bottom.
     pub reserved: [f64; 4],
     pub active_workspace: WorkspaceRef,
+    /// The one that lies over it. Without a name, there is none.
+    pub special_workspace: WorkspaceRef,
 }
 
 impl Monitor {
@@ -157,6 +159,26 @@ pub struct Bind {
 
 pub async fn binds() -> io::Result<Vec<Bind>> {
     query("binds").await
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Keyboard {
+    /// The one whose layout counts.
+    pub main: bool,
+    /// Codes with commas between them, such as `us,tr`.
+    pub layout: String,
+    pub active_layout_index: usize,
+}
+
+pub async fn keyboards() -> io::Result<Vec<Keyboard>> {
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Devices {
+        keyboards: Vec<Keyboard>,
+    }
+    let devices: Devices = query("devices").await?;
+    Ok(devices.keyboards)
 }
 
 /// Where the pointer is.
@@ -201,6 +223,11 @@ pub async fn shift_window(address: &str, x: i32, y: i32) -> Result<(), String> {
         "hl.dsp.window.move({{x = {x}, y = {y}, relative = true, window = {window}}})"
     ))
     .await
+}
+
+/// Shows or puts away the workspace that lies over the others.
+pub async fn toggle_special() -> Result<(), String> {
+    dispatch("hl.dsp.workspace.toggle_special(\"special\")").await
 }
 
 pub async fn focus_workspace(id: i64) -> Result<(), String> {

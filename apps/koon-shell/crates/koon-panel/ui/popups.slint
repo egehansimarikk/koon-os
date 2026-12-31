@@ -17,6 +17,8 @@ export struct MenuLine {
 
 export component TrayMenuWindow inherits Window {
     in property <bool> open;
+    // It comes from below.
+    in property <bool> rises;
     // The item that it belongs to.
     in property <string> owner;
     in property <[MenuLine]> lines;
@@ -40,7 +42,7 @@ export component TrayMenuWindow inherits Window {
             return EventResult.reject;
         }
         MenuCard {
-            y: (slide.progress - 1) * 12px;
+            y: (slide.progress - 1) * (root.rises ? -12px : 12px);
             width: 100%;
             height: 100%;
             opacity: slide.progress;

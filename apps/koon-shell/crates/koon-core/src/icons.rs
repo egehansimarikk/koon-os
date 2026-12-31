@@ -77,6 +77,9 @@ pub mod symbolic {
     pub const CLOCK: &[u8] = icon!("clock");
     pub const MOON: &[u8] = icon!("moon");
     pub const BLUETOOTH: &[u8] = icon!("bluetooth");
+    pub const BLUETOOTH_CONNECTED: &[u8] = icon!("bluetooth-connected");
+    pub const BLUETOOTH_OFF: &[u8] = icon!("bluetooth-off");
+    pub const LOCATION: &[u8] = icon!("location");
     /// Brightness (sun).
     pub const SUN: &[u8] = icon!("sun");
     /// Power profile (gauge).

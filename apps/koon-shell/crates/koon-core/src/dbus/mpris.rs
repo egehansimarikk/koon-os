@@ -209,6 +209,36 @@ pub fn all_stream(refresh: Duration) -> impl Stream<Item = Vec<Player>> {
     stream::select(changed, ticks)
 }
 
+/// The player that plays, else one that waits: now, when something changes and,
+/// while it plays, every `refresh`, as no player says how far it is.
+pub fn first_stream(refresh: Duration) -> impl Stream<Item = Option<Player>> {
+    async fn first() -> Option<Player> {
+        let players = all().await.into_iter();
+        let mut players = players.filter(|p| p.info.status != PlaybackStatus::Stopped);
+        players.next()
+    }
+    let refresh = refresh.max(Duration::from_secs(1));
+    crate::stream::channel(1, async move |mut output| {
+        use futures::SinkExt;
+        let settle = Duration::from_millis(100);
+        let changed = follow("the media player", changes(), settle, first, |a, b| a == b);
+        let mut changed = std::pin::pin!(changed);
+        let mut plays = false;
+        loop {
+            let limit = if plays { refresh } else { Duration::MAX };
+            let player = match tokio::time::timeout(limit, changed.next()).await {
+                Ok(Some(player)) => player,
+                Ok(None) => return,
+                Err(_) => first().await,
+            };
+            plays = (player.as_ref()).is_some_and(|p| p.info.status == PlaybackStatus::Playing);
+            if output.send(player).await.is_err() {
+                return;
+            }
+        }
+    })
+}
+
 /// Goes to `position` of the track that `player` had when it was asked.
 pub async fn seek(player: Player, position: Duration) -> Result<(), String> {
     let track = player.track.ok_or("the player does not name its track")?;

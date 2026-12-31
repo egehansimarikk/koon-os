@@ -17,6 +17,19 @@ pub struct Screen {
     pub fullscreen: bool,
     /// It has the focus.
     pub focused: bool,
+    /// The special workspace that lies over it, without `special:`.
+    pub special: Option<String>,
+    /// The workspaces of the whole desktop that have windows, in order.
+    pub spaces: Vec<Space>,
+}
+
+/// A workspace with windows on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Space {
+    pub id: i64,
+    /// Of the largest window.
+    pub class: String,
+    pub title: String,
 }
 
 /// Several events come together when a window opens or moves.
@@ -38,7 +51,25 @@ fn matters(event: &str) -> bool {
     )
 }
 
+fn spaces(clients: &[Client]) -> Vec<Space> {
+    let mut largest = std::collections::BTreeMap::new();
+    for client in clients.iter().filter(|c| c.mapped && c.workspace.id > 0) {
+        let area = client.size[0] * client.size[1];
+        let best = largest.entry(client.workspace.id).or_insert((area, client));
+        if area > best.0 {
+            *best = (area, client);
+        }
+    }
+    let space = |(id, (_, client)): (i64, (f64, &Client))| Space {
+        id,
+        class: client.class.clone(),
+        title: client.title.clone(),
+    };
+    largest.into_iter().map(space).collect()
+}
+
 fn screens(monitors: &[Monitor], clients: &[Client]) -> Vec<Screen> {
+    let spaces = spaces(clients);
     let screen = |monitor: &Monitor| {
         let here = || {
             clients
@@ -55,6 +86,12 @@ fn screens(monitors: &[Monitor], clients: &[Client]) -> Vec<Screen> {
                 c.fullscreen & 2 != 0 && (c.workspace.id == workspace || c.pinned)
             }),
             focused: monitor.focused,
+            special: {
+                let name = &monitor.special_workspace.name;
+                let name = name.strip_prefix("special:").unwrap_or(name);
+                (!name.is_empty()).then(|| name.to_owned())
+            },
+            spaces: spaces.clone(),
         }
     };
     monitors.iter().map(screen).collect()
@@ -119,5 +156,37 @@ mod tests {
         assert!(screens(std::slice::from_ref(&monitor), &[game.clone()])[0].fullscreen);
         game.fullscreen = 1;
         assert!(!screens(&[monitor], &[game])[0].fullscreen);
+    }
+
+    #[test]
+    fn a_workspace_is_known_by_its_largest_window() {
+        let window = |id, class: &str, size| Client {
+            mapped: true,
+            workspace: WorkspaceRef {
+                id,
+                name: String::new(),
+            },
+            class: class.into(),
+            size,
+            ..Client::default()
+        };
+        let clients = [
+            window(4, "small", [100., 100.]),
+            window(4, "large", [900., 500.]),
+            window(2, "kitty", [10., 10.]),
+            window(-99, "hidden", [900., 900.]),
+        ];
+        let monitor = Monitor {
+            special_workspace: WorkspaceRef {
+                id: -99,
+                name: "special:notes".into(),
+            },
+            ..Monitor::default()
+        };
+        let state = &screens(&[monitor], &clients)[0];
+        assert_eq!(state.special.as_deref(), Some("notes"));
+        let known: Vec<_> = state.spaces.iter().map(|s| (s.id, &*s.class)).collect();
+        assert_eq!(known, [(2, "kitty"), (4, "large")]);
+        assert_eq!(screens(&[Monitor::default()], &[])[0].special, None);
     }
 }

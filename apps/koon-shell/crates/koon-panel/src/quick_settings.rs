@@ -1735,22 +1735,29 @@ mod tests {
         }
     }
 
+    fn volume(output: Volume) -> Message {
+        Message::Bar(crate::bar::Event::Levels(audio::Levels {
+            output: Some(output),
+            input: None,
+        }))
+    }
+
     #[test]
     fn a_dragged_slider_keeps_its_value() {
         let mut ui = card();
         ui.send(snapshot(full()));
         ui.send(Message::VolumeDrag(55));
-        ui.send(Message::Volume(Some(Volume {
+        ui.send(volume(Volume {
             percent: 41,
             muted: false,
-        })));
+        }));
         assert_eq!(ui.window.get_volume(), 55);
         ui.send(Message::VolumeRelease);
         assert_eq!(ui.window.get_volume(), 55);
-        ui.send(Message::Volume(Some(Volume {
+        ui.send(volume(Volume {
             percent: 41,
             muted: true,
-        })));
+        }));
         assert!(ui.window.get_volume() == 41 && ui.window.get_muted());
         // The wheel takes the step of the keys.
         ui.send(Message::QsScroll(SliderKind::Volume, true));

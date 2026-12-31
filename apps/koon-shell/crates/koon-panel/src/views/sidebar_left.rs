@@ -448,7 +448,7 @@ fn event(event: Event) -> Message {
 }
 
 /// The pages the options allow.
-fn pages(options: &Options) -> Vec<LeftPage> {
+pub(crate) fn pages(options: &Options) -> Vec<LeftPage> {
     let mut pages = Vec::new();
     if options.number("policies.ai") != 0. {
         pages.push(LeftPage::Chat);
@@ -745,6 +745,7 @@ impl Panel {
     pub(super) fn open_sidebar_left(&mut self) -> Task<Message> {
         let side = &mut self.views.sidebar_left;
         side.popover.open();
+        self.bar.ping = false;
         if side.chat.loaded || side.shown_page(&self.config.impulse) == LeftPage::None {
             return self.look_for_key();
         }
@@ -1334,6 +1335,9 @@ impl Panel {
                 }
             }
             Event::Answered(answer) => {
+                if !side.is_open() {
+                    self.bar.ping = true;
+                }
                 if side.chat.question.take().is_none() {
                     return Task::none();
                 }

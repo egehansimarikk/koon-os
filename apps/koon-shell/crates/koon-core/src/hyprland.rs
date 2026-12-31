@@ -23,6 +23,7 @@ use std::path::PathBuf;
 use crate::config::config_home;
 
 pub mod ipc;
+pub mod keys;
 pub mod overlap;
 pub mod screens;
 

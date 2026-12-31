@@ -50,7 +50,6 @@ pub enum Event {
     Level(usize, u8),
     Icons(u64, Vec<(usize, Pixels)>),
     Loaded(u64, Result<Loaded, String>),
-    Track(String),
 }
 
 pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError> {
@@ -159,7 +158,6 @@ impl Panel {
         let d = &mut self.deck;
         match event {
             Event::Close => d.close(),
-            Event::Track(s) => d.media = s,
             Event::Icons(n, icons) => {
                 if n == d.generation {
                     d.icons
@@ -316,7 +314,10 @@ impl Panel {
                     return Task::none();
                 }
                 match view.as_str() {
-                    "launcher" => return Task::done(Message::OpenLauncher),
+                    "launcher" => {
+                        self.start("koon-launcher");
+                        return Task::none();
+                    }
                     "osk" => return self.update_osk(crate::osk::Event::Toggle),
                     "quick-settings" => return Task::done(Message::ToggleQuickSettings),
                     "notifications" => return Task::done(Message::Bell),
