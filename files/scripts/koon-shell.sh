@@ -61,6 +61,17 @@ grep -Fq 'supervise "${KOON_POLKIT_AGENT:-koon-polkit-agent}"' /usr/bin/start-ko
 for backend in gtk hyprland; do
     test -s "/usr/share/xdg-desktop-portal/portals/$backend.portal" || fail "missing $backend portal"
 done
+# A portal that koon-portals.conf gives to a backend without it does not exist.
+portals=/usr/share/xdg-desktop-portal
+while IFS='=' read -r interface backend; do
+    [[ "$backend" == none ]] && continue
+    grep -Eq "^Interfaces=(.*;)?${interface//./\\.}(;|\$)" "$portals/portals/$backend.portal" ||
+        fail "$backend has no $interface (koon-portals.conf)"
+done < <(grep '^org\.freedesktop\.impl\.portal\.' "$portals/koon-portals.conf")
+grep -qx 'default=gtk' "$portals/koon-portals.conf" || fail "koon-portals.conf has no default"
+# start-koon-desktop gives D-Bus and systemd --user the session's environment.
+command -v dbus-update-activation-environment >/dev/null ||
+    fail "dbus-update-activation-environment is missing. Add dbus-tools to the recipe"
 # Check both configurations as an unprivileged user without a display.
 runtime=$(mktemp -d)
 chown nobody "$runtime"

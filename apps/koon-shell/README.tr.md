@@ -300,7 +300,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Paket | Neden | Zorunlu mu? |
 |---|---|---|
 | `hyprland` 0.57.2 | compositor; giriş ekranını da çalıştırır | evet |
-| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü ve dosya seçimi | gerekli |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü, genel kısayollar ve dosya seçimi | gerekli |
 | `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Sürümü |
 | PAM (`libpam0g` / `pam`) | `koon-lock` şifre doğrulaması (her dağıtımda kurulu gelir) | evet |
 | Mesa (Vulkan veya GL) | Hyprland'ın çizimi için. Kabuğun kendi pencereleri GPU gerektirmez | önerilir |

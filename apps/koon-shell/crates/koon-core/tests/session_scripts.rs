@@ -293,7 +293,13 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
         "koon-welcome",
         r#"wc -l < "$DIR/busctl.log" > "$DIR/ready""#,
     );
-    for name in ["systemctl", "koon-notify", "koon-panel", "koon-dock"] {
+    for name in [
+        "systemctl",
+        "dbus-update-activation-environment",
+        "koon-notify",
+        "koon-panel",
+        "koon-dock",
+    ] {
         session.program(name, "");
     }
     session.program(
@@ -305,7 +311,7 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
     std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
     std::fs::write(
         session.dir.join("environment"),
-        "XCURSOR_THEME=Custom\nXCURSOR_SIZE=36\n",
+        "XCURSOR_THEME=Custom\nXCURSOR_SIZE=36\nGREETING=merhaba dünya\n",
     )
     .unwrap();
     let mut login = |outer: Option<&str>| {
@@ -324,16 +330,24 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
         session.starts("systemctl")
     };
     assert!(login(Some("wayland-0")).is_empty());
+    // With what the user's environment file adds.
+    let names = "WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+        DESKTOP_SESSION QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE GREETING";
     assert_eq!(
         login(None),
         [
             "--user stop koon-session.target graphical-session.target",
-            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP XCURSOR_THEME XCURSOR_SIZE",
+            "--user unset-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE",
+            &format!("--user import-environment {names}"),
             "--user start koon-session.target",
             "--user start koon-dpms.service xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service",
         ]
     );
     assert_eq!(session.lines("ready"), ["3"]);
+    assert_eq!(
+        session.starts("dbus-update-activation-environment"),
+        [format!("--systemd {names}")]
+    );
 }
 
 #[test]

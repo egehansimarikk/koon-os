@@ -300,7 +300,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Package | Used for | Needed? |
 |---|---|---|
 | `hyprland` 0.57.2 | compositor; it also hosts the greeter | yes |
-| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots and file dialogs | required |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots, global shortcuts and file dialogs | required |
 | `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Edition |
 | PAM (`libpam0g` / `pam`) | `koon-lock` password check (present on every distribution) | yes |
 | Mesa (Vulkan or GL) | what Hyprland draws with. The shell's own windows need no GPU | recommended |
