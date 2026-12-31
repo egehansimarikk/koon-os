@@ -159,6 +159,7 @@ pub mod symbolic {
     pub const SNOW: &[u8] = icon!("snow");
     pub const FOG: &[u8] = icon!("fog");
     pub const STORM: &[u8] = icon!("storm");
+    pub const CAMERA: &[u8] = icon!("camera");
     pub const HOME: &[u8] = icon!("home");
     pub const DOWNLOAD: &[u8] = icon!("download");
     pub const MOVIE: &[u8] = icon!("movie");

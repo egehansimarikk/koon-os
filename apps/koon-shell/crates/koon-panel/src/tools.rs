@@ -44,7 +44,7 @@ impl Tool {
 }
 
 /// What was open has left the screen by then.
-const CLEARED: Duration = Duration::from_millis(160);
+pub const CLEARED: Duration = Duration::from_millis(160);
 
 /// Puts what is read from the screen on the clipboard.
 async fn read_screen(color: bool) -> Result<(), String> {

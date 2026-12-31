@@ -93,11 +93,11 @@ impl Events {
         })
     }
 
-    /// Wait for an event that may change the output volume; `false` when
-    /// the sound server went away.
-    async fn volume_event(&mut self) -> bool {
+    /// Wait for one that `concerns` the caller; `false` when the sound server
+    /// went away.
+    async fn event(&mut self, concerns: impl Fn(&str) -> bool) -> bool {
         while let Ok(Some(line)) = self.lines.next_line().await {
-            if concerns_volume(&line) {
+            if concerns(&line) {
                 return true;
             }
         }
@@ -129,14 +129,14 @@ pub fn stream(poll: Duration) -> impl Stream<Item = Option<Volume>> {
                 }
             }
             let alive = match &mut events {
-                Some(events) => events.volume_event().await,
+                Some(events) => events.event(concerns_volume).await,
                 None => false,
             };
             if alive {
                 // One key press or slider step is several events.
                 tokio::time::sleep(Duration::from_millis(40)).await;
                 while let Some(events) = &mut events
-                    && events.volume_event().now_or_never() == Some(true)
+                    && events.event(concerns_volume).now_or_never() == Some(true)
                 {}
             } else {
                 tokio::time::sleep(poll).await;
@@ -533,6 +533,155 @@ pub async fn set_default_source(key: &str) -> Result<(), String> {
         .ok_or_else(|| format!("cannot switch input to {key}"))
 }
 
+/// A program that plays or records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct App {
+    /// `pactl`'s number of the stream; pass it to [`set_app_volume`].
+    pub id: u32,
+    pub name: String,
+    /// What it plays, if it says so.
+    pub media: String,
+    /// Names that its icon may have, the likeliest first.
+    pub icons: Vec<String>,
+    pub percent: u8,
+    pub muted: bool,
+}
+
+/// Which of the programs: those that play or those that record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Output,
+    Input,
+}
+
+impl Direction {
+    /// As `pactl` calls its streams.
+    fn stream(self) -> &'static str {
+        match self {
+            Self::Output => "sink-input",
+            Self::Input => "source-output",
+        }
+    }
+}
+
+/// Parse `pactl list sink-inputs` (or `source-outputs`). Its JSON lacks every
+/// letter that is not ASCII.
+fn parse_apps(list: &str) -> Vec<App> {
+    #[derive(Default)]
+    struct Stream<'a> {
+        id: Option<u32>,
+        percent: Option<u8>,
+        muted: bool,
+        properties: Vec<(&'a str, &'a str)>,
+    }
+    let mut streams: Vec<Stream> = Vec::new();
+    for line in list.lines() {
+        if !line.starts_with(char::is_whitespace) {
+            // `Sink Input #46`
+            let id = line.rsplit_once('#').and_then(|(_, id)| id.parse().ok());
+            if id.is_some() {
+                streams.push(Stream {
+                    id,
+                    ..Stream::default()
+                });
+            }
+            continue;
+        }
+        let Some(stream) = streams.last_mut() else {
+            continue;
+        };
+        let line = line.trim();
+        if let Some((key, value)) = line.split_once(" = ") {
+            let value = value.strip_prefix('"').unwrap_or(value);
+            let value = value.strip_suffix('"').unwrap_or(value);
+            stream.properties.push((key, value));
+        } else if let Some(muted) = line.strip_prefix("Mute: ") {
+            stream.muted = muted == "yes";
+        } else if let Some(volume) = line.strip_prefix("Volume: ") {
+            stream.percent = parse_pactl_percent(volume);
+        }
+    }
+    let app = |stream: Stream| {
+        let text = |key: &str| {
+            let property = stream.properties.iter().find(|(k, _)| *k == key);
+            property.map_or("", |(_, v)| if *v == "(null)" { "" } else { v })
+        };
+        // Filters, such as an equalizer, are no programs, and neither is what
+        // only shows how loud it is.
+        if !text("node.link-group").is_empty() || text("stream.monitor") == "true" {
+            return None;
+        }
+        let names = [
+            "application.name",
+            "node.description",
+            "node.name",
+            "application.process.binary",
+        ];
+        let name = names.map(text).into_iter().find(|n| !n.is_empty())?;
+        let icons = [
+            "application.icon-name",
+            "application.icon_name",
+            "application.id",
+            "pipewire.access.portal.app_id",
+            "application.process.binary",
+            "node.name",
+        ];
+        let icons = icons.map(text).into_iter().filter(|n| !n.is_empty());
+        let mut icons: Vec<String> = icons.map(str::to_owned).collect();
+        icons.push(name.to_lowercase().replace(' ', "-"));
+        let media = text("media.name");
+        Some(App {
+            id: stream.id?,
+            media: if media == name { "" } else { media }.to_owned(),
+            name: name.to_owned(),
+            icons,
+            percent: stream.percent?,
+            muted: stream.muted,
+        })
+    };
+    streams.into_iter().filter_map(app).collect()
+}
+
+/// The programs now and after every change. Ends without `pactl`.
+pub fn apps(direction: Direction) -> impl Stream<Item = Vec<App>> {
+    crate::stream::channel(4, async move |mut output| {
+        let list = format!("{}s", direction.stream());
+        let about = format!(" on {} #", direction.stream());
+        let Some(mut events) = Events::open() else {
+            log::warn!("pactl not found: cannot list what plays");
+            return;
+        };
+        let mut last = None;
+        loop {
+            let now = self::output("pactl", &["list", &list]).await;
+            let now = parse_apps(&now.unwrap_or_default());
+            if last.as_ref() != Some(&now) {
+                last = Some(now.clone());
+                if output.send(now).await.is_err() {
+                    return;
+                }
+            }
+            if !events.event(|line| line.contains(&about)).await {
+                return;
+            }
+            // Several come at once.
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            while events.event(|line| line.contains(&about)).now_or_never() == Some(true) {}
+        }
+    })
+}
+
+pub async fn set_app_volume(direction: Direction, id: u32, percent: u8) {
+    let command = format!("set-{}-volume", direction.stream());
+    let percent = format!("{}%", percent.min(100));
+    let _ = output("pactl", &[&command, &id.to_string(), &percent]).await;
+}
+
+pub async fn toggle_app_mute(direction: Direction, id: u32) {
+    let command = format!("set-{}-mute", direction.stream());
+    let _ = output("pactl", &[&command, &id.to_string(), "toggle"]).await;
+}
+
 // ---------------------------------------------------------------------------
 // Buffer size (PipeWire quantum)
 // ---------------------------------------------------------------------------
@@ -648,6 +797,24 @@ pub async fn set_quantum(quantum: Option<u32>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn programs_that_play() {
+        let list = "Sink Input #46\n\tDriver: PipeWire\n\tMute: yes\n\
+            \tVolume: front-left: 42598 /  65% / -11.23 dB,   front-right: 42598 /  65%\n\
+            \t        balance 0.00\n\tProperties:\n\
+            \t\tapplication.name = \"Firefox\"\n\t\tmedia.name = \"Şarkı = \"x\" - 1\"\n\
+            \t\tapplication.process.binary = \"firefox\"\n\n\
+            Sink Input #47\n\tMute: no\n\tVolume: mono: 65536 / 100% / 0.00 dB\n\tProperties:\n\
+            \t\tnode.name = \"koondsp.playback\"\n\t\tnode.link-group = \"koondsp\"\n";
+        let apps = parse_apps(list);
+        assert_eq!(apps.len(), 1);
+        assert_eq!((apps[0].id, apps[0].percent, apps[0].muted), (46, 65, true));
+        assert_eq!(apps[0].name, "Firefox");
+        assert_eq!(apps[0].media, "Şarkı = \"x\" - 1");
+        assert_eq!(apps[0].icons, ["firefox", "firefox"]);
+        assert!(parse_apps("").is_empty());
+    }
 
     #[test]
     fn only_output_events_refresh_the_volume() {

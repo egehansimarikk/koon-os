@@ -72,12 +72,8 @@ export component DeckWindow inherits Window {
     in property <bool> dim;
     in property <bool> calendar;
     in property <string> hint;
-    in property <image> preview;
-    in property <float> image-scale;
-    in property <float> overlay-alpha;
     in property <string> title-family;
     in property <bool> zoom;
-    in property <bool> crosshair;
     in property <[int]> levels;
     callback level(int,int);
     callback select(int);
@@ -90,7 +86,7 @@ export component DeckWindow inherits Window {
         scroll.offset = 0px;
         if root.editable { input.focus(); } else { escape.focus(); }
     }
-    background: root.dim && !root.keyboard && !root.crosshair ? Look.scrim : transparent;
+    background: root.dim && !root.keyboard ? Look.scrim : transparent;
     entry := Entrance {}
     escape := FocusScope {
         key-pressed(e) => {
@@ -99,16 +95,7 @@ export component DeckWindow inherits Window {
         }
     }
     TouchArea { clicked => {root.close-request();} }
-    if root.crosshair: Rectangle {
-        height: 2px; width: 24px; background: Theme.primary;
-        Rectangle {height: 24px; width: 2px; background: Theme.primary;}
-    }
-    if root.preview.width > 0: Image {
-        width: parent.width * root.image-scale; height: parent.height * root.image-scale; opacity:root.overlay-alpha;
-        image-fit: contain; source: root.preview;
-    }
     card := Rectangle {
-        visible: !root.crosshair && root.preview.width == 0;
         width: min(parent.width - 24px, root.wide ? 960px : root.waffle ? 420px : 392px);
         height: min(parent.height - 112px, body.preferred-height + min(grid.height,root.wide ? 480px : 540px));
         x: (root.centered || root.wide ? (parent.width - self.width) / 2 : root.left ? 12px : parent.width - self.width - 12px)

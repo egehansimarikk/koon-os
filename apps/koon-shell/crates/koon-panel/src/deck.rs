@@ -4,7 +4,7 @@ use super::*;
 use crate::tools::Tool;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 
-pub const VIEWS: [&str; 5] = ["start", "action-center", "crosshair", "image", "tools"];
+pub const VIEWS: [&str; 2] = ["start", "action-center"];
 
 #[derive(Clone, Debug)]
 pub enum Action {
@@ -21,7 +21,6 @@ pub enum Action {
 pub struct Deck {
     pub view: String,
     pub media: String,
-    pub resources: String,
     pub weather: String,
     detail: String,
     filter: String,
@@ -29,18 +28,15 @@ pub struct Deck {
     items: Vec<(TileInfo, Action)>,
     icons: std::collections::HashMap<usize, slint::Image>,
     apps: Vec<desktop::DesktopEntry>,
-    preview: slint::Image,
     columns: i32,
     title: String,
     pub control: Option<toplevel::ToplevelControl>,
     levels: [Option<u8>; 3],
-    pub samples: Option<Job>,
 }
 
 #[derive(Clone, Debug)]
 pub enum Loaded {
     Apps(Vec<desktop::DesktopEntry>),
-    Image(Option<Pixels>),
 }
 #[derive(Clone, Debug)]
 pub enum Event {
@@ -55,7 +51,6 @@ pub enum Event {
     Icons(u64, Vec<(usize, Pixels)>),
     Loaded(u64, Result<Loaded, String>),
     Track(String),
-    Stats(String),
 }
 
 pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError> {
@@ -70,15 +65,9 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<DeckWindow, PlatformError>
     Ok(ui)
 }
 
-fn load(view: &str, o: &Options) -> Result<Loaded, String> {
+fn load(view: &str) -> Result<Loaded, String> {
     match view {
         "start" => Ok(Loaded::Apps(desktop::load_all())),
-        "image" => Ok(Loaded::Image(
-            pictures::read(std::path::Path::new(
-                o.text("overlay.floatingImage.imageSource"),
-            ))
-            .and_then(|p| pictures::middle(&p, 1200)),
-        )),
         _ => Err("Unknown view".into()),
     }
 }
@@ -136,8 +125,6 @@ impl Deck {
                 self.apps = apps;
                 self.apps(o);
             }
-            Ok(Loaded::Image(Some(p))) => self.preview = pictures::image(p),
-            Ok(Loaded::Image(None)) => self.detail = "Choose a local image in Interface".into(),
         }
     }
     fn worker(
@@ -163,7 +150,6 @@ impl Deck {
         self.icons.clear();
         self.detail.clear();
         self.filter.clear();
-        self.preview = Default::default();
     }
 }
 
@@ -174,7 +160,6 @@ impl Panel {
         match event {
             Event::Close => d.close(),
             Event::Track(s) => d.media = s,
-            Event::Stats(s) => d.resources = s,
             Event::Icons(n, icons) => {
                 if n == d.generation {
                     d.icons
@@ -412,7 +397,7 @@ impl Panel {
                         d.view_link("Notifications", "notifications");
                         d.view_link("Now playing", "media");
                         d.view_link("Keyboard", "osk");
-                        d.view_link("Tools", "tools");
+                        d.view_link("Widgets", "overlay");
                         d.command("Settings", "koon-settings");
                         d.view_link("Power", "session");
                         d.push(
@@ -429,39 +414,10 @@ impl Panel {
                         d.command("Ethernet settings", o.text("apps.networkEthernet"));
                         d.command("Bluetooth settings", o.text("apps.bluetooth"));
                     }
-                    "tools" => {
-                        d.push(
-                            "Read screen text",
-                            "English · Türkçe",
-                            Action::Tool(Tool::Text),
-                        );
-                        d.command("Save replay", "koon-capture --save-replay");
-                        d.command("Screen snip", "koon-capture --region");
-                        d.command("Capture", "koon-capture");
-                        d.view_link("Crosshair", "crosshair");
-                        d.view_link("Floating image", "image");
-                        d.push("Translate the screen", "", Action::Tool(Tool::Translate));
-                        d.view_link("Wallpaper", "wallpaper-selector");
-                        d.command("Kōon DSP", "koondsp");
-                        d.command("Performance", "koon-perf");
-                        d.push(
-                            "Pick colour",
-                            "Centre of selection",
-                            Action::Tool(Tool::Color),
-                        );
-                        d.command("Task manager", o.text("apps.taskManager"));
-                        d.command("User settings", o.text("apps.manageUser"));
-                        d.command("Change password", o.text("apps.changePassword"));
-                        d.command("Updates", "koon-hub");
-                        d.command("Night light", "koon-settings --page display");
-                    }
-                    "start" | "image" => {
-                        if view == "start" {
-                            d.columns = 4;
-                        }
+                    "start" => {
+                        d.columns = 4;
                         d.detail = "…".into();
-                        let o = o.clone();
-                        return d.worker(move || load(&view, &o));
+                        return d.worker(move || load(&view));
                     }
                     _ => (),
                 }
@@ -503,10 +459,6 @@ impl Panel {
         ui.set_detail(d.detail.as_str().into());
         ui.set_keyboard(false);
         ui.set_calendar(false);
-        ui.set_crosshair(view == "crosshair");
-        ui.set_preview(d.preview.clone());
-        ui.set_image_scale(opts.number("overlay.floatingImage.scale").clamp(0.05, 1.) as f32);
-        ui.set_overlay_alpha(opts.number("overlay.clickthroughOpacity").clamp(0.05, 1.) as f32);
         ui.set_zoom(opts.enabled("overlay.openingZoomAnimation"));
         ui.set_title_family(opts.text("appearance.fonts.title").into());
         ui.set_waffle(opts.waffle());

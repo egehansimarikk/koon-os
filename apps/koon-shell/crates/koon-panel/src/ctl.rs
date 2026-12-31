@@ -8,6 +8,7 @@
 use koon_core::{audio, brightness, ipc};
 
 use crate::osd::OsdKind;
+use crate::overlay::Kind;
 use crate::tools::Tool;
 use crate::views::View;
 
@@ -25,6 +26,10 @@ pub enum Command {
     BrightnessDown,
     /// The one on the screen.
     Keyboard,
+    /// The widgets over the windows.
+    Overlay,
+    /// One of them, which stays there until it is asked for again.
+    Widget(Kind),
     QuickSettings,
     Notifications,
     /// Re-read `shell.toml` (koon-settings broadcasts this over D-Bus too).
@@ -32,13 +37,18 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [(&'static str, Command); 12] = [
+    pub const ALL: [(&'static str, Command); 16] = [
         ("volume-up", Command::VolumeUp),
         ("volume-down", Command::VolumeDown),
         ("volume-mute", Command::VolumeMute),
         ("brightness-up", Command::BrightnessUp),
         ("brightness-down", Command::BrightnessDown),
         ("osk", Command::Keyboard),
+        ("overlay", Command::Overlay),
+        // Its name in the past.
+        ("tools", Command::Overlay),
+        ("crosshair", Command::Widget(Kind::Crosshair)),
+        ("image", Command::Widget(Kind::Picture)),
         ("quick-settings", Command::QuickSettings),
         ("notifications", Command::Notifications),
         ("reload-config", Command::ReloadConfig),
@@ -82,6 +92,8 @@ pub fn run(arg: Option<&str>) -> i32 {
     match cmd {
         Command::View(_)
         | Command::SideTab(_)
+        | Command::Overlay
+        | Command::Widget(_)
         | Command::Tool(_)
         | Command::Deck(_)
         | Command::Keyboard
@@ -134,6 +146,8 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         Command::BrightnessDown => (OsdKind::Brightness, brightness::change(-step).await, false),
         Command::View(_)
         | Command::SideTab(_)
+        | Command::Overlay
+        | Command::Widget(_)
         | Command::Tool(_)
         | Command::Deck(_)
         | Command::Keyboard

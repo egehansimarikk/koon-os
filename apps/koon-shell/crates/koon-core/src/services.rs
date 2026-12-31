@@ -67,6 +67,26 @@ pub(crate) fn get(o: &Options, url: &str, limit: u64) -> Result<String, String> 
     body.read_to_string().map_err(|e| e.to_string())
 }
 
+/// The picture at a web address, or at a path; `None` if it is none.
+pub fn picture(o: &Options, source: &str) -> Option<image::DynamicImage> {
+    if !source.starts_with("https://") && !source.starts_with("http://") {
+        let source = source.strip_prefix("file://").unwrap_or(source);
+        let path = match source.strip_prefix("~/") {
+            Some(rest) => crate::folders::home().join(rest),
+            None => source.into(),
+        };
+        return crate::pictures::read(&path);
+    }
+    let read = || {
+        let config = agent(o).get(source).config().max_redirects(4).build();
+        let mut answer = config.call().map_err(|e| e.to_string())?;
+        let body = answer.body_mut().with_config().limit(32 << 20);
+        let bytes = body.read_to_vec().map_err(|e| e.to_string())?;
+        image::load_from_memory(&bytes).map_err(|e| e.to_string())
+    };
+    read().map_err(|err| log::warn!("{source}: {err}")).ok()
+}
+
 /// Languages of the translator: code and name. `auto` recognises the source, and
 /// stands for the language of the desktop as the target.
 pub const LANGUAGES: [(&str, &str); 48] = [
@@ -259,76 +279,28 @@ pub fn keep_awake(on: bool) -> io::Result<()> {
     }
 }
 
-pub fn resources(o: Options) -> impl futures::Stream<Item = String> {
-    use futures::SinkExt;
-    crate::stream::channel(1, async move |mut tx| {
-        let mut last = None;
-        let delay =
-            Duration::from_millis(o.number("resources.updateInterval").clamp(1000., 60000.) as u64);
-        loop {
-            let stat = tokio::fs::read_to_string("/proc/stat")
-                .await
-                .unwrap_or_default();
-            let counters: Vec<u64> = stat
-                .lines()
-                .next()
-                .unwrap_or("")
-                .split_whitespace()
-                .skip(1)
-                .take(8)
-                .filter_map(|v| v.parse().ok())
-                .collect();
-            if counters.len() >= 5 {
-                let total = counters.iter().sum::<u64>();
-                let idle = counters[3] + counters[4];
-                if let Some((previous, rest)) = last.replace((total, idle)) {
-                    let cpu = 100u64.saturating_sub(
-                        idle.saturating_sub(rest) * 100 / total.saturating_sub(previous).max(1),
-                    );
-                    let mem = tokio::fs::read_to_string("/proc/meminfo")
-                        .await
-                        .unwrap_or_default();
-                    let kb = |key: &str| {
-                        mem.lines()
-                            .find_map(|line| {
-                                line.strip_prefix(key)?
-                                    .split_whitespace()
-                                    .next()?
-                                    .parse::<u64>()
-                                    .ok()
-                            })
-                            .unwrap_or(0)
-                    };
-                    let ram =
-                        100u64.saturating_sub(kb("MemAvailable:") * 100 / kb("MemTotal:").max(1));
-                    let swap = kb("SwapTotal:");
-                    let alert = if ram as f64 >= o.number("bar.resources.memoryWarningThreshold") {
-                        "!"
-                    } else {
-                        ""
-                    };
-                    let mut parts = vec![format!("RAM {ram}%{alert}")];
-                    if o.enabled("bar.resources.alwaysShowCpu")
-                        || cpu as f64 >= o.number("bar.resources.cpuWarningThreshold")
-                    {
-                        parts.push(format!("CPU {cpu}%"));
-                    }
-                    if let Some(free) = kb("SwapFree:").saturating_mul(100).checked_div(swap) {
-                        let used = 100u64.saturating_sub(free);
-                        if o.enabled("bar.resources.alwaysShowSwap")
-                            || used as f64 >= o.number("bar.resources.swapWarningThreshold")
-                        {
-                            parts.push(format!("SWP {used}%"));
-                        }
-                    }
-                    if tx.send(parts.join(" · ")).await.is_err() {
-                        return;
-                    }
-                }
-            }
-            tokio::time::sleep(delay).await;
-        }
-    })
+/// What the bar writes about it.
+pub fn resources(usage: &crate::usage::Usage, o: &Options) -> String {
+    let over = |share: f32, key: &str| f64::from(share * 100.) >= o.number(key);
+    let percent = |share: f32| (share * 100.).round();
+    let warning = over(usage.memory, "bar.resources.memoryWarningThreshold");
+    let mut parts = vec![format!(
+        "RAM {}%{}",
+        percent(usage.memory),
+        if warning { "!" } else { "" }
+    )];
+    if o.enabled("bar.resources.alwaysShowCpu")
+        || over(usage.cpu, "bar.resources.cpuWarningThreshold")
+    {
+        parts.push(format!("CPU {}%", percent(usage.cpu)));
+    }
+    if usage.swap_total > 0
+        && (o.enabled("bar.resources.alwaysShowSwap")
+            || over(usage.swap, "bar.resources.swapWarningThreshold"))
+    {
+        parts.push(format!("SWP {}%", percent(usage.swap)));
+    }
+    parts.join(" · ")
 }
 
 /// User-selected region only. OCR stays local until the user explicitly asks

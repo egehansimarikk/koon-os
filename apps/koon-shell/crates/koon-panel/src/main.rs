@@ -32,6 +32,7 @@ mod deck;
 mod desktop;
 mod osd;
 mod osk;
+mod overlay;
 mod quick_settings;
 mod tools;
 mod tray;
@@ -146,6 +147,7 @@ struct Surfaces {
     media: LayerWindow<MediaWindow>,
     wallpapers: LayerWindow<WallpaperWindow>,
     osk: LayerWindow<OskWindow>,
+    overlay: LayerWindow<OverlayWindow>,
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
@@ -240,6 +242,13 @@ impl Surfaces {
                     ..LayerOptions::new("koon-osk")
                 },
                 || osk::window(dispatch),
+            )?,
+            overlay: shell.layer(
+                LayerOptions {
+                    layer: Layer::Overlay,
+                    ..LayerOptions::overlay("koon-overlay")
+                },
+                || overlay::window(dispatch),
             )?,
             bar: shell.layer(bar, || bar_window(dispatch))?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
@@ -339,18 +348,6 @@ impl Program for Surfaces {
         self.desktops.sync(&self.shell, &self.dispatch, panel);
         self.corners.sync(&self.shell, &self.dispatch, panel);
         let name = panel.deck.view.as_str();
-        self.deck.update(|l| {
-            l.keyboard = if matches!(name, "crosshair" | "image") {
-                KeyboardInteractivity::None
-            } else {
-                KeyboardInteractivity::Exclusive
-            };
-            l.input = if matches!(name, "crosshair" | "image") {
-                InputRegion::Only(vec![])
-            } else {
-                InputRegion::Everywhere
-            };
-        });
         let switched = self.current_view != name;
         present(
             &self.deck,
@@ -455,6 +452,16 @@ impl Program for Surfaces {
             |ui| panel.sync_osk(ui),
             |ui| ui.invoke_opening(),
         );
+        self.overlay.update(|options| {
+            options.keyboard = panel.overlay.keyboard();
+            options.input = panel.overlay_input();
+        });
+        present(
+            &self.overlay,
+            panel.overlay.is_shown(),
+            |ui| panel.sync_overlay(ui),
+            |ui| ui.invoke_opening(),
+        );
         let any = panel.qs_popover.is_open()
             || panel.views.is_open(View::Media)
             || panel.tray.popover.is_open()
@@ -506,6 +513,8 @@ pub(crate) enum Message {
     View(views::Event),
     Tool(tools::Tool),
     Osk(osk::Event),
+    Overlay(overlay::Event),
+    Usage(koon_core::usage::Usage),
     Hover(bool),
     DeckUtility(String),
     Clock(DateTime<Local>),
@@ -620,6 +629,10 @@ pub(crate) struct Panel {
     deck: deck::Deck,
     desktop: desktop::Desktop,
     osk: osk::Osk,
+    overlay: overlay::Overlay,
+    /// How busy the computer was, while something shows it.
+    usage: koon_core::usage::History,
+    usage_job: Option<(Duration, Job)>,
     views: Views,
     revealed: bool,
     /// The bar was put away with a key.
@@ -711,6 +724,7 @@ impl Panel {
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(network::stream(), Message::Network),
             Task::run(battery::stream(), Message::Battery),
+            Panel::load_overlay(),
             Task::run(toplevel::stream(), Message::Toplevel),
             Task::run(koon_core::dbus::mpris::stream(), |info| {
                 Message::Deck(deck::Event::Track(
@@ -768,6 +782,9 @@ impl Panel {
             clock: None,
             title_bars_checked: false,
             volume_poll: None,
+            usage: koon_core::usage::History::default(),
+            usage_job: None,
+            overlay: overlay::Overlay::default(),
         }
     }
 
@@ -775,14 +792,7 @@ impl Panel {
     fn follow_config(&mut self) -> Task<Message> {
         let mut tasks = Vec::new();
         let options = self.config.impulse.clone();
-        self.deck.samples = None;
-        if options.enabled("bar.verbose") && !options.waffle() {
-            let (task, job) = Task::job(koon_core::services::resources(options.clone()), |s| {
-                Message::Deck(deck::Event::Stats(s))
-            });
-            self.deck.samples = Some(job);
-            tasks.push(task);
-        }
+        tasks.push(self.follow_overlay());
         tasks.push(self.follow_weather());
         tasks.push(self.refresh_scenery());
         let panel = &self.config.panel;
@@ -810,8 +820,32 @@ impl Panel {
         Task::batch(tasks)
     }
 
+    /// Reads how busy the processor and the memory are while something shows it.
+    fn follow_usage(&mut self) -> Task<Message> {
+        let options = &self.config.impulse;
+        let bar = options.enabled("bar.verbose") && !options.waffle();
+        if !bar && !self.overlay.shows(overlay::Kind::Resources) {
+            self.usage_job = None;
+            return Task::none();
+        }
+        let interval = options.number("resources.updateInterval");
+        let interval = Duration::from_millis(interval.clamp(1000., 60_000.) as u64);
+        if self.usage_job.as_ref().map(|(i, _)| *i) == Some(interval) {
+            return Task::none();
+        }
+        let (task, job) = Task::job(koon_core::usage::stream(interval), Message::Usage);
+        self.usage_job = Some((interval, job));
+        task
+    }
+
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::Usage(usage) => {
+                let length = self.config.impulse.number("resources.historyLength");
+                self.usage.push(usage, length.clamp(2., 1000.) as usize);
+                Task::none()
+            }
+            Message::Overlay(event) => self.update_overlay(event),
             Message::Deck(event) => self.deck_event(event),
             Message::View(event) => self.update_view(event),
             Message::Tool(tool) => self.use_tool(tool),
@@ -1080,6 +1114,8 @@ impl Panel {
             Command::Tool(tool) => self.use_tool(tool),
             Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::Keyboard => self.update_osk(osk::Event::Toggle),
+            Command::Overlay => self.update_overlay(overlay::Event::Toggle),
+            Command::Widget(kind) => self.update_overlay(overlay::Event::Show(kind)),
             Command::QuickSettings => self.toggle_quick_settings(),
             Command::Notifications => Task::done(Message::Bell),
             Command::ReloadConfig => Task::done(Message::ReloadConfig),
@@ -1137,7 +1173,9 @@ impl Panel {
         ui.set_left_align(o.enabled("waffles.bar.leftAlignApps"));
         ui.set_media_text(self.deck.media.as_str().into());
         ui.set_resources(if o.enabled("bar.verbose") {
-            self.deck.resources.as_str().into()
+            let usage = self.usage.last();
+            let text = |usage| koon_core::services::resources(&usage, o);
+            usage.map(text).unwrap_or_default().into()
         } else {
             Default::default()
         });
