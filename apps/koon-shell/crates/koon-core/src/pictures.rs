@@ -72,6 +72,32 @@ pub fn backdrop(picture: &Pixels, width: u32, height: u32, radius: f32) -> Optio
     Some(rounded(&large, width, height, radius))
 }
 
+/// The picture out of focus where it fills `width`×`height` pixels, `zoom`
+/// times larger than that needs. `radius` is how far its colours run, on a
+/// screen of 1080 lines.
+pub fn blurred(
+    picture: &DynamicImage,
+    (width, height): (u32, u32),
+    radius: f32,
+    zoom: f32,
+) -> Opaque {
+    // A colour is hardly seen beyond three deviations.
+    let deviation = radius.max(0.) / 3.3 * height as f32 / 1080.;
+    // A small picture takes no time, and enlarging it smooths it further.
+    let step = (deviation / 2.).max(1.);
+    let small = |length: u32| (length as f32 / step).ceil() as u32;
+    let (w, h) = (picture.width(), picture.height());
+    let part = |length: u32| ((length as f32 / zoom.max(1.)) as u32).max(1);
+    let middle = picture.crop_imm((w - part(w)) / 2, (h - part(h)) / 2, part(w), part(h));
+    let mut blurred = filled(&middle, small(width), small(height));
+    if deviation > 0.3 {
+        blurred = blurred.blur(deviation / step);
+    }
+    let large = blurred.resize_exact(width.max(1), height.max(1), FilterType::CatmullRom);
+    let large = large.into_rgb8();
+    SharedPixelBuffer::clone_from_slice(large.as_raw(), large.width(), large.height())
+}
+
 /// How much of a pixel is left when the corners of a picture are cut off.
 fn inside((x, y): (u32, u32), (width, height): (u32, u32), radius: f32) -> f32 {
     let (columns, rows) = (width as f32, height as f32);

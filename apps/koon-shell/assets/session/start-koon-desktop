@@ -185,6 +185,8 @@ if [[ "${1:-}" == "--components" ]]; then
     export XDG_CURRENT_DESKTOP=Koon
     dir="$KOON_HYPRLAND_CONFIG_DIR"
     open_graphical_session
+    # Does nothing unless the account asks for it (lock.launchOnStartup).
+    koon-lock --startup || log "warning: not locked at startup"
     check_portal hyprland "screen sharing and screenshots"
     check_portal gtk "file dialogs and settings"
     supervise "${KOON_POLKIT_AGENT:-koon-polkit-agent}" &

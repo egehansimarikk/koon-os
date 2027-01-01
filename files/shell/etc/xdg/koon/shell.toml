@@ -7,14 +7,12 @@
 
 terminal = "kitty"
 
-# The login screen, lock screen and desktop show one picture: the Kōon OS
-# wallpaper, drawn on the Kōon Dark night colour (#0b0e17) that the boot menu
-# and the Plymouth boot splash also use, so the boot flows into the desktop
-# without a change of tone. The desktop gets it from KOON_WALLPAPER
-# (/etc/profile.d/koon-wallpaper.sh).
-
-[lock]
-wallpaper = "/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png"
+# The login screen and a new desktop show one picture: the Kōon OS wallpaper,
+# drawn on the Kōon Dark night colour (#0b0e17) that the boot menu and the
+# Plymouth boot splash also use, so the boot flows into the desktop without a
+# change of tone. The desktop gets it from KOON_WALLPAPER
+# (/etc/profile.d/koon-wallpaper.sh), and the lock screen shows what the
+# desktop does.
 
 [greeter]
 # The login screen (koon-greeter) has no user config and reads only this

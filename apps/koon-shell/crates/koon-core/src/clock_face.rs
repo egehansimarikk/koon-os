@@ -146,9 +146,10 @@ impl ClockFace {
 }
 
 /// Whether the clock has to be told of every second.
-pub fn needs_seconds(o: &Options) -> bool {
-    let cookie = |key: &str| format!("background.widgets.clock.cookie.{key}");
-    o.text("background.widgets.clock.style") != "digital"
+pub fn needs_seconds(o: &Options, locked: bool) -> bool {
+    let clock = |key: &str| format!("background.widgets.clock.{key}");
+    let cookie = |key: &str| clock(&format!("cookie.{key}"));
+    o.text(&clock(if locked { "styleLocked" } else { "style" })) != "digital"
         && (o.enabled(&cookie("constantlyRotate"))
             || o.enabled("time.secondPrecision") && o.text(&cookie("secondHandStyle")) != "hide")
 }
@@ -415,19 +416,19 @@ mod tests {
     #[test]
     fn seconds_are_only_followed_when_they_show() {
         let o = Options::default();
-        assert!(!needs_seconds(&o));
+        assert!(!needs_seconds(&o, false));
         let o = o.with("time.secondPrecision", json!(true));
-        assert!(needs_seconds(&o));
+        assert!(needs_seconds(&o, false));
         let o = o.with(
             "background.widgets.clock.cookie.secondHandStyle",
             json!("hide"),
         );
-        assert!(!needs_seconds(&o));
+        assert!(!needs_seconds(&o, false));
         let o = o.with(
             "background.widgets.clock.cookie.constantlyRotate",
             json!(true),
         );
-        assert!(needs_seconds(&o));
+        assert!(needs_seconds(&o, false));
     }
 
     #[test]

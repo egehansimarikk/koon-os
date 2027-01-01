@@ -44,6 +44,8 @@ export global Look {
     out property <color> rim: Theme.on-surface.with-alpha(0.13);
     // Over everything that a dialog keeps from being used.
     out property <color> scrim: Theme.scrim;
+    // On a wallpaper that was made darker: light in a light palette too.
+    out property <color> on-scrim: Theme.dark ? Theme.on-surface : Theme.inverse-on-surface;
 }
 
 // How far something is that slides into its place.

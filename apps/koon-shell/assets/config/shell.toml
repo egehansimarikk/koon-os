@@ -81,10 +81,8 @@ step = 5
 # Fedora with fingerprint login: "password-auth" checks the password without
 # waiting for the reader first.
 pam_service = "koon-lock"
-# Background image; empty = $KOON_WALLPAPER, then the Kōon gradient
+# Background image; empty = the wallpaper of the desktop
 wallpaper = ""
-clock_format = "%H:%M"
-date_format = "%A, %e %B"
 
 [greeter]
 # Read from /etc/xdg/koon/shell.toml (the greeter has no user config).

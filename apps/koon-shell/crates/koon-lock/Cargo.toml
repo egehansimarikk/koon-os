@@ -25,6 +25,7 @@ slint-build.workspace = true
 i-slint-backend-testing.workspace = true
 koon-m3 = { workspace = true, features = ["testing"] }
 koon-theme = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
 
 # Checked with the default lints, not the workspace's stricter ones.
 [lints]

@@ -2,7 +2,57 @@
 
 use image::imageops::FilterType;
 
+use crate::impulse::Options;
 use crate::pictures::DynamicImage;
+
+/// What the options say about where something on the wallpaper is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Place {
+    Quietest,
+    Busiest,
+    /// Chosen by hand: its top left corner.
+    At(f32, f32),
+}
+
+impl Place {
+    /// Of `widget`, such as `background.widgets.clock`.
+    pub fn of(o: &Options, widget: &str) -> Self {
+        let at = |axis| o.number(&format!("{widget}.{axis}")) as f32;
+        match o.text(&format!("{widget}.placementStrategy")) {
+            "leastBusy" => Self::Quietest,
+            "mostBusy" => Self::Busiest,
+            _ => Self::At(at("x"), at("y")),
+        }
+    }
+
+    pub fn is_by_hand(self) -> bool {
+        matches!(self, Self::At(..))
+    }
+
+    /// Where that is on a picture that fills a screen of `size`. Takes a
+    /// moment.
+    pub fn find(self, picture: &DynamicImage, size: (u32, u32)) -> Spot {
+        match self {
+            Self::Quietest => find(picture, size, false),
+            Self::Busiest => find(picture, size, true),
+            Self::At(x, y) => at(picture, size, (x, y)),
+        }
+    }
+
+    /// The top left corner of something `area` large on a screen of `size`;
+    /// in its middle until the wallpaper was looked at.
+    pub fn corner(self, spot: Option<Spot>, size: (f32, f32), area: (f32, f32)) -> (f32, f32) {
+        let (x, y) = match (self, spot) {
+            (Self::At(x, y), _) => (x, y),
+            (_, Some(spot)) => (spot.x - area.0 / 2., spot.y - area.1 / 2.),
+            (_, None) => ((size.0 - area.0) / 2., (size.1 - area.1) / 2.),
+        };
+        (
+            x.clamp(0., (size.0 - area.0).max(0.)),
+            y.clamp(0., (size.1 - area.1).max(0.)),
+        )
+    }
+}
 
 /// A place on the screen in logical pixels, for the middle of something.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,7 +93,7 @@ impl Sums {
 }
 
 /// What it is like around a place that was chosen by hand.
-pub fn at(picture: &DynamicImage, (width, height): (u32, u32), (x, y): (f32, f32)) -> Spot {
+fn at(picture: &DynamicImage, (width, height): (u32, u32), (x, y): (f32, f32)) -> Spot {
     let (w, h) = ((width / SCALE).max(1), (height / SCALE).max(1));
     let small = picture
         .resize_to_fill(w, h, FilterType::Triangle)
@@ -68,8 +118,8 @@ pub fn at(picture: &DynamicImage, (width, height): (u32, u32), (x, y): (f32, f32
 }
 
 /// The quietest square of the picture where it fills a screen of `width` ×
-/// `height`, or the one where the most happens. Takes a moment.
-pub fn find(picture: &DynamicImage, (width, height): (u32, u32), busiest: bool) -> Spot {
+/// `height`, or the one where the most happens.
+fn find(picture: &DynamicImage, (width, height): (u32, u32), busiest: bool) -> Spot {
     let (w, h) = ((width / SCALE).max(1), (height / SCALE).max(1));
     let small = picture
         .resize_to_fill(w, h, FilterType::Triangle)

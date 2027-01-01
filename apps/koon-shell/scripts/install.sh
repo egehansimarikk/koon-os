@@ -66,6 +66,7 @@ manifest=(
 # /etc/pam.d, so this ignores --prefix.
 etc_manifest=(
     "assets/pam/koon-lock|pam.d/koon-lock|644"
+    "assets/pam/koon-lock-fingerprint|pam.d/koon-lock-fingerprint|644"
 )
 
 if (( uninstall )); then

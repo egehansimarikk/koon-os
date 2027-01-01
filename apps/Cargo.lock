@@ -3062,6 +3062,7 @@ dependencies = [
  "koon-wayland",
  "log",
  "rustix 1.1.7",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",

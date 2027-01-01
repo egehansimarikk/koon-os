@@ -184,10 +184,8 @@ pub struct LockConfig {
     /// PAM service; `/etc/pam.d/<service>` must exist, otherwise `login`
     /// is used.
     pub pam_service: String,
-    /// Background image; empty uses `$KOON_WALLPAPER`, then a gradient.
+    /// Background image; empty shows the wallpaper of the desktop.
     pub wallpaper: String,
-    pub clock_format: String,
-    pub date_format: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -269,8 +267,6 @@ impl Default for LockConfig {
         Self {
             pam_service: "koon-lock".into(),
             wallpaper: String::new(),
-            clock_format: "%H:%M".into(),
-            date_format: "%A, %e %B".into(),
         }
     }
 }
@@ -286,15 +282,19 @@ impl Default for GreeterConfig {
     }
 }
 
-/// Resolve a wallpaper setting: the configured path, then `$KOON_WALLPAPER`.
+/// The wallpaper: the one that is configured, else the one on the desktop,
+/// else `$KOON_WALLPAPER`.
 pub fn wallpaper_path(configured: &str) -> Option<PathBuf> {
-    let configured = configured.trim();
-    let from_env = std::env::var("KOON_WALLPAPER").unwrap_or_default();
-    [configured, from_env.trim()]
-        .into_iter()
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .find(|p| p.is_file())
+    let is_there = |path: &PathBuf| path.is_file();
+    Some(PathBuf::from(configured.trim()))
+        .filter(is_there)
+        .or_else(|| koon_theme::file::ThemeFile::load().wallpaper)
+        .filter(is_there)
+        .or_else(|| {
+            let fallback = std::env::var("KOON_WALLPAPER").unwrap_or_default();
+            Some(PathBuf::from(fallback.trim()))
+        })
+        .filter(is_there)
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -465,12 +465,10 @@ impl Config {
             if opts.enabled("time.secondPrecision") && !time.contains("%S") {
                 time.push_str(":%S");
             }
-            cfg.panel.clock_format = time.clone();
-            cfg.lock.clock_format = time;
+            cfg.panel.clock_format = time;
         }
         if opts.changed("time.dateFormat") {
             cfg.panel.date_format = crate::impulse::format_clock(opts.text("time.dateFormat"));
-            cfg.lock.date_format = cfg.panel.date_format.clone();
         }
         if opts.changed("appearance.fonts.main") {
             cfg.appearance.font = opts.text("appearance.fonts.main").to_string();

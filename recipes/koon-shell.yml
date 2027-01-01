@@ -140,7 +140,13 @@ modules:
         - wl-clipboard
         # The waves behind the media controls (koon-core's wave.rs).
         - cava
+        # The Secret Service, where libsecret's programs (and koon-panel's keys)
+        # store passwords: nothing else here provides one. koon-lock opens it.
+        - gnome-keyring
+        - gnome-keyring-pam
         - libsecret
+        # A finger at the lock screen (/etc/pam.d/koon-lock-fingerprint).
+        - fprintd-pam
         - tesseract
         - tesseract-langpack-eng
         - tesseract-langpack-tur

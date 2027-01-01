@@ -5,21 +5,22 @@
 //! and keeps the screen locked even if this process dies. One lock surface is
 //! shown per screen, also on those that are plugged in later.
 //!
-//! Layout ([`lock`], `ui/main.slint`): the wallpaper under a veil; a large
-//! clock and the date at the top; glass status pills (battery, keyboard
-//! layout, network) in the top-right corner; a centred glass card with the
-//! ringed avatar, the user's name and the password field (show/hide eye, dots
-//! while PAM checks, Caps Lock warning); the now-playing card and a small
-//! power bar (Suspend / Restart / Shut Down, each asking for a second
-//! click) at the bottom. What it shares with `koon-greeter` is in
+//! Layout ([`lock`], `ui/main.slint`), after the panel family: the wallpaper
+//! out of focus with the clock of the desktop in its middle, and three islands
+//! at the lower edge (who and which keyboard layout, the password, battery and
+//! power); or, as in Waffle, a large clock that makes room for the password
+//! once somebody is there. What it shares with `koon-greeter` is in
 //! `koon_core::session_screen`.
 //!
 //! The password is verified through Linux-PAM (`koon_core::pam`, service
 //! `[lock].pam_service`, default `koon-lock`) in a process of its own
-//! (`--check`). A wrong password paints the field red, shakes the login card
-//! briefly and shows PAM's message; the right one unlocks.
-//! Clock, battery, network and media are followed as events; nothing polls
-//! while the screen is locked.
+//! (`--check`), which also opens the login keyring with it. Beside it, a
+//! finger on the reader is waited for (service `koon-lock-fingerprint`). A
+//! wrong password shakes the field and shows PAM's message; the right one
+//! unlocks, or does what it was asked for. What was typed is forgotten after
+//! ten seconds.
+//! Clock, battery, network and keyboard layout are followed as events; nothing
+//! polls while the screen is locked.
 //! Running `koon-lock` while already locked does nothing.
 //!
 //! PAM may wait for something else than the password (a finger on the reader,
@@ -36,10 +37,12 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use koon_core::dbus::session;
-use koon_core::pam;
+use koon_core::dbus::{keyring, session};
+use koon_core::hyprland::ipc;
+use koon_core::impulse::Options;
+use koon_core::{launch, pam};
 
 mod lock;
 mod readiness;
@@ -49,26 +52,34 @@ mod supervise;
 slint::include_modules!();
 koon_core::ui_bindings!();
 koon_core::session_bindings!();
-koon_core::media_bindings!();
+koon_core::clock_bindings!();
 
 const ALERT_TIME: Duration = Duration::from_millis(500);
+const KEYRING_TIME: Duration = Duration::from_secs(1);
 
-/// UI strings.
 mod strings {
-    pub const PASSWORD: &str = "Password";
-    pub const UNLOCK: &str = "Unlock";
-    pub const SHOW_PASSWORD: &str = "Show password";
-    pub const HIDE_PASSWORD: &str = "Hide password";
-    pub const CAPS_LOCK: &str = "Caps Lock is on";
-    pub const CHECKING: &str = "Checking…";
-    pub const WRONG: &str = "Incorrect password";
-    pub const SLOW: &str = "Still checking. Press Esc to try again";
-    pub const NO_PAM: &str = "PAM is unavailable; cannot verify the password";
-    pub const UNKNOWN_USER: &str = "Unknown user";
-    pub const CONFIRM_SUSPEND: &str = "Click again to sleep";
-    pub const CONFIRM_REBOOT: &str = "Click again to restart";
-    pub const CONFIRM_POWER_OFF: &str = "Click again to power off";
+    koon_core::texts! {
+        password = "Enter password", "Parolayı girin";
+        unlock = "Unlock", "Kilidi aç";
+        confirm = "Confirm", "Onayla";
+        show_password = "Show password", "Parolayı göster";
+        caps_lock = "Caps Lock is on", "Caps Lock açık";
+        checking = "Checking…", "Denetleniyor…";
+        wrong = "Incorrect password", "Parola yanlış";
+        to_power_off = "Password to shut down", "Kapatmak için parola";
+        to_reboot = "Password to restart", "Yeniden başlatmak için parola";
+        slow = "Still checking. Press Esc to try again",
+            "Hâlâ denetleniyor. Yeniden denemek için Esc'ye basın";
+        no_pam = "PAM is unavailable; cannot verify the password",
+            "PAM kullanılamıyor; parola doğrulanamaz";
+        unknown_user = "Unknown user", "Bilinmeyen kullanıcı";
+    }
 }
+
+/// The locker of Hyprland, for who prefers it (`lock.useHyprlock`).
+const HYPRLOCK: &str = "hyprlock";
+/// How long it may take to lock.
+const HYPRLOCK_TIME: Duration = Duration::from_secs(4);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     koon_core::init_logging();
@@ -78,14 +89,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "--locker" => return show(),
         "--check" => {
             let (service, user) = args.next().zip(args.next()).ok_or("no user given")?;
-            return check_password(&service, &user);
+            return check_password(&service, &user, args.any(|arg| arg == "--keyring"));
         }
         _ => {}
+    }
+    let options = Options::load();
+    if option == "--startup" && !options.enabled("lock.launchOnStartup") {
+        return Ok(());
+    }
+    if options.enabled("lock.useHyprlock") {
+        match hyprlock() {
+            Ok(()) => return Ok(()),
+            Err(err) => log::warn!("{HYPRLOCK}: {err}; locking without it"),
+        }
     }
     let own = compositor();
     let running = || own.is_some() && compositor() == own;
     let result = match option.as_str() {
-        "--wait-locked" => readiness::wait_locked(),
+        "--wait-locked" | "--startup" => readiness::wait_locked(),
         _ => supervise::run(locker, running, std::thread::sleep),
     };
     result.map_err(|err| {
@@ -93,6 +114,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             alert(&err.to_string());
         }
         format!("koon-lock: {err}").into()
+    })
+}
+
+/// Lock with [`HYPRLOCK`], and return once it has.
+fn hyprlock() -> io::Result<()> {
+    let program = launch::find_in_path(HYPRLOCK).ok_or(io::ErrorKind::NotFound)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let locked = async || {
+        let answer = ipc::request("locked").await;
+        answer.is_ok_and(|answer| answer.trim() == "true")
+    };
+    runtime.block_on(async {
+        if locked().await {
+            return Ok(());
+        }
+        let mut process = tokio::process::Command::new(program)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()?;
+        let started = Instant::now();
+        while started.elapsed() < HYPRLOCK_TIME {
+            if locked().await {
+                return Ok(());
+            }
+            if let Some(status) = process.try_wait()? {
+                return Err(io::Error::other(status.to_string()));
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let _ = process.kill().await;
+        Err(io::ErrorKind::TimedOut.into())
     })
 }
 
@@ -126,12 +180,37 @@ fn show() -> Result<(), Box<dyn std::error::Error>> {
     Ok(screens::run()?)
 }
 
-/// Check a password for a lock screen ([`pam::check`]).
-fn check_password(service: &str, user: &str) -> Result<(), Box<dyn std::error::Error>> {
+/// Check a password for a lock screen ([`pam::check`]), and open the login
+/// keyring with the right one.
+fn check_password(
+    service: &str,
+    user: &str,
+    keyring: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let input = File::from(io::stdin().as_fd().try_clone_to_owned()?);
     rustix::stdio::dup2_stdin(File::open("/dev/null")?)?;
-    pam::serve(service, user, input, take_stdout()?)?;
+    pam::serve(service, user, input, take_stdout()?, |password| {
+        if keyring {
+            open_keyring(password);
+        }
+    })?;
     Ok(())
+}
+
+/// It never keeps anybody waiting for long, nor from unlocking.
+fn open_keyring(password: &pam::Secret) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    let Ok(runtime) = runtime else {
+        return;
+    };
+    let opened = keyring::unlock(password.expose());
+    match runtime.block_on(async { tokio::time::timeout(KEYRING_TIME, opened).await }) {
+        Ok(Ok(opened)) => log::debug!("keyring opened: {opened}"),
+        Ok(Err(err)) => log::debug!("no keyring to open: {err}"),
+        Err(_) => log::warn!("the keyring does not answer"),
+    }
 }
 
 /// This program, started with `option`.

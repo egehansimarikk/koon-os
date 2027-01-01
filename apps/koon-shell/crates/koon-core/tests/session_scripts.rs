@@ -178,6 +178,8 @@ fn idle_locking_comes_back_after_a_crash() {
     let mut command = session.command(r#""$KOON_SESSION_SCRIPT" --components"#);
     command.env("KOON_HYPRLAND_CONFIG_DIR", &session.dir);
     session.run(command);
+    // It decides itself whether the account wants that.
+    assert_eq!(session.starts("koon-lock"), ["--startup"]);
     let starts = session.starts("swayidle");
     assert_eq!(starts.len(), 2);
     assert!(

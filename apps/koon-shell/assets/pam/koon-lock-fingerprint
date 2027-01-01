@@ -1,0 +1,5 @@
+#%PAM-1.0
+# A finger on the reader, which koon-lock waits for beside the password.
+# Installed to /etc/pam.d/koon-lock-fingerprint by scripts/install.sh. Used only
+# while fprintd knows a finger of the user.
+auth required pam_fprintd.so max-tries=3 timeout=600

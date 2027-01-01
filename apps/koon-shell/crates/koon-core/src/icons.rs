@@ -109,6 +109,7 @@ pub mod symbolic {
     pub const HEADPHONES: &[u8] = icon!("headphones");
     pub const KEYBOARD: &[u8] = icon!("keyboard");
     pub const USER: &[u8] = icon!("user");
+    pub const FINGERPRINT: &[u8] = icon!("fingerprint");
     /// Warning triangle (Caps Lock on, errors).
     pub const ALERT: &[u8] = icon!("alert");
     pub const TRASH: &[u8] = icon!("trash");

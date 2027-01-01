@@ -9,7 +9,7 @@ use koon_core::clock_face::{self, ClockFace as Face, Fonts, Formats};
 use koon_core::dbus::network::NetworkStatus;
 use koon_core::hyprland::screens::Screen as State;
 use koon_core::impulse::Options;
-use koon_core::placement::{self, Spot};
+use koon_core::placement::{Place, Spot};
 use koon_core::weather::Weather;
 use koon_core::{locale::text, pictures};
 use slint::{Rgb8Pixel, SharedPixelBuffer};
@@ -119,20 +119,6 @@ fn zoom(o: &Options) -> f32 {
     (o.number("background.parallax.workspaceZoom") as f32).clamp(1., 2.)
 }
 
-/// `None` for a place chosen by hand.
-fn busiest(o: &Options, widget: &str) -> Option<bool> {
-    match o.text(&format!("{widget}.placementStrategy")) {
-        "leastBusy" => Some(false),
-        "mostBusy" => Some(true),
-        _ => None,
-    }
-}
-
-fn by_hand(o: &Options, widget: &str) -> (f32, f32) {
-    let at = |axis| o.number(&format!("{widget}.{axis}")) as f32;
-    (at("x"), at("y"))
-}
-
 fn scenery(o: &Options, wallpaper: Option<&Path>, screens: &[Screen]) -> Scenery {
     let picture = wallpaper.and_then(pictures::read);
     let spots = |screen: &Screen| {
@@ -140,12 +126,7 @@ fn scenery(o: &Options, wallpaper: Option<&Path>, screens: &[Screen]) -> Scenery
             return Spots::default();
         };
         let size = (screen.size.0.max(1) as u32, screen.size.1.max(1) as u32);
-        let spot = |widget: &str| {
-            Some(match busiest(o, widget) {
-                Some(busiest) => placement::find(picture, size, busiest),
-                None => placement::at(picture, size, by_hand(o, widget)),
-            })
-        };
+        let spot = |widget: &str| Some(Place::of(o, widget).find(picture, size));
         let (w, h) = (picture.width() as f32, picture.height() as f32);
         let picture_there = parallax(o).then(|| {
             let (sw, sh) = (screen.pixels.0 as f32, screen.pixels.1 as f32);
@@ -239,11 +220,7 @@ impl Panel {
         if self.desktop.screens.is_empty() || !(clock || weather || parallax(o)) {
             return Task::none();
         }
-        let wallpaper = koon_theme::file::ThemeFile::load()
-            .wallpaper
-            .filter(|path| path.is_file())
-            .or_else(|| koon_core::config::wallpaper_path(""));
-        let place = |widget| (busiest(o, widget), by_hand(o, widget));
+        let wallpaper = koon_core::config::wallpaper_path("");
         let fonts: Vec<&str> = ["expressive", "reading", "title"]
             .iter()
             .map(|key| o.text(&format!("appearance.fonts.{key}")))
@@ -254,8 +231,8 @@ impl Panel {
         let key = format!(
             "{wallpaper:?} {:?} {:?} {:?} {:?} {fonts:?} {axes:?}",
             self.desktop.screens,
-            place(CLOCK),
-            place(WEATHER),
+            Place::of(o, CLOCK),
+            Place::of(o, WEATHER),
             parallax(o).then(|| zoom(o)),
         );
         if key == self.desktop.made_from {
@@ -415,15 +392,9 @@ impl Panel {
 
         let mut touchable = Vec::new();
         let mut put = |widget: &str, spot: Option<Spot>, (w, h): (f32, f32)| {
-            let (x, y) = match (busiest(o, widget), spot) {
-                (Some(_), Some(spot)) => (spot.x - w / 2., spot.y - h / 2.),
-                // Until the wallpaper was looked at.
-                (Some(_), None) => ((size.0 - w) / 2., (size.1 - h) / 2.),
-                (None, _) => by_hand(o, widget),
-            };
-            let x = x.clamp(0., (size.0 - w).max(0.));
-            let y = y.clamp(0., (size.1 - h).max(0.));
-            if busiest(o, widget).is_none() {
+            let place = Place::of(o, widget);
+            let (x, y) = place.corner(spot, size, (w, h));
+            if place.is_by_hand() {
                 touchable.push(koon_wayland::Rect {
                     x: (x + shift.0) as i32,
                     y: (y + shift.1) as i32,
@@ -461,7 +432,7 @@ impl Panel {
             });
             ui.set_clock_x(x);
             ui.set_clock_y(y);
-            ui.set_clock_free(busiest(o, CLOCK).is_none());
+            ui.set_clock_free(Place::of(o, CLOCK).is_by_hand());
         }
 
         let weather = self.desktop.weather.as_ref();
@@ -471,7 +442,7 @@ impl Panel {
             let (x, y) = put(WEATHER, spots.and_then(|s| s.weather), (PILL, PILL));
             ui.set_weather_x(x);
             ui.set_weather_y(y);
-            ui.set_weather_free(busiest(o, WEATHER).is_none());
+            ui.set_weather_free(Place::of(o, WEATHER).is_by_hand());
             if ui.get_pill().is_empty() {
                 ui.set_pill(koon_core::shapes::Shape::pill().path(PILL).into());
             }

@@ -248,11 +248,14 @@ export component DesktopClock inherits VerticalLayout {
                 padding-left: 10px;
                 padding-right: 10px;
                 spacing: 4px;
-                Image {
-                    width: 22px;
-                    height: 22px;
-                    source: root.status-icon;
-                    colorize: words.color;
+                VerticalLayout {
+                    alignment: LayoutAlignment.center;
+                    Image {
+                        width: 22px;
+                        height: 22px;
+                        source: root.status-icon;
+                        colorize: words.color;
+                    }
                 }
                 words := Text {
                     vertical-alignment: center;

@@ -719,7 +719,7 @@ impl Panel {
         let seconds = !options.waffle()
             && options.enabled("background.widgets.clock.enable")
             && !options.enabled("background.widgets.clock.showOnlyWhenLocked")
-            && koon_core::clock_face::needs_seconds(&options);
+            && koon_core::clock_face::needs_seconds(&options, false);
         let precision = if options.enabled("time.secondPrecision") || seconds {
             Precision::Second
         } else {

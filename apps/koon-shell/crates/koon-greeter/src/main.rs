@@ -12,8 +12,8 @@
 //! greeter account has no `theme.toml`, so the colours come from the wallpaper
 //! of the login screen.
 //!
-//! The window is `ui/main.slint`; what it shares with the lock screen is in
-//! `koon_core::session_screen` and `ui/session.slint` there.
+//! The window is `ui/main.slint`, made of `ui/session.slint`; what it shares
+//! with the lock screen is in `koon_core::session_screen`.
 //!
 //! On success it asks greetd to start the session and ends Hyprland
 //! (`$KOON_HYPRLAND_PID`) so greetd can launch it. Without `$GREETD_SOCK` (e.g. `cargo run -p koon-greeter`
@@ -235,7 +235,7 @@ impl Greeter {
                 }
                 Task::none()
             }
-            Message::Resized(width, height) => match self.screen.fit((width, height)) {
+            Message::Resized(width, height) => match self.screen.fit((width, height), 1.) {
                 Some(read) => Task::perform(read, Message::Screen),
                 None => Task::none(),
             },
