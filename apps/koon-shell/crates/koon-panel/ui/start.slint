@@ -4,7 +4,7 @@
 import { Icon, PillScroll, Theme } from "@koon-theme";
 import { Avatar, Look, Slide } from "@koon-shell/shell.slint";
 import { Label, Press } from "@koon-shell/ii.slint";
-import { Body, Line, PageDots, Pane, PaneIcon, PopItem, PopMenu, Say } from "waffle.slint";
+import { Body, Line, PageDots, Pane, PaneIcon, PopItem, PopMenu, Say, Tweaks } from "waffle.slint";
 
 export struct StartApp { id: string, name: string, icon: image }
 
@@ -256,10 +256,15 @@ export component StartWindow inherits Window {
                             return reject;
                         }
                         field := Rectangle {
-                            x: 32px;
-                            y: 24px;
-                            width: parent.width - 64px;
+                            property <length> side: root.searching ? 24px : 32px;
+                            x: self.side;
+                            y: root.searching ? 16px : 24px;
+                            width: parent.width - 2 * self.side;
                             height: 36px;
+                            animate side, y {
+                                duration: Tweaks.smooth-search && !Look.calm ? Theme.fast : 0ms;
+                                easing: ease-out;
+                            }
                             border-radius: self.height / 2;
                             border-width: 1px;
                             border-color: input.has-focus ? Theme.primary : Look.edge;

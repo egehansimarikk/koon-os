@@ -268,6 +268,13 @@ export component Slider inherits Rectangle {
     }
 }
 
+export global Tweaks {
+    // The handle of a switch that is off stands as far from its edge as it
+    // is from the others.
+    in property <bool> switch-handle: true;
+    in property <bool> smooth-search: true;
+}
+
 export component Switch inherits Rectangle {
     in property <bool> checked;
     in property <string> label;
@@ -296,7 +303,8 @@ export component Switch inherits Rectangle {
             width: touch.pressed ? 17px : 12px;
             height: self.size;
             border-radius: self.size / 2;
-            x: root.checked ? 36px - self.width : 4px;
+            property <length> gap: touch.pressed || !Tweaks.switch-handle ? 3px : 4px;
+            x: root.checked ? 40px - self.gap - self.width : self.gap;
             background: root.checked ? Theme.on-primary : Look.control;
             animate x { duration: Theme.fast; easing: ease-out; }
         }

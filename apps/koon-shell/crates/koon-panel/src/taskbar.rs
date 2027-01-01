@@ -139,8 +139,9 @@ impl Panel {
     }
 
     pub fn close_taskbar(&mut self) -> Task<Message> {
+        let pace = self.menu_pace();
         let taskbar = &mut self.taskbar;
-        let menu = taskbar.menu.close(self.look.pace, event(Event::MenuGone));
+        let menu = taskbar.menu.close(pace, event(Event::MenuGone));
         Task::batch([menu, taskbar.previews.close(&self.look, preview)])
     }
 
@@ -344,9 +345,9 @@ impl Panel {
         ui.set_tray(refreshed(ui.get_tray(), tray));
         ui.set_tray_more(!hidden.is_empty());
         ui.set_tray_open(self.bar.takes_clicks());
-        ui.set_updates(self.updates > 0);
+        ui.set_updates(self.updates_shown() > 0);
         let urgent = o.number("updates.stronglyAdviseUpdateThreshold");
-        ui.set_updates_urgent(f64::from(self.updates) >= urgent);
+        ui.set_updates_urgent(f64::from(self.updates) > urgent);
         let about = text(
             "Get the latest features and security improvements",
             "En yeni özellikleri ve güvenlik düzeltmelerini al",

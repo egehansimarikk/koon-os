@@ -1,4 +1,5 @@
 //! Shell preferences, grouped like the reference settings pages.
+use super::labels::{choices, label};
 use super::*;
 use koon_core::impulse::{Activation, activation};
 use koon_core::{
@@ -66,140 +67,13 @@ fn section(key: &str) -> Page {
         _ => Page::Interface,
     }
 }
-fn label(id: &str) -> String {
-    if id == "panelFamily" {
-        return strings::SHELL_FAMILY.get().into();
-    }
-    if id == "language.ui" {
-        return strings::LANGUAGE.get().into();
-    }
-    if strings::turkish() {
-        let tr = match id {
-            "appearance" => "Görünüm",
-            "extraBackgroundTint" => "Ek arka plan rengi",
-            "fakeScreenRounding" => "Ekran köşelerini yuvarla",
-            "enable" => "Etkinleştir",
-            "bottom" => "Alta yerleştir",
-            "vertical" => "Dikey",
-            "cornerStyle" => "Köşe biçimi",
-            "bar" => "Çubuk",
-            "battery" => "Pil",
-            "notifications" => "Bildirimler",
-            "policies" => "İzinler",
-            "time" => "Zaman",
-            "sounds" => "Sesler",
-            "tray" => "Sistem tepsisi",
-            "apps" => "Uygulamalar",
-            "timeout" => "Zaman aşımı",
-            "shadow" => "Gölge",
-            "rounding" => "Köşe yarıçapı",
-            "border" => "Kenarlık",
-            "shadow_range" => "Gölge genişliği",
-            "blur_size" => "Bulanıklık",
-            "blur_passes" => "Bulanıklık geçişleri",
-            "gaps_in" => "İç boşluk",
-            "gaps_out" => "Dış boşluk",
-            "bar.weather" => "Hava durumu",
-            "city" => "Şehir",
-            "appearance.palette" => "Renk paleti",
-            "accentColor" => "Vurgu rengi",
-            "type" => "Tür",
-            "appearance.transparency" => "Şeffaflık",
-            "backgroundTransparency" => "Arka plan şeffaflığı",
-            "contentTransparency" => "İçerik şeffaflığı",
-            "appearance.fonts" => "Yazı tipleri",
-            "pinnedItems" => "Sabitlenen öğeler",
-            "pinnedApps" => "Sabitlenen uygulamalar",
-            "height" => "Yükseklik",
-            "monochromeIcons" => "Tek renkli simgeler",
-            "hoverRegionHeight" => "Kenardaki duyarlı alanın yüksekliği",
-            "pinnedOnStartup" => "Başlangıçta sabit",
-            "hoverToReveal" => "Alt kenara gelince göster",
-            "ignoredAppRegexes" => "Gösterilmeyen uygulamalar (düzenli ifade)",
-            "showNumber" => "Numarayı göster",
-            "bar.workspaces" => "Çalışma alanları",
-            "shown" => "Gösterilen sayı",
-            "bar.autoHide" => "Otomatik gizle",
-            "format" => "Saat biçimi",
-            "secondPrecision" => "Saniyeleri göster",
-            "overview" => "Genel bakış",
-            "columns" => "Sütunlar",
-            "rows" => "Satırlar",
-            "scale" => "Ölçek",
-            "lock" => "Kilit ekranı",
-            "language" => "Dil",
-            "language.translator" => "Çeviri",
-            "ai" => "Yapay zekâ",
-            "systemPrompt" => "Sistem iletisi",
-            "resources" => "Kaynaklar",
-            "search" => "Arama",
-            "updates" => "Güncellemeler",
-            "updateInterval" => "Güncelleme aralığı",
-            _ => "",
-        };
-        if !tr.is_empty() {
-            return tr.into();
-        }
-    }
-    let mut title = String::new();
-    let mut last = false;
-    for c in id.chars() {
-        if c == '.' {
-            title.push_str("  /  ");
-            last = false;
-            continue;
-        }
-        if c == '_' || c == '-' {
-            title.push(' ');
-            last = false;
-            continue;
-        }
-        if last && c.is_uppercase() {
-            title.push(' ');
-        }
-        title.push(if title.is_empty() || title.ends_with("  ") {
-            c.to_ascii_uppercase()
-        } else {
-            c
-        });
-        last = c.is_lowercase();
-    }
-    title
-}
-
-fn choices(key: &str) -> &'static [(&'static str, &'static str)] {
-    match key {
-        "bar.topLeftIcon" => &[("spark", "✦"), ("heart", "♥"), ("koon", "Kōon")],
-        "panelFamily" => &[("ii", "Illogical Impulse"), ("waffle", "Waffle")],
-        "appearance.palette.type" => &[
-            ("auto", "Auto"),
-            ("scheme-content", "Content"),
-            ("scheme-expressive", "Expressive"),
-            ("scheme-fidelity", "Fidelity"),
-            ("scheme-fruit-salad", "Fruit salad"),
-            ("scheme-monochrome", "Mono"),
-            ("scheme-neutral", "Neutral"),
-            ("scheme-rainbow", "Rainbow"),
-            ("scheme-tonal-spot", "Tonal spot"),
-        ],
-        "language.ui" => &[("auto", "Auto"), ("tr", "Türkçe"), ("en", "English")],
-        "policies.ai" => &[("0", "Off"), ("1", "Online + local"), ("2", "Local only")],
-        "bar.cornerStyle" => &[("0", "Normal"), ("1", "Floating"), ("2", "Round")],
-        "background.widgets.clock.style" => &[("cookie", "Cookie"), ("digital", "Digital")],
-        _ => &[],
-    }
-}
-
 fn control(app: &App, page: &mut Form, key: &'static str, default: &Value, current: &Value) {
     match activation(key) {
         Activation::Stored => page.hint(strings::STORE_ONLY.get()),
         Activation::Startup => page.hint(strings::APPLY_START.get()),
-        Activation::OnUse => page.hint(strings::APPLY_USE.get()),
-        Activation::Partial => page.hint(strings::PARTIAL.get()),
-        Activation::Reload => (),
+        Activation::OnUse | Activation::Reload => (),
     }
-    let name = key.rsplit('.').next().unwrap_or(key);
-    let title = label(if key == "language.ui" { key } else { name });
+    let title = label(key);
     let value = impulse::display(current);
     let raw = app
         .drafts
@@ -207,20 +81,21 @@ fn control(app: &App, page: &mut Form, key: &'static str, default: &Value, curre
         .cloned()
         .unwrap_or_else(|| value.clone());
     if let Some(on) = current.as_bool() {
-        page.toggle(&title, on, move |on| {
+        page.toggle(title, on, move |on| {
             Message::SaveOption(key, on.to_string())
         });
     } else if !choices(key).is_empty() {
-        let opts = choices(key)
-            .iter()
-            .map(|&(k, label)| option(label, k == value, Message::SaveOption(key, k.to_owned())));
+        let opts = choices(key).iter().map(|&(k, en, tr)| {
+            let label = if strings::turkish() { tr } else { en };
+            option(label, k == value, Message::SaveOption(key, k.to_owned()))
+        });
         page.choose(
             if key == "panelFamily" {
                 RowKind::Tiles
             } else {
                 RowKind::Chips
             },
-            &title,
+            title,
             opts,
         );
     } else {
@@ -242,7 +117,7 @@ fn control(app: &App, page: &mut Form, key: &'static str, default: &Value, curre
         }
         page.field(
             Field {
-                title,
+                title: title.into(),
                 detail: if current.is_array() { "JSON" } else { "" },
                 width: if current.is_number() { 128. } else { 0. },
                 text: raw,
@@ -284,15 +159,14 @@ pub fn form(app: &App, page: &mut Form) {
         Message::Deferred,
     );
     let matches = |k: &str| {
-        if app.deferred && activation(k) == Activation::Reload {
+        if app.deferred && matches!(activation(k), Activation::OnUse | Activation::Reload) {
             return false;
         }
         query.is_empty()
             || k.to_lowercase().contains(&query)
             || label(k).to_lowercase().contains(&query)
-            || label(k.rsplit('.').next().unwrap_or(k))
-                .to_lowercase()
-                .contains(&query)
+            || k.rsplit_once('.')
+                .is_some_and(|(group, _)| label(group).to_lowercase().contains(&query))
     };
     if app.page == Page::Quick && matches("panelFamily") {
         control(
@@ -350,11 +224,10 @@ pub fn form(app: &App, page: &mut Form) {
         }
         let group = key.rsplit_once('.').map_or(key, |(g, _)| g);
         if group != last {
-            page.card(&label(group));
+            page.card(label(group));
             last = group;
         }
         if key == "background.wallpaperPath" {
-            page.hint(strings::PARTIAL.get());
             super::wallpaper(app, page);
         } else {
             control(app, page, key, default, app.config.impulse.value(key));
@@ -362,7 +235,6 @@ pub fn form(app: &App, page: &mut Form) {
     }
     if app.page == Page::Quick && matches("background.wallpaperPath") {
         page.card(strings::WALLPAPER.get());
-        page.hint(strings::PARTIAL.get());
         super::wallpaper(app, page);
     }
 }
@@ -375,10 +247,10 @@ mod tests {
             let page = section(key);
             assert!(Page::ALL[..7].contains(&page) || page == Page::Dock);
             let list = choices(key);
-            for (raw, _) in list {
+            for (raw, ..) in list {
                 impulse::parse(key, raw).unwrap();
             }
-            assert!(list.is_empty() || list.iter().any(|&(k, _)| k == impulse::display(v)));
+            assert!(list.is_empty() || list.iter().any(|&(k, ..)| k == impulse::display(v)));
         }
         assert!(save("effects.blur_passes", "0").is_err());
         assert!(save("effects.unknown", "1").is_err());

@@ -586,6 +586,11 @@ impl Panel {
         let programs = &self.programs;
         let scale = ui.window().scale_factor();
         ui.set_open(start.popover.is_open());
+        let smooth = self
+            .config
+            .impulse
+            .enabled("waffles.tweaks.smootherSearchBar");
+        ui.global::<crate::Tweaks>().set_smooth_search(smooth);
         ui.set_bottom(self.config.impulse.enabled("waffles.bar.bottom"));
         ui.set_query(start.query.as_str().into());
         ui.set_writes(start.writes);

@@ -13,7 +13,6 @@ pub enum Activation {
     Stored,
     Startup,
     OnUse,
-    Partial,
     Reload,
 }
 pub static ACTIVATION: LazyLock<BTreeMap<String, Activation>> = LazyLock::new(|| {

@@ -36,6 +36,7 @@ mod programs;
 mod taskbar;
 mod tools;
 mod tray;
+mod upkeep;
 mod views;
 
 use std::error::Error;
@@ -125,7 +126,8 @@ struct Surfaces {
     waffle_session: LayerWindow<WaffleSessionWindow>,
     cheatsheet: LayerWindow<CheatsheetWindow>,
     sidebar_left: LayerWindow<SidebarLeftWindow>,
-    sidebar_right: LayerWindow<SidebarRightWindow>,
+    /// None: made when it opens (`sidebar.keepRightSidebarLoaded`).
+    sidebar_right: Option<LayerWindow<SidebarRightWindow>>,
     action_center: LayerWindow<ActionCenterWindow>,
     notification_center: LayerWindow<NotificationCenterWindow>,
     start: LayerWindow<StartWindow>,
@@ -154,13 +156,6 @@ impl Surfaces {
             ..LayerOptions::new("koon-panel-catcher")
         };
         // Its card has a gap of its own on the outer side, where it slides out.
-        let sidebar = |side, namespace| LayerOptions {
-            layer: Layer::Overlay,
-            anchor: Anchor::TOP | Anchor::BOTTOM | side,
-            width: Length::Px(SIDEBAR),
-            height: Length::Fill,
-            ..LayerOptions::new(namespace)
-        };
         // Beside the bar, whose edge they come out of.
         let center = |namespace, width| LayerOptions {
             exclusive_zone: 0,
@@ -209,9 +204,7 @@ impl Surfaces {
             sidebar_left: shell.layer(sidebar(Anchor::LEFT, "koon-sidebar-left"), || {
                 views::sidebar_left::window(dispatch)
             })?,
-            sidebar_right: shell.layer(sidebar(Anchor::RIGHT, "koon-sidebar-right"), || {
-                views::sidebar_right::window(dispatch)
-            })?,
+            sidebar_right: None,
             action_center: shell.layer(center("koon-action-center", 384), || {
                 views::action_center::window(dispatch)
             })?,
@@ -259,7 +252,6 @@ impl Surfaces {
         let lost = move || send.send(Message::PopoversLost);
         surfaces.tray_menu.on_closed(lost.clone());
         surfaces.sidebar_left.on_closed(lost.clone());
-        surfaces.sidebar_right.on_closed(lost.clone());
         surfaces.action_center.on_closed(lost.clone());
         surfaces.notification_center.on_closed(lost.clone());
         surfaces.start.on_closed(lost.clone());
@@ -278,6 +270,51 @@ impl Surfaces {
     }
 }
 
+fn sidebar(side: Anchor, namespace: &'static str) -> LayerOptions {
+    LayerOptions {
+        layer: Layer::Overlay,
+        anchor: Anchor::TOP | Anchor::BOTTOM | side,
+        width: Length::Px(SIDEBAR),
+        height: Length::Fill,
+        ..LayerOptions::new(namespace)
+    }
+}
+
+impl Surfaces {
+    fn sync_sidebar(&mut self) {
+        let panel = &self.panel;
+        let popover = &panel.views.sidebar_right.popover;
+        let keep = panel
+            .config
+            .impulse
+            .enabled("sidebar.keepRightSidebarLoaded");
+        if !popover.is_shown() && !keep {
+            self.sidebar_right = None;
+            return;
+        }
+        if self.sidebar_right.is_none() {
+            let options = sidebar(Anchor::RIGHT, "koon-sidebar-right");
+            let new = || views::sidebar_right::window(&self.dispatch);
+            match self.shell.layer(options, new) {
+                Ok(window) => {
+                    let send = self.dispatch.clone();
+                    window.on_closed(move || send.send(Message::PopoversLost));
+                    self.sidebar_right = Some(window);
+                }
+                Err(err) => log::error!("sidebar: {err}"),
+            }
+        }
+        if let Some(window) = &self.sidebar_right {
+            present_popover(
+                window,
+                popover,
+                |ui| panel.sync_sidebar_right(ui),
+                |ui| ui.invoke_opening(),
+            );
+        }
+    }
+}
+
 impl Program for Surfaces {
     type Message = Message;
 
@@ -286,6 +323,7 @@ impl Program for Surfaces {
     }
 
     fn sync(&mut self) {
+        self.sync_sidebar();
         let panel = &self.panel;
         let opts = &panel.config.impulse;
         let waffle = opts.waffle();
@@ -336,12 +374,6 @@ impl Program for Surfaces {
             &self.sidebar_left,
             &left.popover,
             |ui| panel.sync_sidebar_left(ui),
-            |ui| ui.invoke_opening(),
-        );
-        present_popover(
-            &self.sidebar_right,
-            &panel.views.sidebar_right.popover,
-            |ui| panel.sync_sidebar_right(ui),
             |ui| ui.invoke_opening(),
         );
         present_popover(
@@ -621,6 +653,7 @@ pub(crate) struct Panel {
     /// Pending updates; kept when koon-hub quits, as it only serves while
     /// its window is open.
     updates: u32,
+    updates_job: Option<(u64, Job)>,
     /// The instant replay buffer is recording.
     replay: bool,
     qs: Controls,
@@ -683,6 +716,7 @@ impl Panel {
         let tasks = [
             startup,
             panel.follow_config(),
+            upkeep::look_for_rivals(&panel.config.impulse),
             panel.follow_timers(),
             Task::run(look::stream(), |look| Message::Look(Box::new(look))),
             Task::run(network::stream(), Message::Network),
@@ -730,6 +764,7 @@ impl Panel {
             suspended: false,
             center: None,
             updates: 0,
+            updates_job: None,
             replay: false,
             qs: Controls::default(),
             tray: Tray::default(),
@@ -754,6 +789,8 @@ impl Panel {
         tasks.push(self.follow_weather());
         tasks.push(self.follow_programs());
         tasks.push(self.refresh_scenery());
+        tasks.push(self.follow_styling());
+        tasks.push(self.follow_updates());
         let panel = &self.config.panel;
         let seconds = !options.waffle()
             && options.enabled("background.widgets.clock.enable")
@@ -886,11 +923,11 @@ impl Panel {
                     && previous.is_some_and(|p| p.percent < full);
                 if warning || critical || full {
                     let title = if critical {
-                        "Battery critical"
+                        koon_core::locale::text("Battery critical", "Pil çok az")
                     } else if full {
-                        "Battery charged"
+                        koon_core::locale::text("Battery charged", "Pil doldu")
                     } else {
-                        "Battery low"
+                        koon_core::locale::text("Battery low", "Pil azaldı")
                     };
                     let icon = if full {
                         "battery-full-charged-symbolic"

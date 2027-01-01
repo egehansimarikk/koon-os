@@ -34,9 +34,23 @@ macro_rules! connect {
     };
 }
 
-/// Chooses the font in `[appearance]`. Call it before the first window.
+/// How far a wheel and a touchpad scroll (`interactions.scrolling`).
+pub(crate) fn set_scrolling(o: &crate::impulse::Options) {
+    let number = |key: &str| o.number(&format!("interactions.scrolling.{key}")) as f32;
+    let mut scrolling = koon_wayland::Scrolling::default();
+    if o.enabled("interactions.scrolling.fasterTouchpadScroll") {
+        let notch = 120. / number("mouseScrollDeltaThreshold").clamp(10., 1200.);
+        scrolling.notch = (notch * number("mouseScrollFactor")).clamp(10., 2000.);
+        // Against what the toolkit of end-4's shell does by itself.
+        scrolling.fingers = (number("touchpadScrollFactor") / 150.).clamp(0.1, 20.);
+    }
+    koon_wayland::set_scrolling(scrolling);
+}
+
+/// Chooses the fonts of the options. Call it before the first window.
 pub fn init_fonts() {
     let options = crate::impulse::Options::load();
+    koon_theme::fonts::init_mono(options.text("appearance.fonts.monospace"));
     let font = options.text("appearance.fonts.main");
     if !koon_theme::fonts::init(font) {
         log::warn!("the font \"{font}\" is not installed");

@@ -14,7 +14,7 @@ use koon_core::weather::Weather;
 use koon_core::{locale::text, pictures};
 use slint::{Rgb8Pixel, SharedPixelBuffer};
 
-use crate::views::blocking;
+use crate::views::{blocking, quietly};
 use crate::*;
 
 pub use koon_core::outputs::Screen;
@@ -88,6 +88,8 @@ pub struct Desktop {
     /// What the scenery was made from.
     made_from: String,
     wallpaper: Option<PathBuf>,
+    /// The one the clock was given its style for.
+    styled: Option<PathBuf>,
     /// The request for the weather, and what it is for.
     forecast: Option<(String, Job)>,
 }
@@ -180,7 +182,6 @@ impl Panel {
             // The last one stays.
             Event::Weather(Err(err)) => {
                 log::warn!("no weather: {err}");
-                if self.desktop.weather.is_none() {}
             }
             Event::Scenery(scenery) => {
                 let backdrop = |(name, spots): (&String, &Spots)| {
@@ -246,6 +247,30 @@ impl Panel {
         Task::perform(work, |scenery| match scenery {
             Some(scenery) => Message::Desktop(Event::Scenery(Box::new(scenery))),
             None => Message::Finished,
+        })
+    }
+
+    /// Lets the AI say what a new wallpaper shows, for a clock that suits it.
+    pub fn follow_styling(&mut self) -> Task<Message> {
+        let o = &self.config.impulse;
+        if !o.enabled("background.widgets.clock.cookie.aiStyling") {
+            self.desktop.styled = None;
+            return Task::none();
+        }
+        let Some(wallpaper) = koon_core::config::wallpaper_path("") else {
+            return Task::none();
+        };
+        if self.desktop.styled.as_ref() == Some(&wallpaper) {
+            return Task::none();
+        }
+        self.desktop.styled = Some(wallpaper.clone());
+        let o = o.clone();
+        quietly(async move {
+            let styled = blocking(move || koon_core::clock_styling::choose(&o, &wallpaper));
+            if styled.await.ok_or("panicked")?? {
+                koon_core::dbus::shell::emit_reload().await?;
+            }
+            Ok(())
         })
     }
 

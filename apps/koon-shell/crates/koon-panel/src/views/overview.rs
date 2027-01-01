@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use futures::{StreamExt, stream};
 use koon_core::connect;
@@ -114,8 +115,11 @@ fn capture(windows: Vec<(Client, (f32, f32))>, radius: f32, small: f32) -> Task<
     Task::run(shots, |shot| event(Event::Shot(shot)))
 }
 
-fn load() -> Task<Message> {
-    let load = async { futures::join!(ipc::monitors(), ipc::clients()) };
+fn load(wait: Duration) -> Task<Message> {
+    let load = async move {
+        tokio::time::sleep(wait).await;
+        futures::join!(ipc::monitors(), ipc::clients())
+    };
     Task::perform(load, |(monitors, clients)| {
         if let (Err(err), _) | (_, Err(err)) = (&monitors, &clients) {
             log::warn!("overview: {err}");
@@ -286,7 +290,7 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<OverviewWindow, PlatformEr
 impl Panel {
     pub(super) fn open_overview(&mut self) -> Task<Message> {
         if !self.config.impulse.waffle() {
-            return load();
+            return load(Duration::ZERO);
         }
         let overview = &self.views.overview;
         let known = overview.wallpaper.as_ref().map(|(path, _)| path);
@@ -305,7 +309,7 @@ impl Panel {
                 None => Message::Finished,
             })
         });
-        Task::batch([load(), wallpaper])
+        Task::batch([load(Duration::ZERO), wallpaper])
     }
 
     /// Of the windows that are seen and not known in this size.
@@ -340,7 +344,9 @@ impl Panel {
     /// A window came, went or changed while the overview is open.
     pub fn refresh_overview(&self) -> Task<Message> {
         if self.views.is_open(View::Overview) {
-            load()
+            // What moved has to be where it is going to be.
+            let wait = (self.config.impulse).number("hacks.arbitraryRaceConditionDelay");
+            load(Duration::from_millis(wait.clamp(0., 1000.) as u64))
         } else {
             Task::none()
         }
@@ -400,7 +406,7 @@ impl Panel {
                 overview.icons.extend(icons);
                 Task::none()
             }
-            Event::Again => load(),
+            Event::Again => load(Duration::ZERO),
             Event::Choose(id) => {
                 Task::batch([self.close_view(), quietly(ipc::focus_workspace(id))])
             }

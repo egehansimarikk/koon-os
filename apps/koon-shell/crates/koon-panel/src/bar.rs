@@ -435,8 +435,16 @@ impl Bar {
 }
 
 impl Panel {
+    /// The pace of menus and cards at the bar: none if they are to go at once.
+    pub(crate) fn menu_pace(&self) -> f32 {
+        let o = &self.config.impulse;
+        let smooth = !o.waffle() || o.enabled("waffles.tweaks.smootherMenuAnimations");
+        if smooth { self.look.pace } else { 0. }
+    }
+
     pub fn close_card(&mut self) -> Task<Message> {
-        self.bar.popover.close(self.look.pace, event(Event::Gone))
+        let pace = self.menu_pace();
+        self.bar.popover.close(pace, event(Event::Gone))
     }
 
     fn open_card(&mut self, card: Card, place: Place) -> Task<Message> {
@@ -986,7 +994,7 @@ impl Panel {
         );
         ui.set_weather_icon(weather.map(|w| glyph(w.icon())).unwrap_or_default());
         ui.set_recording(self.replay || self.recording);
-        ui.set_updates(match self.updates {
+        ui.set_updates(match self.updates_shown() {
             0 => SharedString::new(),
             count => count.to_string().into(),
         });

@@ -10,6 +10,7 @@
 //!   profile. While TuneD runs, all three profiles are available and the ones
 //!   the service can't set are switched through TuneD ([`PowerProfile::tuned`]).
 
+use crate::locale::text;
 use zbus::fdo::DBusProxy;
 use zbus::names::BusName;
 use zbus::zvariant::{OwnedValue, Value};
@@ -56,9 +57,9 @@ impl PowerProfile {
 
     pub fn label(self) -> &'static str {
         match self {
-            PowerProfile::PowerSaver => "Power Saver",
-            PowerProfile::Balanced => "Balanced",
-            PowerProfile::Performance => "Performance",
+            PowerProfile::PowerSaver => text("Power Saver", "Güç tasarrufu"),
+            PowerProfile::Balanced => text("Balanced", "Dengeli"),
+            PowerProfile::Performance => text("Performance", "Performans"),
         }
     }
 

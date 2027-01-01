@@ -127,6 +127,11 @@ impl Panel {
         let side = &self.views.sidebar_right;
         let options = &self.config.impulse;
         ui.set_open(self.views.action_center.popover.is_open());
+        let even = self
+            .config
+            .impulse
+            .enabled("waffles.tweaks.switchHandlePositionFix");
+        ui.global::<crate::Tweaks>().set_switch_handle(even);
         ui.set_bottom(options.enabled("waffles.bar.bottom"));
         ui.set_page(side.dialog);
         let toggles = self.action_toggles().into_iter().map(|kind| {

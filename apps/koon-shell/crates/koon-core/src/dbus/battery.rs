@@ -104,17 +104,8 @@ pub fn stream() -> impl Stream<Item = Option<Battery>> {
     )
 }
 
-/// Below this charge (while discharging) the panel sends a desktop
-/// notification.
-pub const LOW_PERCENT: u8 = 15;
-/// The warning re-arms once the battery is charging or back above this.
-const REARM_PERCENT: u8 = 20;
-
-/// Edge-triggered low-battery warning: returns `true` exactly once per
-/// discharge below [`LOW_PERCENT`]. `warned` is the caller's latch.
-pub fn should_warn(bat: Option<Battery>, warned: &mut bool) -> bool {
-    warn_at(bat, warned, LOW_PERCENT, REARM_PERCENT)
-}
+/// True once for every time that the charge falls below `low`; `warned` is
+/// the caller's. Charging, or a charge of `rearm`, starts over.
 pub fn warn_at(bat: Option<Battery>, warned: &mut bool, low: u8, rearm: u8) -> bool {
     let Some(bat) = bat else {
         return false;
@@ -130,18 +121,16 @@ pub fn warn_at(bat: Option<Battery>, warned: &mut bool, low: u8, rearm: u8) -> b
     false
 }
 
-/// Send the low-battery notification.
-pub async fn notify_low(percent: u8) {
-    let body = format!("{percent}% remaining. Plug in the charger.");
-    super::notify_center::alert("battery-caution-symbolic", "Battery low", &body).await;
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn bat(percent: u8, charging: bool) -> Option<Battery> {
         Some(Battery { percent, charging })
+    }
+
+    fn should_warn(bat: Option<Battery>, warned: &mut bool) -> bool {
+        warn_at(bat, warned, 15, 20)
     }
 
     #[test]

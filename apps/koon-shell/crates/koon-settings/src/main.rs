@@ -1640,6 +1640,9 @@ impl koon_m3::App for App {
         self.scale.set(window.window().scale_factor());
         window.set_window_title(strings::WINDOW_TITLE.get().into());
         window.set_heading(strings::HEADING.get().into());
+        let o = &self.config.impulse;
+        window.set_titled(o.enabled("windows.showTitlebar"));
+        window.set_centered(o.enabled("windows.centerTitle"));
         let controls = window.global::<Controls>();
         controls.set_show_password(strings::SHOW_PASSWORD.get().into());
         controls.set_hide_password(strings::HIDE_PASSWORD.get().into());
@@ -1874,9 +1877,9 @@ mod tests {
         ui.click(strings::MOTION_FAST.get());
         assert_eq!(ui.app.config.appearance.motion, Motion::Fast);
         // Opacity needs the blur.
-        ui.assert_shows("Background Transparency");
+        ui.assert_shows("Background transparency");
         ui.click(strings::BLUR.get());
-        assert!(!ui.app.config.appearance.blur && !ui.shows("Background Transparency"));
+        assert!(!ui.app.config.appearance.blur && !ui.shows("Background transparency"));
 
         // The whole window changes its language at once.
         ui.click(strings::LANG_TR);

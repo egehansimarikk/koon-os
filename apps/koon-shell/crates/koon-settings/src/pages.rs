@@ -3,6 +3,7 @@
 
 mod datetime;
 pub mod impulse;
+mod labels;
 mod power;
 mod sound;
 mod startup;

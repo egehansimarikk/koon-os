@@ -59,6 +59,36 @@ use crate::lock::LockUpdate;
 /// How far one notch of a wheel scrolls, as in Slint's other backends.
 const WHEEL_STEP: f32 = 60.0;
 
+/// How far wheels and touchpads scroll in this program.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scrolling {
+    /// Pixels for one notch of a wheel.
+    pub notch: f32,
+    /// Times as far as the fingers go.
+    pub fingers: f32,
+}
+
+impl Default for Scrolling {
+    fn default() -> Self {
+        Self {
+            notch: WHEEL_STEP,
+            fingers: 1.,
+        }
+    }
+}
+
+static SCROLLING: std::sync::RwLock<Option<Scrolling>> = std::sync::RwLock::new(None);
+
+/// Changes it for every surface, also those that are there.
+pub fn set_scrolling(new: Scrolling) {
+    *SCROLLING.write().unwrap_or_else(|e| e.into_inner()) = Some(new);
+}
+
+fn scrolling() -> Scrolling {
+    let now = *SCROLLING.read().unwrap_or_else(|e| e.into_inner());
+    now.unwrap_or_default()
+}
+
 pub type Task = Box<dyn FnOnce() + Send>;
 
 /// Something to handle in the window of a surface, or everywhere.
@@ -174,15 +204,15 @@ fn button(code: u32) -> PointerEventButton {
 }
 
 /// How far the content moves. Wayland counts the other way round.
-fn scroll(axis: &AxisScroll) -> f32 {
+fn scroll(axis: &AxisScroll, by: Scrolling) -> f32 {
     let notches = match axis.value120 {
         0 => axis.discrete as f32,
         units => units as f32 / 120.0,
     };
     let distance = if notches == 0.0 {
-        axis.absolute as f32
+        axis.absolute as f32 * by.fingers
     } else {
-        notches * WHEEL_STEP
+        notches * by.notch
     };
     // Not `-distance`, which makes a negative zero.
     0.0 - distance
@@ -486,7 +516,8 @@ impl PointerHandler for State {
                     vertical,
                     ..
                 } => {
-                    let (delta_x, delta_y) = (scroll(&horizontal), scroll(&vertical));
+                    let by = scrolling();
+                    let (delta_x, delta_y) = (scroll(&horizontal, by), scroll(&vertical, by));
                     if (delta_x, delta_y) == (0.0, 0.0) {
                         continue;
                     }
@@ -665,6 +696,20 @@ delegate_touch!(State);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scroll(axis: &AxisScroll) -> f32 {
+        super::scroll(axis, Scrolling::default())
+    }
+
+    #[test]
+    fn a_program_may_scroll_faster() {
+        let by = Scrolling {
+            notch: 120.,
+            fingers: 3.,
+        };
+        assert_eq!(super::scroll(&axis(15.0, 0, 120), by), -120.0);
+        assert_eq!(super::scroll(&axis(7.5, 0, 0), by), -22.5);
+    }
 
     fn axis(absolute: f64, discrete: i32, value120: i32) -> AxisScroll {
         AxisScroll {

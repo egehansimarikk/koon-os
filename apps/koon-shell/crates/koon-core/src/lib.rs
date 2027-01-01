@@ -49,6 +49,7 @@ pub mod calc;
 pub mod clips;
 pub mod clock;
 pub mod clock_face;
+pub mod clock_styling;
 pub mod config;
 pub mod crosshair;
 pub mod dbus;

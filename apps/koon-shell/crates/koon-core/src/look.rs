@@ -256,7 +256,9 @@ pub fn stream() -> impl Stream<Item = Look> + Send + 'static {
             if let Change::Light(on) = change {
                 *light = on;
             }
-            let look = Look::new(&Config::load(), &ThemeFile::load(), *light);
+            let config = Config::load();
+            crate::ui::set_scrolling(&config.impulse);
+            let look = Look::new(&config, &ThemeFile::load(), *light);
             let new = last.as_ref() != Some(&look);
             *last = Some(look.clone());
             futures::future::ready(Some(new.then_some(look)))

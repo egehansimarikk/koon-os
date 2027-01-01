@@ -240,7 +240,7 @@ impl Panel {
     }
 
     pub(crate) fn close_tray_menu(&mut self) -> Task<Message> {
-        let pace = self.look.pace;
+        let pace = self.menu_pace();
         self.tray.popover.close(pace, Message::TrayMenuGone)
     }
 

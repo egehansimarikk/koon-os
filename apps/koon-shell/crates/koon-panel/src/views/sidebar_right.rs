@@ -862,7 +862,12 @@ impl Panel {
             Event::Dialog(dialog) => self.open_dialog(dialog),
             Event::Details => {
                 let program = match side.dialog {
-                    SideDialog::Wifi => match options.text("apps.network") {
+                    SideDialog::Wifi => match options.text(match self.status.network {
+                        Some(koon_core::dbus::network::NetworkStatus::Wired { .. }) => {
+                            "apps.networkEthernet"
+                        }
+                        _ => "apps.network",
+                    }) {
                         "koon-settings" => "koon-settings --page network",
                         program => program,
                     },

@@ -475,29 +475,10 @@ pub fn apply(opts: &Options, palette: &Palette, mode: Mode) -> io::Result<()> {
         }
     }
     if kitty && changed {
-        // Only signal terminals in our own compositor session.
-        if let Ok(instance) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") {
-            let expected = format!("HYPRLAND_INSTANCE_SIGNATURE={instance}");
-            for entry in std::fs::read_dir("/proc")?.flatten() {
-                let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
-                    continue;
-                };
-                if pid <= 1
-                    || std::fs::read_to_string(entry.path().join("comm"))
-                        .as_deref()
-                        .ok()
-                        != Some("kitty\n")
-                {
-                    continue;
-                }
-                if std::fs::read(entry.path().join("environ"))
-                    .is_ok_and(|e| e.split(|b| *b == 0).any(|v| v == expected.as_bytes()))
-                {
-                    let _ = Command::new("kill")
-                        .args(["-USR1", &pid.to_string()])
-                        .status();
-                }
-            }
+        for (pid, _) in crate::launch::in_session(&["kitty"]) {
+            let _ = Command::new("kill")
+                .args(["-USR1", &pid.to_string()])
+                .status();
         }
     }
     Ok(())

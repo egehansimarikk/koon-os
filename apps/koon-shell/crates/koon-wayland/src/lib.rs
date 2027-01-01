@@ -49,4 +49,5 @@ pub use lock::{LockSurface, LockUpdate, SessionLock};
 pub use options::{InputRegion, LayerOptions, Length, Margin, OutputChoice, Rect};
 pub use shell::{Error, Output, Shell};
 pub use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
+pub use state::{Scrolling, set_scrolling};
 pub use window::LayerWindow;

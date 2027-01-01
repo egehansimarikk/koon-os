@@ -29,7 +29,6 @@ pub struct NowPlaying {
     source: Option<Source>,
     art: Option<Cover>,
     request: Request,
-    offline: bool,
     /// Size and radius of the picture.
     size: (f32, f32),
 }
@@ -48,17 +47,7 @@ impl NowPlaying {
             source: None,
             art: None,
             request: Request::default(),
-            offline: false,
             size: (size, radius),
-        }
-    }
-
-    /// One that shows only pictures on this computer, for the lock screen: it
-    /// loads nothing from the network.
-    pub fn offline() -> Self {
-        Self {
-            offline: true,
-            ..Self::default()
         }
     }
 
@@ -75,7 +64,6 @@ impl NowPlaying {
         let source = info.as_ref().and_then(|i| match i.art.clone()? {
             // Players write the next picture to the same file.
             ArtUrl::File(path) => Some(Source::File(path, format!("{}\n{}", i.album, i.title))),
-            ArtUrl::Remote(_) if self.offline => None,
             ArtUrl::Remote(url) => Some(Source::Remote(url)),
         });
         self.info = info;
@@ -218,8 +206,5 @@ mod tests {
         assert_eq!(playing.art(1.0).1, 0.0, "not the old one while it loads");
         playing.show(Art(first, Some(Pixels::new(80, 80))));
         assert_eq!(playing.art(1.0).1, 0.0, "too late");
-
-        let mut locked = NowPlaying::offline();
-        assert!(locked.set(remote("http://a.test/1")).is_none());
     }
 }
