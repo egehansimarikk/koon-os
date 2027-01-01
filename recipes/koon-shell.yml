@@ -133,6 +133,8 @@ modules:
         # fonts, and the build fails without these.
         - google-noto-sans-fonts
         - google-noto-sans-mono-fonts
+        # The emoji of the search.
+        - google-noto-color-emoji-fonts
         - xdg-user-dirs
         - xdg-utils
         # Used by koon-shell: wl-copy copies results from the launcher,

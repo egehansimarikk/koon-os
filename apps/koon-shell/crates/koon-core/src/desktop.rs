@@ -24,6 +24,15 @@ pub struct DesktopEntry {
     pub startup_wm_class: Option<String>,
     /// Working directory (`Path=` key).
     pub working_dir: Option<PathBuf>,
+    /// What it can do besides opening, such as a new private window.
+    pub actions: Vec<AppAction>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppAction {
+    pub name: String,
+    pub icon: Option<String>,
+    pub exec: String,
 }
 
 impl DesktopEntry {
@@ -246,11 +255,30 @@ pub fn parse(id: &str, path: &Path, content: &str, locales: &[String]) -> Option
         categories: list(get("Categories").map(str::to_string)),
         startup_wm_class: get("StartupWMClass").map(str::to_string),
         working_dir: get("Path").filter(|s| !s.is_empty()).map(PathBuf::from),
+        actions: list(get("Actions").map(str::to_string))
+            .iter()
+            .filter_map(|action| {
+                let keys = group(content, &format!("Desktop Action {action}"));
+                let name = locales
+                    .iter()
+                    .find_map(|l| keys.get(&format!("Name[{l}]")))
+                    .or_else(|| keys.get("Name"))?;
+                Some(AppAction {
+                    name: unescape(name),
+                    icon: keys.get("Icon").filter(|i| !i.is_empty()).cloned(),
+                    exec: keys.get("Exec")?.clone(),
+                })
+            })
+            .collect(),
     })
 }
 
 /// Key/value pairs of the `[Desktop Entry]` group (first occurrence wins).
 pub(crate) fn main_group(content: &str) -> HashMap<String, String> {
+    group(content, "Desktop Entry")
+}
+
+fn group(content: &str, name: &str) -> HashMap<String, String> {
     let mut in_main = false;
     let mut keys = HashMap::new();
     for line in content.lines() {
@@ -259,7 +287,7 @@ pub(crate) fn main_group(content: &str) -> HashMap<String, String> {
             continue;
         }
         if line.starts_with('[') {
-            in_main = line == "[Desktop Entry]";
+            in_main = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) == Some(name);
             continue;
         }
         if !in_main {

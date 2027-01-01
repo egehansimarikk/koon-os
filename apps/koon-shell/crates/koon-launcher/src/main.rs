@@ -2,17 +2,16 @@
 //!
 //! A full-screen, dimmed overlay with a centred glass card:
 //!
-//! * **Search** with fuzzy matching over `Name`, `GenericName`, `Keywords`
-//!   and `Comment`, ranked by launch frecency (most used apps first when
-//!   the query is empty; history in `~/.local/state/koon-shell`).
-//! * **Sections**: the most used apps, all apps, system actions and
-//!   calculator results each sit under a heading.
+//! * **Search** ([`koon_core::finder`]): programs, ranked by how often they
+//!   are used, what the shell can do, sums, commands, the web, the clipboard
+//!   and emoji, each with its prefix (`search.prefix.*`).
+//! * **Sections**: the most used apps, all apps and every kind of result sit
+//!   under a heading.
 //! * **Category tabs** (All, Frequent, Internet, Development, Multimedia,
 //!   System); `Tab` / `Shift+Tab` cycle them.
-//! * **Calculator**: typing an expression (`128 * 4`, `15% of 240`) shows
-//!   a live result card; Enter copies it with `wl-copy`.
-//! * **Commands**: `> htop` runs a command directly or in the terminal.
-//! * **System actions**: Lock, Log Out, Suspend, Restart, Shut Down.
+//!
+//! In the Waffle family the start menu of the panel is the search: a toggle
+//! then goes there.
 //!
 //! ↑/↓, Ctrl+N/Ctrl+P and PageUp/PageDown move the selection (the
 //! highlight glides to it), Enter activates. The card slides in at full
@@ -31,16 +30,19 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use std::path::PathBuf;
+use std::time::Duration;
+
 use futures::{SinkExt, Stream};
 use koon_core::config::Config;
-use koon_core::dbus::session::{self, SessionAction};
-use koon_core::desktop::{self, DesktopEntry};
-use koon_core::history::{self, History};
+use koon_core::dbus::session::SessionAction;
+use koon_core::desktop::DesktopEntry;
+use koon_core::finder::{self, Deed, Found, Hit, Library, Mark, Order as Act, Query, Topic};
 use koon_core::icons::{self, symbolic};
+use koon_core::ipc;
 use koon_core::look::{self, Look as ShellLook};
 use koon_core::pictures::{self, Pixels, Scalable};
 use koon_core::ui::{Overlay, refreshed, run_overlay, truncate};
-use koon_core::{calc, ipc};
 use koon_m3::{Dispatch, Task};
 use koon_wayland::LayerOptions;
 use slint::{ComponentHandle, ModelRc, PlatformError, VecModel};
@@ -61,6 +63,8 @@ const PAD: f32 = 8.0;
 const ICON_SIZE: u32 = 28;
 /// So many icons are read before the window gets them.
 const ICONS_AT_ONCE: usize = 12;
+/// So many other actions have room in a row.
+const MORE: usize = 4;
 
 /// Distance of row `pos` from the top of the list: the rows and the
 /// headings above it.
@@ -69,48 +73,38 @@ fn row_y(sections: &[Heading], pos: usize) -> f32 {
     pos as f32 * (ROW_HEIGHT + ROW_SPACING) + headers as f32 * (HEADER_H + ROW_SPACING)
 }
 
-/// UI strings.
 mod strings {
-    pub const PLACEHOLDER: &str = "Search apps or calculate…";
-    pub const NO_RESULTS: &str = "No results";
-    pub const COMMAND_HINT: &str = "Type a command after >, e.g. > htop";
-    pub const MODE_CALC: &str = "Calculator";
-    pub const MODE_RUN: &str = "Run";
-    pub const RUN: &str = "Run";
-    pub const RUN_SUBTITLE: &str = "Run the command directly";
-    pub const RUN_TERMINAL: &str = "Run in terminal";
-    pub const RUN_TERMINAL_SUBTITLE: &str = "Open the terminal and keep the output";
-    pub const BADGE_COMMAND: &str = "Command";
-    pub const NAVIGATE: &str = "Navigate";
-    pub const OPEN: &str = "Open";
-    pub const COPY: &str = "Copy";
-    pub const CATEGORY: &str = "Category";
-    pub const CLOSE: &str = "Close";
-    pub const CLEAR: &str = "Clear";
-    pub const RUN_COMMAND: &str = "Run a command";
+    koon_core::texts! {
+        placeholder = "Search, calculate or run", "Ara, hesapla ya da çalıştır";
+        no_results = "No results", "Sonuç yok";
+        command_hint = "Type a command", "Bir komut yaz";
+        navigate = "Navigate", "Gez";
+        category = "Category", "Kategori";
+        clear = "Clear", "Temizle";
+        actions = "Actions", "Eylemler";
+        clipboard = "Clipboard", "Pano";
+        emoji = "Emoji", "Emoji";
+        frequent = "Frequent", "Sık kullanılan";
+        all_apps = "All apps", "Tüm uygulamalar";
+        all = "All", "Tümü";
+        internet = "Internet", "İnternet";
+        development = "Development", "Geliştirme";
+        multimedia = "Multimedia", "Çoklu ortam";
+        system = "System", "Sistem";
+    }
+}
 
-    pub const SECTION_FREQUENT: &str = "Frequent";
-    pub const SECTION_ALL: &str = "All apps";
-    pub const SECTION_APPS: &str = "Apps";
-    pub const SECTION_ACTIONS: &str = "Actions";
-
-    pub const TAB_ALL: &str = "All";
-    pub const TAB_FREQUENT: &str = "Frequent";
-    pub const TAB_INTERNET: &str = "Internet";
-    pub const TAB_DEVELOPMENT: &str = "Development";
-    pub const TAB_MULTIMEDIA: &str = "Multimedia";
-    pub const TAB_SYSTEM: &str = "System";
-
-    pub const LOCK: &str = "Lock Screen";
-    pub const LOGOUT: &str = "Log Out";
-    pub const SUSPEND: &str = "Suspend";
-    pub const REBOOT: &str = "Restart";
-    pub const POWEROFF: &str = "Shut Down";
-    pub const LOCK_SUBTITLE: &str = "Lock the session (koon-lock)";
-    pub const LOGOUT_SUBTITLE: &str = "End the Kōon session";
-    pub const SUSPEND_SUBTITLE: &str = "Sleep, keeping the session in memory";
-    pub const REBOOT_SUBTITLE: &str = "Restart the computer";
-    pub const POWEROFF_SUBTITLE: &str = "Turn the computer off";
+/// The start menu of the panel is the search of the Waffle family. Whether it
+/// took over.
+fn hand_over(config: &Config, typed: Option<&str>) -> bool {
+    if !config.impulse.waffle() {
+        return false;
+    }
+    let message = match typed {
+        Some(text) => format!("search {}", text.replace('\n', " ")),
+        None => "start".to_owned(),
+    };
+    ipc::send("panel", &message).is_ok()
 }
 
 fn main() -> Result<(), String> {
@@ -123,6 +117,9 @@ fn main() -> Result<(), String> {
     let typed = args.iter().position(|a| a == "--query");
     let typed = typed.and_then(|at| args.get(at + 1)).cloned();
 
+    if !daemon_mode && hand_over(&Config::load(), typed.as_deref()) {
+        return Ok(());
+    }
     // Toggle: if an instance is running, ask it to open or close and exit.
     // (`--daemon` with a running instance is a no-op.)
     let message = match &typed {
@@ -143,10 +140,9 @@ fn main() -> Result<(), String> {
         options,
         |_| {
             let (mut launcher, task) = Launcher::new();
-            if let Some(text) = typed {
-                launcher.search(text);
-            }
-            (launcher, task)
+            let search = typed.map(|text| launcher.search(text));
+            let tasks = Task::batch(search.into_iter().chain([task]));
+            (launcher, tasks)
         },
         new_window,
     );
@@ -211,12 +207,12 @@ impl Category {
 
     fn label(self) -> &'static str {
         match self {
-            Category::All => strings::TAB_ALL,
-            Category::Frequent => strings::TAB_FREQUENT,
-            Category::Internet => strings::TAB_INTERNET,
-            Category::Development => strings::TAB_DEVELOPMENT,
-            Category::Multimedia => strings::TAB_MULTIMEDIA,
-            Category::System => strings::TAB_SYSTEM,
+            Category::All => strings::all(),
+            Category::Frequent => strings::frequent(),
+            Category::Internet => strings::internet(),
+            Category::Development => strings::development(),
+            Category::Multimedia => strings::multimedia(),
+            Category::System => strings::system(),
         }
     }
 
@@ -275,91 +271,17 @@ impl Category {
     }
 }
 
-/// System actions offered in results, with their search words.
-const ACTIONS: [(SessionAction, &str, &str, &str); 5] = [
-    (
-        SessionAction::Lock,
-        strings::LOCK,
-        strings::LOCK_SUBTITLE,
-        "lock screen koon-lock",
-    ),
-    (
-        SessionAction::Logout,
-        strings::LOGOUT,
-        strings::LOGOUT_SUBTITLE,
-        "log out logout sign out exit session",
-    ),
-    (
-        SessionAction::Suspend,
-        strings::SUSPEND,
-        strings::SUSPEND_SUBTITLE,
-        "suspend sleep",
-    ),
-    (
-        SessionAction::Reboot,
-        strings::REBOOT,
-        strings::REBOOT_SUBTITLE,
-        "restart reboot",
-    ),
-    (
-        SessionAction::PowerOff,
-        strings::POWEROFF,
-        strings::POWEROFF_SUBTITLE,
-        "shut down shutdown power off poweroff",
-    ),
-];
-
-fn action_info(action: SessionAction) -> (&'static str, &'static str, &'static [u8]) {
-    let (_, label, subtitle, _) = ACTIONS
-        .iter()
-        .find(|(a, ..)| *a == action)
-        .copied()
-        .unwrap_or(ACTIONS[0]);
-    let icon = match action {
-        SessionAction::Lock => symbolic::LOCK,
-        SessionAction::Logout => symbolic::LOGOUT,
-        SessionAction::Suspend => symbolic::SUSPEND,
-        SessionAction::Reboot | SessionAction::Firmware => symbolic::RESTART,
-        SessionAction::Hibernate => symbolic::MOON,
-        SessionAction::PowerOff => symbolic::POWER,
-    };
-    (label, subtitle, icon)
-}
-
-fn action_matches(label: &str, words: &str, q: &str) -> bool {
-    let label = label.to_lowercase();
-    label.contains(q)
-        || words.split(' ').any(|w| w.starts_with(q))
-        || desktop::fuzzy_score(&label, q).is_some_and(|s| s >= 60)
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum Item {
-    Calc { expr: String, value: String },
-    Command { cmd: String, terminal: bool },
-    Link(String, String),
-    Action(SessionAction),
-    App(usize),
-}
-
-impl Item {
-    /// What Enter does with it.
-    fn verb(&self) -> &'static str {
-        match self {
-            Item::Calc { .. } => strings::COPY,
-            Item::Command { .. } | Item::Action(_) => strings::RUN,
-            Item::Link(..) | Item::App(_) => strings::OPEN,
-        }
-    }
-}
-
 /// First row and heading of a section of the results.
 type Heading = (usize, &'static str);
 
 #[derive(Debug, Clone)]
 enum Message {
-    /// Application directories changed: freshly parsed entries.
-    Entries(u64, Vec<DesktopEntry>),
+    /// What there is to look through has been read again.
+    Found(Box<Found>),
+    /// What comes after the programs, for the search with this number.
+    Rest(u32),
+    /// Pictures that were copied.
+    Pictures(Vec<(PathBuf, Pixels)>),
     /// Icons by their names in the desktop entries.
     Icons(Vec<(String, Pixels)>),
     /// The launcher's surface was destroyed by the compositor.
@@ -373,6 +295,10 @@ enum Message {
     Pointer(usize, (f32, f32)),
     Activate,
     Pick(usize),
+    /// Something else to do with the selected row.
+    More(usize),
+    /// Takes the selected row out of the clipboard's history.
+    Forget,
     SelectTab(usize),
     CycleTab(isize),
     Ipc(String),
@@ -384,19 +310,24 @@ enum Message {
 struct Launcher {
     config: Config,
     look: ShellLook,
-    entries: Vec<DesktopEntry>,
-    history: History,
+    library: Library,
     query: String,
+    /// The number of this search.
+    search: u32,
     tab: Category,
-    items: Vec<Item>,
+    items: Vec<Hit>,
     /// Sections `items` falls into, in order.
     sections: Vec<Heading>,
     /// Position within `items`.
     selected: usize,
     /// Icons of the apps, by their names in the desktop entries.
     icons: HashMap<String, Scalable>,
+    /// Copied pictures; `None` while one is read.
+    pictures: HashMap<PathBuf, Option<Scalable>>,
     /// History write in flight (a one-shot launcher waits for it).
     saving: bool,
+    /// So much that was chosen is still being done.
+    working: usize,
     /// The launcher is on the screen (daemon mode keeps no surface while
     /// hidden).
     open: bool,
@@ -404,8 +335,6 @@ struct Launcher {
     glide: bool,
     /// Goes up when the selected row has to be in view.
     reveals: i32,
-    /// [`desktop::apps_stamp`] of the loaded `entries`.
-    stamp: u64,
     /// Where the pointer was last seen.
     pointer: Option<(f32, f32)>,
     /// The pointer moved since the launcher opened or a key was used. Rows
@@ -415,9 +344,7 @@ struct Launcher {
 
 impl Launcher {
     fn new() -> (Self, Task<Message>) {
-        let stamp = desktop::apps_stamp();
-        let mut launcher = Launcher::with(Config::load(), desktop::load_all(), History::load());
-        launcher.stamp = stamp;
+        let mut launcher = Launcher::with(Config::load(), Library::load());
         // A daemon waits hidden and has every icon before it is needed; a
         // one-shot launcher opens straight away, and its icons follow.
         let open = if DAEMON.load(Ordering::Relaxed) {
@@ -437,233 +364,163 @@ impl Launcher {
         (launcher, Task::batch(tasks))
     }
 
-    fn with(config: Config, entries: Vec<DesktopEntry>, history: History) -> Self {
+    fn with(config: Config, library: Library) -> Self {
         Launcher {
             config,
             look: ShellLook::load(),
-            entries,
-            history,
+            library,
             query: String::new(),
+            search: 0,
             tab: Category::All,
             items: Vec::new(),
             sections: Vec::new(),
             selected: 0,
             icons: HashMap::new(),
+            pictures: HashMap::new(),
             saving: false,
+            working: 0,
             open: false,
             glide: false,
             reveals: 0,
-            stamp: 0,
             pointer: None,
             pointing: false,
         }
     }
 
-    /// Open the surface and reset the transient state. The parsed entries
-    /// and icons are kept; a background check reloads the entries only if the
-    /// application directories changed.
+    /// Open the surface and reset the transient state. Programs and icons are
+    /// kept; what has changed meanwhile is read in the background.
     fn show(&mut self) -> Task<Message> {
         self.open = true;
         self.query.clear();
         self.tab = Category::All;
         self.pointer = None;
-        self.rebuild();
+        self.rebuild(true);
         self.glide = false;
-
-        let known = self.stamp;
-        Task::perform(
-            async move {
-                tokio::task::spawn_blocking(move || {
-                    let stamp = desktop::apps_stamp();
-                    (stamp != known).then(|| (stamp, desktop::load_all()))
-                })
-                .await
-                .ok()
-                .flatten()
-            },
-            |loaded| match loaded {
-                Some((stamp, entries)) => Message::Entries(stamp, entries),
-                None => Message::Done(Ok(())),
-            },
-        )
+        let look = finder::look_around(self.library.stamp, self.config.impulse.clone());
+        Task::perform(look, |found| Message::Found(Box::new(found)))
     }
 
     /// As if this had been typed.
-    fn search(&mut self, text: String) {
+    fn search(&mut self, text: String) -> Task<Message> {
         self.query = text;
-        self.rebuild();
+        self.search = self.search.wrapping_add(1);
+        let o = &self.config.impulse;
+        let wait = o.number("search.nonAppResultDelay").clamp(0., 1000.);
+        // With a prefix there is only one kind.
+        let whole = wait == 0. || Query::of(o, &self.query).kind.is_some();
+        self.rebuild(whole);
+        if whole {
+            return self.load_pictures();
+        }
+        let search = self.search;
+        Task::after(Duration::from_millis(wait as u64), Message::Rest(search))
     }
 
     /// Reads the icons of all apps, those in the results first.
     fn load_icons(&self) -> Task<Message> {
-        let shown = self.items.iter().filter_map(|item| match item {
-            Item::App(i) => Some(*i),
+        let shown = self.items.iter().filter_map(|item| match &item.mark {
+            Mark::Icon(name) => Some(name),
             _ => None,
         });
+        let all = self.library.apps.iter();
+        let actions = all.clone().flat_map(|app| &app.actions);
+        let all = all.filter_map(|app| app.icon.as_ref());
+        let all = all.chain(actions.filter_map(|action| action.icon.as_ref()));
         let mut names: Vec<String> = Vec::new();
-        for i in shown.chain(0..self.entries.len()) {
-            if let Some(name) = &self.entries[i].icon
-                && !names.contains(name)
-            {
+        for name in shown.chain(all) {
+            if !name.is_empty() && !names.contains(name) {
                 names.push(name.clone());
             }
         }
         Task::run(read_icons(names), Message::Icons)
     }
 
+    /// Reads the copied pictures among the results.
+    fn load_pictures(&mut self) -> Task<Message> {
+        let mut paths = Vec::new();
+        for item in &self.items {
+            if let Mark::Picture(path) = &item.mark
+                && !self.pictures.contains_key(path)
+            {
+                self.pictures.insert(path.clone(), None);
+                paths.push(path.clone());
+            }
+        }
+        if paths.is_empty() {
+            return Task::none();
+        }
+        let read = tokio::task::spawn_blocking;
+        let pictures = async move {
+            let small = |path: PathBuf| {
+                let picture = pictures::read(&path)?;
+                Some((path, pictures::square(&picture, ICON_SIZE * 2)))
+            };
+            read(move || paths.into_iter().filter_map(small).collect()).await
+        };
+        Task::perform(pictures, |read| Message::Pictures(read.unwrap_or_default()))
+    }
+
     // -----------------------------------------------------------------------
     // Results
     // -----------------------------------------------------------------------
 
-    /// Recompute `items` for the query and tab.
-    fn rebuild(&mut self) {
-        let raw = self.query.trim();
-        let mut items = Vec::new();
-
-        let o = &self.config.impulse;
-        let query = |key: &str| {
-            let prefix = o.text(key);
-            if prefix.is_empty() {
-                None
-            } else {
-                raw.strip_prefix(prefix).map(str::trim)
-            }
-        };
-        if let Some(search) = query("search.prefix.webSearch") {
-            let mut terms = search.to_string();
-            for site in o.strings("search.excludedSites").filter(|id| {
-                !id.is_empty()
-                    && id
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
-            }) {
-                terms.push_str(" -site:");
-                terms.push_str(site);
-            }
-            let url = format!(
-                "{}{}",
-                o.text("search.engineBaseUrl"),
-                koon_core::services::encode(&terms)
-            );
-            if url.starts_with("https://") && !search.is_empty() {
-                items.push(Item::Link(
-                    format!("Search for {search}"),
-                    format!("xdg-open {}", koon_core::launch::shell_quote(&url)),
-                ));
-            }
-        } else if query("search.prefix.clipboard").is_some() {
-            items.push(Item::Link(
-                "Clipboard history".into(),
-                "koon-clip --toggle".into(),
-            ));
-        } else if let Some(text) = query("search.prefix.emojis") {
-            for (keyword, emoji) in [
-                ("smile", "😄"),
-                ("wave", "👋"),
-                ("heart", "❤️"),
-                ("ok", "👌"),
-                ("check", "✅"),
-                ("fire", "🔥"),
-                ("star", "⭐"),
-                ("party", "🎉"),
-                ("eyes", "👀"),
-                ("idea", "💡"),
-                ("rocket", "🚀"),
-                ("laugh", "😂"),
-            ] {
-                if keyword.contains(text) {
-                    items.push(Item::Calc {
-                        expr: keyword.into(),
-                        value: emoji.into(),
-                    });
-                }
-            }
-        } else if let Some(cmd) = query("search.prefix.shellCommand")
-            .or_else(|| self.query.trim_start().strip_prefix("> "))
-        {
-            let cmd = cmd.trim();
-            if !cmd.is_empty() {
-                items.push(Item::Command {
-                    cmd: cmd.to_string(),
-                    terminal: false,
-                });
-                items.push(Item::Command {
-                    cmd: cmd.to_string(),
-                    terminal: true,
-                });
-            }
-        } else {
-            let raw = query("search.prefix.app")
-                .or_else(|| query("search.prefix.math"))
-                .or_else(|| query("search.prefix.action"))
-                .unwrap_or(raw);
-            let q = raw.to_lowercase();
-            if calc::looks_like_math(raw)
-                && let Some(value) = calc::evaluate(raw)
-            {
-                items.push(Item::Calc {
-                    expr: raw.to_string(),
-                    value: calc::format(value),
-                });
-            }
-
-            if matches!(self.tab, Category::All | Category::System)
-                && (o.enabled("search.prefix.showDefaultActionsWithoutPrefix")
-                    || query("search.prefix.action").is_some()
-                    || self.tab == Category::System)
-            {
-                for (action, label, _, words) in ACTIONS {
-                    let shown = if q.is_empty() {
-                        self.tab == Category::System
-                    } else {
-                        action_matches(label, words, &q)
-                    };
-                    if shown {
-                        items.push(Item::Action(action));
-                    }
-                }
-            }
-
-            let now = history::now_secs();
-            let history = &self.history;
-            let entries = &self.entries;
-            let ranked =
-                desktop::search_ranked(entries, raw, |i| history.score(&entries[i].id, now));
-            let tab = self.tab;
-            let apps = ranked
-                .into_iter()
-                .filter(|&i| match tab {
-                    Category::All => true,
-                    Category::Frequent => history.score(&entries[i].id, now) > 0.0,
-                    t => entries[i].has_category(t.categories()),
-                })
-                .take(self.config.launcher.max_results.max(1));
-            items.extend(apps.map(Item::App));
-        }
-
-        self.items = items;
-        self.sections = self.find_sections(raw.is_empty());
+    /// Recompute `items` for the query and tab; `whole`: also what comes after
+    /// the programs.
+    fn rebuild(&mut self, whole: bool) {
+        self.items = self.results(whole);
+        self.sections = self.find_sections();
         self.pointing = false;
         self.selected = 0;
         self.reveal();
     }
 
+    fn results(&self, whole: bool) -> Vec<Hit> {
+        let (o, tab) = (&self.config.impulse, self.tab);
+        let fits = |app: &DesktopEntry| match tab {
+            Category::All => true,
+            Category::Frequent => self.library.is_used(app),
+            tab => app.has_category(tab.categories()),
+        };
+        if !self.query.trim().is_empty() {
+            let mut hits = self.library.find(o, &self.query, whole);
+            if tab != Category::All && Query::of(o, &self.query).kind.is_none() {
+                hits.retain(|hit| match &hit.deed {
+                    Deed::Open(id) => self.library.app(id).is_some_and(fits),
+                    _ => tab == Category::System && hit.kind == Topic::Action,
+                });
+            }
+            return hits;
+        }
+        let apps = self.library.browse().into_iter().filter(|app| fits(app));
+        let apps = apps.take(self.config.launcher.max_results.max(1));
+        let actions = match tab {
+            Category::System => finder::session_hits(),
+            _ => Vec::new(),
+        };
+        actions
+            .into_iter()
+            .chain(apps.map(finder::app_hit))
+            .collect()
+    }
+
     /// Headings of `items`: one wherever the kind of row changes. Without a
     /// query the ranking puts the used apps first, so they get their own.
-    fn find_sections(&self, idle: bool) -> Vec<Heading> {
-        let now = history::now_secs();
+    fn find_sections(&self) -> Vec<Heading> {
+        let idle = self.query.trim().is_empty();
         let mut sections: Vec<Heading> = Vec::new();
-        for (pos, item) in self.items.iter().enumerate() {
-            let label = match item {
-                Item::Calc { .. } => strings::MODE_CALC,
-                Item::Link(..) | Item::Command { .. } => strings::BADGE_COMMAND,
-                Item::Action(_) => strings::SECTION_ACTIONS,
-                Item::App(_) if !idle => strings::SECTION_APPS,
-                Item::App(i) if self.history.score(&self.entries[*i].id, now) > 0.0 => {
-                    strings::SECTION_FREQUENT
-                }
-                Item::App(_) if self.tab == Category::All => strings::SECTION_ALL,
-                Item::App(_) => self.tab.label(),
+        for (pos, hit) in self.items.iter().enumerate() {
+            let used = |hit: &Hit| match &hit.deed {
+                Deed::Open(id) => self
+                    .library
+                    .app(id)
+                    .is_some_and(|app| self.library.is_used(app)),
+                _ => false,
+            };
+            let label = match hit.kind {
+                Topic::App if idle && used(hit) => strings::frequent(),
+                Topic::App if idle && self.tab == Category::All => strings::all_apps(),
+                Topic::App if idle => self.tab.label(),
+                kind => kind.plural(),
             };
             if sections.last().is_none_or(|s| s.1 != label) {
                 sections.push((pos, label));
@@ -705,6 +562,9 @@ impl Launcher {
                     | Message::Pointer(..)
                     | Message::Activate
                     | Message::Pick(_)
+                    | Message::More(_)
+                    | Message::Forget
+                    | Message::Rest(_)
                     | Message::SelectTab(_)
                     | Message::CycleTab(_)
                     | Message::Close
@@ -713,11 +573,29 @@ impl Launcher {
             return Task::none();
         }
         match message {
-            Message::Entries(stamp, entries) => {
-                self.stamp = stamp;
-                self.entries = entries;
-                self.rebuild();
-                return self.load_icons();
+            Message::Found(found) => {
+                let others = self.library.take(*found);
+                let at = self.selected;
+                self.rebuild(true);
+                self.selected = at.min(self.items.len().saturating_sub(1));
+                let icons = if others {
+                    self.load_icons()
+                } else {
+                    Task::none()
+                };
+                return Task::batch([icons, self.load_pictures()]);
+            }
+            Message::Rest(search) => {
+                if search == self.search {
+                    // Only adds to what is there.
+                    self.items = self.results(true);
+                    self.sections = self.find_sections();
+                }
+            }
+            Message::Pictures(pictures) => {
+                let pictures = pictures.into_iter();
+                let pictures = pictures.map(|(path, p)| (path, Some(Scalable::new(&p))));
+                self.pictures.extend(pictures);
             }
             Message::Icons(icons) => {
                 let icons = icons
@@ -728,7 +606,7 @@ impl Launcher {
             Message::ReloadConfig => self.config = Config::load(),
             Message::Look(look) => self.look = *look,
             Message::SurfaceClosed => return self.close(),
-            Message::Query(query) => self.search(query),
+            Message::Query(query) => return self.search(query),
             Message::Move(delta) => {
                 if !self.items.is_empty() {
                     self.pointing = false;
@@ -758,14 +636,32 @@ impl Launcher {
             }
             Message::Activate => return self.activate(self.selected),
             Message::Pick(pos) => return self.activate(pos),
+            Message::More(index) => {
+                let more = self.items.get(self.selected);
+                let deed = more.and_then(|hit| hit.more.get(index));
+                if let Some(deed) = deed.map(|more| more.deed.clone()) {
+                    return self.perform(&deed);
+                }
+            }
+            Message::Forget => {
+                let hit = self.items.get(self.selected);
+                let forget = hit.and_then(|hit| {
+                    let mut deeds = hit.more.iter().map(|more| &more.deed);
+                    deeds.find(|deed| matches!(deed, Deed::ForgetClip(_)))
+                });
+                if let Some(deed) = forget.cloned() {
+                    return self.perform(&deed);
+                }
+            }
             Message::Ipc(line) => match line.as_str() {
+                "toggle" if !self.open && hand_over(&self.config, None) => {}
                 "toggle" | "show" if !self.open => return self.show(),
                 "toggle" | "close" if self.open => return self.close(),
                 line => {
                     if let Some(text) = line.strip_prefix("query") {
                         let opening = if self.open { Task::none() } else { self.show() };
-                        self.search(text.trim_start().to_owned());
-                        return opening;
+                        let search = self.search(text.trim_start().to_owned());
+                        return Task::batch([opening, search]);
                     }
                 }
             },
@@ -777,6 +673,8 @@ impl Launcher {
                 if let Err(err) = result {
                     log::warn!("{err}");
                 }
+                self.working = self.working.saturating_sub(1);
+                return self.maybe_exit();
             }
             Message::Close => return self.close(),
         }
@@ -786,57 +684,38 @@ impl Launcher {
     fn set_tab(&mut self, tab: Category) {
         if tab != self.tab {
             self.tab = tab;
-            self.rebuild();
+            self.rebuild(true);
         }
     }
 
     fn activate(&mut self, pos: usize) -> Task<Message> {
-        let Some(item) = self.items.get(pos).cloned() else {
-            return Task::none();
-        };
-        let mut tasks = Vec::new();
-        match item {
-            Item::App(idx) => {
-                let entry = &self.entries[idx];
-                if let Err(err) = koon_core::launch::launch_entry(entry, &self.config.terminal) {
-                    log::error!("failed to launch {}: {err}", entry.id);
-                } else {
-                    self.history.record(&entry.id, history::now_secs());
-                    tasks.push(self.save_history());
-                }
-            }
-            Item::Calc { value, .. } => {
-                if let Err(err) = koon_core::launch::copy_to_clipboard(&value) {
-                    log::error!("cannot copy result: {err}");
-                }
-            }
-            Item::Link(_, cmd) => {
-                if let Err(err) = koon_core::launch::spawn_shell(&cmd, None) {
-                    log::error!("{err}");
-                }
-            }
-            Item::Command { cmd, terminal } => {
-                if let Err(err) =
-                    koon_core::launch::run_command(&cmd, terminal, &self.config.terminal)
-                {
-                    log::error!("cannot run `{cmd}`: {err}");
-                }
-            }
-            Item::Action(action) => {
-                let lock = self.config.lock_command.clone();
-                tasks.push(Task::perform(
-                    async move { session::perform(action, &lock).await },
-                    Message::Done,
-                ));
-            }
+        match self.items.get(pos).map(|hit| hit.deed.clone()) {
+            Some(deed) => self.perform(&deed),
+            None => Task::none(),
         }
-        tasks.push(self.close());
-        Task::batch(tasks)
+    }
+
+    fn perform(&mut self, deed: &Deed) -> Task<Message> {
+        let work = self.library.perform(deed, &self.config);
+        let work = Task::perform(work, Message::Done);
+        if matches!(deed, Deed::ForgetClip(_)) {
+            // There may be more to delete.
+            let at = self.selected;
+            self.rebuild(true);
+            self.selected = at.min(self.items.len().saturating_sub(1));
+            return work;
+        }
+        self.working += 1;
+        let save = match deed {
+            Deed::Open(_) | Deed::OpenWith(..) => self.save_history(),
+            _ => Task::none(),
+        };
+        Task::batch([work, save, self.close()])
     }
 
     fn save_history(&mut self) -> Task<Message> {
         self.saving = true;
-        let history = self.history.clone();
+        let history = self.library.history.clone();
         Task::perform(
             async move {
                 let result = tokio::task::spawn_blocking(move || history.save()).await;
@@ -865,7 +744,7 @@ impl Launcher {
     /// A one-shot launcher quits once it is hidden and the history is
     /// saved; a daemon keeps entries and icons for the next toggle.
     fn maybe_exit(&mut self) -> Task<Message> {
-        if self.open || self.saving || DAEMON.load(Ordering::Relaxed) {
+        if self.open || self.saving || self.working > 0 || DAEMON.load(Ordering::Relaxed) {
             return Task::none();
         }
         ipc::cleanup(IPC_NAME);
@@ -876,77 +755,92 @@ impl Launcher {
     // View
     // -----------------------------------------------------------------------
 
-    /// What Enter does while the query is not an app search.
+    /// What the prefix of the query says, or that it is a sum.
     fn mode_label(&self) -> Option<&'static str> {
-        if self.query.trim().starts_with('>') {
-            Some(strings::MODE_RUN)
-        } else if matches!(self.items.first(), Some(Item::Calc { .. })) {
-            Some(strings::MODE_CALC)
-        } else {
-            None
-        }
+        let kind = Query::of(&self.config.impulse, &self.query).kind;
+        let sum = || {
+            let first = self.items.first();
+            first
+                .filter(|hit| hit.kind == Topic::Sum)
+                .map(|hit| hit.kind)
+        };
+        kind.or_else(sum).map(Topic::plural)
     }
 
-    fn entry(&self, pos: usize, item: &Item, scale: f32) -> Entry {
-        let glyph = |bytes| icons::glyph(bytes);
-        let (tile, picture, title, detail) = match item {
-            Item::App(idx) => {
-                let entry = &self.entries[*idx];
-                let icon = entry.icon.as_ref().and_then(|name| self.icons.get(name));
-                let category = || {
-                    let tab = |t: &&Category| entry.has_category(t.categories());
-                    Category::ALL[2..].iter().find(tab).map(|t| t.label())
+    fn entry(&self, pos: usize, hit: &Hit, scale: f32) -> Entry {
+        let danger = matches!(
+            hit.deed,
+            Deed::Order(
+                Act::WipeClipboard | Act::Session(SessionAction::PowerOff | SessionAction::Reboot),
+                _
+            )
+        );
+        let fallback = || (Tile::Unknown, icons::glyph(symbolic::APP_FALLBACK));
+        let (tile, picture) = match &hit.mark {
+            Mark::Icon(name) => match self.icons.get(name) {
+                Some(icon) => (Tile::App, icon.at(ICON_SIZE as f32, scale)),
+                None => fallback(),
+            },
+            Mark::Picture(path) => match self.pictures.get(path) {
+                Some(Some(picture)) => (Tile::App, picture.at(ICON_SIZE as f32, scale)),
+                _ => (Tile::Unknown, icons::glyph(symbolic::IMAGE)),
+            },
+            Mark::Text(_) => (Tile::Text, slint::Image::default()),
+            Mark::Glyph(glyph) => {
+                let tile = match hit.kind {
+                    _ if danger => Tile::Danger,
+                    Topic::Action => Tile::Action,
+                    Topic::Clip => Tile::Unknown,
+                    _ => Tile::Typed,
                 };
-                // What it is, or at least which kind of app.
-                let detail = entry
-                    .comment
-                    .as_deref()
-                    .or(entry.generic_name.as_deref())
-                    .filter(|s| !s.trim().is_empty())
-                    .or_else(category)
-                    .unwrap_or("");
-                let (tile, picture) = match icon {
-                    Some(icon) => (Tile::App, icon.at(ICON_SIZE as f32, scale)),
-                    None => (Tile::Unknown, glyph(symbolic::APP_FALLBACK)),
-                };
-                (tile, picture, entry.name.clone(), detail.to_string())
-            }
-            Item::Calc { expr, value } => {
-                let icon = glyph(symbolic::EQUALS);
-                (Tile::Typed, icon, value.clone(), expr.clone())
-            }
-            Item::Command { cmd, terminal } => {
-                let (icon, label, detail) = if *terminal {
-                    let label = strings::RUN_TERMINAL;
-                    (symbolic::TERMINAL, label, strings::RUN_TERMINAL_SUBTITLE)
-                } else {
-                    let label = strings::RUN;
-                    (symbolic::ARROW_RIGHT, label, strings::RUN_SUBTITLE)
-                };
-                let title = format!("{label}: {cmd}");
-                (Tile::Typed, glyph(icon), title, detail.to_string())
-            }
-            Item::Link(label, _) => (
-                Tile::Typed,
-                glyph(symbolic::SEARCH),
-                label.clone(),
-                String::new(),
-            ),
-            Item::Action(action) => {
-                let (label, detail, icon) = action_info(*action);
-                let ends = matches!(action, SessionAction::PowerOff | SessionAction::Reboot);
-                let tile = if ends { Tile::Danger } else { Tile::Action };
-                (tile, glyph(icon), label.to_string(), detail.to_string())
+                (tile, icons::glyph(glyph))
             }
         };
+        // What it is, or at least which kind of app.
+        let category = || match &hit.deed {
+            Deed::Open(id) => {
+                let app = self.library.app(id)?;
+                let tab = |t: &&Category| app.has_category(t.categories());
+                Category::ALL[2..].iter().find(tab).map(|t| t.label())
+            }
+            _ => None,
+        };
+        let detail = match hit.about.trim() {
+            "" if hit.kind == Topic::Clip => hit.kind_name(),
+            "" => category().unwrap_or_default().to_owned(),
+            about => about.to_owned(),
+        };
         Entry {
-            title: truncate(&title, 80).into(),
+            title: truncate(&hit.name, 80).into(),
             detail: truncate(&detail, 120).into(),
-            verb: item.verb().into(),
+            verb: hit.verb.into(),
             tile,
+            emoji: match &hit.mark {
+                Mark::Text(text) => text.into(),
+                _ => Default::default(),
+            },
             picture,
             y: self.row_y(pos),
         }
+    }
+
+    /// What else can be done with the selected row.
+    fn more(&self, scale: f32) -> Vec<MoreAction> {
+        let more = self.items.get(self.selected).map(|hit| &hit.more);
+        let more = more.into_iter().flatten().take(MORE);
+        more.map(|more| {
+            let icon = match &more.mark {
+                Mark::Icon(name) => self.icons.get(name).map(|i| i.at(18., scale)),
+                Mark::Glyph(glyph) => Some(icons::glyph(glyph)),
+                _ => None,
+            };
+            MoreAction {
+                label: more.name.as_str().into(),
+                tinted: !matches!(more.mark, Mark::Icon(ref name) if self.icons.contains_key(name)),
+                icon: icon.unwrap_or_else(|| icons::glyph(symbolic::OPEN)),
+            }
+        })
+        .collect()
     }
 }
 
@@ -965,10 +859,10 @@ impl koon_m3::App for Launcher {
         ui.set_query(self.query.as_str().into());
         ui.set_mode(self.mode_label().unwrap_or_default().into());
         ui.set_tab(self.tab.index() as i32);
-        let nothing = if self.query.trim().starts_with('>') {
-            strings::COMMAND_HINT
-        } else {
-            strings::NO_RESULTS
+        let kind = Query::of(&self.config.impulse, &self.query).kind;
+        let nothing = match kind {
+            Some(Topic::Command) => strings::command_hint(),
+            _ => strings::no_results(),
         };
         ui.set_nothing(nothing.into());
 
@@ -976,6 +870,7 @@ impl koon_m3::App for Launcher {
         let items = self.items.iter().enumerate();
         let entries = items.map(|(pos, item)| self.entry(pos, item, scale));
         ui.set_entries(refreshed(ui.get_entries(), entries.collect()));
+        ui.set_more(refreshed(ui.get_more(), self.more(scale)));
         let sections = self.sections.iter().map(|(pos, label)| Section {
             text: (*label).into(),
             y: self.row_y(*pos) - HEADER_H - ROW_SPACING,
@@ -1016,13 +911,20 @@ fn new_window(
     let ui = LauncherWindow::new()?;
     apply_look(&ui, &launcher.look);
     let text = ui.global::<Strings>();
-    text.set_placeholder(strings::PLACEHOLDER.into());
-    text.set_clear(strings::CLEAR.into());
-    text.set_navigate(strings::NAVIGATE.into());
-    text.set_open(strings::OPEN.into());
-    text.set_category(strings::CATEGORY.into());
-    text.set_close(strings::CLOSE.into());
-    text.set_run_command(strings::RUN_COMMAND.into());
+    text.set_placeholder(strings::placeholder().into());
+    text.set_clear(strings::clear().into());
+    text.set_navigate(strings::navigate().into());
+    text.set_category(strings::category().into());
+    let hint = |kind: Topic, text: &str| KeyHint {
+        key: launcher.config.impulse.text(kind.option()).into(),
+        text: text.into(),
+    };
+    let hints = [
+        hint(Topic::Action, strings::actions()),
+        hint(Topic::Clip, strings::clipboard()),
+        hint(Topic::Emoji, strings::emoji()),
+    ];
+    ui.set_hints(ModelRc::new(VecModel::from_iter(hints)));
     ui.set_row_height(ROW_HEIGHT);
     ui.set_heading_height(HEADER_H);
     let tabs = Category::ALL.map(|tab| Tab {
@@ -1044,6 +946,10 @@ fn new_window(
     ui.on_pointed(move |row, x, y| send.send(Message::Pointer(index(row), (x, y))));
     let send = dispatch.clone();
     ui.on_pick(move |row| send.send(Message::Pick(index(row))));
+    let send = dispatch.clone();
+    ui.on_pick_more(move |i| send.send(Message::More(index(i))));
+    let send = dispatch.clone();
+    ui.on_forget(move || send.send(Message::Forget));
     let send = dispatch.clone();
     ui.on_activate(move || send.send(Message::Activate));
     ui.on_dismiss(move || dispatch.send(Message::Close));
@@ -1071,6 +977,7 @@ fn read_icons(names: Vec<String>) -> impl Stream<Item = Vec<(String, Pixels)>> +
 
 #[cfg(test)]
 mod tests {
+    use koon_core::history::{self, History};
     use koon_m3::testing::Ui;
     use koon_theme::testing::settle;
 
@@ -1092,7 +999,15 @@ mod tests {
         apps.extend((1..=8).map(|n| app(&format!("Game {n}"), &["Game"])));
         let mut history = History::default();
         history.record("browser", history::now_secs());
-        let mut launcher = Launcher::with(Config::default(), apps, history);
+        koon_core::locale::set_language("en");
+        let mut config = Config::default();
+        config.impulse = config.impulse.with("search.nonAppResultDelay", 0.into());
+        let library = Library {
+            apps,
+            history,
+            ..Library::default()
+        };
+        let mut launcher = Launcher::with(config, library);
         let _ = launcher.show();
         let ui = Ui::new(launcher, new_window);
         ui.window
@@ -1106,16 +1021,6 @@ mod tests {
         let row = ui.window.get_selected() as usize;
         slint::Model::row_data(&ui.window.get_entries(), row)
             .map_or_else(String::new, |e| e.title.into())
-    }
-
-    #[test]
-    fn system_actions_match_words_and_fuzzy() {
-        let (_, label, _, words) = ACTIONS[4];
-        assert!(action_matches(label, words, "shut"));
-        assert!(action_matches(label, words, "power"));
-        assert!(!action_matches(label, words, "firefox"));
-        let (_, label, _, words) = ACTIONS[0];
-        assert!(action_matches(label, words, "lock"));
     }
 
     #[test]
@@ -1158,15 +1063,15 @@ mod tests {
         assert!(Category::All.categories().is_empty());
 
         let mut ui = ui();
-        ui.assert_shows(strings::SECTION_FREQUENT);
-        ui.assert_shows(strings::SECTION_ALL);
-        ui.click(strings::TAB_DEVELOPMENT);
+        ui.assert_shows(strings::frequent());
+        ui.assert_shows(strings::all_apps());
+        ui.click(strings::development());
         assert_eq!((selected(&ui).as_str(), ui.app.items.len()), ("Editor", 1));
         ui.send(Message::CycleTab(-1));
         assert_eq!(selected(&ui), "Browser");
         ui.send(Message::CycleTab(-3));
         assert_eq!(ui.app.tab, Category::System);
-        assert_eq!(selected(&ui), strings::LOCK);
+        assert_eq!(selected(&ui), "Lock");
     }
 
     #[test]
@@ -1203,22 +1108,42 @@ mod tests {
     }
 
     #[test]
-    fn a_calculation_and_a_command_say_what_they_are() {
+    fn a_prefix_says_what_it_finds() {
         let mut ui = ui();
         ui.send(Message::Query("128 * 4".into()));
         ui.assert_shows("512");
-        assert_eq!(ui.window.get_mode(), strings::MODE_CALC);
+        assert_eq!(ui.window.get_mode(), "Math");
         ui.shot("launcher-calc", 1000.0, 700.0);
-        ui.send(Message::Query("> htop".into()));
-        ui.assert_shows("Run: htop");
-        assert_eq!(ui.window.get_mode(), strings::MODE_RUN);
+        ui.send(Message::Query("$htop".into()));
+        assert_eq!(ui.app.items[1].about, "In the terminal");
+        assert_eq!(ui.window.get_mode(), "Commands");
         ui.send(Message::Query("shut".into()));
-        assert_eq!(selected(&ui), strings::POWEROFF);
+        assert_eq!(selected(&ui), "Shut Down");
         ui.shot("launcher-action", 1000.0, 700.0);
-        ui.send(Message::Query("> ".into()));
-        ui.assert_shows(strings::COMMAND_HINT);
-        ui.send(Message::Query("zzzz".into()));
-        ui.assert_shows(strings::NO_RESULTS);
+        ui.send(Message::Query("$ ".into()));
+        ui.assert_shows(strings::command_hint());
+        ui.send(Message::Query(":heart".into()));
+        ui.shot("launcher-emoji", 1000.0, 700.0);
+        assert!(ui.app.items.len() > 10);
+        ui.send(Message::Query("/".into()));
+        ui.shot("launcher-orders", 1000.0, 700.0);
+        ui.send(Message::Query(":zzzz".into()));
+        ui.assert_shows(strings::no_results());
+    }
+
+    #[test]
+    fn a_program_can_do_more() {
+        let mut ui = ui();
+        ui.app.library.apps[0].actions = vec![koon_core::desktop::AppAction {
+            name: "New window".into(),
+            icon: None,
+            exec: "true".into(),
+        }];
+        ui.send(Message::Query("brow".into()));
+        ui.shot("launcher-more", 1000.0, 700.0);
+        ui.assert_shows("New window");
+        ui.click("New window");
+        assert!(!ui.app.open);
     }
 
     #[test]
@@ -1248,7 +1173,7 @@ mod tests {
         assert_eq!(ui.window.get_query(), "brow");
         assert_eq!(selected(&ui), "Browser");
         // Once more while it is open: it stays.
-        ui.send(Message::Ipc("query zzzz".into()));
-        ui.assert_shows(strings::NO_RESULTS);
+        ui.send(Message::Ipc("query >zzzz".into()));
+        ui.assert_shows(strings::no_results());
     }
 }

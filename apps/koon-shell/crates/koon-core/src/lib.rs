@@ -1,7 +1,6 @@
 //! Shared building blocks for the Kōon desktop shell.
 //!
-//! Every shell component (`koon-panel`, `koon-dock`, `koon-launcher`,
-//! `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`,
+//! Every shell component (`koon-panel`, `koon-dock`, `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`,
 //! `koon-settings`) depends on this crate so that colours, window parts,
 //! desktop-entry handling and system integration behave identically
 //! everywhere.
@@ -18,7 +17,9 @@
 //! | [`icons`]      | Built-in symbolic SVG icons + freedesktop icon-theme lookup |
 //! | [`desktop`]    | `.desktop` file discovery, parsing and fuzzy search scoring |
 //! | [`history`]    | Launcher frecency history (`~/.local/state/koon-shell`)     |
-//! | [`calc`]       | Expression evaluator for the launcher calculator            |
+//! | [`calc`]       | Expression evaluator for the search                         |
+//! | [`clips`]      | The history of `koon-clip`                                  |
+//! | [`finder`]     | What the search finds: apps, actions, clipboard, emoji, sums |
 //! | [`sessions`]   | Wayland session discovery for the greeter                   |
 //! | [`launch`]     | Detached process spawning (desktop entries, shell commands) |
 //! | [`config`]     | `~/.config/koon/shell.toml` loading and comment-preserving edits |
@@ -46,6 +47,7 @@ pub mod autostart;
 pub mod boards;
 pub mod brightness;
 pub mod calc;
+pub mod clips;
 pub mod clock;
 pub mod clock_face;
 pub mod config;
@@ -54,6 +56,7 @@ pub mod dbus;
 pub mod desktop;
 pub mod display;
 pub mod dock_pins;
+pub mod finder;
 pub mod folders;
 pub mod history;
 pub mod hyprland;
