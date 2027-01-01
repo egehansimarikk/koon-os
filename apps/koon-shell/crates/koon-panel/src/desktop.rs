@@ -40,6 +40,8 @@ pub enum Event {
     Scenery(Box<Scenery>),
     /// Put somewhere else by hand.
     Dropped(Widget, f32, f32),
+    /// The clock has another size; `sync` puts it in its place.
+    Measured,
 }
 
 impl std::fmt::Debug for Event {
@@ -50,6 +52,7 @@ impl std::fmt::Debug for Event {
             Self::Weather(weather) => write!(f, "Weather({weather:?})"),
             Self::Scenery(_) => f.write_str("Scenery"),
             Self::Dropped(widget, x, y) => write!(f, "Dropped({widget:?}, {x}, {y})"),
+            Self::Measured => f.write_str("Measured"),
         }
     }
 }
@@ -159,6 +162,7 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<DesktopWindow, PlatformErr
     let event = |event| Message::Desktop(event);
     connect!(ui, dispatch, {
         on_clock_dropped(x, y) => event(Event::Dropped(Widget::Clock, x, y)),
+        on_clock_measured() => event(Event::Measured),
         on_weather_dropped(x, y) => event(Event::Dropped(Widget::Weather, x, y)),
     });
     Ok(ui)
@@ -179,6 +183,7 @@ impl Panel {
                 self.desktop.weather = Some(*weather);
                 self.desktop.weather_read = Some(Local::now());
             }
+            Event::Measured => {}
             // The last one stays.
             Event::Weather(Err(err)) => {
                 log::warn!("no weather: {err}");
@@ -628,6 +633,23 @@ mod tests {
             assert!(ui.window.get_clock_shown());
             assert!(ui.window.get_clock_width() >= 230.);
         }
+    }
+
+    #[test]
+    fn the_clock_is_placed_by_its_real_size() {
+        let mut ui = desktop(&[(
+            "background.widgets.clock.placementStrategy",
+            json!("leastBusy"),
+        )]);
+        koon_theme::testing::settle();
+        ui.apply_sent();
+        let place = (ui.window.get_clock_x(), ui.window.get_clock_y());
+        // Nothing is left to correct.
+        ui.sync();
+        assert_eq!(place, (ui.window.get_clock_x(), ui.window.get_clock_y()));
+        assert!(ui.window.get_clock_width() >= 230.);
+        koon_theme::testing::settle();
+        assert!(ui.sent().is_empty(), "it does not go round in circles");
     }
 
     #[test]

@@ -61,6 +61,10 @@ export component DesktopWindow inherits Window {
     out property <float> clock-width: clock.preferred-width / 1px;
     out property <float> clock-height: clock.preferred-height / 1px;
     callback clock-dropped(float, float);
+    // Its place follows from its size, which is known only once its parts exist.
+    callback clock-measured();
+    changed clock-width => { root.clock-measured(); }
+    changed clock-height => { root.clock-measured(); }
 
     in property <bool> weather-shown;
     in property <bool> weather-free;

@@ -244,6 +244,9 @@ export component LockWindow inherits Window {
     changed prompts => { root.take-focus(); }
     changed width => { root.resized(); }
     changed height => { root.resized(); }
+    // The clock's place follows from its size, which is known only once its parts exist.
+    changed clock-width => { root.resized(); }
+    changed clock-height => { root.resized(); }
 
     background: Theme.surface-dim;
     forward-focus: keys;
