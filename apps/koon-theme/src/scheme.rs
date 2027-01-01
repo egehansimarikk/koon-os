@@ -224,6 +224,20 @@ roles! {
     inverse_primary,
 }
 
+/// Turns the hue of `color` towards `other`: by `harmony` of the way (0 to 1),
+/// but `most` degrees at most. Then its tone is multiplied by `tone`.
+#[must_use]
+pub fn harmonized(color: Color, other: Color, harmony: f64, most: f64, tone: f64) -> Color {
+    let hct = |c: Color| Hct::new(Rgb::new(c.red(), c.green(), c.blue()));
+    let (from, to) = (hct(color), hct(other));
+    // The shorter way round, from -180 to 180.
+    let way = (to.get_hue() - from.get_hue() + 540.).rem_euclid(360.) - 180.;
+    let turn = (way.abs() * harmony).min(most).copysign(way);
+    let hue = (from.get_hue() + turn).rem_euclid(360.);
+    let tone = (from.get_tone() * tone).clamp(0., 100.);
+    self::color(Rgb::from(Hct::from(hue, from.get_chroma(), tone)))
+}
+
 /// A colour with a fixed meaning, and what is drawn on it.
 struct Signal {
     main: Color,

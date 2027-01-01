@@ -1,0 +1,83 @@
+
+/* Shapes of Material 3 for libadwaita, as in end-4's dots-hyprland. */
+* { caret-color: @accent_color; }
+
+headerbar button, .text-button, .popup-menu-item { border-radius: 999px; }
+.text-button, .text-button * { font-weight: 500; }
+splitbutton { background-color: transparent; }
+splitbutton separator { color: transparent; }
+splitbutton > button { border-radius: 999px 4px 4px 999px; }
+splitbutton > menubutton { border-radius: 4px 999px 999px 4px; }
+
+.text-button.toggle {
+  margin-left: 2px;
+  border-radius: 4px;
+  background-color: @surface_container_highest;
+}
+.text-button.toggle:hover { background-color: @surface_variant; }
+.text-button.toggle:first-child { border-radius: 16px 4px 4px 16px; }
+.text-button.toggle:last-child { border-radius: 4px 16px 16px 4px; }
+.text-button.toggle:first-child:last-child { border-radius: 16px; }
+.text-button.toggle:checked { border-radius: 999px; background-color: @accent_bg_color; }
+.text-button.toggle:checked * { color: @accent_fg_color; }
+
+.navigation-sidebar row { padding: 2px; border-radius: 999px; }
+.navigation-sidebar row * { color: @sidebar_fg_color; font-weight: 500; }
+.navigation-sidebar row:hover { background: @accent_hover_color; }
+.navigation-sidebar row:active { background: @accent_active_color; }
+.navigation-sidebar row:selected { background: @sidebar_row_active_bg_color; }
+.navigation-sidebar row:selected * { color: @sidebar_row_active_fg_color; }
+
+.boxed-list { box-shadow: none; background-color: @window_bg_color; }
+.boxed-list row {
+  margin-bottom: 2px;
+  border: none;
+  border-radius: 4px;
+  background: @card_bg_color;
+}
+.boxed-list row.activatable:hover { background-color: @thumbnail_bg_color; }
+.boxed-list row.activatable:active { background-color: @popover_bg_color; }
+.boxed-list row:first-child { border-radius: 16px 16px 4px 4px; }
+.boxed-list row:last-child { margin-bottom: 0; border-radius: 4px 4px 16px 16px; }
+.boxed-list row:first-child:last-child { border-radius: 16px; }
+
+.nautilus-list-view, .nautilus-grid-view {
+  border-radius: 16px;
+  background: @secondary_sidebar_bg_color;
+}
+.nautilus-pathbar { background: transparent; }
+.nautilus-pathbar .nautilus-path-button {
+  margin: 0 2px 0 0;
+  border-radius: 4px;
+  background: @accent_active_color;
+}
+.nautilus-pathbar .nautilus-path-button:hover { background: @accent_vibrant_hover_color; }
+.nautilus-pathbar box box:first-child .nautilus-path-button { border-radius: 24px 4px 4px 24px; }
+.nautilus-pathbar box box:last-child .nautilus-path-button { border-radius: 4px 24px 24px 4px; }
+.nautilus-pathbar .nautilus-path-button.current-dir.current-dir { border-radius: 999px; }
+
+switch { padding: 0; border: 2px solid @outline; background: @secondary_sidebar_bg_color; }
+switch:checked { border-color: @accent_color; background: @accent_color; }
+switch slider { min-width: 0; min-height: 0; margin: 3px; background: @outline; }
+switch:checked slider { margin: 0; outline: 2px solid transparent; background: @accent_fg_color; }
+
+toast {
+  padding: 6px 6px 6px 10px;
+  border-radius: 999px;
+  background-color: @inverse_surface;
+  color: @inverse_on_surface;
+}
+toast button { background-color: transparent; color: @inverse_primary; }
+toast button:hover { background-color: alpha(@inverse_primary, 0.08); }
+toast button:active { background-color: alpha(@inverse_primary, 0.18); }
+toast button:last-child { color: @inverse_on_surface; }
+
+tab { border-radius: 999px; }
+tab:hover { background: @accent_hover_color; }
+tab:active, tab:selected { background: @accent_active_color; }
+tab:selected .tab-title label { color: @accent_color; }
+
+popover contents, popover arrow { background: @secondary_sidebar_bg_color; }
+popover listview.view row { border-radius: 8px; background: transparent; }
+popover listview.view row:hover, modelbutton:hover { background-color: @popover_fg_hover_color; }
+tooltip { padding: 5px 9px; background-color: @inverse_surface; color: @inverse_on_surface; }
