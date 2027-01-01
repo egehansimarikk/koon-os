@@ -22,6 +22,8 @@ pub struct Options {
     pub circle_width: f32,
     pub circle_padding: f32,
     pub satty: bool,
+    /// The shell looks like this family.
+    pub waffle: bool,
     pub screenshots: Option<PathBuf>,
     pub recordings: Option<PathBuf>,
 }
@@ -58,6 +60,7 @@ impl Options {
             circle_width: number("circle.strokeWidth", 6.0).clamp(1.0, 40.0),
             circle_padding: number("circle.padding", 10.0).clamp(0.0, 200.0),
             satty: enabled("annotation.useSatty", false),
+            waffle: json.get("panelFamily").and_then(Value::as_str) == Some("waffle"),
             screenshots: folder("screenSnip.savePath"),
             recordings: folder("screenRecord.savePath"),
         }

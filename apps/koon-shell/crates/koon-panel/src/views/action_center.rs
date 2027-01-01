@@ -138,7 +138,7 @@ impl Panel {
                 "network" | "bluetooth" | "nightLight" | "antiFlashbang" | "mic" | "audio"
             );
             QuickToggle {
-                name: if says && toggle.on && toggle.status != "" {
+                name: if says && toggle.on && !toggle.status.is_empty() {
                     toggle.status.clone()
                 } else {
                     toggle.name.clone()

@@ -1,13 +1,11 @@
 import { CheatsheetWindow, Element, Shortcut, ShortcutColumn, ShortcutGroup } from "cheatsheet.slint";
 import { OverviewWindow, SpaceCell, SpaceWindow } from "overview.slint";
 import { SessionChoice, SessionWindow } from "session.slint";
-import { DeckWindow, TileInfo } from "surfaces.slint";
-export { DeckWindow, TileInfo }
 import { Kind, Scheme, Theme } from "@koon-theme";
 import { Look } from "@koon-shell/shell.slint";
 import { BarSpace, BarWindow, BarWords, Glyph, Meter, TrayIcon, Utility } from "bar.slint";
 import { BarPopupWindow, PopupGroup, PopupLine } from "bar-popup.slint";
-import { WaffleBarWindow, Workspace } from "waffle-bar.slint";
+import { BarMenuWindow, TaskItem, TaskPreviewWindow, TaskShot, Tips, WaffleBarWindow, WaffleBarWords } from "waffle-bar.slint";
 import { MenuLine, OsdWindow, TrayMenuWindow } from "popups.slint";
 import { Access, AudioDevice, Device, Links, MixerApp, Strings } from "connections.slint";
 import { DayCell, QuickToggle, SideDialog, SideWords, SidebarRightWindow, TodoLine } from "sidebar-right.slint";
@@ -15,9 +13,10 @@ import { DayCell, QuickToggle, SideDialog, SideWords, SidebarRightWindow, TodoLi
 import { BlockKind, BoardAnswer, BoardPicture, ChatBlock, ChatLine, LeftPage, LeftTab, LeftWords, SidebarLeftWindow, Suggestion } from "sidebar-left.slint";
 
 export { Kind, Look, Scheme, Strings, Theme }
-export { BarPopupWindow, BarSpace, BarWords, Meter, PopupGroup, PopupLine, Utility, WaffleBarWindow }
+export { BarPopupWindow, BarSpace, BarWords, Meter, PopupGroup, PopupLine, Utility }
+export { BarMenuWindow, TaskItem, TaskPreviewWindow, TaskShot, Tips, WaffleBarWindow, WaffleBarWords }
 export { BarWindow, OsdWindow, TrayMenuWindow }
-export { Access, Device, Glyph, Links, MenuLine, TrayIcon, Workspace }
+export { Access, Device, Glyph, Links, MenuLine, TrayIcon }
 
 // Behind an open popover: a click beside it closes it.
 export component CatcherWindow inherits Window {

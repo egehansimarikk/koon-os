@@ -112,6 +112,8 @@ export component NotificationCenterWindow inherits Window {
             height: root.height - 24px;
             notes := Pane {
                 property <length> room: parent.height - calendar.height - 12px;
+                // Nothing to show and no room to say so.
+                visible: self.room >= 120px;
                 height: root.notes.length == 0 ? min(230px, self.room) : self.room;
                 y: self.room - self.height;
                 VerticalLayout {

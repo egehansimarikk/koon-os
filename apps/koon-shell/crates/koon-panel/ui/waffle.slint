@@ -433,9 +433,51 @@ export component SubPage inherits VerticalLayout {
 
 export struct PopItem {
     icon: image,
+    // It has colours of its own.
+    colourful: bool,
     label: string,
     // A line above it.
     parted: bool,
+}
+
+// What a menu offers.
+export component PopRows inherits Rectangle {
+    in property <[PopItem]> items;
+    // Chosen with the keys; none below 0.
+    in property <int> at: -1;
+    callback picked(index: int);
+    width: max(160px, rows.preferred-width);
+    height: rows.preferred-height;
+    border-radius: Look.round-large;
+    border-width: 1px;
+    border-color: Look.edge;
+    background: Look.layer1;
+    accessible-role: list;
+    TouchArea { }
+    rows := VerticalLayout {
+        padding: 4px;
+        for item[i] in root.items: VerticalLayout {
+            if item.parted: VerticalLayout { padding-top: 3px; padding-bottom: 3px; Line { } }
+            Press {
+                label: item.label;
+                height: 36px;
+                radius: Look.round-small;
+                base: root.at == i ? Look.layer3 : transparent;
+                clicked => { root.picked(i); }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        if !item.colourful: Icon { source: item.icon; size: 16px; colorize: Theme.on-surface; }
+                        if item.colourful: Image { source: item.icon; width: 16px; height: 16px; accessible-role: none; }
+                    }
+                    Label { text: item.label; font-size: 13px; horizontal-stretch: 1; accessible-role: none; }
+                }
+            }
+        }
+    }
 }
 
 // A menu over a panel. What is beside it closes it.
@@ -443,7 +485,6 @@ export component PopMenu inherits Rectangle {
     in property <[PopItem]> items;
     in property <length> at-x;
     in property <length> at-y;
-    // Chosen with the keys; none below 0.
     in property <int> at: -1;
     callback picked(index: int);
     callback leave();
@@ -451,36 +492,11 @@ export component PopMenu inherits Rectangle {
         pointer-event(event) => { if (event.kind == PointerEventKind.down) { root.leave(); } }
         scroll-event => { accept }
     }
-    Rectangle {
+    PopRows {
         x: clamp(root.at-x, 8px, root.width - self.width - 8px);
         y: clamp(root.at-y, 8px, root.height - self.height - 8px);
-        width: max(160px, rows.preferred-width);
-        height: rows.preferred-height;
-        border-radius: Look.round-large;
-        border-width: 1px;
-        border-color: Look.edge;
-        background: Look.layer1;
-        accessible-role: list;
-        TouchArea { }
-        rows := VerticalLayout {
-            padding: 4px;
-            for item[i] in root.items: VerticalLayout {
-                if item.parted: VerticalLayout { padding-top: 3px; padding-bottom: 3px; Line { } }
-                Press {
-                    label: item.label;
-                    height: 36px;
-                    radius: Look.round-small;
-                    base: root.at == i ? Look.layer3 : transparent;
-                    clicked => { root.picked(i); }
-                    HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 16px;
-                        spacing: 12px;
-                        VerticalLayout { alignment: center; Icon { source: item.icon; size: 16px; colorize: Theme.on-surface; } }
-                        Label { text: item.label; font-size: 13px; horizontal-stretch: 1; accessible-role: none; }
-                    }
-                }
-            }
-        }
+        items: root.items;
+        at: root.at;
+        picked(i) => { root.picked(i); }
     }
 }

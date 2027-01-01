@@ -475,7 +475,7 @@ impl Panel {
     }
 
     /// Switches it, or does what it is for.
-    pub(super) fn use_toggle(&mut self, kind: &str) -> Task<Message> {
+    pub(crate) fn use_toggle(&mut self, kind: &str) -> Task<Message> {
         let side = &mut self.views.sidebar_right;
         let state = &mut side.state;
         match kind {

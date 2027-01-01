@@ -101,6 +101,7 @@ impl Item {
     fn show(&self) -> PopItem {
         PopItem {
             icon: glyph(self.icon),
+            colourful: false,
             label: truncate(&self.label, 60).into(),
             parted: self.parted,
         }
@@ -142,6 +143,11 @@ impl Start {
             .into_iter()
             .flat_map(|(_, hits)| hits.into_iter().take(most));
         std::iter::once(best).chain(others).take(MOST).collect()
+    }
+
+    /// Something is looked for.
+    pub fn is_searching(&self) -> bool {
+        !self.query.is_empty()
     }
 
     fn write(&mut self, query: String) {
@@ -333,7 +339,7 @@ impl Panel {
         items
     }
 
-    fn do_deed(&mut self, deed: &Deed) -> Task<Message> {
+    pub(crate) fn do_deed(&mut self, deed: &Deed) -> Task<Message> {
         let work = quietly(self.programs.library.perform(deed, &self.config));
         match deed {
             // There may be more to delete.

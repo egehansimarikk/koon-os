@@ -37,7 +37,7 @@
   "apps.networkEthernet": "nm-connection-editor",
   "apps.taskManager": "kitty -e top",
   "apps.terminal": "kitty -1",
-  "apps.update": "ujust koon-update",
+  "apps.update": "koon-hub",
   "apps.volumeMixer": "pavucontrol",
   "background.widgets.clock.enable": true,
   "background.widgets.clock.showOnlyWhenLocked": false,

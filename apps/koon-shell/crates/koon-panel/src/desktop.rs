@@ -174,16 +174,13 @@ impl Panel {
                 return self.bar.load_icons(&self.desktop.states);
             }
             Event::Weather(Ok(weather)) => {
-                self.deck.weather.clone_from(&weather.temperature);
                 self.desktop.weather = Some(*weather);
                 self.desktop.weather_read = Some(Local::now());
             }
             // The last one stays.
             Event::Weather(Err(err)) => {
                 log::warn!("no weather: {err}");
-                if self.desktop.weather.is_none() {
-                    self.deck.weather = err;
-                }
+                if self.desktop.weather.is_none() {}
             }
             Event::Scenery(scenery) => {
                 let backdrop = |(name, spots): (&String, &Spots)| {

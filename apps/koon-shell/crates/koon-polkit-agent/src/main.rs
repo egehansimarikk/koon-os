@@ -54,33 +54,44 @@ const TARGET_CHARS: usize = 132;
 /// UI strings.
 mod strings {
     use super::Category;
+    use koon_core::locale::text;
 
-    pub const PASSWORD: &str = "Password";
-    pub const CHECKING: &str = "Checking…";
-    pub const WRONG: &str = "Incorrect password, please try again";
-    pub const UNAVAILABLE: &str = "The authentication service is not available";
-    pub const CAPS_LOCK: &str = "Caps Lock is on";
-    pub const CANCEL: &str = "Cancel";
-    pub const AUTHENTICATE: &str = "Authenticate";
-    pub const TARGET: &str = "Target";
-    pub const COMMAND: &str = "Command";
-    pub const REQUESTED_BY: &str = "Requested by";
-    pub const ACTION: &str = "Action";
-    pub const CHANGE: &str = "Change";
-    pub const ADMINISTRATOR: &str = "Administrator";
-    pub const SHOW_PASSWORD: &str = "Show password";
-    pub const HIDE_PASSWORD: &str = "Hide password";
+    koon_core::texts! {
+        password = "Password", "Parola";
+        checking = "Checking…", "Denetleniyor…";
+        wrong = "Incorrect password, please try again", "Parola yanlış, yeniden deneyin";
+        unavailable = "The authentication service is not available", "Kimlik doğrulama hizmeti kullanılamıyor";
+        caps_lock = "Caps Lock is on", "Caps Lock açık";
+        cancel = "Cancel", "İptal";
+        authenticate = "Authenticate", "Doğrula";
+        target = "Target", "Hedef";
+        command = "Command", "Komut";
+        requested_by = "Requested by", "İsteyen";
+        action = "Action", "Eylem";
+        change = "Change", "Değiştir";
+        administrator = "Administrator", "Yönetici";
+        show_password = "Show password", "Parolayı göster";
+        hide_password = "Hide password", "Parolayı gizle";
+        // The Waffle family asks.
+        question = "Do you want to allow this app to make changes to your device?",
+            "Bu uygulamanın cihazınızda değişiklik yapmasına izin veriyor musunuz?";
+        yes = "Yes", "Evet";
+        no = "No", "Hayır";
+    }
 
     pub fn title(category: Category) -> &'static str {
         match category {
-            Category::Updates => "Install or update software",
-            Category::Command => "Run a command as administrator",
-            Category::Services => "Manage system services",
-            Category::Network => "Change network settings",
-            Category::Storage => "Manage disks",
-            Category::Power => "Change the power state",
-            Category::Accounts => "Manage user accounts",
-            Category::Admin => "Administrator access",
+            Category::Updates => text("Install or update software", "Yazılım kur veya güncelle"),
+            Category::Command => text(
+                "Run a command as administrator",
+                "Yönetici olarak komut çalıştır",
+            ),
+            Category::Services => text("Manage system services", "Sistem hizmetlerini yönet"),
+            Category::Network => text("Change network settings", "Ağ ayarlarını değiştir"),
+            Category::Storage => text("Manage disks", "Diskleri yönet"),
+            Category::Power => text("Change the power state", "Güç durumunu değiştir"),
+            Category::Accounts => text("Manage user accounts", "Kullanıcı hesaplarını yönet"),
+            Category::Admin => text("Administrator access", "Yönetici erişimi"),
         }
     }
 }
@@ -162,7 +173,7 @@ impl Prompt {
     fn placeholder(&self) -> &str {
         let text = self.text.trim_end_matches([':', ' ']);
         if text.is_empty() || (!self.echo && is_password_prompt(text)) {
-            strings::PASSWORD
+            strings::password()
         } else {
             text
         }
@@ -220,11 +231,11 @@ impl Dialog {
 
     fn placeholder(&self) -> &str {
         if self.checking {
-            strings::CHECKING
+            strings::checking()
         } else {
             self.prompt
                 .as_ref()
-                .map_or(strings::PASSWORD, Prompt::placeholder)
+                .map_or(strings::password(), Prompt::placeholder)
         }
     }
 
@@ -479,17 +490,17 @@ impl App {
                 if !answered {
                     // It gave up before asking: retrying at once would loop.
                     d.reset();
-                    d.error = Some(reason.unwrap_or_else(|| strings::UNAVAILABLE.into()));
+                    d.error = Some(reason.unwrap_or_else(|| strings::unavailable().into()));
                     return Task::none();
                 }
-                d.error = Some(reason.unwrap_or_else(|| strings::WRONG.into()));
+                d.error = Some(reason.unwrap_or_else(|| strings::wrong().into()));
                 self.failures = self.failures.wrapping_add(1);
                 self.start_conversation()
             }
             HelperEvent::Unavailable(err) => {
                 log::error!("{err}");
                 d.reset();
-                d.error = Some(strings::UNAVAILABLE.into());
+                d.error = Some(strings::unavailable().into());
                 Task::none()
             }
         }
@@ -505,7 +516,7 @@ impl App {
         let account = d.account();
         ui.set_account(account.real_name.as_str().into());
         ui.set_account_note(if account.uid == 0 {
-            strings::ADMINISTRATOR.into()
+            strings::administrator().into()
         } else {
             account.name.as_str().into()
         });
@@ -517,9 +528,9 @@ impl App {
 
         ui.set_placeholder(d.placeholder().into());
         ui.set_action(if d.checking {
-            strings::CHECKING.into()
+            strings::checking().into()
         } else {
-            strings::AUTHENTICATE.into()
+            strings::authenticate().into()
         });
         ui.set_echo(d.echo());
         ui.set_checking(d.checking);
@@ -565,11 +576,14 @@ fn new_window(app: &App, dispatch: Dispatch<Message>) -> Result<PromptWindow, Pl
     let ui = PromptWindow::new()?;
     apply_look(&ui, &app.look);
     let text = ui.global::<Strings>();
-    text.set_cancel(strings::CANCEL.into());
-    text.set_change(strings::CHANGE.into());
-    text.set_show_password(strings::SHOW_PASSWORD.into());
-    text.set_hide_password(strings::HIDE_PASSWORD.into());
-    text.set_caps_lock(strings::CAPS_LOCK.into());
+    text.set_cancel(strings::cancel().into());
+    text.set_question(strings::question().into());
+    text.set_yes(strings::yes().into());
+    text.set_no(strings::no().into());
+    text.set_change(strings::change().into());
+    text.set_show_password(strings::show_password().into());
+    text.set_hide_password(strings::hide_password().into());
+    text.set_caps_lock(strings::caps_lock().into());
 
     let send = dispatch.clone();
     ui.on_submit(move |answer| send.send(Message::Submit(Secret::new(&answer))));
@@ -640,15 +654,19 @@ fn facts(request: &Request, category: Category) -> Vec<Fact> {
         code,
     };
     let target_label = if category == Category::Command {
-        strings::COMMAND
+        strings::command()
     } else {
-        strings::TARGET
+        strings::target()
     };
     let target = request.target.as_deref();
     let target = target.map(|t| fact(target_label, elide_middle(t, TARGET_CHARS), true));
     let requester = request.requester.clone();
-    let requester = requester.map(|r| fact(strings::REQUESTED_BY, r, false));
-    let action = fact(strings::ACTION, elide_middle(&request.action_id, 64), false);
+    let requester = requester.map(|r| fact(strings::requested_by(), r, false));
+    let action = fact(
+        strings::action(),
+        elide_middle(&request.action_id, 64),
+        false,
+    );
     [target, requester, Some(action)]
         .into_iter()
         .flatten()
@@ -736,9 +754,9 @@ mod tests {
             text: text.into(),
             echo,
         };
-        assert_eq!(p("Password: ", false).placeholder(), strings::PASSWORD);
-        assert_eq!(p("Parola:", false).placeholder(), strings::PASSWORD);
-        assert_eq!(p("", false).placeholder(), strings::PASSWORD);
+        assert_eq!(p("Password: ", false).placeholder(), strings::password());
+        assert_eq!(p("Parola:", false).placeholder(), strings::password());
+        assert_eq!(p("", false).placeholder(), strings::password());
         assert_eq!(
             p("Verification code: ", true).placeholder(),
             "Verification code"
@@ -811,7 +829,7 @@ mod tests {
         event(&mut app, HelperEvent::Finished(false));
         assert_eq!(app.attempt, old + 1);
         let d = app.dialog.as_ref().unwrap();
-        assert_eq!(d.error.as_deref(), Some(strings::WRONG));
+        assert_eq!(d.error.as_deref(), Some(strings::wrong()));
         assert_eq!(app.failures, 1);
         assert!(!d.checking);
         // A late event of the old conversation must not authorise anything.
@@ -867,6 +885,7 @@ mod tests {
 
     /// The window with a request like the one of `--demo`.
     fn demo() -> (Ui<App>, tokio::sync::oneshot::Receiver<Outcome>) {
+        koon_core::locale::set_language("en");
         let mut ui = Ui::new(App::new().0, new_window);
         let (mut request, rx) = request("a");
         request.action_id = "org.freedesktop.policykit.exec".into();
@@ -888,7 +907,7 @@ mod tests {
     fn type_text(ui: &Ui<App>, text: &str) {
         use i_slint_backend_testing::ElementHandle;
         koon_theme::testing::settle();
-        let field = ElementHandle::find_by_accessible_label(&ui.window, strings::PASSWORD).next();
+        let field = ElementHandle::find_by_accessible_label(&ui.window, strings::password()).next();
         for c in text.chars() {
             let text = slint::SharedString::from(c);
             let event = slint::platform::WindowEvent::KeyPressed { text };
@@ -903,32 +922,32 @@ mod tests {
         ui.assert_shows("Run a command as administrator");
         ui.assert_shows("/usr/bin/bootc upgrade --apply");
         ui.assert_shows("Deniz Yılmaz");
-        assert!(!ui.can_click(strings::AUTHENTICATE));
+        assert!(!ui.can_click(strings::authenticate()));
         ui.shot("polkit-empty", 760.0, 620.0);
 
         ui.send(Message::Helper(1, password_prompt()));
         type_text(&ui, "Koon");
         ui.apply_sent();
         ui.shot("polkit-typed", 760.0, 620.0);
-        ui.click(strings::SHOW_PASSWORD);
+        ui.click(strings::show_password());
         ui.shot("polkit-shown", 760.0, 620.0);
-        ui.click(strings::AUTHENTICATE);
+        ui.click(strings::authenticate());
         assert!(ui.app.dialog.as_ref().unwrap().checking);
         ui.shot("polkit-checking", 760.0, 620.0);
-        assert!(!ui.can_click(strings::CHECKING));
+        assert!(!ui.can_click(strings::checking()));
 
         ui.send(Message::Helper(1, HelperEvent::Finished(false)));
         ui.send(Message::Caps(Some(true)));
-        ui.assert_shows(strings::WRONG);
+        ui.assert_shows(strings::wrong());
         assert!(
-            !ui.can_click(strings::AUTHENTICATE),
+            !ui.can_click(strings::authenticate()),
             "the field is empty again"
         );
         ui.shot("polkit-wrong", 760.0, 620.0);
 
-        ui.click(strings::CHANGE);
-        ui.assert_shows(strings::ADMINISTRATOR);
-        ui.click(strings::CANCEL);
+        ui.click(strings::change());
+        ui.assert_shows(strings::administrator());
+        ui.click(strings::cancel());
         assert_eq!(rx.try_recv(), Ok(Outcome::Cancelled));
         assert!(!ui.app.is_open());
     }
@@ -962,6 +981,25 @@ mod tests {
         let event = slint::platform::WindowEvent::KeyPressed { text };
         let _ = ui.window.window().dispatch_event_with_result(event);
         ui.apply_sent();
+        assert_eq!(rx.try_recv(), Ok(Outcome::Cancelled));
+    }
+
+    #[test]
+    fn the_other_family_asks() {
+        let (mut ui, mut rx) = demo();
+        let mut config = koon_core::config::Config::default();
+        config.impulse = config.impulse.with("panelFamily", "waffle".into());
+        let look = ShellLook::new(&config, &koon_theme::ThemeFile::default(), false);
+        ui.send(Message::Look(Box::new(look)));
+        ui.send(Message::Helper(1, password_prompt()));
+        ui.shot("polkit-waffle-empty", 760.0, 680.0);
+        assert!(!ui.can_click(strings::yes()));
+        type_text(&ui, "Koon");
+        ui.apply_sent();
+        ui.shot("polkit-waffle", 760.0, 680.0);
+        ui.click(strings::yes());
+        assert!(ui.app.dialog.as_ref().unwrap().checking);
+        ui.click(strings::no());
         assert_eq!(rx.try_recv(), Ok(Outcome::Cancelled));
     }
 }

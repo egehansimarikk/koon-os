@@ -18,7 +18,6 @@ pub enum Command {
     /// The right sidebar with one of its tabs.
     SideTab(usize),
     Tool(Tool),
-    Deck(usize),
     VolumeUp,
     VolumeDown,
     VolumeMute,
@@ -67,9 +66,6 @@ impl Command {
         if let Some((_, tool)) = Tool::ALL.iter().find(|(name, _)| *name == s.trim()) {
             return Some(Self::Tool(*tool));
         }
-        if let Some(i) = crate::deck::VIEWS.iter().position(|&v| v == s.trim()) {
-            return Some(Self::Deck(i));
-        }
         Self::ALL
             .iter()
             .find(|(name, _)| *name == s.trim())
@@ -83,7 +79,7 @@ pub fn run(arg: Option<&str>) -> i32 {
         let names = Command::ALL.iter().map(|(name, _)| *name);
         let names = names.chain(View::ALL.iter().map(|(name, _)| *name));
         let names = names.chain(Tool::ALL.iter().map(|(name, _)| *name));
-        let names: Vec<&str> = names.chain(crate::deck::VIEWS).collect();
+        let names: Vec<&str> = names.collect();
         eprintln!("usage: koon-panel --ctl <{}>", names.join("|"));
         return 2;
     };
@@ -98,7 +94,6 @@ pub fn run(arg: Option<&str>) -> i32 {
         | Command::Overlay
         | Command::Widget(_)
         | Command::Tool(_)
-        | Command::Deck(_)
         | Command::Keyboard
         | Command::Notifications
         | Command::QuickSettings => {
@@ -150,7 +145,6 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         | Command::Overlay
         | Command::Widget(_)
         | Command::Tool(_)
-        | Command::Deck(_)
         | Command::Keyboard
         | Command::QuickSettings
         | Command::Notifications

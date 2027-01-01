@@ -8,7 +8,7 @@ use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{LogicalPosition, LogicalSize};
 
 use super::*;
-use crate::preview::{Event, Window};
+use koon_core::previews::{Event, Window};
 
 fn screen() -> Screen {
     Screen {
@@ -122,7 +122,7 @@ fn press(ui: &mut Ui<Dock>, name: &str, button: PointerEventButton) {
 }
 
 fn names(dock: &Dock) -> Vec<&str> {
-    dock.apps.iter().map(|app| app.id.as_str()).collect()
+    dock.shelf.apps.iter().map(|app| app.id.as_str()).collect()
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn running_apps_follow_the_pinned_ones() {
     let all = ["files.desktop", "editor.desktop", "terminal.desktop"];
     assert_eq!(names(&ui.app)[..3], all);
     assert_eq!(names(&ui.app)[3], "org.example.Unknown");
-    assert_eq!(ui.app.apps[2].windows.len(), 2);
+    assert_eq!(ui.app.shelf.apps[2].windows.len(), 2);
     let slots: Vec<Slot> = ui.window.get_slots().iter().collect();
     assert!(slots[2].separator && slots[4].faceless);
     for name in ["Files", "Editor", "Terminal", "org.example.Unknown"] {
@@ -152,7 +152,7 @@ fn running_apps_follow_the_pinned_ones() {
     // An app keeps its number while others come and go.
     let key = slots[3].key;
     ui.send(windows(&[window_of(4, "terminal")]));
-    assert_eq!(ui.app.numbers["terminal.desktop"], key);
+    assert_eq!(ui.app.shelf.number("terminal.desktop"), key);
     ui.send(windows(&[]));
     assert_eq!(names(&ui.app), all[..2]);
 }
@@ -252,8 +252,8 @@ fn the_windows_of_an_app_are_shown_above_it() {
     let mut dock = dock(&[]);
     let _ = dock.update(windows(&[window_of(1, "files"), window_of(2, "files")]));
     let (files, editor) = (
-        dock.numbers["files.desktop"],
-        dock.numbers["editor.desktop"],
+        dock.shelf.number("files.desktop"),
+        dock.shelf.number("editor.desktop"),
     );
     let over = |app, inside| Message::Over("DP-1".into(), app, inside, -40.);
     let _ = dock.update(over(editor, true));
@@ -269,7 +269,13 @@ fn the_windows_of_an_app_are_shown_above_it() {
         };
         let (width, height) = capture::fit(&client, (300., 200.));
         let picture = picture(color, width as u32, height as u32, 12.);
-        Window::new("0x1", title, (width, height), Some(picture))
+        Window {
+            address: "0x1".into(),
+            title: title.into(),
+            class: "files".into(),
+            size: (width, height),
+            picture: Some(picture),
+        }
     };
     let two = vec![
         window("Documents", [1600., 900.], [70, 90, 130, 255]),
@@ -286,7 +292,7 @@ fn the_windows_of_an_app_are_shown_above_it() {
     assert!(ui.app.0.preview.popover.is_open());
     ui.shot("dock-preview", ui.window.get_wanted_width(), 225.);
     assert_eq!(ui.window.get_wanted_width(), 300. + 120. + 15.);
-    assert_eq!(ui.app.0.preview.left(1280.), 640. - 40. - 217.5);
+    assert_eq!(ui.app.0.preview.left(5.), 640. - 40. - 217.5);
     assert!(ui.can_click("Documents"));
     // The dock stays while the pointer is on the pictures.
     ui.send(Message::Hover("DP-1".into(), false));

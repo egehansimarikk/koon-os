@@ -143,6 +143,7 @@ impl Panel {
                     })
                 });
                 let icons = programs.read_all();
+                self.gather_tasks();
                 // Those without a program have an icon of their own, perhaps.
                 let windows = self.read_window_icons();
                 let avatar = avatar.unwrap_or_else(Task::none);
@@ -154,10 +155,12 @@ impl Panel {
                 } else {
                     Task::none()
                 };
+                self.gather_tasks();
                 Task::batch([icons, self.refresh_start()])
             }
             Event::Pins(pins) => {
                 programs.pins = pins;
+                self.gather_tasks();
                 Task::none()
             }
             Event::Icons(icons) => {
@@ -194,6 +197,7 @@ impl Panel {
             pins.push(id.to_owned());
         }
         let pins = pins.clone();
+        self.gather_tasks();
         quietly(async move {
             let save = blocking(move || dock_pins::save(&pins)).await;
             save.ok_or("panicked")?.map_err(|err| err.to_string())?;

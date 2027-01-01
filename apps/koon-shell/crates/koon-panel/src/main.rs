@@ -27,13 +27,13 @@ mod bar;
 mod controls;
 mod corners;
 mod ctl;
-mod deck;
 mod desktop;
 mod links;
 mod osd;
 mod osk;
 mod overlay;
 mod programs;
+mod taskbar;
 mod tools;
 mod tray;
 mod views;
@@ -62,7 +62,7 @@ use koon_core::look::{self, Look as ShellLook};
 use koon_core::media::Art;
 use koon_core::pictures::Pixels;
 use koon_core::session_screen::characters;
-use koon_core::toplevel::{self, Toplevel, ToplevelEvent};
+use koon_core::toplevel::{self, Toplevel, ToplevelControl, ToplevelEvent};
 use koon_core::ui::{self, Popover, present, refreshed, truncate};
 use koon_m3::{Dispatch, Job, Program, Task};
 use koon_wayland::{
@@ -114,8 +114,7 @@ fn output(args: &[String]) -> OutputChoice {
 struct Surfaces {
     panel: Panel,
     bars: bar::Bars,
-    deck: LayerWindow<DeckWindow>,
-    current_view: String,
+    taskbar: taskbar::Extras,
     shell: Shell,
     dispatch: Dispatch<Message>,
     desktops: desktop::Desktops,
@@ -179,10 +178,7 @@ impl Surfaces {
             ..LayerOptions::new(namespace)
         };
         let mut surfaces = Self {
-            current_view: String::new(),
-            deck: shell.layer(LayerOptions::overlay("koon-overview"), || {
-                deck::window(dispatch)
-            })?,
+            taskbar: taskbar::Extras::new(shell, dispatch)?,
             shell: shell.clone(),
             dispatch: dispatch.clone(),
             desktops: desktop::Desktops::new(),
@@ -296,22 +292,7 @@ impl Program for Surfaces {
         self.bars.sync(&self.shell, &self.dispatch, panel);
         self.desktops.sync(&self.shell, &self.dispatch, panel);
         self.corners.sync(&self.shell, &self.dispatch, panel);
-        let name = panel.deck.view.as_str();
-        let switched = self.current_view != name;
-        present(
-            &self.deck,
-            !name.is_empty(),
-            |ui| {
-                panel.sync_deck(ui);
-                if switched {
-                    ui.invoke_opening();
-                }
-            },
-            |_| {},
-        );
-        if switched {
-            name.clone_into(&mut self.current_view);
-        }
+        self.taskbar.sync(panel);
         present(
             &self.overview,
             panel.views.is_open(View::Overview) && !waffle,
@@ -447,6 +428,7 @@ impl Program for Surfaces {
         let any = panel.views.is_open(View::Media)
             || panel.tray.popover.is_open()
             || panel.bar.takes_clicks()
+            || panel.taskbar.menu.is_open()
             || panel.views.is_open(View::SidebarLeft) && !left.pinned
             || panel.views.is_open(View::Start)
             || panel.views.shows_day();
@@ -496,7 +478,7 @@ struct Status {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
-    Deck(deck::Event),
+    Taskbar(taskbar::Event),
     View(views::Event),
     Tool(tools::Tool),
     Osk(osk::Event),
@@ -505,7 +487,10 @@ pub(crate) enum Message {
     Usage(koon_core::usage::Usage),
     Bar(bar::Event),
     Programs(programs::Event),
-    DeckUtility(String),
+    /// One of the buttons for it on the bar.
+    Utility(String),
+    /// Installs what is new.
+    Update,
     Clock(DateTime<Local>),
     /// A system call finished and there is nothing left to do.
     Finished,
@@ -605,7 +590,9 @@ pub(crate) enum Message {
 }
 
 pub(crate) struct Panel {
-    deck: deck::Deck,
+    taskbar: taskbar::Taskbar,
+    /// Of the windows.
+    control: Option<ToplevelControl>,
     desktop: desktop::Desktop,
     osk: osk::Osk,
     /// `koon-capture --record` is at work.
@@ -724,7 +711,8 @@ impl Panel {
 
     fn with(config: Config) -> Self {
         Panel {
-            deck: Default::default(),
+            taskbar: taskbar::Taskbar::default(),
+            control: None,
             desktop: desktop::Desktop::default(),
             osk: osk::Osk::default(),
             views: Views::default(),
@@ -827,19 +815,18 @@ impl Panel {
                 Task::none()
             }
             Message::Overlay(event) => self.update_overlay(event),
-            Message::Deck(event) => self.deck_event(event),
+            Message::Taskbar(event) => self.update_taskbar(event),
             Message::View(event) => self.update_view(event),
             Message::Tool(tool) => self.use_tool(tool),
             Message::Osk(event) => self.update_osk(event),
             Message::Desktop(event) => self.update_desktop(event),
             Message::Corner(event) => self.update_corner(event),
-            Message::DeckUtility(cmd) => match cmd.as_str() {
-                "color" => self.use_tool(tools::Tool::Color),
-                "capture" => Task::done(Message::Launch("koon-capture --region")),
-                "record" => Task::done(Message::Recorder),
-                "osk" => self.update_osk(osk::Event::Toggle),
-                _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
-            },
+            Message::Utility(name) if name == "record" => Task::done(Message::Recorder),
+            Message::Utility(name) => self.use_toggle(&name),
+            Message::Update => {
+                self.start(self.config.impulse.text("apps.update"));
+                Task::none()
+            }
             Message::Bar(event) => self.update_bar(event),
             Message::Programs(event) => self.update_programs(event),
             Message::Clock(now) => {
@@ -930,6 +917,7 @@ impl Panel {
             }
             Message::Toplevel(ToplevelEvent::Changed(windows)) => {
                 self.windows = windows;
+                self.gather_tasks();
                 let icons = self.read_window_icons();
                 Task::batch([icons, self.refresh_overview()])
             }
@@ -938,7 +926,7 @@ impl Panel {
                 Task::none()
             }
             Message::Toplevel(ToplevelEvent::Ready(c)) => {
-                self.deck.control = Some(c);
+                self.control = Some(c);
                 Task::none()
             }
             Message::VolumeScroll(up) => self.run_command(if up {
@@ -1039,6 +1027,7 @@ impl Panel {
             Message::ClosePopovers => Task::batch([self.close_view(), self.close_popovers()]),
             Message::PopoversLost => {
                 self.osd.popover = Popover::Closed;
+                self.taskbar.lost();
                 // Its message comes too late for these.
                 let task = Task::batch([self.close_view(), self.close_popovers()]);
                 self.views.sidebar_left.popover = Popover::Closed;
@@ -1063,7 +1052,11 @@ impl Panel {
     }
 
     fn close_popovers(&mut self) -> Task<Message> {
-        Task::batch([self.close_tray_menu(), self.close_card()])
+        Task::batch([
+            self.close_tray_menu(),
+            self.close_card(),
+            self.close_taskbar(),
+        ])
     }
 
     /// Execute a media-key style command and show the OSD for it.
@@ -1075,7 +1068,6 @@ impl Panel {
                 views::sidebar_right::Event::OpenTab(tab),
             )),
             Command::Tool(tool) => self.use_tool(tool),
-            Command::Deck(i) => self.deck_event(deck::Event::Open(deck::VIEWS[i].into())),
             Command::Keyboard => self.update_osk(osk::Event::Toggle),
             Command::Recording => {
                 self.recording = koon_core::services::is_recording();
@@ -1108,48 +1100,6 @@ impl Panel {
     // -----------------------------------------------------------------------
     // Bar
     // -----------------------------------------------------------------------
-
-    /// Network, volume and battery at a glance.
-    fn system_glyphs(&self) -> Vec<Glyph> {
-        let panel = &self.config.panel;
-        let status = &self.status;
-        let mut items = Vec::new();
-        if panel.show_network
-            && let Some(network) = &status.network
-        {
-            items.push(network_glyph(network));
-        }
-        if panel.show_volume
-            && let Some(volume) = status.volume
-        {
-            items.push(Glyph {
-                icon: glyph(volume_icon(volume.muted)),
-                faint: volume.muted,
-                ..Glyph::default()
-            });
-        }
-        if let Some(battery) = status.battery {
-            let (icon, kind) = battery_look(battery);
-            items.push(Glyph {
-                icon: glyph(icon),
-                text: if panel.show_battery_percent {
-                    format!("{}%", battery.percent).into()
-                } else {
-                    SharedString::new()
-                },
-                kind,
-                ..Glyph::default()
-            });
-        }
-        // Quick Settings must stay reachable with everything switched off.
-        if items.is_empty() {
-            items.push(Glyph {
-                icon: glyph(symbolic::SETTINGS),
-                ..Glyph::default()
-            });
-        }
-        items
-    }
 }
 
 fn network_glyph(network: &NetworkStatus) -> Glyph {
@@ -1166,26 +1116,6 @@ fn network_glyph(network: &NetworkStatus) -> Glyph {
         kind,
         faint: *network == NetworkStatus::Unknown,
         ..Glyph::default()
-    }
-}
-
-/// Bell for the notification drawer; hidden unless koon-notify runs.
-/// Struck through while Do Not Disturb is on.
-fn bell(center: CenterState) -> Glyph {
-    let (icon, kind) = match center {
-        CenterState { dnd: true, .. } => (symbolic::BELL_OFF, Kind::Idle),
-        CenterState { count: 0, .. } => (symbolic::BELL, Kind::Idle),
-        _ => (symbolic::BELL, Kind::Info),
-    };
-    let count = match center.count {
-        0 => SharedString::new(),
-        count => count.to_string().into(),
-    };
-    Glyph {
-        icon: glyph(icon),
-        text: count,
-        kind,
-        faint: false,
     }
 }
 

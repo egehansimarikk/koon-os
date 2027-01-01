@@ -53,6 +53,8 @@ pub enum Chosen {
     /// The screen, and the place among all screens.
     Place(String, Geometry),
     Color([u8; 3]),
+    /// Something else, which the panel does.
+    Other(String),
 }
 
 /// Lets the user choose a region and brings it to where `target` says, unless
@@ -74,6 +76,14 @@ pub fn take(runtime: &Runtime, target: Target, tools: Tools) -> Result<Shot, Sho
             edited?;
             if to.exists() { shot::deliver(to, target, tools).await } else { Err(ShotError::Cancelled) }
         }),
+        Chosen::Other(tool) => {
+            let panel = std::process::Command::new("koon-panel").args(["--ctl", &tool]).status();
+            match panel {
+                Ok(status) if status.success() => Err(ShotError::Cancelled),
+                Ok(_) => Err(ShotError::Failed("koon-panel does not answer".into())),
+                Err(e) => Err(ShotError::Failed(format!("koon-panel: {e}"))),
+            }
+        }
         _ => Err(ShotError::Cancelled),
     }
 }
@@ -263,6 +273,8 @@ enum Message {
     /// `None` is where the command line wants it.
     Take(Option<Target>),
     Edit,
+    Markup,
+    Other(String),
     Pictures(usize, Vec<Area>),
     Cancel,
 }
@@ -278,6 +290,8 @@ struct State {
     models: Vec<ModelRc<ClickTarget>>,
     /// What is drawn around something, on one screen.
     line: Vec<Point>,
+    /// What is selected is edited at once.
+    markup: bool,
     choice: Choice,
     done: bool,
 }
@@ -295,6 +309,7 @@ impl State {
             pictures,
             places: Vec::new(),
             line: Vec::new(),
+            markup: false,
             choice: Choice::default(),
             done: false,
         }
@@ -389,6 +404,9 @@ impl State {
                         .surround(&self.line, self.options.circle_padding + self.options.circle_width / 2.0);
                 }
                 self.line.clear();
+                if self.markup {
+                    return self.update(Message::Edit);
+                }
                 if !matches!(self.want, Want::Shot(_)) {
                     return self.take(None);
                 }
@@ -410,6 +428,8 @@ impl State {
                     return self.finish(Some(Chosen::Edit(region)));
                 }
             }
+            Message::Markup => self.markup = !self.markup,
+            Message::Other(tool) => return self.finish(Some(Chosen::Other(tool))),
             Message::Pictures(screen, found) => {
                 let picture = |area| Place { screen, area, name: String::new(), picture: true };
                 let mut places: Vec<_> = found.into_iter().map(picture).collect();
@@ -431,6 +451,7 @@ impl State {
         ui.set_selected(area.is_some());
         ui.set_dragging(self.selection.is_dragging());
         ui.set_whole(self.selection.is_whole());
+        ui.set_markup(self.markup);
         ui.set_used(self.selection.chosen().is_some());
         if let Some(area) = area {
             ui.set_area_x(area.x);
@@ -470,6 +491,7 @@ impl State {
             Want::Color => 3,
             Want::Cut { .. } | Want::Place => 1,
         });
+        ui.set_toolbar(self.options.waffle);
         ui.set_aim_lines(self.options.aim_lines);
         ui.set_target_opacity(self.options.opacity);
         ui.set_picture_opacity(self.options.picture_opacity);
@@ -539,6 +561,9 @@ fn window(
     ui.on_copy(send(Message::Take(Some(Target::Clipboard))));
     ui.on_save(send(Message::Take(Some(Target::File))));
     ui.on_cancelled(send(Message::Cancel));
+    ui.on_toggle_markup(send(Message::Markup));
+    let other = dispatch.clone();
+    ui.on_other(move |tool| other.send(Message::Other(tool.into())));
     let nudge = dispatch.clone();
     ui.on_nudged(move |dx, dy, corner| nudge.send(Message::Nudge((dx, dy), corner)));
     Ok(ui)
@@ -672,6 +697,11 @@ mod tests {
             ]);
             One(state)
         };
+        let app_waffle = || {
+            let One(mut state) = app(Want::Shot(Target::FileAndClipboard));
+            state.options.waffle = true;
+            One(state)
+        };
         let new = |want| {
             Ui::new(app(want), |app, dispatch| {
                 let tools = Tools { grim: true, wl_copy: true, notify_send: true };
@@ -728,5 +758,26 @@ mod tests {
         assert_eq!(ui.press("Save"), [Message::Take(Some(Target::File))]);
         assert_eq!(ui.press("Save and copy"), [Message::Take(None)]);
         assert_eq!(ui.press("Cancel"), [Message::Cancel]);
+
+        let waffle = || {
+            Ui::new(app_waffle(), |app: &One, dispatch| {
+                let tools = Tools { grim: true, wl_copy: true, notify_send: true };
+                let ui = window(0, &Pixels::new(1100, 700), tools, &Shared::plain(Lang::En), &dispatch)?;
+                app.0.prepare(&ui);
+                ui.set_can_edit(true);
+                Ok(ui)
+            })
+        };
+        let mut ui = waffle();
+        ui.shot("select-waffle", 1100.0, 700.0);
+        ui.click("Quick markup (Ctrl+E)");
+        ui.send(Message::Press(0, (200.0, 150.0)));
+        ui.send(Message::Drag((800.0, 500.0)));
+        ui.send(Message::Release);
+        assert!(matches!(ui.app.0.choice.take(), Some(Chosen::Edit(Region { width: 600, .. }))));
+        let mut ui = waffle();
+        ui.shot("select-waffle", 1100.0, 700.0);
+        ui.click("Text extractor");
+        assert_eq!(ui.app.0.choice.take(), Some(Chosen::Other("region-text".into())));
     }
 }

@@ -3,7 +3,7 @@
 //! One bar is one [`LayerWindow`]. It is larger than what is seen of it (round
 //! corners below it, room to slide away), so its input region is the strip that
 //! can be used. The two families have a window each: [`BarWindow`], along any
-//! edge, and [`WaffleBarWindow`].
+//! edge, and [`WaffleBarWindow`] ([`crate::taskbar`]).
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -30,12 +30,14 @@ const DEPTH_WAFFLE: u32 = 48;
 /// The corners below a bar that has no gap.
 const CORNER: u32 = 23;
 /// Between the windows, and around a bar that floats.
-const GAP: u32 = 5;
+pub const GAP: u32 = 5;
 /// Of a picture on a workspace, and beside its number.
 const APP_ICON: (f32, f32) = (18., 14.);
 const TRAY_ICON: f32 = 20.;
 /// Of a card; what it shows lies in it.
 const CARD: u32 = 560;
+/// How long the pointer rests before it is told what it is on.
+const TIP: Duration = Duration::from_millis(500);
 /// Tasks that the card of the clock shows.
 const TASKS: usize = 5;
 
@@ -74,6 +76,8 @@ pub enum Card {
     Weather,
     /// The icons that are kept off the bar.
     Tray,
+    /// What something on the Waffle bar is.
+    Tip,
 }
 
 impl Card {
@@ -95,6 +99,10 @@ pub enum Event {
     Hover(String, bool),
     /// So for a part of it, whose middle is given.
     Hint(String, String, f32, bool),
+    /// The same on the Waffle bar, whose parts say what they are.
+    Tip(Place, String, bool),
+    /// The pointer stayed there.
+    Rested(u64),
     Gone,
     Levels(Levels),
     Bluetooth(bluetooth::Brief),
@@ -129,7 +137,7 @@ pub enum Held {
 }
 
 /// Something beside the bar of a screen.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Place {
     pub screen: String,
     pub at: f32,
@@ -139,6 +147,9 @@ pub struct Place {
 pub struct Bar {
     hovered: Option<String>,
     card: Option<(Card, Place)>,
+    /// What the pointer is on, on the Waffle bar.
+    tip: Option<(Place, String)>,
+    tips: u64,
     popover: Popover,
     /// Where the menu of a tray icon goes.
     pub menu: Option<Place>,
@@ -345,6 +356,13 @@ impl Group {
         }
     }
 
+    fn of_words(title: &str) -> Self {
+        Self {
+            title: title.into(),
+            ..Self::default()
+        }
+    }
+
     fn line(mut self, icon: &'static [u8], label: &str, value: impl Into<String>) -> Self {
         (self.lines).push((Some(icon), label.to_owned(), value.into()));
         self
@@ -390,6 +408,11 @@ impl Bar {
 
     fn has_card(&self, card: Card) -> bool {
         self.popover.is_open() && self.card.as_ref().is_some_and(|(c, _)| *c == card)
+    }
+
+    #[cfg(test)]
+    pub fn has_tip(&self) -> bool {
+        self.has_card(Card::Tip)
     }
 
     pub fn takes_clicks(&self) -> bool {
@@ -459,14 +482,26 @@ impl Panel {
                         Task::none()
                     };
                 }
-                // Something else that is open is more than a hint.
-                let busy = self.bar.takes_clicks()
-                    || self.tray.popover.is_open()
-                    || self.views.any_is_open();
-                if !busy {
+                if !self.is_busy() {
                     return self.open_card(card, Place { screen, at });
                 }
             }
+            Event::Tip(place, tip, there) => {
+                self.bar.tips += 1;
+                if there {
+                    self.bar.tip = Some((place, tip));
+                    return Task::after(TIP, event(Event::Rested(self.bar.tips)));
+                }
+                if self.bar.has_card(Card::Tip) {
+                    return self.close_card();
+                }
+            }
+            Event::Rested(tip) if tip == self.bar.tips && !self.is_busy() => {
+                if let Some((place, _)) = self.bar.tip.clone() {
+                    return self.open_card(Card::Tip, place);
+                }
+            }
+            Event::Rested(_) => {}
             Event::Gone => {
                 self.bar.popover.gone();
                 if !self.bar.popover.is_shown() {
@@ -484,13 +519,7 @@ impl Panel {
             }
             Event::Bluetooth(state) => self.bar.bluetooth = state,
             Event::Layout(layout) => self.bar.layout = layout,
-            Event::Player(player) => {
-                let info = player.as_ref().map(|p| &p.info);
-                self.deck.media = info
-                    .map(|i| format!("{} · {}", i.artist, i.title))
-                    .unwrap_or_default();
-                self.bar.player = player;
-            }
+            Event::Player(player) => self.bar.player = player,
             Event::Icons(icons) => {
                 let disc = |p: Pixels| {
                     let side = p.width();
@@ -592,6 +621,14 @@ impl Panel {
         Task::none()
     }
 
+    /// Something is open that is more than a hint.
+    fn is_busy(&self) -> bool {
+        self.bar.takes_clicks()
+            || self.tray.popover.is_open()
+            || self.taskbar.is_busy()
+            || self.views.any_is_open()
+    }
+
     /// Whether this screen has a bar.
     fn has_bar(&self, screen: &Screen, only: &OutputChoice) -> bool {
         if let OutputChoice::Named(name) = only {
@@ -618,7 +655,7 @@ impl Panel {
                 && (self.bar.card.as_ref()).is_some_and(|(_, place)| place.screen == screen)
     }
 
-    fn ink(&self, key: &str) -> Option<Color> {
+    pub fn ink(&self, key: &str) -> Option<Color> {
         let palette = &self.look.palette;
         let scheme = if self.look.mode == koon_theme::Mode::Light {
             palette.light
@@ -714,7 +751,7 @@ impl Panel {
         let all = [
             (
                 "ScreenSnip",
-                "capture",
+                "screenSnip",
                 text("Capture a region", "Bölge yakala"),
                 symbolic::SNIP,
                 false,
@@ -728,14 +765,14 @@ impl Panel {
             ),
             (
                 "ColorPicker",
-                "color",
+                "colorPicker",
                 text("Pick a colour", "Renk seç"),
                 symbolic::COLORIZE,
                 false,
             ),
             (
                 "KeyboardToggle",
-                "osk",
+                "onScreenKeyboard",
                 text("On-screen keyboard", "Ekran klavyesi"),
                 symbolic::KEYBOARD,
                 self.osk.is_open(),
@@ -971,42 +1008,16 @@ impl Panel {
         (Vec::new(), shown)
     }
 
-    fn sync_waffle(&self, ui: &WaffleBarWindow, screen: &Screen) {
-        apply_look(ui, &self.look);
-        let o = &self.config.impulse;
-        let panel = &self.config.panel;
-        let scale = ui.window().scale_factor();
-        ui.set_screen(screen.name.as_str().into());
-        ui.set_left_align(o.enabled("waffles.bar.leftAlignApps"));
-        let tasks = self.windows.iter().map(|w| Workspace {
-            id: w.id.cast_signed(),
-            name: w.app_id.as_str().into(),
-            urgent: w.activated,
-        });
-        ui.set_tasks(refreshed(ui.get_tasks(), tasks.take(7).collect()));
-        let date = self.now.format_localized(&panel.date_format, self.locale);
-        ui.set_date(date.to_string().into());
-        let time = self.now.format(&panel.clock_format).to_string();
-        ui.set_time(refreshed(ui.get_time(), characters(&time)));
-        ui.set_time_text(time.into());
-        ui.set_recording(self.replay || self.recording);
-        let (mut tray, hidden) = self.tray.icons(14., scale, None, o);
-        tray.extend(hidden);
-        ui.set_tray(refreshed(ui.get_tray(), tray));
-        ui.set_updates(match self.updates {
-            0 => SharedString::new(),
-            count => count.to_string().into(),
-        });
-        ui.set_show_bell(self.center.is_some());
-        ui.set_bell(self.center.map(bell).unwrap_or_default());
-        ui.set_system(refreshed(ui.get_system(), self.system_glyphs()));
-        ui.set_system_open(self.views.is_open(View::ActionCenter));
-    }
-
     fn groups(&self, card: Card) -> Vec<Group> {
         let o = &self.config.impulse;
         match card {
             Card::Tray => Vec::new(),
+            Card::Tip => {
+                let tip = self.bar.tip.as_ref();
+                tip.map(|(_, tip)| Group::of_words(tip))
+                    .into_iter()
+                    .collect()
+            }
             Card::Resources => {
                 let Some(usage) = self.usage.last() else {
                     return Vec::new();
@@ -1217,41 +1228,15 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<BarWindow, PlatformError> 
         on_activate_space(id) => event(Event::Space(id.into())),
         on_step_space(up) => event(Event::Step(up)),
         on_toggle_special() => event(Event::Special),
-        on_utility(name) => Message::DeckUtility(name.into()),
+        on_utility(name) => Message::Utility(name.into()),
         on_tray_pressed(screen, key, button, place) => event(Event::Tray {
             screen: screen.into(), key: key.into(), button: button.into(), place,
         }),
         on_tray_more_pressed(screen, place) => event(Event::MoreTray(screen.into(), place)),
         on_refresh_weather() => event(Event::RefreshWeather),
         on_open_recorder() => Message::Recorder,
-        on_open_updates() => Message::Launch("koon-hub"),
+        on_open_updates() => Message::Update,
         on_open_perf() => Message::Launch("koon-perf"),
-    });
-    Ok(ui)
-}
-
-fn waffle_window(dispatch: &Dispatch<Message>) -> Result<WaffleBarWindow, PlatformError> {
-    let ui = WaffleBarWindow::new()?;
-    ui.set_logo(glyph(symbolic::LOGO));
-    ui.set_logo_label(words::launcher().into());
-    ui.set_overview_label(words::overview().into());
-    ui.set_center_label(words::center().into());
-    ui.set_recording_label(words::recording().into());
-    ui.set_updates_label(words::updates().into());
-    ui.set_bell_label(words::notifications().into());
-    ui.set_system_label(words::quick_settings().into());
-    connect!(ui, dispatch, {
-        on_deck(name) => Message::Deck(deck::Event::Open(name.into())),
-        on_toggle_overview() => Message::View(views::Event::Toggle(View::Overview)),
-        on_task(id) => Message::Deck(deck::Event::Action(deck::Action::Window(id.cast_unsigned()))),
-        on_open_recorder() => Message::Recorder,
-        on_open_updates() => Message::Launch("koon-hub"),
-        on_open_notifications() => Message::Bell,
-        on_open_quick_settings() => Message::View(crate::views::Event::Toggle(View::ActionCenter)),
-        on_scroll_volume(up) => Message::VolumeScroll(up),
-        on_tray_pressed(screen, key, button, place) => event(Event::Tray {
-            screen: screen.into(), key: key.into(), button: button.into(), place,
-        }),
     });
     Ok(ui)
 }
@@ -1311,7 +1296,9 @@ impl Bars {
             (&wanted, &none)
         };
         keep(&mut self.bars, plain, shell, || window(dispatch));
-        keep(&mut self.waffles, start, shell, || waffle_window(dispatch));
+        keep(&mut self.waffles, start, shell, || {
+            taskbar::window(dispatch)
+        });
         for (screen, bar) in &self.bars {
             place(bar, panel, screen);
             present(bar, !panel.hidden, |ui| panel.sync_bar(ui, screen), |_| {});

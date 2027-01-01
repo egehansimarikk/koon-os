@@ -1,7 +1,7 @@
 // The frozen screen on which a region is selected: the picture stays as it is
 // inside the region and is dimmed around it.
 
-import { ButtonStyle, Icons, PillButton, PillIconButton, Theme } from "@koon/koon.slint";
+import { ButtonStyle, FocusRing, Icon, Icons, PillButton, PillIconButton, StateLayer, Theme } from "@koon/koon.slint";
 
 component Dim inherits Rectangle {
     background: Theme.scrim.with-alpha(0.5);
@@ -47,6 +47,46 @@ component KeyHint inherits HorizontalLayout {
     }
 }
 
+// A button of the toolbar of the Waffle family.
+component Tool inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    callback clicked();
+    width: 36px;
+    height: 32px;
+    border-radius: 4px;
+    background: root.on ? Theme.surface-container-highest : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; ink: Theme.on-surface; }
+    Icon { source: root.icon; size: 18px; colorize: Theme.on-surface; }
+    if root.on: Rectangle {
+        y: parent.height - 4px;
+        width: 12px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.primary;
+    }
+    FocusRing { shown: scope.has-focus; radius: root.border-radius; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.clicked(); return EventResult.accept; }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Divider inherits VerticalLayout {
+    alignment: center;
+    Rectangle { width: 9px; height: 24px; Rectangle { width: 1px; background: Theme.outline-variant; } }
+}
+
 // What a click selects.
 export struct ClickTarget { x: float, y: float, width: float, height: float, name: string, picture: bool }
 
@@ -67,6 +107,12 @@ export component SelectWindow inherits Window {
     in property <bool> can-edit;
     callback pointed(x: float, y: float);
     callback edit();
+    // The Waffle family has a toolbar with what else a region is for.
+    in property <bool> toolbar;
+    // What is selected is drawn on at once.
+    in property <bool> markup;
+    callback toggle-markup();
+    callback other(tool: string);
 
     in property <image> picture;
     // The region, in logical pixels.
@@ -237,7 +283,7 @@ export component SelectWindow inherits Window {
             } else if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
                 root.save();
             } else if (event.modifiers.control && (event.text == "e" || event.text == "E")) {
-                if (root.can-edit) { root.edit(); }
+                if (root.toolbar && !root.selected) { root.toggle-markup(); } else if (root.can-edit) { root.edit(); }
             } else if (event.text == " ") {
                 if (!event.repeat) { root.toggle-whole(); }
             } else if (event.text == Key.LeftArrow) {
@@ -252,6 +298,35 @@ export component SelectWindow inherits Window {
                 return EventResult.reject;
             }
             return EventResult.accept;
+        }
+
+        if root.toolbar && root.mode == 0 && !root.used && !root.dragging: Rectangle {
+            y: 12px;
+            width: tools.preferred-width;
+            height: 50px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            background: Theme.surface-container;
+            TouchArea { }
+            tools := HorizontalLayout {
+                padding: 9px;
+                spacing: 4px;
+                Tool { icon: Icons.picture; label: "Snip"; on: true; }
+                Tool { icon: Icons.video; label: "Record"; clicked => { root.other("region-record"); } }
+                Divider { }
+                if root.can-edit: Tool {
+                    icon: Icons.edit;
+                    label: "Quick markup (Ctrl+E)";
+                    on: root.markup;
+                    clicked => { root.toggle-markup(); }
+                }
+                Tool { icon: Icons.search; label: "Image search"; clicked => { root.other("region-search"); } }
+                Tool { icon: Icons.colorize; label: "Color picker"; clicked => { root.other("pick-color"); } }
+                Tool { icon: Icons.text; label: "Text extractor"; clicked => { root.other("region-text"); } }
+                Divider { }
+                Tool { icon: Icons.close; label: "Close (Esc)"; clicked => { root.cancelled(); } }
+            }
         }
 
         // Before anything is selected: what to do.

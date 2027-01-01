@@ -19,7 +19,6 @@
 //! out before they reach it. Only the strip at the edge takes the pointer while
 //! the dock is away.
 
-mod ignore;
 mod preview;
 
 use std::collections::HashMap;
@@ -31,6 +30,8 @@ use koon_core::desktop::{self, DesktopEntry};
 use koon_core::look::{self, Look as ShellLook};
 use koon_core::outputs::Screen;
 use koon_core::pictures::{self, Pixels, Tinted};
+use koon_core::previews::{self, Previews};
+use koon_core::shelf::{self, Shelf};
 use koon_core::toplevel::{self, Toplevel, ToplevelControl, ToplevelEvent};
 use koon_core::ui::{self, present, truncate};
 use koon_core::{connect, dock_pins, ipc, locale};
@@ -40,9 +41,6 @@ use koon_wayland::{
     Rect, Shell,
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, PlatformError, VecModel};
-
-use ignore::Pattern;
-use preview::Preview;
 
 slint::include_modules!();
 koon_core::ui_bindings!();
@@ -153,9 +151,9 @@ impl Program for Surfaces {
             } else {
                 InputRegion::Only(Vec::new())
             };
-            if let Some(screen) = dock.screens.iter().find(|s| s.name == preview.screen) {
+            if let Some(screen) = dock.screens.iter().find(|s| s.name == preview.at.screen) {
                 options.output = OutputChoice::Named(screen.name.clone());
-                options.margin.left = preview.left(screen.size.0 as f32) as i32;
+                options.margin.left = preview.left(preview::PADDING) as i32;
                 options.margin.bottom = (dock.height() + ABOVE + BELOW) as i32;
             }
         });
@@ -166,17 +164,6 @@ impl Program for Surfaces {
             |_| {},
         );
     }
-}
-
-/// An app on the dock.
-#[derive(Debug, Clone)]
-struct App {
-    /// Of its desktop entry (`kitty.desktop`), or what its windows say when
-    /// there is none.
-    id: String,
-    entry: Option<Arc<DesktopEntry>>,
-    pinned: bool,
-    windows: Vec<Toplevel>,
 }
 
 #[derive(Debug, Clone)]
@@ -194,7 +181,7 @@ enum Message {
     Pin(i32),
     Keep,
     Overview,
-    Preview(preview::Event),
+    Preview(previews::Event),
     Saved(Result<(), String>),
     Icons(Vec<(String, Option<Pixels>)>),
     /// What is installed and its stamp.
@@ -202,6 +189,8 @@ enum Message {
     /// `org.koon.Shell.ReloadConfig` (koon-settings saved something).
     Reload,
 }
+
+type App = shelf::App<Arc<DesktopEntry>>;
 
 struct Dock {
     config: Config,
@@ -213,23 +202,19 @@ struct Dock {
     /// Desktop ids, also of apps that are not installed: saving never drops
     /// them.
     pins: Vec<String>,
-    ignored: Vec<Pattern>,
     /// Their titles are not kept up to date.
     windows: Arc<Vec<Toplevel>>,
-    /// The pinned ones first, then the others as their windows come.
-    apps: Vec<App>,
+    shelf: Shelf<Arc<DesktopEntry>>,
     control: Option<ToplevelControl>,
     /// The window that the last click went to.
     visited: u32,
-    /// The same number for the same app as long as the dock runs.
-    numbers: HashMap<String, i32>,
     /// `None` for an app without one. Those that are not here are being read.
     icons: HashMap<String, Option<Tinted>>,
     /// Kept in place by its button.
     kept: bool,
     /// The screen whose dock the pointer is on.
     hovered: Option<String>,
-    preview: Preview,
+    preview: Previews,
 }
 
 impl Dock {
@@ -265,17 +250,15 @@ impl Dock {
             entries: entries.into_iter().map(Arc::new).collect(),
             stamp: 0,
             pins: Vec::new(),
-            ignored: Vec::new(),
             windows: Arc::default(),
-            apps: Vec::new(),
+            shelf: Shelf::default(),
             control: None,
             visited: 0,
-            numbers: HashMap::new(),
             icons: HashMap::new(),
             hovered: None,
-            preview: Preview::default(),
+            preview: Previews::new(preview::STYLE),
         };
-        dock.read_ignored();
+        dock.shelf.configure(&dock.config.impulse);
         dock
     }
 
@@ -286,87 +269,20 @@ impl Dock {
         self.collect();
     }
 
-    fn read_ignored(&mut self) {
-        let pattern = |text: &str| {
-            let pattern = Pattern::new(text);
-            if pattern.is_none() {
-                log::warn!("dock.ignoredAppRegexes: {text:?} is not understood");
-            }
-            pattern
-        };
-        let all = self.config.impulse.strings("dock.ignoredAppRegexes");
-        self.ignored = all.filter_map(pattern).collect();
-    }
-
     // -----------------------------------------------------------------------
     // The apps
     // -----------------------------------------------------------------------
 
-    /// The place of an app's window in `apps`, by what the window calls itself.
-    /// A pinned app comes first when several entries would do.
-    fn owner(apps: &[App], app_id: &str) -> Option<usize> {
-        apps.iter().position(|app| match &app.entry {
-            Some(entry) => entry.matches_app_id(app_id),
-            None => app.id == app_id,
-        })
-    }
-
     fn collect(&mut self) {
-        let entry = |fits: &dyn Fn(&DesktopEntry) -> bool| {
-            let found = self.entries.iter().find(|e| fits(e));
-            found.cloned()
-        };
-        let pinned = self.pins.iter().filter_map(|id| {
-            Some(App {
-                id: id.clone(),
-                entry: Some(entry(&|e| e.id == *id)?),
-                pinned: true,
-                windows: Vec::new(),
-            })
-        });
-        let mut apps: Vec<App> = pinned.collect();
-        for window in self.windows.iter() {
-            if self.ignored.iter().any(|p| p.matches(&window.app_id)) {
-                continue;
-            }
-            let at = Self::owner(&apps, &window.app_id).unwrap_or_else(|| {
-                let entry = entry(&|e| e.matches_app_id(&window.app_id));
-                apps.push(App {
-                    id: entry
-                        .as_ref()
-                        .map_or_else(|| window.app_id.clone(), |e| e.id.clone()),
-                    entry,
-                    pinned: false,
-                    windows: Vec::new(),
-                });
-                apps.len() - 1
-            });
-            apps[at].windows.push(window.clone());
-        }
-        for app in &apps {
-            let next = self.numbers.len() as i32;
-            self.numbers.entry(app.id.clone()).or_insert(next);
-        }
-        self.apps = apps;
-    }
-
-    fn app(&self, number: i32) -> Option<&App> {
-        self.apps
-            .iter()
-            .find(|app| self.numbers.get(&app.id) == Some(&number))
+        (self.shelf).collect(&self.entries, &self.pins, &self.windows);
     }
 
     /// The apps whose icon is not known yet, with its name.
     fn missing_icons(&self) -> Vec<(String, String)> {
-        let missing = self
-            .apps
-            .iter()
-            .filter(|app| !self.icons.contains_key(&app.id));
-        let name = |app: &App| match &app.entry {
-            Some(entry) => entry.icon.clone().unwrap_or_default(),
-            None => app.id.clone(),
-        };
-        missing.map(|app| (app.id.clone(), name(app))).collect()
+        let missing = self.shelf.apps.iter();
+        let missing = missing.filter(|app| !self.icons.contains_key(&app.id));
+        let name = |app: &App| (app.id.clone(), app.icon().to_owned());
+        missing.map(name).collect()
     }
 
     fn add_icons(&mut self, icons: Vec<(String, Option<Pixels>)>) {
@@ -388,7 +304,7 @@ impl Dock {
             Task::perform(blocking(read), |icons: Vec<_>| Message::Icons(icons))
         };
         // An app that was just installed has an entry by now.
-        let entries = if self.apps.iter().any(|app| app.entry.is_none()) {
+        let entries = if self.shelf.apps.iter().any(|app| app.entry.is_none()) {
             self.look_for_entries()
         } else {
             Task::none()
@@ -429,7 +345,7 @@ impl Dock {
     /// The side of an app. All of them fit on the screen.
     fn cell(&self, screen: &Screen) -> f32 {
         let room = screen.size.0 as f32 - REST;
-        let each = room / self.apps.len().max(1) as f32 - 2.;
+        let each = room / self.shelf.apps.len().max(1) as f32 - 2.;
         (self.height() - 2. * PADDING)
             .min(each.floor())
             .clamp(20., 110.)
@@ -447,7 +363,7 @@ impl Dock {
         let on = |name: &Option<String>| name.as_ref() == Some(&screen.name);
         self.kept
             || (self.config.impulse.enabled("dock.hoverToReveal") && on(&self.hovered))
-            || (self.preview.is_wanted() && self.preview.screen == screen.name)
+            || (self.preview.is_wanted() && self.preview.at.screen == screen.name)
             || !self.windows.iter().any(|w| w.activated)
     }
 
@@ -521,7 +437,7 @@ impl Dock {
             Message::Reload => {
                 self.config = Config::load();
                 locale::set_language(self.config.impulse.text("language.ui"));
-                self.read_ignored();
+                self.shelf.configure(&self.config.impulse);
                 self.reload_pins();
                 return Task::batch([self.complete(), self.look_for_entries()]);
             }
@@ -531,7 +447,9 @@ impl Dock {
 
     /// Goes to the next window of an app, or starts it.
     fn press(&mut self, number: i32) {
-        let Some(app) = self.app(number) else { return };
+        let Some(app) = self.shelf.app(number) else {
+            return;
+        };
         let windows = &app.windows;
         if windows.is_empty() {
             return self.launch(number);
@@ -544,7 +462,7 @@ impl Dock {
     }
 
     fn launch(&self, number: i32) {
-        let entry = self.app(number).and_then(|app| app.entry.as_ref());
+        let entry = self.shelf.app(number).and_then(|app| app.entry.as_ref());
         if let Some(entry) = entry
             && let Err(err) = koon_core::launch::launch_entry(entry, &self.config.terminal)
         {
@@ -559,7 +477,7 @@ impl Dock {
             pinned,
             entry: Some(_),
             ..
-        }) = self.app(number).cloned()
+        }) = self.shelf.app(number).cloned()
         else {
             return Task::none();
         };
@@ -602,19 +520,19 @@ impl Dock {
         let ink = toned.then(|| ui.global::<Theme>().get_primary());
         let slot = |app: &App| {
             let picture = self.icons.get(&app.id).and_then(Option::as_ref);
-            let name = app.entry.as_ref().map_or(&app.id, |entry| &entry.name);
+            let name = app.name();
             Slot {
-                key: self.numbers[&app.id],
+                key: self.shelf.number(&app.id),
                 name: truncate(name, LONGEST).into(),
                 picture: picture.map_or_else(Image::default, |p| p.at(icon, scale, ink)),
                 faceless: picture.is_none(),
                 windows: app.windows.len() as i32,
-                active: app.windows.iter().any(|w| w.activated),
+                active: app.is_active(),
                 separator: false,
             }
         };
-        let mut slots: Vec<Slot> = self.apps.iter().map(slot).collect();
-        let pinned = self.apps.iter().filter(|app| app.pinned).count();
+        let mut slots: Vec<Slot> = self.shelf.apps.iter().map(slot).collect();
+        let pinned = self.shelf.apps.iter().filter(|app| app.pinned).count();
         if pinned > 0 && pinned < slots.len() {
             let line = Slot {
                 key: -1,

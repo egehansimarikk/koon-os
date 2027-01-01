@@ -187,7 +187,6 @@ impl Panel {
                     return closing;
                 }
                 let popovers = self.close_popovers();
-                let _ = self.deck_event(crate::deck::Event::Close);
                 self.views.open = Some(view);
                 let opening = match view {
                     View::Overview => self.open_overview(),

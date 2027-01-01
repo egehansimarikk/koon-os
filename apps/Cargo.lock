@@ -2961,7 +2961,6 @@ version = "0.2.2"
 name = "koon-dock"
 version = "0.1.13"
 dependencies = [
- "futures",
  "i-slint-backend-testing",
  "koon-core",
  "koon-m3",
