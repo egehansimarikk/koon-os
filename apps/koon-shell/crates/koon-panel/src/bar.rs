@@ -477,7 +477,11 @@ impl Panel {
             Event::Levels(levels) => {
                 // A query that fails once doesn't mean that it is gone.
                 self.bar.microphone = levels.input.or(self.bar.microphone);
+                let before = self.status.volume;
                 self.set_volume(levels.output);
+                if let (Some(before), Some(now)) = (before, levels.output) {
+                    return self.volume_changed(before, now);
+                }
             }
             Event::Bluetooth(state) => self.bar.bluetooth = state,
             Event::Layout(layout) => self.bar.layout = layout,

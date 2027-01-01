@@ -227,7 +227,7 @@ impl Surfaces {
                 quick_settings::window(dispatch)
             })?,
             tray_menu: shell.layer(popover("koon-tray-menu"), || tray::menu_window(dispatch))?,
-            osd: shell.layer(osd::options(), OsdWindow::new)?,
+            osd: shell.layer(osd::options(), || osd::window(dispatch))?,
             panel,
         };
         // Only with their screen, so they go at once.
@@ -404,6 +404,7 @@ impl Program for Surfaces {
         }
         let sync = |ui: &TrayMenuWindow| panel.sync_tray_menu(ui);
         present_popover(&self.tray_menu, menu, sync, |_| {});
+        self.osd.update(|options| osd::place(opts, options));
         let osd = panel.osd.popover.is_shown();
         present(&self.osd, osd, |ui| panel.sync_osd(ui), |_| {});
     }
@@ -475,6 +476,8 @@ pub(crate) enum Message {
     /// Result of a key command: show the OSD with the new level.
     Osd(OsdKind, Option<u8>, bool),
     OsdTimeout(u64),
+    /// The pointer came onto it.
+    OsdLeave,
     OsdGone,
 
     // System tray
@@ -962,6 +965,7 @@ impl Panel {
                 self.show_osd(kind, level, muted)
             }
             Message::OsdTimeout(generation) => self.osd_timeout(generation),
+            Message::OsdLeave => self.osd_leave(),
             Message::OsdGone => {
                 self.osd.popover.gone();
                 Task::none()
@@ -1210,8 +1214,23 @@ pub(crate) mod tests {
     }
 
     pub fn panel() -> Panel {
+        panel_with(Config::default())
+    }
+
+    /// The panel of the other family.
+    pub fn waffle() -> Panel {
+        let mut config = Config::default();
+        config.impulse = config.impulse.with("panelFamily", "waffle".into());
+        let look = ShellLook::new(&config, &koon_theme::ThemeFile::default(), false);
+        Panel {
+            look,
+            ..panel_with(config)
+        }
+    }
+
+    fn panel_with(config: Config) -> Panel {
         koon_core::locale::set_language("en");
-        Panel::with(Config::default())
+        Panel::with(config)
     }
 
     pub fn bar(panel: Panel) -> Ui<Bar> {

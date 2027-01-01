@@ -18,15 +18,21 @@ export global Look {
     in property <color> layer2: Theme.surface-container;
     in property <color> layer3: Theme.surface-container-high;
     in property <color> layer4: Theme.surface-container-highest;
-    out property <color> edge: Theme.outline-variant.mix(Theme.surface, 0.4);
+    in property <color> edge: Theme.outline-variant.mix(Theme.surface, 0.4);
+    // The Waffle family: greys with the accent of the palette, hardly round,
+    // and what opens comes out of the bar.
+    in property <bool> waffle: false;
+    // Its lowest part of a panel, and a control that is neither on nor off.
+    in property <color> footer: root.layer0;
+    in property <color> control: Theme.outline;
 
     // Corners, by how large what they belong to is.
-    out property <length> round-tiny: 6px;
-    out property <length> round-smaller: 8px;
-    out property <length> round-small: 12px;
-    out property <length> round: 17px;
-    out property <length> round-large: 23px;
-    out property <length> round-huge: 30px;
+    out property <length> round-tiny: root.waffle ? 2px : 6px;
+    out property <length> round-smaller: root.waffle ? 4px : 8px;
+    out property <length> round-small: root.waffle ? 4px : 12px;
+    out property <length> round: root.waffle ? 6px : 17px;
+    out property <length> round-large: root.waffle ? 8px : 23px;
+    out property <length> round-huge: root.waffle ? 8px : 30px;
     // Of the screen, where its corners are drawn round.
     out property <length> round-screen: 23px;
     // Between a panel and the edge of the screen.

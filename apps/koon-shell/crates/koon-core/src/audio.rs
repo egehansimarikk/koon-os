@@ -180,6 +180,34 @@ pub async fn change(delta: i8) {
     }
 }
 
+/// What `audio.protection` does not let another program do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Breach {
+    /// Much louder at once.
+    Jump,
+    /// Louder than is allowed at all.
+    TooLoud,
+}
+
+/// Whether the output became louder than it may, and how loud it is to be
+/// then.
+pub fn breach(before: u8, now: u8, o: &crate::impulse::Options) -> Option<(Breach, u8)> {
+    if !o.enabled("audio.protection.enable") || now <= before {
+        return None;
+    }
+    let most = o.number("audio.protection.maxAllowed").clamp(0., 150.) as u8;
+    let step = o
+        .number("audio.protection.maxAllowedIncrease")
+        .clamp(1., 150.) as u8;
+    if now - before > step {
+        Some((Breach::Jump, before))
+    } else if now > most {
+        Some((Breach::TooLoud, before.min(most)))
+    } else {
+        None
+    }
+}
+
 /// Set the default-sink volume to `percent` (0–100).
 pub async fn set_volume(percent: u8) {
     let mut percent = percent.min(100);
@@ -808,6 +836,17 @@ pub async fn set_quantum(quantum: Option<u32>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sudden_loud_sound_is_stopped() {
+        let o = crate::impulse::Options::default();
+        assert_eq!(breach(10, 100, &o), None, "not asked for");
+        let o = o.with("audio.protection.enable", true.into());
+        assert_eq!(breach(40, 50, &o), None);
+        assert_eq!(breach(40, 51, &o), Some((Breach::Jump, 40)));
+        assert_eq!(breach(95, 100, &o), Some((Breach::TooLoud, 95)));
+        assert_eq!(breach(100, 30, &o), None, "quieter is fine");
+    }
 
     #[test]
     fn programs_that_play() {

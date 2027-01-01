@@ -217,6 +217,10 @@ macro_rules! ui_bindings {
             global.set_layer2(layer2);
             global.set_layer3(layer3);
             global.set_layer4(layer4);
+            global.set_edge(look.edge);
+            global.set_waffle(look.waffle);
+            global.set_footer(look.footer);
+            global.set_control(look.control);
         }
     };
 }

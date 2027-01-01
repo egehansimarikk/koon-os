@@ -86,67 +86,156 @@ export component OsdWindow inherits Window {
     in property <bool> open;
     in property <image> picture;
     in property <string> label;
-    // From 0 to 100; what is shown beside the bar.
+    // From 0 to 100.
     in property <int> level;
     in property <bool> muted;
     // The same level as before moves there. Another one starts where it is.
     in property <bool> glide;
+    // The icon grows with the level, as the sun does.
+    in property <bool> grows;
+    in property <bool> numbered: true;
+    // Why it is not as loud as asked for.
+    in property <string> warning;
+    // The edge that it comes from.
+    in property <bool> bottom;
+    callback leave();
 
-    property <float> shown: root.muted ? 0 : root.level / 100;
+    property <float> shown: root.level / 100;
     animate shown { duration: root.glide ? Theme.medium : 0ms; easing: Curve.decelerate; }
+    // Around the card. In the Waffle family it slides out of the bar.
+    property <length> margin: Look.waffle ? 12px : 0px;
+    property <length> away: Look.waffle
+        ? (1 - slide.progress) * (self.height) * (root.bottom ? 1 : -1)
+        : 0px;
 
     background: transparent;
-    preferred-width: 240px;
-    preferred-height: 44px;
+    preferred-width: column.preferred-width;
+    preferred-height: column.preferred-height;
     slide := Slide { open: root.open; }
-    Rectangle {
-        opacity: slide.progress;
-        border-radius: self.height / 2;
-        border-width: 1px;
-        border-color: Look.rim;
-        background: Look.raised-surface;
-        accessible-role: progress-indicator;
-        accessible-label: root.label;
-        accessible-value: root.muted ? 0 : root.level;
-        accessible-value-minimum: 0;
-        accessible-value-maximum: 100;
+    column := VerticalLayout {
+        y: root.away;
+        padding: root.margin;
+        spacing: 8px;
+        alignment: root.bottom ? end : start;
         HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 18px;
-            spacing: 12px;
-            VerticalLayout {
-                alignment: center;
-                Icon {
-                    source: root.picture;
-                    size: 16px;
-                    colorize: root.muted ? Theme.on-surface-variant : Theme.on-surface;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 1;
-                track := Rectangle {
-                    height: 6px;
-                    border-radius: 3px;
-                    background: Theme.surface-container-highest;
-                    Rectangle {
-                        x: 0;
-                        width: root.shown <= 0 ? 0px : max(self.height, track.width * min(1, root.shown));
-                        border-radius: 3px;
-                        background: Theme.primary;
+            alignment: center;
+            Rectangle {
+                width: !Look.waffle ? 180px : root.numbered ? 194px : 172px;
+                height: 48px;
+                opacity: Look.waffle ? 1 : slide.progress;
+                border-radius: Look.waffle ? Look.round-large : self.height / 2;
+                border-width: 1px;
+                border-color: Look.edge;
+                background: Look.layer0;
+                accessible-role: progress-indicator;
+                accessible-label: root.label;
+                accessible-value: root.muted ? 0 : root.level;
+                accessible-value-minimum: 0;
+                accessible-value-maximum: 100;
+                HorizontalLayout {
+                    padding-left: Look.waffle ? 12px : 10px;
+                    padding-right: Look.waffle ? 12px : 20px;
+                    spacing: Look.waffle ? 12px : 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        width: Look.waffle ? 18px : 30px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Icon {
+                                source: root.picture;
+                                size: Look.waffle ? 18px : root.grows ? round(16 + root.level / 10) * 1px : 24px;
+                                colorize: Theme.on-surface;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 5px;
+                        horizontal-stretch: 1;
+                        if !Look.waffle: HorizontalLayout {
+                            padding-left: 2px;
+                            padding-right: 2px;
+                            Text {
+                                text: root.label;
+                                horizontal-stretch: 1;
+                                color: Theme.on-surface;
+                                font-size: 15px;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                            Text {
+                                text: root.level;
+                                color: Theme.on-surface;
+                                font-size: 15px;
+                                accessible-role: none;
+                            }
+                        }
+                        track := Rectangle {
+                            height: 4px;
+                            property <length> filled: self.width * clamp(root.shown, 0, 1);
+                            if Look.waffle: Rectangle {
+                                border-radius: 2px;
+                                background: Look.control;
+                            }
+                            Rectangle {
+                                x: 0;
+                                width: track.filled;
+                                border-radius: 2px;
+                                background: Theme.primary;
+                            }
+                            // What is left begins after a gap and ends in a dot.
+                            if !Look.waffle: Rectangle {
+                                x: track.width - self.width;
+                                width: max(0px, track.width - track.filled - 4px);
+                                border-radius: 2px;
+                                background: Theme.secondary-container;
+                            }
+                            if !Look.waffle: Rectangle {
+                                x: track.width - self.width;
+                                width: 4px;
+                                border-radius: 2px;
+                                background: Theme.primary;
+                            }
+                        }
+                    }
+                    if Look.waffle && root.numbered: Text {
+                        width: 24px;
+                        text: root.level;
+                        color: Theme.on-surface;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
                     }
                 }
             }
-            Text {
-                width: 26px;
-                text: root.level;
-                color: Theme.on-surface-variant;
-                font-size: Theme.text-body;
-                font-weight: 500;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-                accessible-role: none;
+        }
+        if root.warning != "": HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                opacity: slide.progress;
+                border-radius: Look.round;
+                background: Theme.error;
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    Icon {
+                        source: @image-url("../../koon-core/ui/icons/alert.svg");
+                        size: 22px;
+                        colorize: Theme.on-error;
+                    }
+                    Text {
+                        text: root.warning;
+                        color: Theme.on-error;
+                        font-size: 15px;
+                        vertical-alignment: center;
+                    }
+                }
             }
         }
+    }
+    TouchArea {
+        // In the way: it goes.
+        changed has-hover => { if (self.has-hover) { root.leave(); } }
     }
 }

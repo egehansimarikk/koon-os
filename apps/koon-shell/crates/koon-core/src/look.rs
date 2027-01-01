@@ -31,7 +31,48 @@ pub struct Look {
     /// The surfaces that lie on each other, from the background of a panel to
     /// what is raised most, each as translucent as it is to be drawn.
     pub layers: [slint::Color; 5],
+    /// Between the surfaces and what is beside them.
+    pub edge: slint::Color,
+    /// The Waffle family, whose surfaces are grey.
+    pub waffle: bool,
+    /// The lower part of a Waffle panel.
+    pub footer: slint::Color,
+    /// A control of that family that is neither on nor off.
+    pub control: slint::Color,
 }
+
+/// The greys of the Waffle family (`waffle/looks/Looks.qml`): the bar and the
+/// foot of a panel, its body, what lies on that, the same under the pointer
+/// and pressed, the edge and controls.
+struct Greys {
+    bar: u32,
+    body: u32,
+    item: u32,
+    hover: u32,
+    pressed: u32,
+    edge: u32,
+    control: u32,
+}
+
+const DARK_GREYS: Greys = Greys {
+    bar: 0x1c_1c1c,
+    body: 0x24_2424,
+    item: 0x31_3131,
+    hover: 0x36_3636,
+    pressed: 0x40_4040,
+    edge: 0x40_4040,
+    control: 0x9b_9b9b,
+};
+
+const LIGHT_GREYS: Greys = Greys {
+    bar: 0xee_eeee,
+    body: 0xf2_f2f2,
+    item: 0xfb_fbfb,
+    hover: 0xff_ffff,
+    pressed: 0xe6_e6e6,
+    edge: 0xd0_d0d0,
+    control: 0x80_7f85,
+};
 
 impl Look {
     /// The look now, before it is known whether light mode is on.
@@ -70,8 +111,32 @@ impl Look {
         };
         let content = see_through.filter(|_| blurred).map_or(0., |t| t.content);
         let tint = config.impulse.enabled("appearance.extraBackgroundTint");
-        let layers = layers(scheme, tint, glass, content);
+        let waffle = config.impulse.waffle();
+        let greys = if mode == Mode::Light {
+            LIGHT_GREYS
+        } else {
+            DARK_GREYS
+        };
+        let grey = |rgb: u32| slint::Color::from_argb_encoded(0xff00_0000 | rgb);
+        let (layers, edge) = if waffle {
+            let all = [greys.body, greys.item, greys.hover, greys.pressed].map(grey);
+            let [body, item, hover, pressed] = all;
+            // Windows 11's own are less translucent than what the other family has.
+            let bar = grey(greys.bar).with_alpha(glass.max(0.84));
+            ([bar, body, item, hover, pressed], grey(greys.edge))
+        } else {
+            let edge = scheme.outline_variant.mix(&scheme.surface, 0.4);
+            (layers(scheme, tint, glass, content), edge)
+        };
         Self {
+            edge,
+            waffle,
+            footer: layers[0],
+            control: if waffle {
+                grey(greys.control)
+            } else {
+                scheme.outline
+            },
             palette,
             mode,
             layers,
@@ -264,6 +329,23 @@ mod tests {
         assert!((automatic(0.1, false) - 0.2195).abs() < 0.001);
         assert_eq!(automatic(0.65, true), 0.);
         assert!(automatic(0.3, false) > automatic(0.6, false));
+    }
+
+    #[test]
+    fn waffle_is_grey() {
+        let set = |family: &str| {
+            look(
+                |c| c.impulse = c.impulse.with("panelFamily", family.into()),
+                false,
+            )
+        };
+        let (ii, waffle) = (set("ii"), set("waffle"));
+        assert!(!ii.waffle && waffle.waffle);
+        assert_eq!(ii.palette, waffle.palette, "the accent stays");
+        for color in waffle.layers {
+            assert!(color.red() == color.green() && color.green() == color.blue());
+        }
+        assert!(waffle.layers[0].alpha() < 255 && waffle.layers[1].alpha() == 255);
     }
 
     #[test]
