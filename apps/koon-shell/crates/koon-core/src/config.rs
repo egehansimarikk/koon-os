@@ -18,8 +18,6 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(skip)]
     pub impulse: crate::impulse::Options,
-    /// Terminal used for `Terminal=true` apps (invoked as `<terminal> -e <cmd>`).
-    pub terminal: String,
     /// Command for the "Lock" entry of the session menu.
     pub lock_command: String,
     pub appearance: AppearanceConfig,
@@ -63,13 +61,8 @@ impl Motion {
 #[serde(default)]
 pub struct AppearanceConfig {
     pub accent: Accent,
-    /// Opacity of the blurred surfaces (panel, dock, launcher, lock card),
-    /// 0.50–0.95.
-    pub glass_opacity: f32,
     /// Compositor blur. Without it those surfaces are nearly opaque.
     pub blur: bool,
-    /// UI font family; empty = Inter ([`crate::fonts`]). Read at start-up.
-    pub font: String,
     pub motion: Motion,
     /// Performance mode for old hardware: always run in light mode
     /// ([`crate::perf`]).
@@ -80,27 +73,9 @@ impl Default for AppearanceConfig {
     fn default() -> Self {
         Self {
             accent: Accent::Auto,
-            glass_opacity: GLASS_OPACITY_DEFAULT,
             blur: true,
-            font: String::new(),
             motion: Motion::Smooth,
             performance_mode: false,
-        }
-    }
-}
-
-/// Default and allowed range of `[appearance].glass_opacity`.
-pub const GLASS_OPACITY_DEFAULT: f32 = 0.78;
-pub const GLASS_OPACITY_RANGE: (f32, f32) = (0.50, 0.95);
-
-impl AppearanceConfig {
-    /// `glass_opacity` clamped to [`GLASS_OPACITY_RANGE`].
-    pub fn glass(&self) -> f32 {
-        let (lo, hi) = GLASS_OPACITY_RANGE;
-        if self.glass_opacity.is_finite() {
-            self.glass_opacity.clamp(lo, hi)
-        } else {
-            GLASS_OPACITY_DEFAULT
         }
     }
 }
@@ -108,10 +83,6 @@ impl AppearanceConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct PanelConfig {
-    /// `strftime` format of the clock.
-    pub clock_format: String,
-    /// `strftime` format of the date next to the clock.
-    pub date_format: String,
     /// Show the date next to the clock.
     pub show_date: bool,
     /// Workspace pills (when the compositor has more than one workspace).
@@ -172,8 +143,6 @@ impl NotifyPosition {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct OsdConfig {
-    /// How long the volume/brightness OSD stays up (milliseconds).
-    pub timeout_ms: u64,
     /// Percentage step of the volume and brightness keys.
     pub step: u8,
 }
@@ -203,7 +172,6 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             impulse: Default::default(),
-            terminal: "kitty".into(),
             lock_command: "koon-lock".into(),
             appearance: AppearanceConfig::default(),
             panel: PanelConfig::default(),
@@ -219,8 +187,6 @@ impl Default for Config {
 impl Default for PanelConfig {
     fn default() -> Self {
         Self {
-            clock_format: "%H:%M".into(),
-            date_format: "%a %e %b".into(),
             show_date: true,
             show_workspaces: true,
             show_tray: true,
@@ -255,10 +221,7 @@ impl Default for NotifyConfig {
 
 impl Default for OsdConfig {
     fn default() -> Self {
-        Self {
-            timeout_ms: 1500,
-            step: 5,
-        }
+        Self { step: 5 }
     }
 }
 
@@ -453,32 +416,8 @@ impl Config {
     pub fn load() -> Self {
         let mut cfg = Self::read_base();
         cfg.impulse = crate::impulse::Options::load();
-        let opts = &cfg.impulse;
-        if opts.changed("osd.timeout") || cfg.osd.timeout_ms == OsdConfig::default().timeout_ms {
-            cfg.osd.timeout_ms = (opts.number("osd.timeout") as u64).clamp(100, 60000);
-        }
-        if opts.waffle() {
+        if cfg.impulse.waffle() {
             cfg.notify.position = NotifyPosition::BottomRight;
-        }
-        if opts.changed("time.format") || opts.enabled("time.secondPrecision") {
-            let mut time = crate::impulse::format_clock(opts.text("time.format"));
-            if opts.enabled("time.secondPrecision") && !time.contains("%S") {
-                time.push_str(":%S");
-            }
-            cfg.panel.clock_format = time;
-        }
-        if opts.changed("time.dateFormat") {
-            cfg.panel.date_format = crate::impulse::format_clock(opts.text("time.dateFormat"));
-        }
-        if opts.changed("appearance.fonts.main") {
-            cfg.appearance.font = opts.text("appearance.fonts.main").to_string();
-        }
-        if opts.enabled("appearance.transparency.enable") {
-            cfg.appearance.glass_opacity =
-                1. - opts.number("appearance.transparency.backgroundTransparency") as f32;
-        }
-        if opts.changed("apps.terminal") {
-            cfg.terminal = opts.text("apps.terminal").to_owned();
         }
         cfg
     }
@@ -511,17 +450,15 @@ mod tests {
     fn partial_config_uses_defaults() {
         let cfg: Config = toml::from_str("[launcher]\nwidth = 500\n").unwrap();
         assert_eq!(cfg.launcher.width, 500);
-        assert_eq!(cfg.panel.clock_format, "%H:%M");
-        assert_eq!(cfg.terminal, "kitty");
         assert_eq!(cfg.lock_command, "koon-lock");
         assert_eq!(cfg.notify.max_visible, 3);
-        assert_eq!(cfg.osd.timeout_ms, 1500);
+        assert_eq!(cfg.osd.step, 5);
     }
 
     #[test]
     fn new_sections_parse() {
         let cfg: Config = toml::from_str(
-            "[appearance]\naccent = \"rose\"\nglass_opacity = 2.0\nmotion = \"reduced\"\n\
+            "[appearance]\naccent = \"rose\"\nmotion = \"reduced\"\n\
              performance_mode = true\n\
              [notify]\nposition = \"bottom-right\"\n",
         )
@@ -529,22 +466,22 @@ mod tests {
         assert_eq!(cfg.appearance.accent, Accent::Rose);
         assert_eq!(cfg.appearance.motion, Motion::Reduced);
         assert!(cfg.appearance.performance_mode);
-        assert_eq!(cfg.appearance.glass(), GLASS_OPACITY_RANGE.1);
         assert_eq!(cfg.notify.position, NotifyPosition::BottomRight);
         assert!(cfg.panel.show_tray);
     }
 
     #[test]
     fn patch_keeps_comments_and_adds_keys() {
-        let src = "# my config\nterminal = \"foot\" # keep me\n\n[launcher]\n# size\nwidth = 440\n";
+        let src =
+            "# my config\nlock_command = \"foot\" # keep me\n\n[launcher]\n# size\nwidth = 440\n";
         let out = patch_document(
             src,
             &[
                 ConfigEdit::new("launcher", "width", 520_i64),
                 ConfigEdit::new("panel", "show_tray", false),
                 ConfigEdit::new("appearance", "accent", Accent::Amber.to_string()),
-                ConfigEdit::new("appearance", "glass_opacity", 0.7000001_f64),
-                ConfigEdit::new("", "terminal", "kitty"),
+                ConfigEdit::new("other", "ratio", 0.7000001_f64),
+                ConfigEdit::new("", "lock_command", "koon-lock"),
             ],
         )
         .unwrap();
@@ -555,8 +492,8 @@ mod tests {
         assert_eq!(cfg.launcher.width, 520);
         assert!(!cfg.panel.show_tray);
         assert_eq!(cfg.appearance.accent, Accent::Amber);
-        assert_eq!(cfg.appearance.glass_opacity, 0.7);
-        assert_eq!(cfg.terminal, "kitty");
+        assert!(out.contains("ratio = 0.7\n"));
+        assert_eq!(cfg.lock_command, "koon-lock");
     }
 
     #[test]

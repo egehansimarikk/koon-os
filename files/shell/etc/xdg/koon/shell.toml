@@ -5,8 +5,6 @@
 # change them for your account, copy that file to ~/.config/koon/shell.toml
 # and edit it.
 
-terminal = "kitty"
-
 # The login screen and a new desktop show one picture: the Kōon OS wallpaper,
 # drawn on the Kōon Dark night colour (#0b0e17) that the boot menu and the
 # Plymouth boot splash also use, so the boot flows into the desktop without a

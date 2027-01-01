@@ -12,7 +12,7 @@
 //! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
 //! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
 //! | [`session_screen`] | Clock, wallpaper and status of login and lock screen; `ui/session.slint` |
-//! | [`media`]      | What plays, for the media card of `ui/media.slint`         |
+//! | [`media`]      | What plays, and its picture                                 |
 //! | [`stream`]     | Streams made by a function that sends items                 |
 //! | [`icons`]      | Built-in symbolic SVG icons + freedesktop icon-theme lookup |
 //! | [`desktop`]    | `.desktop` file discovery, parsing and fuzzy search scoring |
@@ -33,7 +33,6 @@
 //! | [`keyboard`]   | Caps Lock detection and keyboard layout name                |
 //! | [`locale`]     | System locale for localised dates                           |
 //! | [`toplevel`]   | Open windows via `wlr-foreign-toplevel-management`          |
-//! | [`workspace`]  | Workspaces via `ext-workspace-v1`                           |
 //! | [`setup`]      | Session language/keyboard, wallpaper, pointer               |
 //! | [`state`]      | Runtime state kept across logins (Do Not Disturb)           |
 //! | [`display`]    | Monitors: modes and scale via `wlr-randr`                   |
@@ -96,7 +95,6 @@ pub mod users;
 pub mod virtual_keys;
 pub mod wave;
 pub mod weather;
-pub mod workspace;
 
 /// Initialise logging for a shell component. Honours `RUST_LOG`
 /// (defaults to `info` for Kōon crates, `warn` for everything else).

@@ -762,7 +762,7 @@ impl Panel {
         let precision = if options.enabled("time.secondPrecision") || seconds {
             Precision::Second
         } else {
-            Precision::of(&panel.clock_format)
+            Precision::of(&self.config.impulse.clock_format())
         };
         if self.clock.as_ref().is_none_or(|(p, _)| *p != precision) {
             let (task, job) = Task::job(clock::stream(precision), Message::Clock);

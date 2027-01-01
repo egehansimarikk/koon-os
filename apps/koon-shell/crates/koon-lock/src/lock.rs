@@ -190,11 +190,11 @@ impl Lock {
             place: Some(Place::of(o, CLOCK)),
         };
         let formats = (
-            config.panel.clock_format.clone(),
+            config.impulse.clock_format(),
             if o.waffle() {
                 "%A, %-d %B".into()
             } else {
-                config.panel.date_format.clone()
+                config.impulse.date_format()
             },
         );
         let screen = Screen::new(&config.lock.wallpaper, &formats.0, &formats.1)

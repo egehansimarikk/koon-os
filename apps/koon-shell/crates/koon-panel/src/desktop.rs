@@ -410,8 +410,8 @@ impl Panel {
         ui.set_clock_shown(clock);
         if clock {
             let formats = Formats {
-                time: &self.config.panel.clock_format,
-                date: &self.config.panel.date_format,
+                time: &o.clock_format(),
+                date: &o.date_format(),
             };
             let fonts = self.desktop.scenery.fonts.as_ref();
             let face = Face::new(o, fonts, self.now, formats, self.locale, false);

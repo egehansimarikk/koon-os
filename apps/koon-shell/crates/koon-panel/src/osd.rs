@@ -94,7 +94,9 @@ impl Panel {
         osd.popover.open();
         osd.warning = None;
         osd.generation += 1;
-        let timeout = Duration::from_millis(self.config.osd.timeout_ms.max(100));
+        let timeout = Duration::from_millis(
+            (self.config.impulse.number("osd.timeout") as u64).clamp(100, 60_000),
+        );
         Task::after(timeout, Message::OsdTimeout(osd.generation))
     }
 

@@ -114,7 +114,6 @@ wayland-protocols-misc = { version = "0.3", features = ["client"] }
 # As Slint has it.
 skrifa = "0.44"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-# ext-workspace-v1 (staging) for the panel's workspace indicator.
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 # libpam.so.0 is loaded at runtime (koon_core::pam): no PAM headers, no
 # bindgen, and binaries keep linking only libc.

@@ -1,5 +1,4 @@
-//! What plays, for the `MediaCard` (`ui/media.slint`) of the panel and of the
-//! lock screen.
+//! What plays, and its picture.
 
 use slint::Image;
 
@@ -13,14 +12,6 @@ const ART: f32 = 52.0;
 const RADIUS: f32 = 8.0;
 /// More of a title is never seen.
 const LONGEST: usize = 200;
-
-/// Names of the card's buttons.
-pub mod strings {
-    pub const PREVIOUS: &str = "Previous";
-    pub const PLAY: &str = "Play";
-    pub const PAUSE: &str = "Pause";
-    pub const NEXT: &str = "Next";
-}
 
 /// Album art that has been read, and for what.
 #[derive(Debug, Clone)]
@@ -144,37 +135,6 @@ impl NowPlaying {
         let info = self.info.as_ref();
         info.is_some_and(|i| i.status == PlaybackStatus::Playing)
     }
-}
-
-/// Defines `media`, which describes a [`NowPlaying`] for a `MediaCard`. The
-/// root file must export `Media`.
-#[macro_export]
-macro_rules! media_bindings {
-    () => {
-        fn media(playing: &$crate::media::NowPlaying, scale: f32) -> Media {
-            use $crate::media::strings;
-            let (title, detail) = playing.texts();
-            let is_playing = playing.is_playing();
-            let (art, art_size) = playing.art(scale);
-            let toggle = if is_playing {
-                strings::PAUSE
-            } else {
-                strings::PLAY
-            };
-            Media {
-                title: title.into(),
-                detail: detail.into(),
-                art,
-                art_size,
-                playing: is_playing,
-                has_previous: playing.info().is_some_and(|i| i.can_go_previous),
-                has_next: playing.info().is_some_and(|i| i.can_go_next),
-                previous: strings::PREVIOUS.into(),
-                toggle: toggle.into(),
-                next: strings::NEXT.into(),
-            }
-        }
-    };
 }
 
 #[cfg(test)]

@@ -464,7 +464,7 @@ impl Dock {
     fn launch(&self, number: i32) {
         let entry = self.shelf.app(number).and_then(|app| app.entry.as_ref());
         if let Some(entry) = entry
-            && let Err(err) = koon_core::launch::launch_entry(entry, &self.config.terminal)
+            && let Err(err) = koon_core::launch::launch_entry(entry, self.config.impulse.terminal())
         {
             log::error!("cannot start {}: {err}", entry.id);
         }

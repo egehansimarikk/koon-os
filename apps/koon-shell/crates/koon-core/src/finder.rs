@@ -371,13 +371,15 @@ impl Library {
                         if let Some(action) = action.and_then(|i| app.actions.get(i)) {
                             app.exec = action.exec.clone();
                         }
-                        launch::launch_entry(&app, &config.terminal).map_err(|e| e.to_string())
+                        launch::launch_entry(&app, config.impulse.terminal())
+                            .map_err(|e| e.to_string())
                     })
             }
             Deed::Copy(text) => launch::copy_to_clipboard(text).map_err(|e| e.to_string()),
             Deed::Clip(clip) => clip.copy().map_err(|e| e.to_string()),
             Deed::Run { command, terminal } => {
-                launch::run_command(command, *terminal, &config.terminal).map_err(|e| e.to_string())
+                launch::run_command(command, *terminal, config.impulse.terminal())
+                    .map_err(|e| e.to_string())
             }
             Deed::Web(url) => {
                 let open = format!("xdg-open {}", launch::shell_quote(url));

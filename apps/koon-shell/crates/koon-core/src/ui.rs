@@ -7,8 +7,6 @@ use koon_m3::{App, Dispatch, Job, Program, Task, run_program, sync_model};
 use koon_wayland::{LayerOptions, LayerWindow, Shell};
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
 
-use crate::config::Config;
-
 /// Runs a program whose windows are surfaces of the desktop shell.
 pub fn run<P: Program>(
     boot: impl FnOnce(&Shell, Dispatch<P::Message>) -> Result<(P, Task<P::Message>), PlatformError>,
@@ -38,9 +36,10 @@ macro_rules! connect {
 
 /// Chooses the font in `[appearance]`. Call it before the first window.
 pub fn init_fonts() {
-    let font = Config::load().appearance.font;
-    if !koon_theme::fonts::init(&font) {
-        log::warn!("font \"{font}\" ([appearance].font) is not installed");
+    let options = crate::impulse::Options::load();
+    let font = options.text("appearance.fonts.main");
+    if !koon_theme::fonts::init(font) {
+        log::warn!("the font \"{font}\" is not installed");
     }
 }
 

@@ -360,23 +360,6 @@ impl Layout {
     }
 }
 
-/// `strftime` clock format for the two switches.
-pub fn clock_format(h24: bool, seconds: bool) -> &'static str {
-    match (h24, seconds) {
-        (true, false) => "%H:%M",
-        (true, true) => "%H:%M:%S",
-        (false, false) => "%I:%M %p",
-        (false, true) => "%I:%M:%S %p",
-    }
-}
-
-/// Whether a clock format is 24-hour / shows seconds.
-pub fn clock_flags(format: &str) -> (bool, bool) {
-    let h12 = format.contains("%I") || format.contains("%l") || format.contains("%r");
-    let seconds = format.contains("%S") || format.contains("%T") || format.contains("%r");
-    (!h12, seconds)
-}
-
 /// A wallpaper candidate and its (lazily decoded) thumbnail.
 pub struct Wallpaper {
     pub path: PathBuf,
@@ -468,8 +451,6 @@ pub enum Message {
     AccentInput(String),
     AccentSubmit,
     Blur(bool),
-    Glass(f32),
-    GlassRelease,
     Motion(Motion),
     PerformanceMode(bool),
     DarkLoaded(Option<bool>),
@@ -477,8 +458,6 @@ pub enum Message {
     Language(bool),
 
     // Panel & notifications
-    Clock24(bool),
-    ClockSeconds(bool),
     ShowDate(bool),
     Module(Module, bool),
     Center(Option<CenterState>),
@@ -658,7 +637,7 @@ impl App {
             scale: Cell::new(1.0),
             shown: form::Shown::default(),
             tabs: Rc::default(),
-            terminal: config.terminal.clone(),
+            terminal: config.impulse.terminal().to_owned(),
             config,
             status: Status::Idle,
             light: false,
@@ -1118,15 +1097,6 @@ impl App {
                     accent.to_string(),
                 )])
             }
-            Message::Glass(value) => {
-                self.config.appearance.glass_opacity = value;
-                self.restyle();
-                Task::none()
-            }
-            Message::GlassRelease => {
-                let v = f64::from(self.config.appearance.glass());
-                self.save(vec![ConfigEdit::new("appearance", "glass_opacity", v)])
-            }
             Message::Motion(motion) => {
                 self.config.appearance.motion = motion;
                 self.restyle();
@@ -1178,14 +1148,6 @@ impl App {
             // -------------------------------------------------------------
             // Panel & notifications
             // -------------------------------------------------------------
-            Message::Clock24(h24) => {
-                let (_, seconds) = clock_flags(&self.config.panel.clock_format);
-                self.set_clock(h24, seconds)
-            }
-            Message::ClockSeconds(seconds) => {
-                let (h24, _) = clock_flags(&self.config.panel.clock_format);
-                self.set_clock(h24, seconds)
-            }
             Message::ShowDate(on) => {
                 self.config.panel.show_date = on;
                 self.save(vec![ConfigEdit::new("panel", "show_date", on)])
@@ -1620,12 +1582,6 @@ impl App {
         }
     }
 
-    fn set_clock(&mut self, h24: bool, seconds: bool) -> Task<Message> {
-        let format = clock_format(h24, seconds);
-        self.config.panel.clock_format = format.into();
-        self.save(vec![ConfigEdit::new("panel", "clock_format", format)])
-    }
-
     fn output(&self, name: &str) -> Option<&Output> {
         self.outputs
             .as_ref()?
@@ -1789,21 +1745,9 @@ async fn choose_file(tool: &'static str) -> Option<PathBuf> {
 mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     use koon_m3::testing::Ui;
 
     use super::*;
-
-    #[test]
-    fn clock_formats_roundtrip() {
-        for h24 in [true, false] {
-            for seconds in [true, false] {
-                assert_eq!(clock_flags(clock_format(h24, seconds)), (h24, seconds));
-            }
-        }
-        assert_eq!(clock_flags("%l:%M %p"), (false, false));
-        assert_eq!(clock_flags("%T"), (true, true));
-    }
 
     #[test]
     fn layout_from_xkb() {
@@ -1930,33 +1874,14 @@ mod tests {
         ui.click(strings::MOTION_FAST.get());
         assert_eq!(ui.app.config.appearance.motion, Motion::Fast);
         // Opacity needs the blur.
-        ui.assert_shows(strings::GLASS_LABEL.get());
+        ui.assert_shows("Background Transparency");
         ui.click(strings::BLUR.get());
-        assert!(!ui.app.config.appearance.blur && !ui.shows(strings::GLASS_LABEL.get()));
+        assert!(!ui.app.config.appearance.blur && !ui.shows("Background Transparency"));
 
         // The whole window changes its language at once.
         ui.click(strings::LANG_TR);
         ui.assert_shows("Vurgu rengi");
         assert_eq!(ui.window.get_page_title(), "Görünüm");
-    }
-
-    #[test]
-    fn a_slider_previews_and_then_saves() {
-        let mut ui = ui(Page::Appearance);
-        let label = strings::GLASS_LABEL.get();
-        let slider = ElementHandle::find_by_accessible_label(&ui.window, label)
-            .find(|e| e.accessible_role() == Some(AccessibleRole::Slider))
-            .unwrap();
-        slider.set_accessible_value("0.8");
-        let sent = ui.sent();
-        assert!(matches!(
-            sent[..],
-            [Message::Glass(_), Message::GlassRelease]
-        ));
-        for message in sent {
-            ui.send(message);
-        }
-        assert_eq!(ui.app.config.appearance.glass_opacity, 0.8);
     }
 
     #[test]

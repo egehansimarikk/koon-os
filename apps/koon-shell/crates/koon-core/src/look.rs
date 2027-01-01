@@ -83,27 +83,16 @@ impl Look {
     pub fn new(config: &Config, theme: &ThemeFile, light: bool) -> Self {
         let appearance = &config.appearance;
         let calm = light || appearance.performance_mode;
-        let solid = if config.impulse.enabled("appearance.transparency.enable")
-            && config
-                .impulse
-                .changed("appearance.transparency.contentTransparency")
-        {
-            (1. - config
-                .impulse
-                .number("appearance.transparency.contentTransparency") as f32)
-                .clamp(0.4, 1.)
-        } else {
-            appearance.glass().max(SOLID)
-        };
         let blurred = appearance.blur && !calm;
         let palette = crate::theme_sync::palette(config, theme);
         let mode = theme.mode();
         let see_through = Transparency::of(&config.impulse, theme, mode);
         let glass = match see_through {
-            _ if !blurred => solid,
+            None => 1.,
+            Some(_) if !blurred => SOLID,
             Some(t) => 1. - t.background,
-            None => appearance.glass(),
         };
+        let solid = glass.max(SOLID);
         let scheme = if mode == Mode::Light {
             &palette.light
         } else {
@@ -162,7 +151,7 @@ struct Transparency {
 }
 
 impl Transparency {
-    /// None: the opacity in `shell.toml`.
+    /// None: nothing does.
     fn of(opts: &crate::impulse::Options, theme: &ThemeFile, mode: Mode) -> Option<Self> {
         let key = |name: &str| format!("appearance.transparency.{name}");
         if !opts.enabled(&key("enable")) {
@@ -288,9 +277,19 @@ mod tests {
 
     #[test]
     fn glass_needs_blur() {
-        assert_eq!(look(|_| (), false).glass, 0.78);
+        assert_eq!(look(|_| (), false).glass, 1., "opaque unless asked for");
+        let enable = |c: &mut Config| {
+            c.impulse = c
+                .impulse
+                .with("appearance.transparency.enable", true.into());
+        };
+        assert!((0.78..SOLID + 0.01).contains(&look(enable, false).glass));
         for (blur, light) in [(false, false), (true, true)] {
-            let look = look(|c| c.appearance.blur = blur, light);
+            let set = |c: &mut Config| {
+                enable(c);
+                c.appearance.blur = blur;
+            };
+            let look = look(set, light);
             assert_eq!(look.glass, SOLID, "blur {blur}, light {light}");
         }
     }
@@ -345,7 +344,7 @@ mod tests {
         for color in waffle.layers {
             assert!(color.red() == color.green() && color.green() == color.blue());
         }
-        assert!(waffle.layers[0].alpha() < 255 && waffle.layers[1].alpha() == 255);
+        assert!(waffle.layers[1].alpha() == 255);
     }
 
     #[test]

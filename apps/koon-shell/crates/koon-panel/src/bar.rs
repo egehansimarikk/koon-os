@@ -944,7 +944,7 @@ impl Panel {
         let special = special.and_then(|s| s.special.as_deref());
         ui.set_special(special.unwrap_or_default().into());
 
-        let time = self.now.format(&panel.clock_format).to_string();
+        let time = self.now.format(&o.clock_format()).to_string();
         ui.set_time(refreshed(ui.get_time(), characters(&time)));
         ui.set_time_parts(refreshed(ui.get_time_parts(), stacked(&time)));
         ui.set_time_text(time.into());
@@ -957,7 +957,7 @@ impl Panel {
                 SharedString::new()
             }
         };
-        ui.set_date(date(&panel.date_format));
+        ui.set_date(date(&o.date_format()));
         ui.set_short_date(date(&format_clock(o.text("time.shortDateFormat"))));
         ui.set_utilities(refreshed(ui.get_utilities(), self.utilities()));
         let battery = self.status.battery;
@@ -1155,7 +1155,8 @@ impl Panel {
                     );
                 group.detail = format!("{} • {feels} {}", weather.temperature, weather.feels_like);
                 if let Some(read) = self.desktop.weather_read {
-                    let time = read.format(&self.config.panel.clock_format);
+                    let format = self.config.impulse.clock_format();
+                    let time = read.format(&format);
                     group.note = format!("{} {time}", text("Last refresh:", "Son yenileme:"));
                 }
                 let _ = o;

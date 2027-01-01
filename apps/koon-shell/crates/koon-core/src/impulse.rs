@@ -136,7 +136,8 @@ impl Options {
         crate::config::config_home().join("koon/impulse.json")
     }
     pub fn load() -> Self {
-        let mut result = Self::default();
+        let old = std::fs::read_to_string(crate::config::user_path()).unwrap_or_default();
+        let mut result = Self::default().inherit(&old);
         match std::fs::read_to_string(Self::path()) {
             Ok(data) => match serde_json::from_str::<Values>(&data) {
                 Ok(entries) => {
@@ -155,6 +156,53 @@ impl Options {
         }
         result
     }
+    /// With what the user's `shell.toml` says about what is an option now. Its
+    /// old defaults are no choice: Kōon Settings wrote all of them to the file.
+    fn inherit(self, toml: &str) -> Self {
+        let old: toml::Table = toml.parse().unwrap_or_default();
+        let get = |section: &str, key: &str| match section {
+            "" => old.get(key),
+            _ => old.get(section)?.get(key),
+        };
+        let text = |section, key| {
+            let text = get(section, key)?.as_str()?.trim();
+            let shipped = ["", "kitty", "%H:%M", "%a %e %b"].contains(&text);
+            (!shipped).then(|| text.to_owned())
+        };
+        let mut found: Vec<(&str, Value)> = Vec::new();
+        if let Some(terminal) = text("", "terminal") {
+            found.push(("apps.terminal", terminal.into()));
+        }
+        if let Some(font) = text("appearance", "font") {
+            found.push(("appearance.fonts.main", font.into()));
+        }
+        if let Some(clock) = text("panel", "clock_format") {
+            let format = qt_format(&clock.replace(":%S", ""));
+            found.extend(format.map(|format| ("time.format", format.into())));
+            found.push(("time.secondPrecision", clock.contains(":%S").into()));
+        }
+        let date = text("panel", "date_format").and_then(|date| qt_format(&date));
+        found.extend(date.map(|date| ("time.dateFormat", date.into())));
+        if let Some(time) = get("osd", "timeout_ms").and_then(toml::Value::as_integer)
+            && time != 1500
+        {
+            found.push(("osd.timeout", time.into()));
+        }
+        let glass = get("appearance", "glass_opacity").and_then(toml::Value::as_float);
+        if let Some(glass) = glass.filter(|glass| (0. ..=1.).contains(glass) && *glass != 0.78) {
+            let shown = ((1. - glass) * 100.).round() / 100.;
+            found.push(("appearance.transparency.enable", true.into()));
+            found.push(("appearance.transparency.automatic", false.into()));
+            found.push((
+                "appearance.transparency.backgroundTransparency",
+                shown.into(),
+            ));
+        }
+        found.retain(|(key, value)| validate(key, value).is_ok());
+        let with = |all: Self, (key, value)| all.with(key, value);
+        found.into_iter().fold(self, with)
+    }
+
     pub fn save(key: &str, value: Value) -> io::Result<Self> {
         validate(key, &value)?;
         crate::atomic::edit(
@@ -209,38 +257,61 @@ impl Options {
     pub fn changed(&self, key: &str) -> bool {
         self.0.get(key) != DEFAULTS.get(key)
     }
+    /// The `strftime` format of the clock.
+    pub fn clock_format(&self) -> String {
+        let time = format_clock(self.text("time.format"));
+        if self.enabled("time.secondPrecision") && !time.contains("%S") {
+            return time.replace("%M", "%M:%S");
+        }
+        time
+    }
+    /// The one of the date beside it.
+    pub fn date_format(&self) -> String {
+        format_clock(self.text("time.dateFormat"))
+    }
+    /// The terminal: `<terminal> -e <command>`.
+    pub fn terminal(&self) -> &str {
+        self.text("apps.terminal")
+    }
     pub fn waffle(&self) -> bool {
         self.text("panelFamily") == "waffle"
     }
 }
-/// Translate Qt date patterns once when configuration changes. Unrecognised
-/// characters stay literal, including percent signs.
+/// What Qt and `strftime` call the same part of a date.
+const PARTS: [(&str, &str); 19] = [
+    ("yyyy", "%Y"),
+    ("yy", "%y"),
+    ("MMMM", "%B"),
+    ("MMM", "%b"),
+    ("MM", "%m"),
+    ("M", "%-m"),
+    ("dddd", "%A"),
+    ("ddd", "%a"),
+    ("dd", "%d"),
+    ("d", "%-d"),
+    ("HH", "%H"),
+    ("H", "%-H"),
+    ("hh", "%H"),
+    ("h", "%-H"),
+    ("mm", "%M"),
+    ("ss", "%S"),
+    ("AP", "%p"),
+    ("ap", "%P"),
+    ("%", "%%"),
+];
+
+/// A `strftime` format from one of Qt. What is not known stays as it is.
 pub fn format_clock(mut value: &str) -> String {
+    // With a half of the day, an hour is one of twelve.
+    let half = value.to_lowercase().contains("ap");
     let mut result = String::new();
     while !value.is_empty() {
-        if let Some((key, code)) = [
-            ("yyyy", "%Y"),
-            ("yy", "%y"),
-            ("MMMM", "%B"),
-            ("MMM", "%b"),
-            ("MM", "%m"),
-            ("dddd", "%A"),
-            ("ddd", "%a"),
-            ("dd", "%d"),
-            ("d", "%-d"),
-            ("hh", "%H"),
-            ("HH", "%H"),
-            ("h", "%-H"),
-            ("mm", "%M"),
-            ("ss", "%S"),
-            ("AP", "%p"),
-            ("ap", "%P"),
-            ("%", "%%"),
-        ]
-        .into_iter()
-        .find(|(k, _)| value.starts_with(k))
-        {
-            result.push_str(code);
+        if let Some((key, code)) = PARTS.into_iter().find(|(k, _)| value.starts_with(k)) {
+            result.push_str(match key {
+                "hh" if half => "%I",
+                "h" if half => "%-I",
+                _ => code,
+            });
             value = &value[key.len()..];
         } else {
             let c = value.chars().next().unwrap();
@@ -249,6 +320,23 @@ pub fn format_clock(mut value: &str) -> String {
         }
     }
     result
+}
+
+/// The other way round, if all of it has a name.
+fn qt_format(strftime: &str) -> Option<String> {
+    let mut result = String::new();
+    let mut rest = strftime;
+    while let Some(i) = rest.find('%') {
+        result.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let more = [("%I", "hh"), ("%l", "h"), ("%-I", "h"), ("%e", "d")];
+        let known = PARTS.into_iter().map(|(qt, code)| (code, qt)).chain(more);
+        let (code, qt) = known.rev().find(|(code, _)| rest.starts_with(code))?;
+        result.push_str(qt);
+        rest = &rest[code.len()..];
+    }
+    result.push_str(rest);
+    Some(result)
 }
 
 #[cfg(test)]
@@ -267,5 +355,46 @@ mod tests {
         }
         assert!(validate("panelFamily", &Value::from("invalid")).is_err());
         assert!(validate("overview.rows", &Value::from(0)).is_err());
+    }
+
+    #[test]
+    fn a_format_goes_both_ways() {
+        for (qt, strftime) in [
+            ("hh:mm", "%H:%M"),
+            ("h:mm ap", "%-I:%M %P"),
+            ("hh:mm AP", "%I:%M %p"),
+            ("ddd, dd/MM", "%a, %d/%m"),
+            ("d MMMM yyyy", "%-d %B %Y"),
+        ] {
+            assert_eq!(format_clock(qt), strftime);
+            if qt != "hh:mm AP" {
+                assert_eq!(qt_format(strftime).as_deref(), Some(qt));
+            }
+        }
+        assert_eq!(qt_format("%I:%M %p").as_deref(), Some("hh:mm AP"));
+        assert_eq!(qt_format("%a %e %b").as_deref(), Some("ddd d MMM"));
+        assert_eq!(qt_format("week %V"), None);
+    }
+
+    #[test]
+    fn the_old_file_is_still_heard() {
+        let o = Options::default().inherit(
+            "terminal = \"foot\"\n[appearance]\nglass_opacity = 0.7\nfont = \"\"\n\
+             [panel]\nclock_format = \"%I:%M:%S %p\"\n[osd]\ntimeout_ms = 2500\n",
+        );
+        assert_eq!(o.terminal(), "foot");
+        assert_eq!(o.clock_format(), "%I:%M:%S %p");
+        assert_eq!(o.number("osd.timeout"), 2500.);
+        assert_eq!(
+            o.number("appearance.transparency.backgroundTransparency"),
+            0.3
+        );
+        assert!(!o.changed("appearance.fonts.main") && !o.changed("time.dateFormat"));
+        let shipped =
+            "terminal = \"kitty\"\n[appearance]\nglass_opacity = 0.78\n[osd]\ntimeout_ms = 1500";
+        let shipped = Options::default().inherit(shipped);
+        assert!(!shipped.changed("apps.terminal") && !shipped.changed("osd.timeout"));
+        assert!(!shipped.enabled("appearance.transparency.enable"));
+        assert!(Options::default().inherit("not [ toml").text("time.format") == "hh:mm");
     }
 }

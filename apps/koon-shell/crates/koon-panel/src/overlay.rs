@@ -781,7 +781,7 @@ impl Panel {
         ui.set_faint(faint.clamp(0.05, 1.) as f32);
         ui.set_time(
             self.now
-                .format(&self.config.panel.clock_format)
+                .format(&self.config.impulse.clock_format())
                 .to_string()
                 .into(),
         );

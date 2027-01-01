@@ -131,7 +131,6 @@ strings! {
     GLASS: "Glass", "Cam";
     BLUR: "Blur behind panel, dock and launcher", "Panel, dock ve başlatıcının arkasını bulanıklaştır";
     BLUR_HINT: "Without blur these surfaces turn nearly opaque and need less of the graphics card.", "Bulanıklık olmadan bu yüzeyler neredeyse opak olur ve ekran kartını daha az yorar.";
-    GLASS_LABEL: "Opacity", "Opaklık";
     MOTION: "Animations", "Animasyonlar";
     MOTION_SMOOTH: "Smooth", "Akıcı";
     MOTION_SMOOTH_HINT: "Tuned springs (default)", "Yaylı geçişler (varsayılan)";
