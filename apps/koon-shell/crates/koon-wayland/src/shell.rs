@@ -61,6 +61,10 @@ pub struct Output {
     pub name: String,
     /// Logical pixels.
     pub size: (i32, i32),
+    /// Its own pixels, as it stands.
+    pub pixels: (i32, i32),
+    /// Of its upper left corner among the other screens, in logical pixels.
+    pub position: (i32, i32),
 }
 
 impl Output {
@@ -111,10 +115,16 @@ impl Shared {
         let output = |handle: WlOutput| {
             let info = state.outputs.info(&handle)?;
             let size = info.logical_size.unwrap_or_default();
+            let mode = info.modes.iter().find(|mode| mode.current);
+            let (w, h) = mode.map_or(size, |mode| mode.dimensions);
+            // Turned by 90° or 270°, it is as wide as it was high.
+            let turned = (w > h) != (size.0 > size.1) && w != h;
             Some(Output {
                 handle,
                 name: info.name.unwrap_or_default(),
                 size,
+                pixels: if turned { (h, w) } else { (w, h) },
+                position: info.logical_position.unwrap_or_default(),
             })
         };
         state.outputs.outputs().filter_map(output).collect()

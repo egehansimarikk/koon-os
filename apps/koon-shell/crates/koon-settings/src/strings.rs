@@ -66,12 +66,9 @@ strings! {
     PAGE_ADVANCED: "Advanced", "Gelişmiş";
     STORE_ONLY: "Saved only · No effect", "Yalnızca kaydedilir · Etkisi yok";
     APPLY_START: "After component restart", "Bileşen yeniden başlatılınca";
-    APPLY_USE: "On next use", "Sonraki kullanımda";
-    PARTIAL: "Partial support", "Kısmi destek";
     FILTER_INACTIVE: "Show only settings without immediate effect", "Yalnızca anında uygulanmayan ayarları göster";
     STORED_STATUS: "Saved only", "Yalnızca kaydedildi";
     FIND_OPTION: "Filter options", "Seçenekleri filtrele";
-    SHELL_FAMILY: "Panel family", "Panel ailesi";
     RESTORE_VALUE: "Reset", "Sıfırla";
     EFFECTS: "Window effects", "Pencere efektleri";
     PAGE_NETWORK: "Network & Bluetooth", "Ağ ve Bluetooth";
@@ -131,7 +128,6 @@ strings! {
     GLASS: "Glass", "Cam";
     BLUR: "Blur behind panel, dock and launcher", "Panel, dock ve başlatıcının arkasını bulanıklaştır";
     BLUR_HINT: "Without blur these surfaces turn nearly opaque and need less of the graphics card.", "Bulanıklık olmadan bu yüzeyler neredeyse opak olur ve ekran kartını daha az yorar.";
-    GLASS_LABEL: "Opacity", "Opaklık";
     MOTION: "Animations", "Animasyonlar";
     MOTION_SMOOTH: "Smooth", "Akıcı";
     MOTION_SMOOTH_HINT: "Tuned springs (default)", "Yaylı geçişler (varsayılan)";
@@ -157,17 +153,13 @@ strings! {
     DND: "Do Not Disturb", "Rahatsız Etme";
     DND_HINT: "Notifications go to the history drawer without a popup; critical ones still show.", "Bildirimler açılır pencere göstermeden geçmişe düşer; kritik olanlar yine görünür.";
     NOTIFY_OFFLINE: "koon-notify is not running", "koon-notify çalışmıyor";
-    TOAST_DURATION: "Popup duration", "Gösterim süresi";
     POSITION: "Popup position", "Konum";
     TOP_RIGHT: "Top right", "Sağ üst";
     BOTTOM_RIGHT: "Bottom right", "Sağ alt";
 
     // Dock
     DOCK_LOOK: "Look & behaviour", "Görünüm ve davranış";
-    ICON_SIZE: "Icon size", "Simge boyutu";
-    MAGNIFICATION: "Wave magnification", "Dalga büyütmesi";
-    INTELLI_HIDE: "Intelli-hide", "Akıllı gizleme";
-    INTELLI_HIDE_HINT: "Hides when a window overlaps the dock. Touch the bottom edge to bring it back.", "Bir pencere dock ile çakıştığında gizlenir. Alt kenara dokununca geri gelir.";
+    DOCK_HINT: "The dock is there while no window has the focus. Touch the bottom edge to bring it up, or keep it in place with its first button.", "Hiçbir pencere odakta değilken dock görünür. Alt kenara dokunarak çağırın veya ilk düğmesiyle sabit tutun.";
     PINNED: "Pinned apps", "Sabitlenen uygulamalar";
     NO_PINS: "Nothing pinned. Right-click an app in the dock to pin it.", "Sabitlenen uygulama yok. Dock'ta bir uygulamaya sağ tıklayıp sabitleyin.";
     NOT_INSTALLED: "Not installed", "Kurulu değil";

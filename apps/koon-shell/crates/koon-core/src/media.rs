@@ -1,5 +1,4 @@
-//! What plays, for the `MediaCard` (`ui/media.slint`) of the panel and of the
-//! lock screen.
+//! What plays, and its picture.
 
 use slint::Image;
 
@@ -14,35 +13,41 @@ const RADIUS: f32 = 8.0;
 /// More of a title is never seen.
 const LONGEST: usize = 200;
 
-/// Names of the card's buttons.
-pub mod strings {
-    pub const PREVIOUS: &str = "Previous";
-    pub const PLAY: &str = "Play";
-    pub const PAUSE: &str = "Pause";
-    pub const NEXT: &str = "Next";
-}
-
 /// Album art that has been read, and for what.
 #[derive(Debug, Clone)]
 pub struct Art(Source, Option<Pixels>);
 
+impl Art {
+    pub fn picture(&self) -> Option<&Pixels> {
+        self.1.as_ref()
+    }
+}
+
 /// A player and the picture of what it plays.
-#[derive(Default)]
 pub struct NowPlaying {
     info: Option<MediaInfo>,
     source: Option<Source>,
     art: Option<Cover>,
     request: Request,
-    offline: bool,
+    /// Size and radius of the picture.
+    size: (f32, f32),
+}
+
+impl Default for NowPlaying {
+    fn default() -> Self {
+        Self::sized(ART, RADIUS)
+    }
 }
 
 impl NowPlaying {
-    /// One that shows only pictures on this computer, for the lock screen: it
-    /// loads nothing from the network.
-    pub fn offline() -> Self {
+    /// One with a picture of `size` logical pixels.
+    pub fn sized(size: f32, radius: f32) -> Self {
         Self {
-            offline: true,
-            ..Self::default()
+            info: None,
+            source: None,
+            art: None,
+            request: Request::default(),
+            size: (size, radius),
         }
     }
 
@@ -59,7 +64,6 @@ impl NowPlaying {
         let source = info.as_ref().and_then(|i| match i.art.clone()? {
             // Players write the next picture to the same file.
             ArtUrl::File(path) => Some(Source::File(path, format!("{}\n{}", i.album, i.title))),
-            ArtUrl::Remote(_) if self.offline => None,
             ArtUrl::Remote(url) => Some(Source::Remote(url)),
         });
         self.info = info;
@@ -78,7 +82,7 @@ impl NowPlaying {
         if let Source::Remote(url) = &source
             && let Some(picture) = art::cached(url)
         {
-            self.art = Some(Cover::new(&picture, ART, RADIUS));
+            self.art = Some(Cover::new(&picture, self.size.0, self.size.1));
             return None;
         }
         Some(async move {
@@ -87,10 +91,14 @@ impl NowPlaying {
         })
     }
 
-    pub fn show(&mut self, Art(source, picture): Art) {
-        if self.source.as_ref() == Some(&source) {
-            self.art = picture.as_ref().map(|p| Cover::new(p, ART, RADIUS));
+    /// Whether it was still wanted.
+    pub fn show(&mut self, Art(source, picture): Art) -> bool {
+        let wanted = self.source.as_ref() == Some(&source);
+        if wanted {
+            let (size, radius) = self.size;
+            self.art = picture.as_ref().map(|p| Cover::new(p, size, radius));
         }
+        wanted
     }
 
     /// The picture and its size in logical pixels. Without one, both are empty.
@@ -115,37 +123,6 @@ impl NowPlaying {
         let info = self.info.as_ref();
         info.is_some_and(|i| i.status == PlaybackStatus::Playing)
     }
-}
-
-/// Defines `media`, which describes a [`NowPlaying`] for a `MediaCard`. The
-/// root file must export `Media`.
-#[macro_export]
-macro_rules! media_bindings {
-    () => {
-        fn media(playing: &$crate::media::NowPlaying, scale: f32) -> Media {
-            use $crate::media::strings;
-            let (title, detail) = playing.texts();
-            let is_playing = playing.is_playing();
-            let (art, art_size) = playing.art(scale);
-            let toggle = if is_playing {
-                strings::PAUSE
-            } else {
-                strings::PLAY
-            };
-            Media {
-                title: title.into(),
-                detail: detail.into(),
-                art,
-                art_size,
-                playing: is_playing,
-                has_previous: playing.info().is_some_and(|i| i.can_go_previous),
-                has_next: playing.info().is_some_and(|i| i.can_go_next),
-                previous: strings::PREVIOUS.into(),
-                toggle: toggle.into(),
-                next: strings::NEXT.into(),
-            }
-        }
-    };
 }
 
 #[cfg(test)]
@@ -229,8 +206,5 @@ mod tests {
         assert_eq!(playing.art(1.0).1, 0.0, "not the old one while it loads");
         playing.show(Art(first, Some(Pixels::new(80, 80))));
         assert_eq!(playing.art(1.0).1, 0.0, "too late");
-
-        let mut locked = NowPlaying::offline();
-        assert!(locked.set(remote("http://a.test/1")).is_none());
     }
 }

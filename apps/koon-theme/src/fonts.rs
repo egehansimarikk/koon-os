@@ -28,12 +28,26 @@ pub fn init(preferred: &str) -> bool {
     preferred.is_empty() || wanted.is_some()
 }
 
+thread_local! {
+    static MONO_FONT: OnceCell<SharedString> = const { OnceCell::new() };
+}
+
+/// Chooses `Theme.mono`: `preferred` if it is installed. Call it before the
+/// first window is made.
+pub fn init_mono(preferred: &str) {
+    let mut fonts = shared_collection();
+    let wanted = Some(preferred.trim()).filter(|name| !name.is_empty());
+    if let Some(id) = wanted.and_then(|name| fonts.family_id(name))
+        && let Some(name) = fonts.family_name(id)
+    {
+        let name = SharedString::from(name);
+        let _ = MONO_FONT.with(|font| font.set(name));
+    }
+}
+
 /// The font for `Theme.mono`. Slint takes names of installed fonts only, so
 /// `monospace` would be the same font as all other text.
 pub fn mono() -> SharedString {
-    thread_local! {
-        static MONO_FONT: OnceCell<SharedString> = const { OnceCell::new() };
-    }
     MONO_FONT.with(|font| font.get_or_init(find_mono).clone())
 }
 

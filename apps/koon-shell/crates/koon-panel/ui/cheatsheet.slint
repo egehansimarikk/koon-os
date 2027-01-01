@@ -1,0 +1,170 @@
+// The shortcuts of the session as it is, and the periodic table.
+
+import { Icon, PillScroll, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { IconPress, KeyCap, Label, Panel, TextPress } from "@koon-shell/ii.slint";
+
+export struct Shortcut {
+    // The keys that are held; empty for a key on its own.
+    held: [string],
+    key: string,
+    text: string,
+}
+export struct ShortcutGroup {
+    title: string,
+    lines: [Shortcut],
+}
+export struct ShortcutColumn {
+    groups: [ShortcutGroup],
+    // How wide the widest keys are.
+    letters: int,
+}
+export struct Element {
+    row: int,
+    column: int,
+    number: int,
+    symbol: string,
+    name: string,
+    weight: string,
+}
+
+export component CheatsheetWindow inherits Window {
+    in property <[ShortcutColumn]> columns;
+    in property <[Element]> elements;
+    in property <length> key-size: 12px;
+    in property <length> text-size: 12px;
+    in property <string> title-family;
+    in property <[string]> tabs;
+    in property <string> close-label;
+    in-out property <int> tab;
+    callback leave();
+    public function opening() { keys.focus(); }
+    background: transparent;
+    TouchArea { clicked => { root.leave(); } }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            if (event.modifiers.control && (event.text == Key.Tab || event.text == Key.PageDown || event.text == Key.PageUp)) {
+                root.tab = 1 - root.tab;
+                return accept;
+            }
+            if (event.text == Key.RightArrow) { flick.content-x = max(flick.width - flick.content-width, flick.content-x - 240px); return accept; }
+            if (event.text == Key.LeftArrow) { flick.content-x = min(0px, flick.content-x + 240px); return accept; }
+            return reject;
+        }
+    }
+    card := Panel {
+        width: min(root.width - 48px, max(root.width * 0.7, root.tab == 1 ? 18 * 58px + 40px : 0px) + 40px);
+        height: min(root.height - 48px, root.height * 0.7 + 100px);
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    border-radius: self.height / 2;
+                    background: Look.layer1;
+                    HorizontalLayout {
+                        padding: 4px;
+                        spacing: 4px;
+                        for name[i] in root.tabs: TextPress {
+                            text: name;
+                            icon: i == 0 ? @image-url("../../koon-core/ui/icons/keyboard.svg") : @image-url("../../koon-core/ui/icons/flask.svg");
+                            on: root.tab == i;
+                            base: transparent;
+                            base-on: Theme.secondary-container;
+                            ink-on: Theme.on-secondary-container;
+                            clicked => { root.tab = i; keys.focus(); }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                flick := Flickable {
+                    visible: root.tab == 0;
+                    interactive: true;
+                    content-width: max(self.width, lines.preferred-width);
+                    content-height: self.height;
+                    lines := HorizontalLayout {
+                        alignment: start;
+                        spacing: 24px;
+                        for column in root.columns: VerticalLayout {
+                            alignment: start;
+                            spacing: 14px;
+                            for group in column.groups: VerticalLayout {
+                                alignment: start;
+                                spacing: 7px;
+                                Text {
+                                    text: group.title;
+                                    color: Theme.on-surface;
+                                    font-family: root.title-family;
+                                    font-size: 22px;
+                                }
+                                for line in group.lines: HorizontalLayout {
+                                    height: root.key-size + 14px;
+                                    spacing: 16px;
+                                    HorizontalLayout {
+                                        width: column.letters * root.key-size * 0.61;
+                                        alignment: start;
+                                        spacing: 4px;
+                                        for key in line.held: VerticalLayout {
+                                            alignment: center;
+                                            KeyCap { key: key; size: root.key-size; quiet: true; }
+                                        }
+                                        if line.held.length > 0 && line.key != "": Text { text: "+"; font-size: root.text-size; color: Theme.on-surface; vertical-alignment: center; }
+                                        if line.key != "": VerticalLayout {
+                                            alignment: center;
+                                            KeyCap { key: line.key; size: root.key-size; }
+                                        }
+                                    }
+                                    Label { text: line.text; font-size: root.text-size; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.tab == 1: Flickable {
+                    content-width: max(self.width, 18 * 58px);
+                    content-height: max(self.height, 9 * 58px + 16px);
+                    Rectangle {
+                        width: 18 * 58px - 6px;
+                        height: 9 * 58px + 10px;
+                        for element in root.elements: Rectangle {
+                            x: element.column * 58px;
+                            y: element.row * 58px + (element.row >= 7 ? 16px : 0px);
+                            width: 52px;
+                            height: 52px;
+                            border-radius: Look.round-small;
+                            background: hover.has-hover ? Look.layer3 : Look.layer2;
+                            accessible-role: text;
+                            accessible-label: element.number + " " + element.name + " " + element.weight;
+                            Text { x: 5px; y: 3px; text: element.number; font-size: 9px; color: Theme.on-surface-variant; accessible-role: none; }
+                            Text { x: parent.width - self.width - 5px; y: 3px; text: element.weight; font-size: 9px; color: Theme.on-surface-variant; accessible-role: none; }
+                            Text { y: 14px; text: element.symbol; font-size: 18px; color: Theme.secondary; accessible-role: none; }
+                            Text {
+                                y: parent.height - self.height - 3px;
+                                width: parent.width - 4px;
+                                horizontal-alignment: center;
+                                overflow: elide;
+                                text: element.name;
+                                font-size: 8px;
+                                color: Theme.on-surface;
+                                accessible-role: none;
+                            }
+                            hover := TouchArea { }
+                        }
+                    }
+                }
+            }
+        }
+        IconPress {
+            x: parent.width - self.width - 20px;
+            y: 20px;
+            label: root.close-label;
+            icon: @image-url("../../koon-core/ui/icons/close.svg");
+            clicked => { root.leave(); }
+        }
+    }
+}

@@ -39,13 +39,17 @@ pub fn settle() {
 }
 
 /// Saves how the window looks at this size, once nothing moves any more, as
-/// `name.png`.
+/// `name.png`. Without `KOON_SHOTS` it only does what the window can notice, so
+/// that a test sees the same with and without pictures.
 pub fn shot(ui: &impl ComponentHandle, name: &str, width: f32, height: f32) {
-    let Some(folder) = folder() else { return };
     let window = ui.window();
     let before = window.size().to_logical(window.scale_factor());
     window.set_size(LogicalSize::new(width, height));
     settle();
+    let Some(folder) = folder() else {
+        window.set_size(before);
+        return;
+    };
     let picture = window.take_snapshot().expect("the window can be drawn");
     window.set_size(before);
     std::fs::create_dir_all(&folder).expect("KOON_SHOTS can be written to");

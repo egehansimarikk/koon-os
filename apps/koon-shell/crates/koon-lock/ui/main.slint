@@ -1,119 +1,630 @@
-import { Kind, Scheme, Theme } from "@koon-theme";
-import { Look } from "@koon-shell/shell.slint";
-import { Media, MediaCard } from "@koon-shell/media.slint";
-import { GlassButton, LoginCard, Pill, Session, SessionPills, SessionScreen } from "@koon-shell/session.slint";
+import { Curve, Dots, FocusRing, Icon, Kind, Scheme, Theme } from "@koon-theme";
+import { Avatar, Entrance, Look, MenuCard, MenuRow, Shake } from "@koon-shell/shell.slint";
+import { ClockDigits, ClockFace, ClockLayer, DesktopClock } from "@koon-shell/clock.slint";
+import { IconPress, Label } from "@koon-shell/ii.slint";
+import { Digits, Pill, Session } from "@koon-shell/session.slint";
 
-export { Kind, Look, Media, Pill, Scheme, Session, Theme }
+export { ClockDigits, ClockFace, ClockLayer, Kind, Look, Pill, Scheme, Session, Theme }
 
-// What the computer can be told to do. Its first click only asks for another.
+// What the computer can be told to do.
 export struct Action {
     icon: image,
     label: string,
-    confirm: string,
+}
+
+// A picture and a word about the state of something.
+export struct Sign {
+    icon: image,
+    text: string,
+    kind: Kind,
 }
 
 export global Strings {
     in property <string> unlock;
+    in property <string> password;
     in property <string> show-password;
-    in property <string> hide-password;
+    in property <string> power;
+}
+
+// What is typed. Nobody sees more of it than how long it is.
+component Secret inherits Rectangle {
+    in property <string> value;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <bool> revealed;
+    // A shape for every character, or none to show dots.
+    in property <bool> shaped;
+    in property <[string]> shapes;
+    in property <color> ink: Theme.on-surface;
+    in property <color> ink-quiet: Theme.on-surface-variant;
+    in property <length> font-size: Theme.text-body;
+    callback edited(text: string);
+    callback submit();
+    property <bool> drawn: root.shaped && !root.revealed;
+    property <length> side: 20px;
+    property <length> written: root.shapes.length * root.side;
+    forward-focus: input;
+    clip: true;
+    changed value => {
+        if (input.text != root.value) {
+            input.text = root.value;
+            input.set-selection-offsets(100000, 100000);
+        }
+    }
+    init => { input.text = root.value; }
+    Text {
+        // Beside the cursor.
+        x: 4px;
+        width: parent.width - 4px;
+        height: parent.height;
+        visible: root.value == "";
+        text: root.placeholder;
+        color: root.ink-quiet;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    input := TextInput {
+        x: 0px;
+        width: max(root.width, self.preferred-width);
+        height: parent.height;
+        read-only: !root.enabled;
+        color: root.drawn ? transparent : root.ink;
+        font-size: root.font-size;
+        input-type: root.revealed ? InputType.text : InputType.password;
+        single-line: true;
+        vertical-alignment: center;
+        selection-background-color: root.drawn ? transparent : Theme.primary;
+        selection-foreground-color: root.drawn ? transparent : Theme.on-primary;
+        accessible-role: text-input;
+        accessible-label: Strings.password;
+        accessible-placeholder-text: root.placeholder;
+        edited => { root.edited(self.text); }
+        accepted => { root.submit(); }
+        // The shapes have no cursor to move.
+        key-pressed(event) => {
+            if (root.drawn && (event.text == Key.LeftArrow || event.text == Key.RightArrow
+                || event.text == Key.Home || event.text == Key.End || event.text == Key.Delete)) {
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+        cursor-position-changed(cursor) => {
+            if (cursor.x + self.x < 0px) {
+                self.x = -cursor.x;
+            } else if (cursor.x + self.x > root.width - 2px) {
+                self.x = root.width - 2px - cursor.x;
+            }
+        }
+    }
+    if root.drawn: Rectangle {
+        x: min(0px, root.width - root.written - 4px);
+        width: root.written + 4px;
+        animate x { duration: Look.calm ? 0ms : Theme.fast; easing: Curve.decelerate; }
+        for shape[index] in root.shapes: Rectangle {
+            property <float> grown;
+            x: index * root.side;
+            width: root.side;
+            height: root.side;
+            animate grown { duration: Look.calm ? 0ms : Theme.medium; easing: Curve.decelerate; }
+            init => { self.grown = 1; }
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 18px * parent.grown;
+                height: self.width;
+                viewbox-width: 18;
+                viewbox-height: 18;
+                fill: Theme.primary.mix(root.ink, 1 - parent.grown);
+                commands: shape;
+            }
+        }
+        Rectangle {
+            x: root.written + 1px;
+            width: 2px;
+            height: root.side;
+            visible: input.has-focus;
+            background: Theme.primary;
+        }
+    }
+    if root.drawn: TouchArea {
+        mouse-cursor: text;
+        clicked => { input.focus(); }
+    }
+}
+
+// A group of controls at the lower edge.
+component Island inherits Rectangle {
+    width: content.preferred-width;
+    height: 56px;
+    border-radius: self.height / 2;
+    background: Theme.surface-container;
+    content := HorizontalLayout {
+        padding: 8px;
+        spacing: 4px;
+        @children
+    }
+}
+
+component SignView inherits HorizontalLayout {
+    in property <Sign> sign;
+    in property <color> ink: Theme.on-surface-variant;
+    property <color> tint: root.sign.kind == Kind.err ? Theme.error : root.ink;
+    padding-left: 10px;
+    padding-right: 10px;
+    spacing: 6px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.sign.text;
+    VerticalLayout {
+        alignment: LayoutAlignment.center;
+        Icon { source: root.sign.icon; size: 20px; colorize: root.tint; }
+    }
+    Text {
+        text: root.sign.text;
+        color: root.tint;
+        font-size: Theme.text-body;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
 }
 
 // Covers one screen. All screens show the same, also what is typed.
 export component LockWindow inherits Window {
-    in property <image> picture;
-    in property <string> initial;
     in property <string> user-name;
+    in property <string> initial;
+    in property <image> picture;
 
     in property <string> password;
+    in property <[string]> shapes;
+    in property <bool> shaped;
     in property <string> placeholder;
     in property <bool> checking;
     in property <string> error;
-    in property <string> caps-lock;
+    // What PAM says, or that Caps Lock is on.
     in property <string> info;
+    in property <bool> warning;
     in property <int> failures;
     // Goes up when the field is to have the keyboard again.
     in property <int> prompts;
+    // What the right password does: unlock, or one of the actions.
+    in property <image> go-icon;
+    in property <string> go-label;
 
-    in property <bool> allow-power;
-    in property <bool> centered;
-    in property <bool> show-media;
-    in property <Media> media;
+    in property <image> finger;
+    in property <image> user-icon;
+    in property <Sign> layout;
+    in property <bool> has-battery;
+    in property <Sign> battery;
+    in property <bool> has-network;
+    in property <Sign> network;
     in property <[Action]> actions;
-    // The action that waits for its second click, or -1.
-    in property <int> armed: -1;
+    // The one that waits for the password, or -1.
+    in property <int> target: -1;
+
+    in property <bool> blur;
+    in property <bool> clock-shown;
+    in property <ClockFace> face;
+    in property <color> ink;
+    in property <string> status;
+    in property <image> status-icon;
+    in property <bool> centered: true;
+    in property <float> clock-x;
+    in property <float> clock-y;
+    out property <float> clock-width: desktop-clock.preferred-width / 1px;
+    out property <float> clock-height: desktop-clock.preferred-height / 1px;
+
+    // The wallpaper is, and light text needs it darker.
+    in property <bool> bright;
+    // Waffle: the password is asked for once somebody is there.
+    in property <bool> asking;
 
     callback edited(text: string);
-    callback submit();
-    callback previous();
-    callback toggle-playing();
-    callback next();
+    callback submit(stay-awake: bool);
     callback act(index: int);
     callback escape();
     callback typed(text: string, shift: bool);
     callback caps-lock-pressed();
+    callback control-held(held: bool);
+    callback wake();
     callback resized();
+
+    property <bool> waffle: Look.waffle;
+    property <bool> menu-open;
+    property <bool> ready: root.password != "" && !root.checking;
 
     public function enter() {
         root.resized();
-        card.enter();
+        entrance.play();
+        root.take-focus();
     }
-    changed prompts => { card.focus(); }
+    function take-focus() {
+        if (root.waffle) { field.focus(); } else { island-field.focus(); }
+    }
+    changed prompts => { root.take-focus(); }
+    changed width => { root.resized(); }
+    changed height => { root.resized(); }
+    // The clock's place follows from its size, which is known only once its parts exist.
+    changed clock-width => { root.resized(); }
+    changed clock-height => { root.resized(); }
 
     background: Theme.surface-dim;
-    forward-focus: card;
+    forward-focus: keys;
+    entrance := Entrance { }
+    shake := Shake { count: root.failures; }
 
-    SessionScreen {
-        centered: root.centered;
-        escape => { root.escape(); }
-        typed(text, shift) => { root.typed(text, shift); }
-        caps-lock-pressed => { root.caps-lock-pressed(); }
-        resized => { root.resized(); }
-
-        card := LoginCard {
-            picture: root.picture;
-            initial: root.initial;
-            name: root.user-name;
-            answer: root.password;
-            placeholder: root.placeholder;
-            action: Strings.unlock;
-            show-password: Strings.show-password;
-            hide-password: Strings.hide-password;
-            checking: root.checking;
-            error: root.error;
-            caps-lock: root.caps-lock;
-            info: root.info;
-            failures: root.failures;
-            edited(text) => { root.edited(text); }
-            submit => { root.submit(); }
-        }
-
-        SessionPills {
-            x: parent.width - self.width - 16px;
-            y: 16px;
-        }
-
-        VerticalLayout {
-            x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - 24px;
-            width: min(420px, parent.width - 32px);
-            height: self.preferred-height;
-            spacing: 16px;
-            // The password comes first where there is little room.
-            if root.show-media && root.height >= 640px: MediaCard {
-                media: root.media;
-                previous => { root.previous(); }
-                toggle => { root.toggle-playing(); }
-                next => { root.next(); }
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.menu-open) { root.menu-open = false; } else { root.escape(); }
+                return EventResult.accept;
             }
-            if root.allow-power: HorizontalLayout {
-                alignment: center;
-                spacing: 12px;
-                for action[index] in root.actions: GlassButton {
-                    icon: action.icon;
+            if (event.text == Key.Control || event.text == Key.ControlR) {
+                root.control-held(true);
+                return EventResult.reject;
+            }
+            if (event.text == Key.CapsLock) {
+                root.caps-lock-pressed();
+                return EventResult.reject;
+            }
+            if (event.text == Key.Return && event.modifiers.control) {
+                root.submit(true);
+                return EventResult.accept;
+            }
+            // These only say that somebody is there.
+            let waking = root.waffle && !root.asking && (event.text == " " || event.text == Key.Return);
+            root.typed(event.text, event.modifiers.shift);
+            return waking ? EventResult.accept : EventResult.reject;
+        }
+        capture-key-released(event) => {
+            if (event.text == Key.Control || event.text == Key.ControlR) { root.control-held(false); }
+            return EventResult.reject;
+        }
+
+        // --- The wallpaper ---
+        Rectangle {
+            background: @linear-gradient(145deg, Theme.surface-dim 0%, Theme.surface-container 60%,
+                Theme.surface-container-high 100%);
+        }
+        if !root.waffle: Image {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            source: root.blur ? Session.blurred : Session.wallpaper;
+            opacity: self.source.width > 0 ? 1 : 0;
+            animate opacity { duration: Theme.medium; easing: ease-out; }
+            accessible-role: none;
+        }
+        if !root.waffle && root.blur: Rectangle { background: Theme.surface.with-alpha(0.3); }
+        if root.waffle: Image {
+            x: 0;
+            y: Look.calm ? 0px : -(1 - entrance.progress) * root.height;
+            width: 100%;
+            height: 100%;
+            source: Session.wallpaper;
+            accessible-role: none;
+        }
+        if root.waffle: Image {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            source: Session.blurred;
+            opacity: root.asking ? 1 : 0;
+            animate opacity { duration: Theme.medium; easing: ease-out; }
+            accessible-role: none;
+        }
+        if root.waffle: Rectangle { background: Theme.shadow.with-alpha(root.bright ? 0.5 : 0.2); }
+
+        TouchArea {
+            clicked => {
+                root.menu-open = false;
+                root.wake();
+                root.take-focus();
+            }
+        }
+
+        // --- Kōon ---
+        desktop-clock := DesktopClock {
+            visible: !root.waffle && root.clock-shown;
+            x: root.centered ? (root.width - self.width) / 2 : root.clock-x * 1px;
+            y: root.centered ? (root.height - self.height) / 2 : root.clock-y * 1px;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            face: root.face;
+            ink: root.ink;
+            status: root.status;
+            status-icon: root.status-icon;
+        }
+        Rectangle {
+            visible: !root.waffle;
+            y: (1 - entrance.progress) * 16px;
+            opacity: entrance.progress;
+
+            if root.error != "" || root.info != "": Rectangle {
+                property <bool> bad: root.error != "" || root.warning;
+                x: (parent.width - self.width) / 2;
+                y: main.y - self.height - 12px;
+                width: min(said.preferred-width, root.width - 32px);
+                height: 36px;
+                border-radius: self.height / 2;
+                background: self.bad ? Theme.error-container : Theme.surface-container;
+                said := HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    Label {
+                        text: root.error != "" && root.info != "" && root.warning ? root.error + " · " + root.info
+                            : root.error != "" ? root.error : root.info;
+                        color: bad ? Theme.on-error-container : Theme.on-surface;
+                    }
+                }
+            }
+
+            main := Island {
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 20px;
+                if root.finger.width > 0: VerticalLayout {
+                    alignment: LayoutAlignment.center;
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    Icon { source: root.finger; size: 24px; colorize: Theme.on-surface-variant; }
+                }
+                Rectangle {
+                    width: 200px;
+                    border-radius: self.height / 2;
+                    background: Theme.surface-container-high;
+                    border-width: root.error != "" ? 2px : 0px;
+                    border-color: Theme.error;
+                    island-field := Secret {
+                        x: 14px + shake.offset;
+                        width: parent.width - 28px;
+                        value: root.password;
+                        placeholder: root.placeholder;
+                        enabled: !root.checking;
+                        shaped: root.shaped;
+                        shapes: root.shapes;
+                        edited(text) => { root.edited(text); }
+                        submit => { root.submit(false); }
+                    }
+                }
+                go := IconPress {
+                    width: 40px;
+                    height: 40px;
+                    label: root.go-label;
+                    icon: root.checking ? blank : root.go-icon;
+                    icon-size: 22px;
+                    enabled: root.ready;
+                    on: true;
+                    property <image> blank;
+                    clicked => {
+                        root.submit(false);
+                        root.take-focus();
+                    }
+                    if root.checking: Dots {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        tint: Theme.on-primary;
+                    }
+                }
+            }
+
+            left := Island {
+                x: main.x - self.width - 10px;
+                y: main.y;
+                visible: self.x >= 8px;
+                SignView { sign: { icon: root.user-icon, text: root.user-name, kind: Kind.idle }; }
+                SignView { sign: root.layout; }
+            }
+
+            right := Island {
+                x: main.x + main.width + 10px;
+                y: main.y;
+                visible: self.x + self.width <= root.width - 8px;
+                if root.has-battery: SignView { sign: root.battery; }
+                for action[index] in root.actions: IconPress {
+                    width: 40px;
+                    height: 40px;
                     label: action.label;
-                    armed: index == root.armed;
-                    text: self.armed ? action.confirm : "";
+                    icon: action.icon;
+                    icon-size: 22px;
+                    ink-off: Theme.on-surface-variant;
+                    on: index == root.target;
                     clicked => { root.act(index); }
+                }
+            }
+        }
+
+        // --- Waffle ---
+        Rectangle {
+            visible: root.waffle;
+
+            resting := Rectangle {
+                y: root.asking ? -self.height * 1.1 : 0px;
+                height: root.height;
+                visible: self.y > -self.height;
+                animate y { duration: Look.calm ? 0ms : Theme.medium; easing: ease-in; }
+                VerticalLayout {
+                    x: 0px;
+                    y: root.height * 0.1;
+                    width: 100%;
+                    height: self.preferred-height;
+                    HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        Digits {
+                            characters: Session.time;
+                            text: Session.time-text;
+                            font-size: 133px;
+                            color: Look.on-scrim;
+                        }
+                    }
+                    Text {
+                        text: Session.date;
+                        color: Look.on-scrim;
+                        font-size: 28px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    if root.status != "": Rectangle { height: 16px; }
+                    if root.status != "": HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        spacing: 8px;
+                        Image { width: 20px; height: 20px; source: root.status-icon; colorize: Look.on-scrim; }
+                        Text { text: root.status; color: Look.on-scrim; font-size: Theme.text-body; vertical-alignment: center; }
+                    }
+                }
+                HorizontalLayout {
+                    x: parent.width - self.width - 31px;
+                    y: parent.height - self.height - 21px;
+                    width: self.preferred-width;
+                    height: 40px;
+                    if root.has-network: SignView {
+                        sign: { icon: root.network.icon, text: root.network.text, kind: Kind.idle };
+                        ink: Look.on-scrim;
+                    }
+                    if root.has-battery: SignView { sign: root.battery; ink: Look.on-scrim; }
+                }
+            }
+
+            form := Rectangle {
+                opacity: root.asking ? 1 : 0;
+                animate opacity { duration: Theme.medium; easing: ease-out; }
+                VerticalLayout {
+                    x: 0px;
+                    y: (root.height - self.height) / 2;
+                    width: 100%;
+                    height: self.preferred-height;
+                    spacing: 15px;
+                    HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        Avatar { picture: root.picture; initial: root.initial; size: 192px; }
+                    }
+                    Text {
+                        text: root.user-name;
+                        color: Look.on-scrim;
+                        font-size: 26px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    Rectangle { height: 10px; }
+                    Rectangle {
+                        height: 36px;
+                        box := Rectangle {
+                            x: (parent.width - self.width) / 2 + shake.offset;
+                            width: 296px;
+                            border-radius: Look.round;
+                            background: Theme.shadow.with-alpha(0.55);
+                            border-width: 1px;
+                            border-color: Look.on-scrim.with-alpha(0.45);
+                            clip: true;
+                            field := Secret {
+                                x: 12px;
+                                width: parent.width - 24px - (self.value != "" ? 32px : 0px) - 32px;
+                                value: root.password;
+                                placeholder: root.placeholder;
+                                enabled: !root.checking;
+                                revealed: eye.pressed;
+                                ink: Look.on-scrim;
+                                ink-quiet: Look.on-scrim.with-alpha(0.8);
+                                edited(text) => { root.edited(text); }
+                                submit => { root.submit(false); }
+                            }
+                            eye := IconPress {
+                                visible: root.password != "" && root.asking;
+                                x: parent.width - 68px;
+                                y: 4px;
+                                width: 28px;
+                                height: 28px;
+                                radius: Look.round-small;
+                                focusable: false;
+                                label: Strings.show-password;
+                                icon: @image-url("../../koon-core/ui/icons/eye.svg");
+                                icon-size: 16px;
+                                ink-off: Look.on-scrim;
+                            }
+                            IconPress {
+                                x: parent.width - 36px;
+                                y: 4px;
+                                width: 28px;
+                                height: 28px;
+                                radius: Look.round-small;
+                                focusable: root.asking;
+                                label: root.go-label;
+                                icon: root.go-icon;
+                                icon-size: 16px;
+                                enabled: root.ready && root.asking;
+                                on: self.hovered;
+                                ink-off: Look.on-scrim;
+                                clicked => {
+                                    root.submit(false);
+                                    root.take-focus();
+                                }
+                            }
+                            Rectangle {
+                                x: 0px;
+                                y: parent.height - 2px;
+                                width: parent.width;
+                                height: 2px;
+                                background: root.error != "" ? Theme.error : Theme.primary;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 96px;
+                        HorizontalLayout {
+                            y: 0px;
+                            height: 24px;
+                            alignment: LayoutAlignment.center;
+                            spacing: 8px;
+                            if root.checking: VerticalLayout {
+                                alignment: LayoutAlignment.center;
+                                Dots { tint: Look.on-scrim; }
+                            }
+                            if root.finger.width > 0: VerticalLayout {
+                                alignment: LayoutAlignment.center;
+                                Icon { source: root.finger; size: 20px; colorize: Look.on-scrim; }
+                            }
+                            Text {
+                                text: root.error != "" && root.warning ? root.error + " · " + root.info
+                                    : root.error != "" ? root.error : root.info;
+                                color: Look.on-scrim;
+                                font-size: Theme.text-body;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.asking: power := IconPress {
+                x: parent.width - self.width - 31px;
+                y: parent.height - self.height - 21px;
+                width: 40px;
+                height: 40px;
+                radius: Look.round;
+                label: Strings.power;
+                icon: @image-url("../../koon-core/ui/icons/power.svg");
+                ink-off: Look.on-scrim;
+                clicked => { root.menu-open = !root.menu-open; }
+            }
+            if root.asking && root.menu-open: MenuCard {
+                x: parent.width - self.width - 16px;
+                y: parent.height - self.height - 69px;
+                width: 200px;
+                height: 8px + root.actions.length * 32px;
+                border-radius: Look.round-large;
+                for action[index] in root.actions: MenuRow {
+                    border-radius: Look.round-small;
+                    label: action.label;
+                    icon: action.icon;
+                    clicked => {
+                        root.menu-open = false;
+                        root.act(index);
+                    }
                 }
             }
         }

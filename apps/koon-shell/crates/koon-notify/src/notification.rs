@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local};
 use koon_core::icons;
+use koon_core::notes::PHOTO;
 use koon_core::pictures::{self, DynamicImage, Pixels};
 use zbus::zvariant::{OwnedValue, Value};
 
@@ -40,21 +41,19 @@ pub enum Picture {
 }
 
 impl Picture {
-    /// The picture in the size of a card, for twice as many pixels. Reads
-    /// files, so not on the thread of the windows.
-    fn draw(&self) -> Option<Pixels> {
-        const SIZE: u32 = 2 * PICTURE_SIZE;
-        let cut = |picture| pictures::rounded(picture, SIZE, SIZE, 16.0);
-        match self {
-            Self::Icon(path) => pictures::icon_file(path, SIZE),
-            Self::Image(path) => pictures::read(path).as_ref().map(cut),
-            Self::Data(picture) => Some(cut(picture)),
-        }
+    /// The picture, for twice as many pixels as it is shown with, and whether
+    /// it is a photo. Reads files, so not on the thread of the windows.
+    fn draw(&self) -> Option<(Pixels, bool)> {
+        const SIZE: u32 = 2 * PHOTO;
+        let cut = |picture| pictures::cover(picture, SIZE, SIZE);
+        Some(match self {
+            Self::Icon(path) => (pictures::icon_file(path, SIZE)?, false),
+            Self::Image(path) => (cut(&pictures::read(path)?), true),
+            Self::Data(picture) => (cut(picture), true),
+        })
     }
 }
 
-/// Of the picture on a card, in logical pixels.
-pub const PICTURE_SIZE: u32 = 36;
 /// A notification does not wait longer than this for its picture, which may
 /// be on a disk that does not answer.
 const PICTURE_TIME: Duration = Duration::from_secs(2);
@@ -66,8 +65,9 @@ pub struct Notification {
     pub summary: String,
     pub body: String,
     pub picture: Option<Picture>,
-    /// [`Notification::picture`] as it is shown.
-    pub drawn: Option<Pixels>,
+    /// [`Notification::picture`] as it is sent and shown, and whether it is
+    /// a photo.
+    pub drawn: Option<(Pixels, bool)>,
     /// `(key, label)` pairs; the `default` action is triggered by clicking
     /// the card and not shown as a button.
     pub actions: Vec<(String, String)>,

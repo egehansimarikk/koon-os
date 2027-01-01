@@ -1,4 +1,4 @@
-//! Outlasting the monitor a component is shown on.
+//! The screens, and outlasting the one a component is shown on.
 //!
 //! The compositor closes the layer surfaces of an output that goes away
 //! (cable pulled, monitor switched off, dock undocked). A component that is
@@ -6,9 +6,31 @@
 //! [`surface_lost`], so the session script starts it again on the outputs
 //! that are left.
 
+use koon_wayland::Shell;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_output::WlOutput, wl_registry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+
+/// A screen that is switched on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Screen {
+    pub name: String,
+    /// In logical pixels.
+    pub size: (i32, i32),
+    /// In its own.
+    pub pixels: (i32, i32),
+}
+
+impl Screen {
+    pub fn all(shell: &Shell) -> Vec<Self> {
+        let screen = |o: koon_wayland::Output| Self {
+            name: o.name,
+            size: o.size,
+            pixels: o.pixels,
+        };
+        shell.outputs().into_iter().map(screen).collect()
+    }
+}
 
 struct Registry;
 

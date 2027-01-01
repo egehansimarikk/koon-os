@@ -7,10 +7,13 @@
 mod app;
 mod cli;
 mod daemon;
+mod options;
+mod record;
 mod replay;
 mod select;
 mod selection;
 mod shot;
+mod targets;
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -71,6 +74,15 @@ fn main() -> ExitCode {
                     let result = select::take(&runtime, target, tools);
                     runtime.block_on(report(result, tools))
                 }
+                Mode::Cut { output, circle } => {
+                    match select::cut(&runtime, &output, circle, shot::Tools::detect()) {
+                        Ok(()) => 0,
+                        Err(shot::ShotError::Cancelled) => EXIT_CANCELLED,
+                        Err(err) => fail(err),
+                    }
+                }
+                Mode::Color => pick_color(&runtime),
+                Mode::Record { screen, sound } => record::toggle(&runtime, screen, sound),
                 other => runtime.block_on(run_headless(other)),
             })
         }
@@ -87,6 +99,23 @@ fn run_gui() -> ExitCode {
             ExitCode::from(EXIT_FAILURE)
         }
     }
+}
+
+fn pick_color(runtime: &tokio::runtime::Runtime) -> u8 {
+    let tools = shot::Tools::detect();
+    let color = match select::choose(runtime, select::Want::Color, tools) {
+        Ok(select::Chosen::Color(color)) => select::hex(color),
+        Ok(_) | Err(shot::ShotError::Cancelled) => return EXIT_CANCELLED,
+        Err(err) => return fail(err),
+    };
+    println!("{color}");
+    if tools.wl_copy {
+        let copied = runtime.block_on(shot::copy_text(&color));
+        if let Err(err) = copied {
+            eprintln!("{}{err}", shot::NOT_COPIED);
+        }
+    }
+    0
 }
 
 fn fail(msg: impl std::fmt::Display) -> u8 {
@@ -154,7 +183,9 @@ async fn run_headless(mode: Mode) -> u8 {
             },
         },
         Mode::Daemon(seconds) => daemon::run(seconds).await as u8,
-        Mode::Gui | Mode::Help | Mode::Version => unreachable!("handled before starting the runtime"),
+        Mode::Gui | Mode::Help | Mode::Version | Mode::Cut { .. } | Mode::Color | Mode::Record { .. } => {
+            unreachable!("handled before starting the runtime")
+        }
     }
 }
 

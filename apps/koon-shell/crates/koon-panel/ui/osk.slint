@@ -1,0 +1,139 @@
+// The keyboard on the screen.
+
+import { Icon, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+
+export struct OskKey {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    label: string,
+    // For a key that has a picture.
+    icon: image,
+    name: string,
+    small: bool,
+    // Shift, Ctrl and so on, while they are held.
+    on: bool,
+}
+
+component Key inherits Rectangle {
+    in property <OskKey> key;
+    callback down();
+    callback up();
+    property <bool> held;
+    property <color> ink: root.key.on ? Theme.on-primary : Theme.on-surface;
+    function let-go() {
+        if (root.held) {
+            root.held = false;
+            root.up();
+        }
+    }
+    border-radius: Look.round-small;
+    background: root.key.on ? Theme.primary : Look.layer1;
+    accessible-role: button;
+    accessible-label: root.key.name;
+    accessible-action-default => { root.down(); root.up(); }
+    Rectangle {
+        border-radius: root.border-radius;
+        background: root.ink;
+        opacity: root.held ? 0.16 : touch.has-hover ? Theme.hover-opacity : 0;
+    }
+    if root.key.icon.width == 0: Label {
+        width: 100%;
+        text: root.key.label;
+        color: root.ink;
+        font-size: root.key.small ? 13px : 17px;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+    if root.key.icon.width > 0: Icon {
+        source: root.key.icon;
+        size: 20px;
+        colorize: root.ink;
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left && event.kind != PointerEventKind.cancel) { return; }
+            if (event.kind == PointerEventKind.down) {
+                root.held = true;
+                root.down();
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.let-go();
+            }
+        }
+    }
+}
+
+export component OskWindow inherits Window {
+    in property <[OskKey]> keys;
+    in property <length> keys-width;
+    in property <length> keys-height;
+    in property <bool> pinned;
+    in property <string> pin-label;
+    in property <string> hide-label;
+    callback down(index: int);
+    callback up(index: int);
+    callback pin();
+    callback leave();
+    public function opening() { entry.play(); }
+    background: transparent;
+    // Room for the gap around the card.
+    preferred-width: card.width + 20px;
+    preferred-height: card.height + 20px;
+    entry := Entrance { }
+    card := Rectangle {
+        y: 10px + (Look.calm ? 0px : 24px * (1 - entry.progress));
+        width: 20px + 56px + root.keys-width;
+        height: 20px + root.keys-height;
+        opacity: entry.progress;
+        border-radius: 18px;
+        background: Look.layer0;
+        border-width: 1px;
+        border-color: Look.edge;
+        TouchArea { }
+        VerticalLayout {
+            x: 10px;
+            y: 10px;
+            width: 40px;
+            height: self.preferred-height;
+            spacing: 5px;
+            Press {
+                label: root.pin-label;
+                on: root.pinned;
+                focusable: false;
+                height: 40px;
+                radius: Look.round;
+                base: transparent;
+                clicked => { root.pin(); }
+                Icon { source: @image-url("../../koon-core/ui/icons/pin.svg"); size: 20px; colorize: parent.ink; }
+            }
+            Press {
+                label: root.hide-label;
+                focusable: false;
+                height: 40px;
+                radius: Look.round;
+                base: transparent;
+                clicked => { root.leave(); }
+                Icon { source: @image-url("../../koon-core/ui/icons/keyboard-hide.svg"); size: 20px; colorize: parent.ink; }
+            }
+        }
+        Rectangle {
+            x: 57px;
+            y: 30px;
+            width: 1px;
+            height: parent.height - 60px;
+            background: Theme.outline-variant;
+        }
+        for key[i] in root.keys: Key {
+            x: 66px + key.x;
+            y: 10px + key.y;
+            width: key.width;
+            height: key.height;
+            key: key;
+            down => { root.down(i); }
+            up => { root.up(i); }
+        }
+    }
+}

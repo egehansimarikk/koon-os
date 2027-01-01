@@ -7,8 +7,6 @@ use koon_m3::{App, Dispatch, Job, Program, Task, run_program, sync_model};
 use koon_wayland::{LayerOptions, LayerWindow, Shell};
 use slint::{ComponentHandle, Model, ModelRc, PlatformError, VecModel};
 
-use crate::config::Config;
-
 /// Runs a program whose windows are surfaces of the desktop shell.
 pub fn run<P: Program>(
     boot: impl FnOnce(&Shell, Dispatch<P::Message>) -> Result<(P, Task<P::Message>), PlatformError>,
@@ -36,11 +34,26 @@ macro_rules! connect {
     };
 }
 
-/// Chooses the font in `[appearance]`. Call it before the first window.
+/// How far a wheel and a touchpad scroll (`interactions.scrolling`).
+pub(crate) fn set_scrolling(o: &crate::impulse::Options) {
+    let number = |key: &str| o.number(&format!("interactions.scrolling.{key}")) as f32;
+    let mut scrolling = koon_wayland::Scrolling::default();
+    if o.enabled("interactions.scrolling.fasterTouchpadScroll") {
+        let notch = 120. / number("mouseScrollDeltaThreshold").clamp(10., 1200.);
+        scrolling.notch = (notch * number("mouseScrollFactor")).clamp(10., 2000.);
+        // Against what the toolkit of end-4's shell does by itself.
+        scrolling.fingers = (number("touchpadScrollFactor") / 150.).clamp(0.1, 20.);
+    }
+    koon_wayland::set_scrolling(scrolling);
+}
+
+/// Chooses the fonts of the options. Call it before the first window.
 pub fn init_fonts() {
-    let font = Config::load().appearance.font;
-    if !koon_theme::fonts::init(&font) {
-        log::warn!("font \"{font}\" ([appearance].font) is not installed");
+    let options = crate::impulse::Options::load();
+    koon_theme::fonts::init_mono(options.text("appearance.fonts.monospace"));
+    let font = options.text("appearance.fonts.main");
+    if !koon_theme::fonts::init(font) {
+        log::warn!("the font \"{font}\" is not installed");
     }
 }
 
@@ -211,6 +224,16 @@ macro_rules! ui_bindings {
             global.set_glass(look.glass);
             global.set_solid(look.solid);
             global.set_calm(look.calm);
+            let [layer0, layer1, layer2, layer3, layer4] = look.layers;
+            global.set_layer0(layer0);
+            global.set_layer1(layer1);
+            global.set_layer2(layer2);
+            global.set_layer3(layer3);
+            global.set_layer4(layer4);
+            global.set_edge(look.edge);
+            global.set_waffle(look.waffle);
+            global.set_footer(look.footer);
+            global.set_control(look.control);
         }
     };
 }

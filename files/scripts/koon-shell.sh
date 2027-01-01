@@ -45,11 +45,12 @@ session=/usr/share/wayland-sessions/koon-shell.desktop
 # to the "login" service. PAM reads it as root, from a file root owns; it must
 # not be writable by anyone else.
 pam=/etc/pam.d/koon-lock
+finger_pam=/etc/pam.d/koon-lock-fingerprint
 # Brings up graphical-session.target; without it no portal starts, so Flatpak
 # apps and Steam have no file dialogs.
 target=/usr/lib/systemd/user/koon-session.target
-for file in /usr/lib/systemd/user/koon-dpms.service "$hyprland_dir/invert.frag" "$hyprland_dir/settings.ini" "$greeter_ini" "$hyprland_dir/hyprland.conf" "$autostart" \
-    "$hyprland_dir/environment" "$settings_desktop" "$session" "$pam" "$target"; do
+for file in /usr/lib/systemd/user/koon-dpms.service "$hyprland_dir/invert.frag" "$hyprland_dir/dim-bright.frag" "$hyprland_dir/settings.ini" "$greeter_ini" "$hyprland_dir/hyprland.conf" "$autostart" \
+    "$hyprland_dir/environment" "$settings_desktop" "$session" "$pam" "$finger_pam" "$target"; do
     [[ -f "$file" ]] || fail "$file is missing. Check apps/koon-shell/scripts/install.sh"
     [[ "$(stat -c '%a %U' "$file")" == '644 root' ]] || fail "$file is not root's with mode 0644"
 done
@@ -61,6 +62,17 @@ grep -Fq 'supervise "${KOON_POLKIT_AGENT:-koon-polkit-agent}"' /usr/bin/start-ko
 for backend in gtk hyprland; do
     test -s "/usr/share/xdg-desktop-portal/portals/$backend.portal" || fail "missing $backend portal"
 done
+# A portal that koon-portals.conf gives to a backend without it does not exist.
+portals=/usr/share/xdg-desktop-portal
+while IFS='=' read -r interface backend; do
+    [[ "$backend" == none ]] && continue
+    grep -Eq "^Interfaces=(.*;)?${interface//./\\.}(;|\$)" "$portals/portals/$backend.portal" ||
+        fail "$backend has no $interface (koon-portals.conf)"
+done < <(grep '^org\.freedesktop\.impl\.portal\.' "$portals/koon-portals.conf")
+grep -qx 'default=gtk' "$portals/koon-portals.conf" || fail "koon-portals.conf has no default"
+# start-koon-desktop gives D-Bus and systemd --user the session's environment.
+command -v dbus-update-activation-environment >/dev/null ||
+    fail "dbus-update-activation-environment is missing. Add dbus-tools to the recipe"
 # Check both configurations as an unprivileged user without a display.
 runtime=$(mktemp -d)
 chown nobody "$runtime"
@@ -85,6 +97,10 @@ grep -qx 'auth include login' "$pam" ||
 # Fedora ships "login" in /etc/pam.d or, for newer packages, /usr/lib/pam.d.
 [[ -f /etc/pam.d/login || -f /usr/lib/pam.d/login ]] ||
     fail "the PAM service 'login', which $pam includes, is missing"
+
+# A finger unlocks only through the module that the service names.
+grep -Eq '^auth required pam_fprintd\.so( |$)' "$finger_pam" || fail "$finger_pam does not ask for a finger"
+[[ -f /usr/lib64/security/pam_fprintd.so ]] || fail "pam_fprintd.so, which $finger_pam uses, is missing"
 
 grep -qx 'Exec=start-koon-desktop' "$session" ||
     fail "$session no longer runs start-koon-desktop"
@@ -148,8 +164,10 @@ if command -v matchpathcon >/dev/null; then
         got="$(type_of "$data")"
         [[ "$got" == usr_t ]] || fail "$data would be labelled $got, not usr_t"
     done
-    got="$(type_of "$pam")"
-    [[ "$got" == etc_t ]] || fail "$pam would be labelled $got, not etc_t"
+    for service in "$pam" "$finger_pam"; do
+        got="$(type_of "$service")"
+        [[ "$got" == etc_t ]] || fail "$service would be labelled $got, not etc_t"
+    done
 else
     echo "koon-shell: matchpathcon not found; SELinux types not checked" >&2
 fi

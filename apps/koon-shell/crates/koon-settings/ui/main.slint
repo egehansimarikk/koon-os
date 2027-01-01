@@ -16,6 +16,12 @@ export struct Card {
 export component SettingsWindow inherits KoonWindow {
     in property <string> window-title;
     in property <string> heading;
+    in property <bool> titled: true;
+    in property <bool> centered: true;
+    property <bool> named: root.titled && Theme.own-frame;
+    show-strip: root.titled;
+    strip-title: root.heading;
+    strip-centered: root.centered;
     in property <image> logo;
     in property <[Tab]> pages;
     in property <int> page;
@@ -47,7 +53,7 @@ export component SettingsWindow inherits KoonWindow {
             width: 264px;
             padding: 16px;
             spacing: 16px;
-            HorizontalLayout {
+            if !root.named: HorizontalLayout {
                 padding-left: 12px;
                 padding-top: 8px;
                 spacing: 12px;

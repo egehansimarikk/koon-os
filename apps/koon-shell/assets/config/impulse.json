@@ -1,6 +1,6 @@
 {
   "panelFamily": "ii",
-  "policies.ai": 0,
+  "policies.ai": 1,
   "policies.weeb": 1,
   "ai.systemPrompt": "You are a desktop assistant. Reply briefly in the user’s language.",
   "ai.tool": "functions",
@@ -37,7 +37,7 @@
   "apps.networkEthernet": "nm-connection-editor",
   "apps.taskManager": "kitty -e top",
   "apps.terminal": "kitty -1",
-  "apps.update": "ujust koon-update",
+  "apps.update": "koon-hub",
   "apps.volumeMixer": "pavucontrol",
   "background.widgets.clock.enable": true,
   "background.widgets.clock.showOnlyWhenLocked": false,
@@ -149,8 +149,9 @@
   "dock.hoverToReveal": true,
   "dock.pinnedApps": [
     "org.gnome.Nautilus",
+    "prism",
     "kitty",
-    "prism"
+    "io.github.egehansimarikk.koondsp"
   ],
   "dock.ignoredAppRegexes": [],
   "interactions.scrolling.fasterTouchpadScroll": false,
@@ -244,6 +245,9 @@
   "sidebar.keepRightSidebarLoaded": true,
   "sidebar.translator.enable": false,
   "sidebar.translator.delay": 300,
+  "sidebar.booru.defaultProvider": "yandere",
+  "sidebar.booru.limit": 20,
+  "sidebar.booru.zerochan.username": "[unset]",
   "sidebar.ai.textFadeIn": false,
   "sidebar.cornerOpen.enable": true,
   "sidebar.cornerOpen.bottom": false,
@@ -302,8 +306,8 @@
   "time.secondPrecision": false,
   "updates.enableCheck": true,
   "updates.checkInterval": 120,
-  "updates.adviseUpdateThreshold": 75,
-  "updates.stronglyAdviseUpdateThreshold": 200,
+  "updates.adviseUpdateThreshold": 0,
+  "updates.stronglyAdviseUpdateThreshold": 20,
   "wallpaperSelector.useSystemFileDialog": false,
   "windows.showTitlebar": true,
   "windows.centerTitle": true,

@@ -1,0 +1,1005 @@
+// The sidebar on the left: a conversation with a language model, the
+// translator and the picture boards.
+
+import { Caption, Dots, FocusRing, Icon, M3Input, PillScroll, PillScrollBar, Theme } from "@koon-theme";
+import { Look, Slide } from "@koon-shell/shell.slint";
+import { Group, IconPress, Label, Panel, Press, TextPress } from "@koon-shell/ii.slint";
+
+export enum LeftPage { chat, translator, boards, none }
+export enum BlockKind { text, heading, code, thought, source }
+
+export struct LeftTab {
+    page: LeftPage,
+    name: string,
+    icon: image,
+}
+// A piece of a message.
+export struct ChatBlock {
+    kind: BlockKind,
+    text: styled-text,
+    // The same as it was written.
+    plain: string,
+    // Language of a code block, address of a source.
+    detail: string,
+    open: bool,
+    // Came while one was reading.
+    fresh: bool,
+}
+export struct ChatLine {
+    user: bool,
+    // From the shell.
+    note: bool,
+    name: string,
+    icon: image,
+    blocks: [ChatBlock],
+    busy: bool,
+    editing: bool,
+    plain: bool,
+    // Something that the model wants to do and the user has to allow.
+    asks: string,
+    attached: string,
+}
+export struct Suggestion {
+    label: string,
+    insert: string,
+    about: string,
+}
+export struct BoardPicture {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    picture: image,
+    tags: string,
+    saved: bool,
+    busy: bool,
+}
+export struct BoardAnswer {
+    board: string,
+    page: string,
+    tags: [string],
+    message: string,
+    pictures: [BoardPicture],
+    height: length,
+    more: bool,
+    busy: bool,
+}
+export struct LeftWords {
+    empty: string,
+    chat-heading: string,
+    chat-hint: string,
+    chat-placeholder: string,
+    boards-heading: string,
+    boards-hint: string,
+    boards-placeholder: string,
+    key-set: string,
+    key-missing: string,
+    temperature: string,
+    tokens: string,
+    send: string,
+    stop: string,
+    attach: string,
+    remove: string,
+    copy: string,
+    edit: string,
+    save: string,
+    cancel: string,
+    again: string,
+    source: string,
+    allow: string,
+    refuse: string,
+    thought: string,
+    down: string,
+    clear: string,
+    model: string,
+    tool: string,
+    translation: string,
+    to-translate: string,
+    paste: string,
+    search: string,
+    pick-language: string,
+    find-language: string,
+    next-page: string,
+    open-source: string,
+    download: string,
+    wallpaper: string,
+    expand: string,
+    pin: string,
+}
+
+// A line of text that is there or not, without moving what is around it.
+component Hint inherits Rectangle {
+    in property <image> icon;
+    in property <string> heading;
+    in property <string> text;
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding: 24px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 72px;
+                height: 72px;
+                border-radius: 36px;
+                background: Theme.secondary-container;
+                Icon { source: root.icon; size: 36px; colorize: Theme.on-secondary-container; }
+            }
+        }
+        Text { text: root.heading; color: Theme.on-surface-variant; font-size: 19px; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: root.text; color: Theme.on-surface-variant; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}
+
+// A small button of a message.
+component Tiny inherits IconPress {
+    width: 28px;
+    height: 28px;
+    icon-size: 16px;
+    ink-off: Theme.on-surface-variant;
+}
+
+// Where one writes: grows with the text up to a height.
+component Composer inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <length> most: 160px;
+    callback edited(string);
+    callback accepted();
+    // Up, down and tab, for the suggestions.
+    callback navigate(int) -> bool;
+    public function take-focus() { input.focus(); }
+    public function put(text: string) {
+        input.text = text;
+        input.set-selection-offsets(100000, 100000);
+        input.focus();
+    }
+    height: clamp(input.preferred-height, 22px, root.most);
+    view := Flickable {
+        width: 100%;
+        height: 100%;
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: input.height;
+        input := TextInput {
+            width: view.width;
+            height: max(self.preferred-height, view.height);
+            color: Theme.on-surface;
+            font-size: 15px;
+            single-line: false;
+            wrap: word-wrap;
+            selection-background-color: Theme.primary;
+            selection-foreground-color: Theme.on-primary;
+            accessible-role: text-input;
+            accessible-label: root.placeholder;
+            edited => { root.edited(self.text); }
+            cursor-position-changed(cursor) => {
+                if (cursor.y + view.content-y < 0px) {
+                    view.content-y = -cursor.y;
+                } else if (cursor.y + 22px + view.content-y > view.height) {
+                    view.content-y = view.height - cursor.y - 22px;
+                }
+            }
+            key-pressed(event) => {
+                if ((event.text == Key.Return) && !event.modifiers.shift) { root.accepted(); return accept; }
+                if (event.text == Key.Tab && root.navigate(0)) { return accept; }
+                if (event.text == Key.UpArrow && root.navigate(-1)) { return accept; }
+                if (event.text == Key.DownArrow && root.navigate(1)) { return accept; }
+                return reject;
+            }
+        }
+        if input.text == "" && input.preedit-text == "": Text {
+            x: 0px;
+            y: 0px;
+            width: view.width;
+            text: root.placeholder;
+            color: Theme.on-surface-variant;
+            font-size: 15px;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+// The commands that could be meant, and what the chosen one is for.
+component Suggestions inherits VerticalLayout {
+    vertical-stretch: 0;
+    in property <[Suggestion]> items;
+    in property <int> chosen;
+    callback picked(int);
+    callback pointed(int);
+    spacing: 4px;
+    if root.items.length > 0 && root.items[root.chosen].about != "": Rectangle {
+        vertical-stretch: 0;
+        border-radius: Look.round-small;
+        background: Look.layer2;
+        VerticalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            Text { text: root.items[root.chosen].about; color: Theme.on-surface-variant; font-size: 13px; wrap: word-wrap; }
+        }
+    }
+    if root.items.length > 0: Flickable {
+        height: 32px;
+        content-width: words.preferred-width;
+        words := HorizontalLayout {
+            spacing: 4px;
+            for item[i] in root.items: TextPress {
+                height: 32px;
+                radius: Look.round-small;
+                text: item.label;
+                text-size: 13px;
+                focusable: false;
+                base: i == root.chosen ? Theme.secondary-container : Look.layer2;
+                ink-off: i == root.chosen ? Theme.on-secondary-container : Theme.on-surface;
+                changed hovered => { if (self.hovered) { root.pointed(i); } }
+                clicked => { root.picked(i); }
+            }
+        }
+    }
+}
+
+component Block inherits Rectangle {
+    in property <ChatBlock> block;
+    in property <LeftWords> words;
+    in property <bool> plain;
+    callback toggled();
+    callback copied();
+    callback opened(string);
+    property <bool> shown: !root.block.fresh || Look.calm;
+    opacity: self.shown ? 1 : 0;
+    animate opacity { duration: Theme.medium; easing: ease-out; }
+    init => { self.shown = true; }
+    VerticalLayout {
+        if root.block.kind == BlockKind.text && !root.plain: StyledText {
+            text: root.block.text;
+            default-color: Theme.on-surface;
+            link-color: Theme.primary;
+            default-font-size: 15px;
+            link-clicked(address) => { root.opened(address); }
+        }
+        if root.block.kind == BlockKind.heading && !root.plain: Text {
+            text: root.block.plain;
+            color: Theme.on-surface;
+            font-size: root.block.detail == "1" ? 22px : root.block.detail == "2" ? 19px : 17px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.plain && root.block.kind != BlockKind.source: TextInput {
+            text: root.block.plain;
+            read-only: true;
+            single-line: false;
+            wrap: word-wrap;
+            color: Theme.on-surface;
+            font-size: 14px;
+            font-family: Theme.mono;
+            selection-background-color: Theme.primary;
+            selection-foreground-color: Theme.on-primary;
+        }
+        if root.block.kind == BlockKind.code && !root.plain: Rectangle {
+            border-radius: Look.round-small;
+            background: Look.layer2;
+            clip: true;
+            VerticalLayout {
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 4px;
+                    height: 32px;
+                    Label { text: root.block.detail; font-size: 13px; color: Theme.on-surface-variant; horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        Tiny { icon: @image-url("../../koon-core/ui/icons/copy.svg"); label: root.words.copy; clicked => { root.copied(); } }
+                    }
+                }
+                Rectangle {
+                    height: code.preferred-height + 20px;
+                    background: Look.layer1;
+                    Flickable {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        height: parent.height - 20px;
+                        content-width: max(self.width, code.preferred-width);
+                        code := TextInput {
+                            width: max(parent.width, self.preferred-width);
+                            text: root.block.plain;
+                            read-only: true;
+                            single-line: false;
+                            wrap: no-wrap;
+                            color: Theme.on-surface;
+                            font-size: 13px;
+                            font-family: Theme.mono;
+                            selection-background-color: Theme.primary;
+                            selection-foreground-color: Theme.on-primary;
+                        }
+                    }
+                }
+            }
+        }
+        if root.block.kind == BlockKind.thought && !root.plain: Rectangle {
+            border-radius: Look.round-small;
+            background: Look.layer2;
+            VerticalLayout {
+                Press {
+                    height: 36px;
+                    label: root.words.thought;
+                    base: transparent;
+                    clicked => { root.toggled(); }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("../../koon-core/ui/icons/spark.svg"); size: 16px; colorize: Theme.on-surface-variant; } }
+                        Label { text: root.words.thought; font-size: 13px; color: Theme.on-surface-variant; horizontal-stretch: 1; accessible-role: none; }
+                        VerticalLayout { alignment: center; Icon { source: root.block.open ? @image-url("../../koon-core/ui/icons/chevron-up.svg") : @image-url("../../koon-core/ui/icons/chevron-down.svg"); size: 16px; colorize: Theme.on-surface-variant; } }
+                    }
+                }
+                if root.block.open: VerticalLayout {
+                    padding: 12px;
+                    padding-top: 0px;
+                    Text { text: root.block.plain; color: Theme.on-surface-variant; font-size: 13px; wrap: word-wrap; }
+                }
+            }
+        }
+        if root.block.kind == BlockKind.source: HorizontalLayout {
+            alignment: start;
+            TextPress {
+                height: 28px;
+                text-size: 13px;
+                icon: @image-url("../../koon-core/ui/icons/arrow-right.svg");
+                text: root.block.plain;
+                max-width: 340px;
+                base: Theme.secondary-container;
+                ink-off: Theme.on-secondary-container;
+                clicked => { root.opened(root.block.detail); }
+            }
+        }
+    }
+}
+
+component Message inherits Group {
+    in property <ChatLine> line;
+    in property <LeftWords> words;
+    callback copied();
+    callback copied-block(int);
+    callback again();
+    callback removed();
+    callback edit(bool);
+    callback saved(string);
+    callback source();
+    callback toggled();
+    callback opened(string);
+    callback decided(bool);
+    background: root.line.user ? Look.layer2 : transparent;
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            height: 30px;
+            spacing: 2px;
+            Rectangle {
+                border-radius: Look.round-small;
+                background: Theme.secondary-container;
+                horizontal-stretch: 0;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 12px;
+                    spacing: 6px;
+                    VerticalLayout { alignment: center; Icon { source: root.line.icon; size: 16px; colorize: Theme.on-secondary-container; } }
+                    Label { text: root.line.name; font-size: 14px; color: Theme.on-secondary-container; }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.line.busy: VerticalLayout { alignment: center; Dots { } }
+            if !root.line.busy && !root.line.note && !root.line.user: Tiny { icon: @image-url("../../koon-core/ui/icons/restart.svg"); label: root.words.again; clicked => { root.again(); } }
+            if !root.line.busy: Tiny { icon: @image-url("../../koon-core/ui/icons/copy.svg"); label: root.words.copy; clicked => { root.copied(); } }
+            if !root.line.busy && !root.line.note: Tiny { icon: root.line.editing ? @image-url("../../koon-core/ui/icons/check.svg") : @image-url("../../koon-core/ui/icons/edit.svg"); label: root.line.editing ? root.words.save : root.words.edit; on: root.line.editing; clicked => { if (root.line.editing) { root.saved(field.text); } else { root.edit(true); } } }
+            if !root.line.busy && !root.line.note: Tiny { icon: @image-url("../../koon-core/ui/icons/code.svg"); label: root.words.source; on: root.line.plain; clicked => { root.source(); } }
+            if !root.line.busy: Tiny { icon: @image-url("../../koon-core/ui/icons/close.svg"); label: root.words.remove; clicked => { root.removed(); } }
+        }
+        if root.line.attached != "": HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout { alignment: center; Icon { source: @image-url("../../koon-core/ui/icons/image.svg"); size: 16px; colorize: Theme.on-surface-variant; } }
+            Label { text: root.line.attached; font-size: 13px; color: Theme.on-surface-variant; horizontal-stretch: 1; }
+        }
+        Rectangle {
+            visible: root.line.editing;
+            height: root.line.editing ? field.preferred-height + 16px : 0px;
+            border-radius: Look.round-small;
+            border-width: 1px;
+            border-color: Theme.primary;
+            field := TextInput {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                height: self.preferred-height;
+                enabled: root.line.editing;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.on-surface;
+                font-size: 15px;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                accessible-label: root.words.edit;
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) { root.edit(false); return accept; }
+                    if (event.text == Key.Return && event.modifiers.control) { root.saved(self.text); return accept; }
+                    return reject;
+                }
+            }
+        }
+        if !root.line.editing: VerticalLayout {
+            spacing: 6px;
+            for block[i] in root.line.blocks: Block {
+                block: block;
+                words: root.words;
+                plain: root.line.plain;
+                toggled => { root.toggled(); }
+                copied => { root.copied-block(i); }
+                opened(address) => { root.opened(address); }
+            }
+        }
+        if root.line.asks != "": Rectangle {
+            border-radius: Look.round-small;
+            background: Look.layer2;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 8px;
+                Text { text: root.line.asks; color: Theme.on-surface; font-family: Theme.mono; font-size: 13px; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    TextPress { text: root.words.refuse; base: Look.layer1; clicked => { root.decided(false); } }
+                    TextPress { text: root.words.allow; base: Theme.primary; ink-off: Theme.on-primary; clicked => { root.decided(true); } }
+                }
+            }
+        }
+    }
+    property <bool> editing: root.line.editing;
+    changed editing => {
+        if (self.editing) {
+            field.text = root.line.blocks.length > 0 ? self.whole : "";
+            field.focus();
+        }
+    }
+    // Everything it says, for the editor.
+    in property <string> whole;
+}
+
+// The field at the bottom with what belongs to it.
+component Bottom inherits Rectangle {
+    vertical-stretch: 0;
+    border-radius: Look.round;
+    background: Look.layer1;
+    border-width: 1px;
+    border-color: Theme.outline-variant;
+}
+
+component Canvas inherits Rectangle {
+    in property <bool> input;
+    in-out property <string> text <=> field.text;
+    in property <string> placeholder;
+    callback edited(string);
+    public function take-focus() { field.focus(); }
+    border-radius: Look.round;
+    background: root.input ? Look.layer1 : Look.layer2;
+    border-width: root.input ? 1px : 0px;
+    border-color: field.has-focus ? Theme.primary : Theme.outline-variant;
+    min-height: 120px;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        PillScroll {
+            vertical-stretch: 1;
+            field := TextInput {
+                min-height: 60px;
+                read-only: !root.input;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.on-surface;
+                font-size: 15px;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                accessible-role: text-input;
+                accessible-label: root.placeholder;
+                edited => { root.edited(self.text); }
+                if field.text == "" && field.preedit-text == "": Text {
+                    x: 0px;
+                    y: 0px;
+                    text: root.placeholder;
+                    color: Theme.on-surface-variant;
+                    font-size: 15px;
+                    accessible-role: none;
+                }
+            }
+        }
+        HorizontalLayout {
+            height: 36px;
+            spacing: 4px;
+            Text {
+                text: root.input ? field.text.character-count : "";
+                color: Theme.on-surface-variant;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            @children
+        }
+    }
+}
+
+export component SidebarLeftWindow inherits Window {
+    in property <bool> open;
+    in property <bool> extended;
+    in property <bool> pinned;
+    in property <LeftWords> words;
+    in property <[LeftTab]> tabs;
+    in property <int> tab;
+    property <LeftPage> page: root.tabs.length > root.tab ? root.tabs[root.tab].page : LeftPage.none;
+
+    in property <[ChatLine]> chat;
+    // What the message that is being edited says.
+    in property <string> edited-text;
+    in property <[Suggestion]> suggestions;
+    in property <int> suggested;
+    in property <string> model;
+    in property <string> tool;
+    in property <bool> has-key;
+    in property <string> temperature;
+    in property <string> tokens;
+    in property <bool> asking;
+    in property <string> attached;
+
+    in property <string> translated;
+    in property <string> from;
+    in property <string> to;
+    in property <bool> translating;
+    in property <bool> picks-language;
+    in property <[string]> languages;
+    in property <string> language;
+
+    in property <[BoardAnswer]> answers;
+    in property <string> board;
+
+    callback leave();
+    callback pick-tab(int);
+    callback extend();
+    callback pin();
+    callback typed(string);
+    callback send(string);
+    callback stop();
+    callback attach();
+    callback detach();
+    callback clear();
+    callback suggest(int);
+    callback pick-suggestion(int);
+    callback copy-message(int);
+    callback copy-block(int, int);
+    callback ask-again(int);
+    callback remove-message(int);
+    callback edit-message(int, bool);
+    callback save-message(int, string);
+    callback source-of(int);
+    callback toggle-thoughts(int);
+    callback open-link(string);
+    callback decide(int, bool);
+    callback translate(string);
+    callback paste();
+    callback copy-translation();
+    callback search-translation();
+    callback choose-language(bool);
+    callback filter-languages(string);
+    callback pick-language(int);
+    callback cancel-language();
+    callback next-page(int);
+    callback picture-source(int, int);
+    callback picture-save(int, int);
+    callback picture-wallpaper(int, int);
+
+    // The program writes in the field that is there.
+    public function put(text: string) {
+        if (root.page == LeftPage.translator) { canvas.text = text; canvas.take-focus(); } else { composer.put(text); }
+    }
+    public function to-end() { scroll.offset = min(0px, scroll.height - scroll.content-height); }
+    public function opening() {
+        self.follows = true;
+        root.to-end();
+        if (root.page == LeftPage.translator) { canvas.take-focus(); } else if (root.page == LeftPage.none) { keys.focus(); } else { composer.take-focus(); }
+    }
+
+    title: "Kōon sidebar";
+    background: transparent;
+    default-font-size: 15px;
+    slide := Slide { open: root.open; }
+    // Stays at the end while more comes, unless one has scrolled up.
+    property <bool> follows: true;
+    property <length> all: scroll.content-height;
+    property <length> seen: scroll.offset;
+    changed all => { if (self.follows) { root.to-end(); } }
+    changed seen => { self.follows = root.at-end; }
+    property <bool> at-end: scroll.offset <= scroll.height - scroll.content-height + 40px;
+
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.picks-language) { root.cancel-language(); return accept; }
+                if (root.edited-text != "") { return reject; }
+                root.leave();
+                return accept;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "o") { root.extend(); return accept; }
+                if (event.text == "O") { root.clear(); return accept; }
+                if (event.text == "p") { root.pin(); return accept; }
+                if (event.text == Key.PageDown) { root.pick-tab(min(root.tabs.length - 1, root.tab + 1)); return accept; }
+                if (event.text == Key.PageUp) { root.pick-tab(max(0, root.tab - 1)); return accept; }
+            } else if (root.page == LeftPage.chat || root.page == LeftPage.boards) {
+                if (event.text == Key.PageDown) { scroll.offset = max(min(0px, scroll.height - scroll.content-height), scroll.offset - scroll.height / 2); return accept; }
+                if (event.text == Key.PageUp) { scroll.offset = min(0px, scroll.offset + scroll.height / 2); return accept; }
+            }
+            return reject;
+        }
+        Panel {
+            x: Look.gap - (1 - slide.progress) * root.width;
+            y: Look.gap;
+            width: root.width - Look.gap;
+            height: root.height - 2 * Look.gap;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 10px;
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 6px;
+                    IconPress {
+                        y: 4px;
+                        icon: @image-url("../../koon-core/ui/icons/swap.svg");
+                        label: root.words.expand;
+                        on: root.extended;
+                        clicked => { root.extend(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.tabs.length > 0: Rectangle {
+                        border-radius: self.height / 2;
+                        background: Look.layer1;
+                        horizontal-stretch: 0;
+                        HorizontalLayout {
+                            padding: 4px;
+                            spacing: 2px;
+                            for tab[i] in root.tabs: choice := Press {
+                                height: 36px;
+                                radius: 18px;
+                                label: tab.name;
+                                base: transparent;
+                                on: i == root.tab;
+                                base-on: Theme.secondary-container;
+                                ink-on: Theme.on-secondary-container;
+                                accessible-role: AccessibleRole.tab;
+                                clicked => { root.pick-tab(i); }
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 12px;
+                                    spacing: 5px;
+                                    VerticalLayout { alignment: center; Icon { source: tab.icon; size: 18px; colorize: choice.ink; } }
+                                    Label { text: tab.name; font-size: 13px; color: choice.ink; accessible-role: none; }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    IconPress {
+                        y: 4px;
+                        icon: @image-url("../../koon-core/ui/icons/pin.svg");
+                        label: root.words.pin;
+                        on: root.pinned;
+                        clicked => { root.pin(); }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if root.page == LeftPage.none: Hint {
+                        icon: @image-url("../../koon-core/ui/icons/leaf.svg");
+                        heading: root.words.empty;
+                    }
+                    // Kept while the translator is there: what was written stays.
+                    VerticalLayout {
+                        visible: root.page == LeftPage.chat || root.page == LeftPage.boards;
+                        spacing: 6px;
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: Look.round;
+                            background: Look.layer1;
+                            clip: true;
+                            if root.page == LeftPage.chat && root.chat.length == 0: Hint {
+                                icon: @image-url("../../koon-core/ui/icons/spark.svg");
+                                heading: root.words.chat-heading;
+                                text: root.words.chat-hint;
+                            }
+                            if root.page == LeftPage.boards && root.answers.length == 0: Hint {
+                                icon: @image-url("../../koon-core/ui/icons/image.svg");
+                                heading: root.words.boards-heading;
+                                text: root.words.boards-hint;
+                            }
+                            scroll := PillScroll {
+                                x: 4px;
+                                y: 4px;
+                                width: parent.width - 8px;
+                                height: parent.height - 8px;
+                                if root.page == LeftPage.chat: VerticalLayout {
+                                    spacing: 8px;
+                                    padding-top: 40px;
+                                    // The bar.
+                                    padding-right: 12px;
+                                    for line[i] in root.chat: Message {
+                                        line: line;
+                                        words: root.words;
+                                        whole: root.edited-text;
+                                        copied => { root.copy-message(i); }
+                                        copied-block(block) => { root.copy-block(i, block); }
+                                        again => { root.ask-again(i); }
+                                        removed => { root.remove-message(i); }
+                                        edit(on) => { root.edit-message(i, on); }
+                                        saved(text) => { root.save-message(i, text); }
+                                        source => { root.source-of(i); }
+                                        toggled => { root.toggle-thoughts(i); }
+                                        opened(address) => { root.open-link(address); }
+                                        decided(yes) => { root.decide(i, yes); }
+                                    }
+                                }
+                                if root.page == LeftPage.boards: VerticalLayout {
+                                    spacing: 8px;
+                                    padding-right: 12px;
+                                    for answer[i] in root.answers: Rectangle {
+                                        border-radius: Look.round;
+                                        background: Look.layer2;
+                                        VerticalLayout {
+                                            padding: 6px;
+                                            spacing: 6px;
+                                            HorizontalLayout {
+                                                height: 30px;
+                                                spacing: 8px;
+                                                Rectangle {
+                                                    border-radius: Look.round-small;
+                                                    background: Theme.secondary-container;
+                                                    horizontal-stretch: 0;
+                                                    HorizontalLayout {
+                                                        padding-left: 10px;
+                                                        padding-right: 10px;
+                                                        Label { text: answer.board; font-size: 15px; color: Theme.on-secondary-container; }
+                                                    }
+                                                }
+                                                Label { text: ""; horizontal-stretch: 1; }
+                                                if answer.busy: VerticalLayout { alignment: center; Dots { } }
+                                                Label { text: answer.page; font-size: 13px; color: Theme.on-surface-variant; }
+                                            }
+                                            if answer.tags.length > 0: Flickable {
+                                                height: 28px;
+                                                content-width: tags.preferred-width;
+                                                tags := HorizontalLayout {
+                                                    spacing: 4px;
+                                                    for tag in answer.tags: TextPress {
+                                                        height: 28px;
+                                                        radius: Look.round-small;
+                                                        text: tag;
+                                                        text-size: 13px;
+                                                        base: Look.layer1;
+                                                        clicked => { composer.put(composer.text == "" ? tag : composer.text + " " + tag); }
+                                                    }
+                                                }
+                                            }
+                                            if answer.message != "": Text { text: answer.message; color: Theme.on-surface; font-size: 14px; wrap: word-wrap; }
+                                            Rectangle {
+                                                height: answer.height;
+                                                for shown[j] in answer.pictures: Rectangle {
+                                                    x: shown.x;
+                                                    y: shown.y;
+                                                    width: shown.width;
+                                                    height: shown.height;
+                                                    border-radius: Look.round-small;
+                                                    background: Look.layer1;
+                                                    clip: true;
+                                                    Image { width: 100%; height: 100%; source: shown.picture; image-fit: cover; accessible-role: image; accessible-label: shown.tags; }
+                                                    over := TouchArea { clicked => { root.picture-source(i, j); } }
+                                                    if shown.busy: Rectangle {
+                                                        width: 44px;
+                                                        height: 24px;
+                                                        border-radius: 12px;
+                                                        background: Theme.surface-container-high;
+                                                        Dots { }
+                                                    }
+                                                    HorizontalLayout {
+                                                        // Always reachable with the keyboard, seen with the pointer.
+                                                        x: parent.width - self.preferred-width - 4px;
+                                                        y: 4px;
+                                                        height: 28px;
+                                                        width: self.preferred-width;
+                                                        spacing: 4px;
+                                                        opacity: over.has-hover || source.hovered || save.hovered || wall.hovered || source.focused || save.focused || wall.focused ? 1 : 0;
+                                                        source := Tiny { base: Theme.surface-container-high; ink-off: Theme.on-surface; icon: @image-url("../../koon-core/ui/icons/arrow-right.svg"); label: root.words.open-source; clicked => { root.picture-source(i, j); } }
+                                                        save := Tiny { base: Theme.surface-container-high; ink-off: Theme.on-surface; icon: shown.saved ? @image-url("../../koon-core/ui/icons/check.svg") : @image-url("../../koon-core/ui/icons/image.svg"); label: root.words.download; clicked => { root.picture-save(i, j); } }
+                                                        wall := Tiny { base: Theme.surface-container-high; ink-off: Theme.on-surface; icon: @image-url("../../koon-core/ui/icons/display.svg"); label: root.words.wallpaper; clicked => { root.picture-wallpaper(i, j); } }
+                                                    }
+                                                }
+                                            }
+                                            if answer.more: HorizontalLayout {
+                                                alignment: end;
+                                                TextPress {
+                                                    height: 30px;
+                                                    text: root.words.next-page;
+                                                    text-size: 13px;
+                                                    base: Look.layer1;
+                                                    icon: @image-url("../../koon-core/ui/icons/chevron-right.svg");
+                                                    clicked => { root.next-page(i); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // Key, temperature and tokens of the conversation.
+                            if root.page == LeftPage.chat && root.model != "": Rectangle {
+                                y: 6px;
+                                x: (parent.width - self.width) / 2;
+                                width: state.preferred-width;
+                                height: 34px;
+                                border-radius: Look.round-small;
+                                background: Theme.surface-container-high;
+                                state := HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 10px;
+                                    Label { text: root.has-key ? root.words.key-set : root.words.key-missing; font-size: 13px; color: root.has-key ? Theme.on-surface-variant : Theme.error; }
+                                    if root.temperature != "": Label { text: root.words.temperature + " " + root.temperature; font-size: 13px; color: Theme.on-surface-variant; }
+                                    if root.tokens != "": Label { text: root.tokens + " " + root.words.tokens; font-size: 13px; color: Theme.on-surface-variant; }
+                                }
+                            }
+                            if !root.at-end: IconPress {
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height - self.height - 10px;
+                                icon: @image-url("../../koon-core/ui/icons/chevron-down.svg");
+                                label: root.words.down;
+                                base: Theme.secondary-container;
+                                ink-off: Theme.on-secondary-container;
+                                clicked => { root.to-end(); }
+                            }
+                        }
+                        Suggestions {
+                            items: root.suggestions;
+                            chosen: root.suggested;
+                            pointed(i) => { root.suggest(i); }
+                            picked(i) => { root.pick-suggestion(i); }
+                        }
+                        Bottom {
+                            VerticalLayout {
+                                padding: 6px;
+                                spacing: 6px;
+                                if root.attached != "": Rectangle {
+                                    border-radius: Look.round-small;
+                                    background: Look.layer2;
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 4px;
+                                        height: 36px;
+                                        spacing: 8px;
+                                        VerticalLayout { alignment: center; Icon { source: @image-url("../../koon-core/ui/icons/image.svg"); size: 18px; colorize: Theme.on-surface-variant; } }
+                                        Label { text: root.attached; font-size: 13px; horizontal-stretch: 1; }
+                                        VerticalLayout { alignment: center; Tiny { icon: @image-url("../../koon-core/ui/icons/close.svg"); label: root.words.remove; clicked => { root.detach(); } } }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        padding: 6px;
+                                        composer := Composer {
+                                            placeholder: root.page == LeftPage.boards ? root.words.boards-placeholder : root.words.chat-placeholder;
+                                            edited(text) => { root.typed(text); }
+                                            accepted => { root.send(self.text); }
+                                            navigate(by) => {
+                                                if (root.suggestions.length == 0) { return false; }
+                                                if (by == 0) { root.pick-suggestion(root.suggested); } else { root.suggest(mod(root.suggested + by + root.suggestions.length, root.suggestions.length)); }
+                                                return true;
+                                            }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: end;
+                                        IconPress {
+                                            width: 40px;
+                                            height: 40px;
+                                            radius: Look.round;
+                                            icon: root.asking ? @image-url("../../koon-core/ui/icons/stop.svg") : @image-url("../../koon-core/ui/icons/send.svg");
+                                            label: root.asking ? root.words.stop : root.words.send;
+                                            enabled: root.asking || composer.text != "";
+                                            base: Theme.primary;
+                                            ink-off: Theme.on-primary;
+                                            clicked => { if (root.asking) { root.stop(); } else { root.send(composer.text); } }
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 4px;
+                                    if root.page == LeftPage.chat: TextPress { height: 30px; text-size: 13px; radius: Look.round-small; base: transparent; ink-off: Theme.on-surface-variant; icon: @image-url("../../koon-core/ui/icons/spark.svg"); text: root.model == "" ? root.words.model : root.model; clicked => { composer.put("/model "); root.typed("/model "); } }
+                                    if root.page == LeftPage.chat: TextPress { height: 30px; text-size: 13px; radius: Look.round-small; base: transparent; ink-off: Theme.on-surface-variant; icon: @image-url("../../koon-core/ui/icons/settings.svg"); text: root.tool; label: root.words.tool; clicked => { composer.put("/tool "); root.typed("/tool "); } }
+                                    if root.page == LeftPage.boards: TextPress { height: 30px; text-size: 13px; radius: Look.round-small; base: transparent; ink-off: Theme.on-surface-variant; icon: @image-url("../../koon-core/ui/icons/image.svg"); text: root.board; clicked => { composer.put("/mode "); root.typed("/mode "); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    if root.page == LeftPage.chat: Tiny { icon: @image-url("../../koon-core/ui/icons/plus.svg"); label: root.words.attach; clicked => { root.attach(); } }
+                                    Tiny { icon: @image-url("../../koon-core/ui/icons/clear-all.svg"); label: root.words.clear; clicked => { root.clear(); } }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        visible: root.page == LeftPage.translator;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: start;
+                            TextPress { text: root.to; icon: @image-url("../../koon-core/ui/icons/chevron-down.svg"); base: Look.layer1; clicked => { root.choose-language(true); } }
+                        }
+                        Canvas {
+                            vertical-stretch: 1;
+                            text: root.translated;
+                            placeholder: root.words.translation;
+                            if root.translating: VerticalLayout { alignment: center; Dots { } }
+                            IconPress { enabled: root.translated != ""; radius: Look.round-small; icon: @image-url("../../koon-core/ui/icons/copy.svg"); label: root.words.copy; clicked => { root.copy-translation(); } }
+                            IconPress { enabled: root.translated != ""; radius: Look.round-small; icon: @image-url("../../koon-core/ui/icons/search.svg"); label: root.words.search; clicked => { root.search-translation(); } }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            TextPress { text: root.from; icon: @image-url("../../koon-core/ui/icons/chevron-down.svg"); base: Look.layer1; clicked => { root.choose-language(false); } }
+                        }
+                        canvas := Canvas {
+                            vertical-stretch: 1;
+                            input: true;
+                            placeholder: root.words.to-translate;
+                            edited(text) => { root.translate(text); }
+                            IconPress { radius: Look.round-small; icon: @image-url("../../koon-core/ui/icons/note.svg"); label: root.words.paste; clicked => { root.paste(); } }
+                            IconPress { enabled: canvas.text != ""; radius: Look.round-small; icon: @image-url("../../koon-core/ui/icons/close.svg"); label: root.words.clear; clicked => { canvas.text = ""; root.translate(""); canvas.take-focus(); } }
+                        }
+                    }
+                }
+            }
+            if root.picks-language: Rectangle {
+                border-radius: Look.round-large;
+                background: Look.scrim;
+                TouchArea { clicked => { root.cancel-language(); } }
+                Rectangle {
+                    x: 20px;
+                    y: 60px;
+                    width: parent.width - 40px;
+                    height: min(parent.height - 120px, 560px);
+                    border-radius: Look.round-large;
+                    background: Theme.surface-container-high;
+                    TouchArea { }
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 12px;
+                        Text { text: root.words.pick-language; color: Theme.on-surface; font-size: 22px; }
+                        M3Input { label: root.words.find-language; placeholder: root.words.find-language; edited(text) => { root.filter-languages(text); } accepted => { root.pick-language(0); } init => { self.focus(); } }
+                        PillScroll {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 2px;
+                                for name[i] in root.languages: Press {
+                                    height: 40px;
+                                    label: name;
+                                    base: transparent;
+                                    on: name == root.language;
+                                    base-on: Theme.secondary-container;
+                                    ink-on: Theme.on-secondary-container;
+                                    clicked => { root.pick-language(i); }
+                                    Label { x: 12px; width: parent.width - 24px; text: name; color: parent.ink; accessible-role: none; }
+                                }
+                            }
+                        }
+                        HorizontalLayout { alignment: end; TextPress { text: root.words.cancel; base: transparent; ink-off: Theme.primary; clicked => { root.cancel-language(); } } }
+                    }
+                }
+            }
+        }
+    }
+}

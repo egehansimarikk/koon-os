@@ -6,7 +6,7 @@ use koon_core::icons::symbolic;
 
 use crate::datetime::{ClockMessage as M, TIME_FORMAT};
 use crate::form::{Button, Field, Form, Item};
-use crate::{App, Kind, Message, clock_flags, strings};
+use crate::{App, Kind, Message, strings};
 
 pub fn form(app: &App, page: &mut Form) {
     let state = match &app.clock.state {
@@ -15,7 +15,8 @@ pub fn form(app: &App, page: &mut Form) {
         Some(Ok(state)) => state,
     };
     page.card("");
-    let (h24, _) = clock_flags(&app.config.panel.clock_format);
+    let time = app.config.impulse.text("time.format");
+    let h24 = !time.to_lowercase().contains("ap");
     let format = if h24 {
         "%Y-%m-%d  %H:%M"
     } else {

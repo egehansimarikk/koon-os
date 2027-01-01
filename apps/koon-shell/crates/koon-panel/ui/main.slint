@@ -1,15 +1,22 @@
-import { DeckWindow, DesktopWindow, TileInfo } from "surfaces.slint";
-export { DeckWindow, DesktopWindow, TileInfo }
+import { CheatsheetWindow, Element, Shortcut, ShortcutColumn, ShortcutGroup } from "cheatsheet.slint";
+import { OverviewWindow, SpaceCell, SpaceWindow } from "overview.slint";
+import { SessionChoice, SessionWindow } from "session.slint";
 import { Kind, Scheme, Theme } from "@koon-theme";
 import { Look } from "@koon-shell/shell.slint";
-import { Media } from "@koon-shell/media.slint";
-import { BarWindow, Glyph, TrayIcon, Workspace } from "bar.slint";
+import { BarSpace, BarWindow, BarWords, Glyph, Meter, TrayIcon, Utility } from "bar.slint";
+import { BarPopupWindow, PopupGroup, PopupLine } from "bar-popup.slint";
+import { BarMenuWindow, TaskItem, TaskPreviewWindow, TaskShot, Tips, WaffleBarWindow, WaffleBarWords } from "waffle-bar.slint";
 import { MenuLine, OsdWindow, TrayMenuWindow } from "popups.slint";
-import { Access, Action, Device, Output, Page, QuickSettingsWindow, Strings, Tile } from "quick-settings.slint";
+import { Access, AudioDevice, Device, Links, MixerApp, Strings } from "connections.slint";
+import { DayCell, QuickToggle, SideDialog, SideWords, SidebarRightWindow, TodoLine } from "sidebar-right.slint";
 
-export { Kind, Look, Media, Scheme, Strings, Theme }
-export { BarWindow, OsdWindow, QuickSettingsWindow, TrayMenuWindow }
-export { Access, Action, Device, Glyph, MenuLine, Output, Page, Tile, TrayIcon, Workspace }
+import { BlockKind, BoardAnswer, BoardPicture, ChatBlock, ChatLine, LeftPage, LeftTab, LeftWords, SidebarLeftWindow, Suggestion } from "sidebar-left.slint";
+
+export { Kind, Look, Scheme, Strings, Theme }
+export { BarPopupWindow, BarSpace, BarWords, Meter, PopupGroup, PopupLine, Utility }
+export { BarMenuWindow, TaskItem, TaskPreviewWindow, TaskShot, Tips, WaffleBarWindow, WaffleBarWords }
+export { BarWindow, OsdWindow, TrayMenuWindow }
+export { Access, Device, Glyph, Links, MenuLine, TrayIcon }
 
 // Behind an open popover: a click beside it closes it.
 export component CatcherWindow inherits Window {
@@ -21,3 +28,41 @@ export component CatcherWindow inherits Window {
         }
     }
 }
+
+export { CheatsheetWindow, OverviewWindow, SessionWindow }
+export { Element, SessionChoice, Shortcut, ShortcutColumn, ShortcutGroup, SpaceCell, SpaceWindow }
+export { SidebarRightWindow }
+import { NoteGroup, NoteLine, NoteWords } from "@koon-shell/notes.slint";
+export { AudioDevice, DayCell, NoteGroup, NoteLine, NoteWords, QuickToggle, SideDialog, SideWords, TodoLine }
+export { SidebarLeftWindow }
+export { BlockKind, BoardAnswer, BoardPicture, ChatBlock, ChatLine, LeftPage, LeftTab, LeftWords, Suggestion }
+
+import { MediaWindow, MediaWords, PlayerCard } from "media-controls.slint";
+export { MediaWindow, MediaWords, PlayerCard }
+
+import { OskKey, OskWindow } from "osk.slint";
+export { OskKey, OskWindow }
+
+import { ClockDigits, ClockFace, ClockLayer } from "@koon-shell/clock.slint";
+import { DesktopWindow } from "desktop.slint";
+import { CornerWindow } from "corners.slint";
+export { ClockDigits, ClockFace, ClockLayer, CornerWindow, DesktopWindow }
+
+import { QuickFolder, WallpaperCrumb, WallpaperItem, WallpaperWindow, WallpaperWords } from "wallpapers.slint";
+export { QuickFolder, WallpaperCrumb, WallpaperItem, WallpaperWindow, WallpaperWords }
+
+import { CrosshairPart, MixerDevice, NoteRow, OverlayPlace, OverlayWindow, OverlayWords } from "overlay.slint";
+export { CrosshairPart, MixerApp, MixerDevice, NoteRow, OverlayPlace, OverlayWindow, OverlayWords }
+
+import { Say, Tweaks } from "waffle.slint";
+import { ActionCenterWindow } from "action-center.slint";
+import { NotificationCenterWindow } from "notification-center.slint";
+export { ActionCenterWindow, NotificationCenterWindow, Say, Tweaks }
+
+import { PopItem } from "waffle.slint";
+import { StartApp, StartFolder, StartHit, StartWindow } from "start.slint";
+export { PopItem, StartApp, StartFolder, StartHit, StartWindow }
+
+import { TaskDesk, TaskThumb, TaskViewWindow, TaskWindow } from "task-view.slint";
+import { WaffleSessionWindow } from "session.slint";
+export { TaskDesk, TaskThumb, TaskViewWindow, TaskWindow, WaffleSessionWindow }

@@ -28,6 +28,18 @@ impl Area {
         x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
     }
 
+    /// With `by` more on each side, as far as the screen goes.
+    fn grown(self, by: f32, (w, h): Point) -> Self {
+        let (x, y) = ((self.x - by).max(0.0), (self.y - by).max(0.0));
+        Self { x, y, w: (self.x + self.w + by).min(w) - x, h: (self.y + self.h + by).min(h) - y }
+    }
+
+    /// The part of it on a screen of `size`; `None` if nothing is.
+    pub fn on_screen(self, size: Point) -> Option<Self> {
+        let part = self.grown(0.0, size);
+        (part.w >= CLICK && part.h >= CLICK).then_some(part)
+    }
+
     /// Moves it, but not out of the screen.
     fn moved_to(self, (x, y): Point, (w, h): Point) -> Self {
         Self { x: x.clamp(0.0, (w - self.w).max(0.0)), y: y.clamp(0.0, (h - self.h).max(0.0)), ..self }
@@ -67,6 +79,12 @@ pub struct Selection {
     drag: Option<Drag>,
     /// What was selected before the whole screen was.
     before: Option<Option<Area>>,
+    /// What a click selects: windows and pictures, each on its screen.
+    pub targets: Vec<(usize, Area)>,
+    /// Around one that was clicked.
+    pub padding: f32,
+    /// Where the pointer is.
+    at: Option<(usize, Point)>,
 }
 
 impl Selection {
@@ -117,6 +135,20 @@ impl Selection {
         }
     }
 
+    pub fn point(&mut self, screen: usize, at: Point) {
+        self.at = Some((screen, at));
+    }
+
+    pub fn pointer(&self) -> Option<(usize, Point)> {
+        self.at
+    }
+
+    /// The target under the pointer, while a click would select it.
+    pub fn target(&self) -> Option<usize> {
+        let (screen, at) = self.at.filter(|_| self.area.is_none())?;
+        self.targets.iter().position(|(on, area)| *on == screen && area.contains(at))
+    }
+
     pub fn press(&mut self, screen: usize, at: Point) {
         let inside = self.on(screen).filter(|a| a.contains(at) && !self.is_whole());
         self.drag = Some(match inside {
@@ -148,7 +180,26 @@ impl Selection {
     pub fn release(&mut self) {
         if self.drag.take().is_some_and(|d| matches!(d, Drag::New(_))) {
             // A line or a dot is nothing to take a picture of.
+            let drawn = self.area.is_some();
             self.area = self.area.filter(|a| a.w.min(a.h) >= CLICK);
+            if !drawn && let Some(target) = self.target() {
+                let size = self.size();
+                self.area = Some(self.targets[target].1.grown(self.padding, size));
+            }
+        }
+    }
+
+    /// Selects what a drawn line goes around, with `padding` more.
+    pub fn surround(&mut self, line: &[Point], padding: f32) {
+        let Some(first) = line.first() else { return };
+        let (mut low, mut high) = (*first, *first);
+        for (x, y) in line {
+            low = (low.0.min(*x), low.1.min(*y));
+            high = (high.0.max(*x), high.1.max(*y));
+        }
+        let around = Area::between(low, high);
+        if around.w.max(around.h) >= CLICK {
+            self.area = Some(around.grown(padding, self.size()));
         }
     }
 
@@ -217,6 +268,29 @@ mod tests {
         s.press(0, (400.0, 400.0));
         s.release();
         assert_eq!(s.chosen(), None);
+    }
+
+    #[test]
+    fn a_click_selects_the_target_under_it() {
+        let mut s = Selection::new(vec![(800.0, 600.0)]);
+        s.targets = vec![(0, area(300.0, 200.0, 50.0, 50.0)), (0, area(0.0, 100.0, 400.0, 300.0))];
+        s.padding = 5.0;
+        let mut click = |at| {
+            s.point(0, at);
+            s.press(0, at);
+            s.release();
+            s.on(0)
+        };
+        assert_eq!(click((310.0, 210.0)), Some(area(295.0, 195.0, 60.0, 60.0)));
+        // The screen ends there.
+        assert_eq!(click((10.0, 110.0)), Some(area(0.0, 95.0, 405.0, 310.0)));
+        assert_eq!(click((700.0, 500.0)), None);
+        // What is drawn counts, wherever it began.
+        s.press(0, (310.0, 210.0));
+        s.drag_to((330.0, 240.0));
+        s.release();
+        assert_eq!(s.on(0), Some(area(310.0, 210.0, 20.0, 30.0)));
+        assert_eq!(area(-10.0, 0.0, 12.0, 50.0).on_screen((800.0, 600.0)), None);
     }
 
     #[test]

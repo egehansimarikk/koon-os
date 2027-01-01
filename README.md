@@ -115,12 +115,12 @@ systemctl reboot
 
 ### Shell Edition
 
-Runs the **Kōon Desktop**: [koon-shell](apps/koon-shell) (written in Rust) on [Hyprland](https://hypr.land), with no Plasma or GNOME session.
+Runs the **Kōon Desktop**: [koon-shell](apps/koon-shell) (written in Rust) on [Hyprland](https://hypr.land), with no Plasma or GNOME session. Its look and its surfaces follow [end-4's illogical-impulse](https://github.com/end-4/dots-hyprland), with a second, Waffle panel family (**Ctrl+Super+P**); see [its README](apps/koon-shell/README.md).
 
 - **Components:** `koon-panel` (with system tray), `koon-dock`, `koon-launcher` (**Super**), `koon-notify` (**Super+N**), `koon-lock` (**Super+L**), `koon-settings`, and the locked-down `koon-greeter` login screen (via `greetd`).
 - **Everyday apps:** kitty (**Super+Enter**), Nautilus (with Sushi previews, MTP & SMB) + **Kōon Files**, File Roller, FeatherPad, LXImage-Qt, mpv, qps, btop, fish and [Prism](#prism) (plus Firefox Flatpak).
-- **Key shortcuts:** **Alt+Tab** window switcher, **Super+Tab** all workspaces, **Super+W** current workspace windows, **Super+1…4** switch workspace, **Super+Q** close, **Super+A** Quick Settings, **Super+V** clipboard history, **Print** region screenshot (**Shift+Print** full screen, **Super+Shift+R** instant replay when enabled).
-- **Config files:** `~/.config/koon/shell.toml` and `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
+- **Key shortcuts:** **Alt+Tab** window switcher, **Super+Tab** overview, **Super+/** all shortcuts, **Super+1…0** switch workspace, **Super+Q** close, **Super+A** right sidebar, **Super+B** left sidebar, **Super+V** clipboard history, **Print** region screenshot (**Shift+Print** full screen, **Super+Shift+R** instant replay when enabled).
+- **Config files:** `~/.config/koon/impulse.json` (most options), `~/.config/koon/shell.toml` and `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
 
 ### GNOME and COSMIC Editions
 

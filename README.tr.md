@@ -115,12 +115,12 @@ systemctl reboot
 
 ### Shell Sürümü
 
-[Hyprland](https://hypr.land) üzerinde Rust ile yazılmış **Kōon Masaüstü**'nü ([koon-shell](apps/koon-shell)) çalıştırır; KDE veya GNOME içermez.
+[Hyprland](https://hypr.land) üzerinde Rust ile yazılmış **Kōon Masaüstü**'nü ([koon-shell](apps/koon-shell)) çalıştırır; KDE veya GNOME içermez. Görünümü ve yüzeyleri [end-4'ün illogical-impulse](https://github.com/end-4/dots-hyprland) düzenini izler; ikinci bir panel ailesi, Waffle da var (**Ctrl+Super+P**). Ayrıntılar [kendi README'sinde](apps/koon-shell/README.tr.md).
 
 - **Bileşenler:** `koon-panel` (sistem tepsili), `koon-dock`, `koon-launcher` (**Super**), `koon-notify` (**Super+N**), `koon-lock` (**Super+L**), `koon-settings` ve kilitli `koon-greeter` giriş ekranı (`greetd` ile).
 - **Günlük uygulamalar:** kitty (**Super+Enter**), Nautilus (Sushi önizleme, MTP ve SMB) + **Kōon Dosyalar**, File Roller, FeatherPad, LXImage-Qt, mpv, qps, btop, fish ve [Prism](#prism) (artı Firefox Flatpak).
-- **Temel kısayollar:** **Alt+Tab** pencere değiştirici, **Super+Tab** tüm çalışma alanları, **Super+W** çalışma alanı pencereleri, **Super+1…4** çalışma alanı, **Super+Q** kapat, **Super+A** Hızlı Ayarlar, **Super+V** pano geçmişi, **Print** alan ekran görüntüsü (**Shift+Print** tam ekran, açıksa **Super+Shift+R** anlık tekrar).
-- **Ayar dosyaları:** `~/.config/koon/shell.toml` ve `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
+- **Temel kısayollar:** **Alt+Tab** pencere değiştirici, **Super+Tab** genel bakış, **Super+/** bütün kısayollar, **Super+1…0** çalışma alanı, **Super+Q** kapat, **Super+A** sağ kenar çubuğu, **Super+B** sol kenar çubuğu, **Super+V** pano geçmişi, **Print** alan ekran görüntüsü (**Shift+Print** tam ekran, açıksa **Super+Shift+R** anlık tekrar).
+- **Ayar dosyaları:** `~/.config/koon/impulse.json` (seçeneklerin çoğu), `~/.config/koon/shell.toml` ve `~/.config/koon/hyprland/` (`settings.ini`, `autostart`, `environment`).
 
 ### GNOME ve COSMIC Sürümleri
 

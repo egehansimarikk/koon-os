@@ -257,15 +257,16 @@ impl std::fmt::Display for AuthError {
     }
 }
 
+/// Is there a PAM service of this name?
+pub fn has_service(name: &str) -> bool {
+    let folders = ["/etc/pam.d", "/usr/lib/pam.d", "/usr/share/pam.d"];
+    !name.is_empty() && folders.iter().any(|d| Path::new(d).join(name).is_file())
+}
+
 /// Pick the PAM service: `preferred` if `/etc/pam.d` or `/usr/lib/pam.d`
 /// has a file for it, else `login` (present on every distribution).
 pub fn resolve_service(preferred: &str) -> String {
-    let exists = |name: &str| {
-        ["/etc/pam.d", "/usr/lib/pam.d", "/usr/share/pam.d"]
-            .iter()
-            .any(|dir| Path::new(dir).join(name).is_file())
-    };
-    if !preferred.is_empty() && exists(preferred) {
+    if has_service(preferred) {
         preferred.to_string()
     } else {
         log::warn!("PAM service '{preferred}' not installed; falling back to 'login'");
@@ -430,11 +431,18 @@ pub fn check(helper: Command, password: Secret) -> impl Stream<Item = Progress> 
 }
 
 /// The other end of [`check`]: verify the password that comes from `input` for
-/// `user` against PAM `service` and report to `output`.
+/// `user` against PAM `service` and report to `output`. If it is right,
+/// `accepted` gets it first.
 ///
 /// Ends the process when `input` is closed, so a check doesn't outlive the
 /// lock screen that wanted it. PAM modules must not have either file.
-pub fn serve(service: &str, user: &str, mut input: File, mut output: File) -> io::Result<()> {
+pub fn serve(
+    service: &str,
+    user: &str,
+    mut input: File,
+    mut output: File,
+    accepted: impl FnOnce(&Secret),
+) -> io::Result<()> {
     // One buffer that never moves: the password is wiped from it.
     let mut password = Secret(Vec::with_capacity(4096));
     let mut byte = [0];
@@ -458,6 +466,9 @@ pub fn serve(service: &str, user: &str, mut input: File, mut output: File) -> io
         let _ = messages.write_all(&encode(&progress));
     });
     let result = authenticate(service, user, &password, report);
+    if result.is_ok() {
+        accepted(&password);
+    }
     output.write_all(&encode(&Progress::Done(result)))
 }
 

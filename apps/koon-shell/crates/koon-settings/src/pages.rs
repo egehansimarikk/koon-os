@@ -3,11 +3,12 @@
 
 mod datetime;
 pub mod impulse;
+mod labels;
 mod power;
 mod sound;
 mod startup;
 
-use koon_core::config::{Accent, GLASS_OPACITY_RANGE, Motion, NotifyPosition};
+use koon_core::config::{Accent, Motion, NotifyPosition};
 use koon_core::dbus::network::NetworkStatus;
 use koon_core::display::SCALES;
 use koon_core::icons::symbolic;
@@ -17,8 +18,8 @@ use koon_core::setup::Libinput;
 use crate::form::{Button, Field, Form, Item, Slider, option};
 use crate::system::{Level, SystemMessage};
 use crate::{
-    App, BtAction, GITHUB_URL, ICON_SIZES, KOFI_URL, KREOSUS_URL, Kind, Layout, Message, Module,
-    Page, RowKind, SECURE_BOOT_COMMAND, TOAST_SECS, clock_flags, strings,
+    App, BtAction, GITHUB_URL, KOFI_URL, KREOSUS_URL, Kind, Layout, Message, Module, Page, RowKind,
+    SECURE_BOOT_COMMAND, strings,
 };
 
 /// Networks listed (strongest first).
@@ -116,15 +117,7 @@ fn appearance(app: &App, page: &mut Form, dark: bool) {
     page.toggle(strings::BLUR.get(), a.blur, Message::Blur);
     page.hint(strings::BLUR_HINT.get());
     if a.blur {
-        let value = a.glass();
-        let slider = Slider {
-            label: strings::GLASS_LABEL.get(),
-            text: format!("{:.0}%", value * 100.0),
-            value,
-            range: GLASS_OPACITY_RANGE,
-            step: 0.01,
-        };
-        page.slider(slider, Message::Glass, Some(Message::GlassRelease));
+        impulse::options(app, page, "appearance.transparency.", &[]);
     }
 
     page.card(strings::MOTION.get());
@@ -212,10 +205,17 @@ fn accent_label(accent: Accent) -> &'static str {
 
 fn panel(app: &App, page: &mut Form) {
     let p = &app.config.panel;
-    let (h24, seconds) = clock_flags(&p.clock_format);
+    let o = &app.config.impulse;
+    let h24 = !o.text("time.format").to_lowercase().contains("ap");
     page.card(strings::CLOCK.get());
-    page.toggle(strings::CLOCK_24H.get(), h24, Message::Clock24);
-    page.toggle(strings::CLOCK_SECONDS.get(), seconds, Message::ClockSeconds);
+    page.toggle(strings::CLOCK_24H.get(), h24, |on| {
+        let format = if on { "hh:mm" } else { "hh:mm AP" };
+        Message::SaveOption("time.format", format.into())
+    });
+    let seconds = o.enabled("time.secondPrecision");
+    page.toggle(strings::CLOCK_SECONDS.get(), seconds, |on| {
+        Message::SaveOption("time.secondPrecision", on.to_string())
+    });
     page.toggle(strings::CLOCK_DATE.get(), p.show_date, Message::ShowDate);
 
     page.card(strings::MODULES.get());
@@ -240,15 +240,6 @@ fn panel(app: &App, page: &mut Form) {
         }),
     }
     page.hint(strings::DND_HINT.get());
-    let secs = (n.default_timeout_ms as f32 / 1000.0).clamp(TOAST_SECS.0, TOAST_SECS.1);
-    let slider = Slider {
-        label: strings::TOAST_DURATION.get(),
-        text: format!("{secs:.0} s"),
-        value: secs,
-        range: TOAST_SECS,
-        step: 1.0,
-    };
-    page.slider(slider, Message::ToastSecs, Some(Message::ToastRelease));
     page.heading(strings::POSITION.get(), None);
     let positions = [
         (strings::TOP_RIGHT, NotifyPosition::TopRight),
@@ -269,25 +260,9 @@ fn panel(app: &App, page: &mut Form) {
 // ---------------------------------------------------------------------------
 
 fn dock(app: &App, page: &mut Form, scale: f32) {
-    let d = &app.config.dock;
-    let size = f32::from(d.icon_size).clamp(ICON_SIZES.0, ICON_SIZES.1);
     page.card(strings::DOCK_LOOK.get());
-    let slider = Slider {
-        label: strings::ICON_SIZE.get(),
-        text: format!("{size:.0} px"),
-        value: size,
-        range: ICON_SIZES,
-        step: 1.0,
-    };
-    page.slider(slider, Message::IconSize, Some(Message::IconSizeRelease));
-    let label = strings::MAGNIFICATION.get();
-    page.toggle(label, d.magnification, Message::Magnification);
-    page.toggle(
-        strings::INTELLI_HIDE.get(),
-        d.intelli_hide,
-        Message::IntelliHide,
-    );
-    page.hint(strings::INTELLI_HIDE_HINT.get());
+    page.hint(strings::DOCK_HINT.get());
+    impulse::options(app, page, "dock.", &["dock.pinnedApps"]);
 
     page.card(strings::PINNED.get());
     if app.pins.is_empty() {

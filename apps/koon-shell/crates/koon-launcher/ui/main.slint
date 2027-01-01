@@ -1,5 +1,6 @@
 import { Caption, Curve, Icon, M3Input, PillScroll, PillTabs, Scheme, StateLayer, Tab, Theme } from "@koon-theme";
 import { Entrance, Look } from "@koon-shell/shell.slint";
+import { IconPress } from "@koon-shell/ii.slint";
 
 export { Look, Scheme, Tab, Theme }
 
@@ -13,6 +14,8 @@ export enum Tile {
     danger,
     // What was typed: a calculation or a command.
     typed,
+    // An emoji.
+    text,
 }
 
 export struct Entry {
@@ -21,9 +24,23 @@ export struct Entry {
     // What Enter does with it.
     verb: string,
     tile: Tile,
+    emoji: string,
     picture: image,
     // From the top of the list.
     y: length,
+}
+
+// Something else that the selected row can do.
+export struct MoreAction {
+    label: string,
+    icon: image,
+    // In the colour of the row.
+    tinted: bool,
+}
+
+export struct KeyHint {
+    key: string,
+    text: string,
 }
 
 export struct Section {
@@ -35,10 +52,7 @@ export global Strings {
     in property <string> placeholder;
     in property <string> clear;
     in property <string> navigate;
-    in property <string> open;
     in property <string> category;
-    in property <string> close;
-    in property <string> run-command;
 }
 
 component Key inherits Rectangle {
@@ -86,12 +100,14 @@ component Hint inherits HorizontalLayout {
 component Result inherits Rectangle {
     in property <Entry> entry;
     in property <bool> selected;
+    in property <[MoreAction]> more;
     callback clicked();
+    callback more-clicked(index: int);
     // The pointer is at this place of the window.
     callback pointed(x: length, y: length);
     property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
     property <{fill: color, ink: color}> tile:
-        root.entry.tile == Tile.app || root.entry.tile == Tile.unknown ? { fill: root.ink.with-alpha(0.08), ink: root.ink }
+        root.entry.tile == Tile.app || root.entry.tile == Tile.unknown || root.entry.tile == Tile.text ? { fill: root.ink.with-alpha(0.08), ink: root.ink }
         : root.entry.tile == Tile.danger ? { fill: Theme.error-container, ink: Theme.on-error-container }
         : root.entry.tile == Tile.typed ? { fill: Theme.primary, ink: Theme.on-primary }
         : { fill: Theme.tertiary-container, ink: Theme.on-tertiary-container };
@@ -106,6 +122,15 @@ component Result inherits Rectangle {
         border-radius: Theme.radius-item;
         pressed: touch.pressed;
         ink: root.ink;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.pointed(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        clicked => { root.clicked(); }
     }
     HorizontalLayout {
         padding-left: 8px;
@@ -124,7 +149,18 @@ component Result inherits Rectangle {
                     source: root.entry.picture;
                     accessible-role: none;
                 }
-                if root.entry.tile != Tile.app: Icon {
+                if root.entry.tile == Tile.text: Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.entry.emoji;
+                    font-family: "Noto Color Emoji";
+                    color: root.tile.ink;
+                    font-size: 22px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                if root.entry.tile != Tile.app && root.entry.tile != Tile.text: Icon {
                     source: root.entry.picture;
                     colorize: root.tile.ink;
                 }
@@ -152,16 +188,29 @@ component Result inherits Rectangle {
                 accessible-role: none;
             }
         }
-        if root.selected: Hint { text: root.entry.verb; key: "\u{21b5}"; ink: root.ink; }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.move) {
-                root.pointed(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        if root.selected: HorizontalLayout {
+            spacing: 4px;
+            for more[i] in root.more: VerticalLayout {
+                alignment: center;
+                IconPress {
+                    width: 28px;
+                    height: 28px;
+                    label: more.label;
+                    icon: more.tinted ? more.icon : @image-url("");
+                    icon-size: 18px;
+                    ink-off: root.ink;
+                    focusable: false;
+                    clicked => { root.more-clicked(i); }
+                    if !more.tinted: Image {
+                        width: 18px;
+                        height: 18px;
+                        source: more.icon;
+                        accessible-role: none;
+                    }
+                }
             }
         }
-        clicked => { root.clicked(); }
+        if root.selected: Hint { text: root.entry.verb; key: "\u{21b5}"; ink: root.ink; }
     }
 }
 
@@ -178,6 +227,9 @@ export component LauncherWindow inherits Window {
     in property <int> tab;
 
     in property <[Entry]> entries;
+    in property <[MoreAction]> more;
+    // What to type first, for something else than an app.
+    in property <[KeyHint]> hints;
     in property <[Section]> sections;
     in property <length> list-height;
     in property <string> nothing;
@@ -199,6 +251,8 @@ export component LauncherWindow inherits Window {
     callback select-tab(index: int);
     callback pointed(row: int, x: length, y: length);
     callback pick(row: int);
+    callback pick-more(index: int);
+    callback forget();
     callback activate();
     callback dismiss();
 
@@ -227,6 +281,8 @@ export component LauncherWindow inherits Window {
             } else if (event.text == Key.Return) {
                 // Not again and again while it is held.
                 if (!event.repeat) { root.activate(); }
+            } else if (event.text == Key.Delete && event.modifiers.shift) {
+                root.forget();
             } else if (event.text == Key.DownArrow) {
                 root.step(1);
             } else if (event.text == Key.UpArrow) {
@@ -343,6 +399,8 @@ export component LauncherWindow inherits Window {
                                 height: root.row-height;
                                 entry: entry;
                                 selected: index == root.selected;
+                                more: root.more;
+                                more-clicked(i) => { root.pick-more(i); }
                                 pointed(x, y) => { root.pointed(index, x, y); }
                                 clicked => { root.pick(index); }
                             }
@@ -369,11 +427,9 @@ export component LauncherWindow inherits Window {
                     padding-right: 16px;
                     spacing: 16px;
                     Hint { key: "\u{2191}\u{2193}"; text: Strings.navigate; }
-                    Hint { key: "\u{21b5}"; text: Strings.open; }
                     Hint { key: "Tab"; text: Strings.category; }
-                    Hint { key: "Esc"; text: Strings.close; }
                     Rectangle { horizontal-stretch: 1; }
-                    Hint { key: ">"; text: Strings.run-command; }
+                    for hint in root.hints: Hint { key: hint.key; text: hint.text; }
                 }
             }
         }

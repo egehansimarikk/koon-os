@@ -12,34 +12,22 @@ Pencereleri Hyprland 0.57.2 yönetir. Kōon, Slint panelini, dock’u, başlatı
 
 v0.1.1 ile birlikte kabuk dış masaüstü yardımcılarına ihtiyaç duymaz: mako yerine `koon-notify`, swaylock yerine `koon-lock`, SDDM/GDM yerine `koon-greeter` (greetd için) gelir.
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│ ◐  Firefox — Kōon OS        Çar 2 Ara  14:05     🔔2  🔊 45% 📶 Ev  ⏻ │ ← koon-panel
-│                                              ╭──────────────────────╮ │
-│                                              │ 👤 Egehan · Çarşamba  │ │ ← Hızlı Ayarlar
-│  ╭──────────────────────╮                    │ [Wi-Fi ›][Bluetooth ›]│ │   (sistem alanına
-│  │ 🔍 Search apps…       │ ← koon-launcher    │ [Rahatsız][Dengeli   ]│ │    tıklayın)
-│  │ ▸ Firefox             │                    │ 🔊 ━━━━━━━━○──── 45%  │ │
-│  │   Files               │                    │ 🎧 Çıkış: FiiO K3   › │ │
-│  ╰──────────────────────╯                    │ ♫ Şarkı — Sanatçı ⏮⏯⏭ │ │
-│                                              │ 🔋 82%          🔒 ⏻  │ │
-│                                              ╰──────────────────────╯ │
-│                      ╭─────────────────────╮                          │
-│                      │ 🔊 ━━━━━━━━━━──── 60 │ ← OSD (ses/parlaklık)     │
-│                      ╰─────────────────────╯                          │
-│                  ╭─────────────────────────────────╮                  │
-│                  │  📁  🌐  ⌨  📝  ▏ ⋮⋮⋮           │ ← koon-dock       │
-│                  ╰──────────•──────────────────────╯                  │
-└──────────────────────────────────────────────────────────────────────┘
-```
+## Kısaca kabuk
 
-## Deneysel düzenler
+Görünüm ve yüzeyler [end-4'ün illogical-impulse](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201) düzenininkiler; Rust ve Slint ile baştan yazıldı. İki panel ailesi var. Aralarında `Ctrl+Super+P` ile veya Kōon Ayarları'nın **Hızlı** sayfasından geçiş yapabilirsiniz.
 
-`koon-settings` içindeki **Hızlı ayarlar** sayfasından **Illogical Impulse** ve **Waffle** arasında geçiş yapabilirsiniz. Waffle görevleri çubuğa taşır ve ayrı dock’u gizler. Yerel düzenler ve servisler [referansın](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201) bir bölümünü karşılıyor.
+| | Illogical Impulse | Waffle |
+|---|---|---|
+| Çubuk | çalışma alanları, kaynaklar, medya, araç düğmeleri, saat, tepsi; her kenarda, kavrayan, yüzen veya köşeli | sabitlenen programlar, pencere önizlemeleri ve menülerle görev çubuğu |
+| Paneller | sol kenar çubuğu (yapay zekâ, çeviri, resim panoları), sağ kenar çubuğu (hızlı düğmeler, bildirimler, takvim, görevler, sayaçlar) | işlem merkezi, bildirim merkezi, başlat menüsü |
+| Pencereler | aramalı genel bakış, ayrı dock | görev görünümü |
+| Ortak | ekran göstergesi, bildirimler, kilit ekranı, oturum menüsü, kısayol listesi, ekran klavyesi, medya denetimi, araç kaplaması (nişangâh, notlar, karıştırıcı, kaydedici, yüzen resim), duvar kâğıdı seçici, bölge araçları (alıntı, yazı tanıma, çeviri, Google Lens, kayıt), duvar kâğıdında saat ve hava durumu, ekran köşeleri | |
 
-`koon-settings --page quick` ile başlayabilirsiniz. Diğer kabuk sayfalarının kimlikleri `general`, `bar`, `background`, `interface`, `services`, `advanced` ve `about`. Önceki sistem sayfaları korunur. Filtreyle anında etkisi olmayan ayarları bulabilirsiniz. **Yalnızca kaydedilir** etiketli tercihi kullanan bir bileşen henüz yok. **Kısmi destek** işlevin bir bölümünün çalıştığını belirtir. Diğer etiketler sonraki kullanımı veya bileşenin yeniden başlatılmasını gösterir. [Tüm etkinleşme durumları](assets/config/impulse-activation.json) ve [varsayılanlar](assets/config/impulse.json) ayrı dosyalarda bulunur.
+**Her ayarın tek kaynağı var.** Kōon Ayarları, kabuğun bütün seçeneklerini Türkçe ve İngilizce adlarıyla listeler. Yalnızca [varsayılanlardan](assets/config/impulse.json) farklı olanlar `~/.config/koon/impulse.json` dosyasına kaydedilir. `shell.toml` içinde eski bir anahtarı olanlar (terminal, yazı tipi, cam opaklığı, saat ve tarih biçimi, OSD süresi) yeni yerinde değiştirilene kadar oradan alınır. Pencere efektleri `hyprland/settings.ini` dosyasının `[effects]` bölümündedir. Her dosya kilitlenir, atomik olarak yazılır ve yanında `.dosyaadı.koon-original` ile `.dosyaadı.koon-previous` yedekleri tutulur. Seçeneklerin çoğu hemen etkilidir; olmayanlar bunu belirtir, hepsi [bu listede](assets/config/impulse-activation.json). Yalnızca `background.thumbnailPath` etkisizdir: video duvar kâğıdı yok.
 
-Tercihler `$XDG_CONFIG_HOME/koon/impulse.json` dosyasına kaydedilir. Bu yol genellikle `~/.config/koon/impulse.json` olur. Pencere efektleri `hyprland/settings.ini` içindeki `[effects]` bölümünü kullanır. Atomik düzenleyici mevcut dosyanın yanında `.dosyaadı.koon-original` ve `.dosyaadı.koon-previous` yedeklerini tutar. Geri yüklemeden önce farkları inceleyin. Hava durumu, çeviri ve yapay zekâ sorguları etkinleştirildiğinde dış sağlayıcılara veri gönderebilir.
+**Tek palet.** Duvar kâğıdından üretilir; kabuğa, Hyprland kenarlıklarına, GTK 3 ve 4'e, Qt'ye (`qt6ct`), kitty'ye, fuzzel'e ve anahtarı varsa VS Code'un *Material Code* temasına ulaşır.
+
+**Bilgisayardan çıkanlar:** Hava durumu, çeviri, yapay zekâ, resim panoları ve Google Lens, kullandığınızda veya açtığınızda başka sunuculara sorar. API anahtarları anahtarlıkta tutulur. Yapay zekâyı ve panoları `policies.ai` ve `policies.weeb` tümüyle kapatır; bu bilgisayardaki bir yapay zekâ (Ollama) da çalışır.
 
 Paneli derledikten sonra bu dizinde `scripts/test-tray-xembed.sh` ile sistem tepsisini sınayabilirsiniz. Betik özel D-Bus ve başsız labwc oturumu açar, sahipsiz kaydın reddini ve X11 nm-applet uygulamasını xembedsniproxy üzerinden kontrol eder. Steam, Beam, gerçek Hyprland oturumu ve fiziksel ekranlar için canlı doğrulama gerekiyor.
 
@@ -238,11 +226,11 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 |---|---|---|
 | `koon-wayland` | kütüphane | `wlr-layer-shell` ve `ext-session-lock-v1` yüzeylerinde yazılımla çizilen Slint pencereleri |
 | `koon-core` | kütüphane | Kabuğun görünümü (palet, cam opaklığı, animasyon modu) ve programların ortak pencere parçaları; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Hyprland (`settings.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
-| `koon-panel` | program | Üst kenara sabit, alan ayıran (exclusive zone) ince durum çubuğu. **Solda** Kōon logosu (başlatıcıyı açar), animasyonlu çalışma alanı hapları ve aktif pencere başlığı, **ortada** tarih ve saat, **sağda** sistem tepsisi ikonları (StatusNotifierItem; sağ tık uygulamanın menüsünü açar), bildirim zili (sayı, Rahatsız Etme) ve ağ, ses (tekerlekle değişir) ile pili gösteren, **Hızlı Ayarlar**'ı açan tek bir kapsül bulunur. Ses ve parlaklık **OSD**'sini de panel çizer |
-| `koon-dock` | program | Alt kenarda ortalanmış, yuvarlak köşeli cam dock. Sabitlenmiş uygulamaları, bir ayırıcıyı ve ardından sabitlenmemiş çalışan uygulamaları animasyonlu çalışma göstergeleriyle gösterir. Simgeler fareyi izleyen bir dalgayla büyür, üstlerinde yüzen bir isim baloncuğu gösterir, başlatılınca zıplar; orta tık yeni pencere açar, sağ tık Yeni Pencere, Sabitle / Kaldır ve Kapat seçeneklerini sunar. İsteğe bağlı akıllı gizlenme. Tıklama davranışı: çalışmıyorsa başlatır, çalışıyorsa öne getirir, odaktaysa simge durumuna küçültür, birden fazla penceresi varsa aralarında geçiş yapar; küçültülen pencereler uygulamalarının simgesine doğru daralır ve oradan geri açılır |
-| `koon-launcher` | program | Tam ekran katmanda açılan başlatıcı: kategori sekmeleri, bulanık + frecency arama, hesap makinesi (`Enter` kopyalar), `>` komut çalıştırıcı ve sistem eylemleri (kilitle, oturumu kapat, uyku, yeniden başlat, kapat). Açıkken tekrar çağrılırsa kapanır. `koon-launcher --daemon` (autostart başlatır) onu `.desktop` kayıtları ve simgeler önbellekte, gizli olarak bellekte tutar; `Super` yalnızca kartı gösterir, uygulama dizinleri değiştiğinde yeniden okunur. `SIGUSR1` de aç/kapat yapar |
-| `koon-notify` | program | Bildirim sunucusu (`org.freedesktop.Notifications`): kayarak gelen baloncuklar (sağ üst veya sağ alt), geçmiş çekmecesi, Rahatsız Etme; `org.koon.Notify` üzerinden yönetilir |
-| `koon-lock` | program | Oturum kilidi (`ext-session-lock-v1`), PAM ile doğrulama, her monitörde ayrı yüzey: saat, cam giriş kartı, durum kapsülleri, medya kartı ve ikinci tıklamayla onaylanan güç çubuğu |
+| `koon-panel` | program (arka plan) | Çubuk veya görev çubuğu ve ondan açılan her şey: kenar çubukları, genel bakış ve görev görünümü, işlem ve bildirim merkezi, başlat menüsü, oturum menüsü, kısayol listesi, medya denetimi, ekran klavyesi, araç kaplaması, duvar kâğıdı seçici, OSD, tepsi menüleri; duvar kâğıdındaki saat ve hava durumu, ekran köşeleri |
+| `koon-dock` | program (arka plan) | Illogical Impulse ailesinin dock'u: sabitlenen ve çalışan programlar, pencerelerinin önizlemeleri, hep görünür tutan düğme. Sabit değilken alt kenara gelince çıkar |
+| `koon-launcher` | program | Ekran üzerinde arama: programlar ve kendi eylemleri, hesap makinesi, komutlar, pano, emojiler, web ve kabuğun eylemleri; her birinin öneki var (`>`, `=`, `$`, `;`, `:`, `?`, `/`). Aynı arama genel bakışta ve başlat menüsünde de çalışır. `~/.config/koon/actions` içindeki programlar eylem olur. `--daemon` bellekte tutar; yeniden çağırmak veya `SIGUSR1` aç/kapat yapar |
+| `koon-notify` | program (arka plan) | Bildirim sunucusu (`org.freedesktop.Notifications`): gruplanmış baloncuklar, panelin gösterdiği geçmiş ve Rahatsız Etme; `org.koon.Notify` üzerinden |
+| `koon-lock` | program | Oturum kilidi (`ext-session-lock-v1`), PAM ile, her monitörde ayrı yüzey: saat, şekilli parola, pil, klavye düzeni, medya ve güç düğmeleri; panel ailesinin görünümünde |
 | `koon-greeter` | program | greetd giriş ekranı: kullanıcı seçici, oturum seçici, klavye düzeni göstergesi, güç menüsü |
 | `koon-polkit-agent` | program (arka plan) | polkit kimlik doğrulama aracısı: yönetici parolası penceresi |
 | `koon-settings` | program | Kōon Ayarları (normal pencere): ağ ve Bluetooth, ekran ve gece ışığı, ses, güç, tarih ve saat, fare ve klavye, görünüm, panel ve bildirimler, dock, başlangıç, kısayollar, hakkında. Türkçe ve İngilizce; değişiklikler canlı uygulanır |
@@ -263,7 +251,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Uygulama stili (koyu / açık) | `gsettings` (`org.gnome.desktop.interface`) |
 | Parlaklık | `/sys/class/backlight`'tan okunur, logind `Session.SetBrightness` ile yazılır (yedek: `brightnessctl`). Arka ışığı olmayan makinelerde kaydırıcı gizlenir |
 | Medya | MPRIS2 (`org.mpris.MediaPlayer2.*`), oturum D-Bus'ı |
-| Bildirimler | `koon-notify`, `org.koon.Notify` adını her zaman alır; `org.freedesktop.Notifications` adını da alır ya da onun için sırada bekler. Panel ve koon-settings Rahatsız Etme, sayaç ve çekmece için `org.koon.Notify` kullanır |
+| Bildirimler | `koon-notify`, `org.koon.Notify` adını her zaman alır; `org.freedesktop.Notifications` adını da alır ya da onun için sırada bekler. Panel ve koon-settings Rahatsız Etme, sayaç ve geçmiş için `org.koon.Notify` kullanır |
 | Canlı yapılandırma yenileme | Oturum D-Bus'ında `org.koon.Shell.ReloadConfig` sinyali (`koon-settings` gönderir); panel, dock, başlatıcı ve bildirim merkezi dinler |
 | Duvar kağıdı | `koon-settings`, oturumun `environment` dosyasına `KOON_WALLPAPER` yazar ve `swaybg`'yi yeniden başlatır |
 | Monitörler | Değişiklikleri `wlr-randr` (wlr-output-management) uygular; `settings.ini` içindeki `[output:AD]` kalıcı kılar |
@@ -274,7 +262,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Kilitleme | `koon-lock`: `ext-session-lock-v1` + `koon-lock` PAM servisi |
 | Giriş | `koon-greeter` ↔ greetd (`$GREETD_SOCK`) |
 | Pencereler | `zwlr_foreign_toplevel_manager_v1` |
-| Çalışma alanları | `ext_workspace_manager_v1` |
+| Çalışma alanları, pencerelerin yeri ve resimleri | Hyprland'ın soketleri, `hyprland-toplevel-export-v1` |
 | Başlatıcı geçmişi | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
 | Oturumu kapatma | Hyprland'a SIGTERM (`$KOON_HYPRLAND_PID`) |
 | Hafif mod | yazılımsal çizim veya `power-saver` profili: daha hızlı kabuk animasyonları, dock dalgası yok, Hyprland blur'u ve pencere animasyonları kapalı |
@@ -300,7 +288,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | Paket | Neden | Zorunlu mu? |
 |---|---|---|
 | `hyprland` 0.57.2 | compositor; giriş ekranını da çalıştırır | evet |
-| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü ve dosya seçimi | gerekli |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Masaüstü portalları, ekran paylaşımı, ekran görüntüsü, genel kısayollar ve dosya seçimi | gerekli |
 | `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Sürümü |
 | PAM (`libpam0g` / `pam`) | `koon-lock` şifre doğrulaması (her dağıtımda kurulu gelir) | evet |
 | Mesa (Vulkan veya GL) | Hyprland'ın çizimi için. Kabuğun kendi pencereleri GPU gerektirmez | önerilir |
@@ -362,7 +350,7 @@ Kaynak klasöründen çalıştırıldığında betik şunları yapar:
 - Hyprland’ı başlatır ve `--components` üzerinden paneli, dock’u, bildirimleri, kilit zamanlayıcısını ve Polkit aracısını izler.
 - Günlükleri `$XDG_RUNTIME_DIR/koon-desktop.log` dosyasına yazar.
 
-İç içe pencerede `Super` tuşunu host compositor yakalayabilir. Bu durumda `Alt+Space` kullanın. Çıkmak için Hızlı Ayarlar → güç menüsünden **Log Out** seçin ya da pencereyi kapatın.
+İç içe pencerede `Super` tuşunu host compositor yakalayabilir. Bu durumda `Alt+Space` kullanın. Çıkmak için oturum menüsünden (`Ctrl+Alt+Delete`) **Oturumu Kapat**'ı seçin ya da pencereyi kapatın.
 
 ### 2. Tek bir bileşeni çalıştırma
 
@@ -434,15 +422,15 @@ Kabuk [koon-apps](https://github.com/egehansimarikk/koon-apps) paketiyle birlikt
 | Servis | Kabuğun gösterdiği | Tıklayınca açılan |
 |---|---|---|
 | `org.koon.Perf` | çubukta güç profili ve GPU modu rozeti (yeniden başlatma beklerken uyarı renginde) ve Quick Settings'te *Graphics* satırı | `koon-perf` |
-| `org.koon.Hub` | bekleyen güncelleme sayısını gösteren rozet | `koon-hub` |
+| `org.koon.Hub` | bekleyen güncelleme sayısını gösteren düğme; kabuk bekleyen imajı ve Flatpak güncellemelerini kendisi de sayar (`updates.*`) | `koon-hub` |
 | `org.koon.Capture` | anlık tekrar arabelleği kayıttayken kırmızı nokta | `koon-capture` |
 | `koon-wall` | `accent = "auto"` iken tüm kabuğun paleti, duvar kâğıdının `~/.config/koon/theme.toml` dosyasındaki renginden | |
 
 `koon-perf` ve `koon-hub` D-Bus servisini yalnızca pencereleri açıkken sunar; rozetleri de o zaman görünür (`koon-hub` kapandıktan sonra son güncelleme sayısı kalır). GPU modu `koon-perf` içinden değiştirilir; kabuk yalnızca gösterir.
 
-Quick Settings'teki *Advanced audio settings* Kōon DSP'yi (`koondsp`) açar; kurulu değilse Kōon Settings'in ses sayfasını açar.
+Paneldeki *Gelişmiş ses ayarları* Kōon DSP'yi (`koondsp`) açar; kurulu değilse Kōon Settings'in ses sayfasını açar.
 
-Hyprland XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `KOON_WALLPAPER` görselini korur.
+Hyprland XDG autostart çalıştırmaz; bu yüzden oturumun `autostart` dosyası, kuruluysa `koon-clip --daemon` ve `koon-wall --restore` komutlarını başlatır. `koon-wall` ile kaydedilen duvar kâğıdı, girişte Kōon Ayarları'nda seçilenin yerini alır; pencere süslemeleri nötr kalır, kilit ekranı ise `[lock] wallpaper` başka birini belirtmedikçe masaüstünün duvar kâğıdını gösterir.
 
 
 ## Monitör düzeni
@@ -457,20 +445,15 @@ Ekran sayfasındaki **Uygula**, monitörü `wlr-randr` ile anında değiştirir;
 Tüm anahtarlar isteğe bağlıdır. Açıklamalı örnek dosya: [`assets/config/shell.toml`](assets/config/shell.toml). **Kōon Ayarları** bu dosyayı sizin yerinize düzenler ve kabuk değişiklikleri canlı uygular; elle düzenledikten sonra `busctl --user emit /org/koon/Shell org.koon.Shell ReloadConfig` çalıştırın.
 
 ```toml
-terminal = "kitty"
 lock_command = "koon-lock"
 
 [appearance]
 accent = "auto"                 # auto (duvar kâğıdı), sky, indigo, emerald, rose, amber, "#rrggbb"
-glass_opacity = 0.78            # 0.50 – 0.95
 blur = true                     # bulanıklık; kapalıyken yüzeyler neredeyse opak
-font = ""                       # arayüz yazı tipi; boş = Inter
 motion = "smooth"               # smooth, fast, reduced
 performance_mode = false        # eski donanım: blur ve pencere animasyonu yok
 
 [panel]
-clock_format = "%H:%M"
-date_format = "%a %e %b"        # $LC_TIME / $LANG diline göre yerelleştirilir
 show_date = true
 show_workspaces = true          # üst çubuk modülleri
 show_tray = true
@@ -479,39 +462,29 @@ show_network = true
 show_volume = true
 status_interval_secs = 3        # ses yenileme aralığı, yalnızca pactl yokken
 
-[dock]
-# "a|b": kurulu olan ilk alternatifi sabitle (hangisi varsa tek bir tarayıcı)
-pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
-icon_size = 48
-exclusive = true                # büyütülmüş pencereler dock'un üstüne taşmaz
-intelli_hide = false            # bir pencere dock ile çakıştığında gizlen
-magnification = true            # imleç dalgası
-
 [launcher]
 width = 600
 height = 480
 max_results = 50
 
 [notify]
-default_timeout_ms = 5000       # uygulama süre belirtmezse
 max_visible = 3                 # aynı anda gösterilen baloncuk
 history_limit = 100
 do_not_disturb = false          # yalnızca ilk açılış; sonra ~/.local/state/koon-shell/dnd-state.json
 position = "top-right"          # veya "bottom-right"
 
 [osd]
-timeout_ms = 1500
 step = 5                        # ses/parlaklık tuşu başına %
 
 [lock]
 pam_service = "koon-lock"       # /etc/pam.d/koon-lock, yoksa "login"
-wallpaper = ""                  # boşsa $KOON_WALLPAPER, o da yoksa gradyan
-clock_format = "%H:%M"
-date_format = "%A, %e %B"
+wallpaper = ""                  # boşsa masaüstünün duvar kâğıdı
 
 [greeter]                       # /etc/xdg/koon/shell.toml'dan okunur
 default_session = "koon-shell"
 wallpaper = ""
+clock_format = "%H:%M"
+date_format = "%A, %e %B"
 ```
 
 Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne geçer), `KOON_WALLPAPER` (duvar kâğıdı yolu), `TERMINAL`, `RUST_LOG`. Bu değişkenleri `~/.config/koon/hyprland/environment` dosyasına yazabilirsiniz (girişte okunur).
@@ -520,29 +493,25 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 
 | Kısayol | İşlev |
 |---|---|
-| `Super` (bırakınca), `Alt+Space`, `Super+Space` | Kōon başlatıcıyı aç/kapat |
-| `Super+A` | Hızlı Ayarlar'ı aç/kapat |
-| `Super+N` | Bildirim çekmecesini aç/kapat |
-| `Super+L` | Ekranı kilitle (`koon-lock`) |
-| `Super+Enter` | Terminal (`kitty` veya `$TERMINAL`) |
-| `Super+E` | Dosya yöneticisi (`nautilus`; yoksa `xdg-open` ile ev klasörü) |
-| `Super+Q` | Pencereyi kapat |
-| `Super+↑` / `Super+↓` | Büyüt / eski boyutuna döndür |
-| `Super+←` / `Super+→` | Pencereyi sola / sağa yasla |
-| `Super+F` / `Super+H` / `Super+D` | Tam ekran / simge durumuna küçült / masaüstünü göster |
-| `Super+1…4`, `Super+Shift+1…4` | Çalışma alanına git / pencereyi oraya taşı |
-| `Super+Ctrl+←/→` (`+Shift`: pencereyle) | Önceki / sonraki çalışma alanı |
-| `Alt+Tab`, `Alt+Esc` | Pencere değiştir |
-| `Super+Tab` | Tüm çalışma alanları (`fuzzel`) |
-| `Super+W` / `Super+Shift+W` | Bu çalışma alanının / tüm çalışma alanlarının pencereleri (`fuzzel`) |
-| `Super`+sürükle / `Super`+sağ sürükle | Pencereyi taşı / boyutlandır |
-| `Super+Shift+Space` / `Super+Shift+H` | Yüzen kipi değiştir / gizlenen pencereleri göster |
-| Ses ve parlaklık tuşları | `koon-panel --ctl …`: seviyeyi değiştirir, OSD gösterir |
-| Mikrofon tuşu | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
-| Oynat / Duraklat / Durdur / Sonraki / Önceki tuşları | Çalan oynatıcıyı denetler (`playerctl`) |
-| `Print` / `Shift+Print` / `Ctrl+Print` | Seçili alan / tam ekran görüntüsü / tam ekran yalnızca panoya (`koon-capture`; yoksa `Print` = `grim -g "$(slurp)" - \| satty -f -`) |
-| `Super+V` | Pano geçmişi (`koon-clip --toggle`; yoksa fuzzel / wofi / bemenu ile `cliphist` seçici) |
-| `Super+Shift+R` | Anlık tekrarı kaydet (`koon-capture --save-replay`; tekrar arabelleği çalışıyor olmalı) |
+| `Super` (bırakınca), `Alt+Space`, `Super+Space` | Arama |
+| `Super+Tab` | Genel bakış |
+| `Super+A`, `Super+N` | Sağ kenar çubuğu; Waffle'da işlem ve bildirim merkezi |
+| `Super+B` | Sol kenar çubuğu |
+| `Super+/` | Bütün kısayolların listesi |
+| `Super+M`, `Super+K`, `Super+G`, `Super+J` | Medya denetimi, ekran klavyesi, araç kaplaması, çubuğu göster veya gizle |
+| `Ctrl+Alt+Delete`, `Super+L`, `Super+Shift+L` | Oturum menüsü, kilit, uyku |
+| `Ctrl+Super+T` (`+Alt`), `Ctrl+Super+Shift+D`, `Ctrl+Super+P` | Duvar kâğıdı (rastgele), açık veya koyu, sonraki panel ailesi |
+| `Super+Shift+S` / `X` / `T` / `G` / `C` | Alıntı, yazı tanıma, çeviri, Google Lens, renk seçme |
+| `Super+Alt+R`, `Ctrl+Alt+R` | Bölgeyi kaydet, ekranı kaydet (sesli: `Super+Shift+Alt+R`) |
+| `Super+V`, `Super+.` | Pano geçmişi, emojiler |
+| `Super+Enter`, `Ctrl+Alt+T` / `Super+E` / `Ctrl+Shift+Esc` | Terminal / dosya yöneticisi / görev yöneticisi |
+| `Super+Q`, `Super+F`, `Super+H`, `Super+D` | Kapat, tam ekran, simge durumuna küçült, masaüstünü göster |
+| `Super`+oklar, `Super+Shift+Space`, `Super+P`, `Super+S` | Yasla veya büyüt, yüzdür veya döşe, sabitle, karalama alanı |
+| `Super+1…0`, `Super+Shift+1…0` | Çalışma alanına git / pencereyi oraya taşı |
+| `Alt+Tab`, `Super+W` | Pencere değiştir, listeden seç (`fuzzel`) |
+| `Print` / `Shift+Print` / `Ctrl+Print` | Bölgenin / ekranın görüntüsü / ekran yalnızca panoya |
+| `Super+Shift+R` | Anlık tekrarı kaydet |
+| Ses, parlaklık ve medya tuşları | üzerlerinde yazan iş, OSD ile |
 
 ### Panel uzaktan kontrolü
 
@@ -552,9 +521,11 @@ Ortam değişkenleri: `KOON_ICON_THEME` (ikon teması; GTK temasının önüne g
 |---|---|
 | `volume-up`, `volume-down`, `volume-mute` | Sesi değiştir, OSD göster |
 | `brightness-up`, `brightness-down` | Parlaklığı değiştir, OSD göster |
-| `quick-settings` | Hızlı Ayarlar'ı aç/kapat |
-| `notifications` | `koon-notify` geçmiş çekmecesini aç/kapat |
-| `reload-config` | `shell.toml` dosyasını yeniden oku (koon-settings bunu D-Bus üzerinden de yayınlar) |
+| `sidebar-left`, `sidebar-right`, `overview`, `session`, `cheatsheet`, `media`, `wallpaper-selector`, `osk`, `overlay` | O yüzeyi aç veya kapat |
+| `quick-settings`, `notifications`, `calendar`, `todo`, `pomodoro` | Aynısı, o bölümde |
+| `region-screenshot`, `region-text`, `region-translate`, `region-search`, `region-record`, `screen-record`, `pick-color`, `crosshair`, `image` | O aracı başlat |
+| `dark-mode`, `panel-family`, `wallpaper-random`, `bar` | Görünümü değiştir |
+| `reload-config` | Ayarları yeniden oku (koon-settings bunu D-Bus üzerinden de yayınlar) |
 
 Betikten Rahatsız Etme: `busctl --user call org.koon.Notify /org/koon/Notify org.koon.Notify ToggleDoNotDisturb`.
 
@@ -568,6 +539,11 @@ koon-shell/
 ├── crates/
 │   ├── koon-core/src/
 │   │   ├── look.rs               # pencerelerin paleti, opaklığı ve hızı; canlı izlenir
+│   │   ├── impulse.rs             # seçenekler: varsayılanlar, denetim, kayıt
+│   │   ├── theme_sync.rs          # GTK, Qt, kitty, fuzzel ve düzenleyiciler için palet
+│   │   ├── finder.rs              # başlatıcı, genel bakış ve başlat menüsünün araması
+│   │   ├── shelf.rs, previews.rs  # dock ve görev çubuğunun programları ve pencere resimleri
+│   │   ├── ai.rs, boards.rs, weather.rs, services.rs # başka sunuculara soranlar
 │   │   ├── ui.rs                 # olay döngüsü, katmanlar ve açılır pencereler
 │   │   ├── pictures.rs           # yazılım çizicisi için ölçeklenen resimler
 │   │   ├── session_screen.rs     # giriş ve kilit ekranının saati, duvar kâğıdı ve durumu
@@ -591,7 +567,6 @@ koon-shell/
 │   │   ├── keyboard.rs           # Caps Lock, klavye düzeni
 │   │   ├── locale.rs             # yerelleştirilmiş tarih
 │   │   ├── toplevel.rs           # wlr-foreign-toplevel takibi
-│   │   ├── workspace.rs          # ext-workspace-v1 takibi
 │   │   ├── setup.rs              # oturum ortamı, duvar kağıdı, fare
 │   │   ├── hyprland.rs            # settings.ini düzenleme, oturumu kapatma, hafif efektler
 │   │   ├── keybinds.rs           # settings.ini kısayolları (listeleme, yeniden atama)
@@ -599,10 +574,10 @@ koon-shell/
 │   │   ├── night_light.rs        # settings.ini içindeki wlsunset ayarları
 │   │   ├── autostart.rs          # autostart betiğindeki başlangıç uygulamaları
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
-│   ├── koon-core/ui/{shell,session,media}.slint, icons/
+│   ├── koon-core/ui/{shell,ii,session,clock,notes}.slint, icons/
 │   ├── koon-wayland/src/         # layer-shell ve session-lock yüzeylerinde Slint
-│   ├── koon-panel/src/{main,quick_settings,tray,osd,ctl}.rs
-│   ├── koon-dock/src/{main,layout}.rs
+│   ├── koon-panel/src/{main,bar,taskbar,tray,desktop,overlay,osk,osd,tools,upkeep,ctl,…}.rs, views/ (her panel için bir dosya)
+│   ├── koon-dock/src/{main,preview}.rs
 │   ├── koon-launcher/src/main.rs
 │   ├── koon-notify/src/{main,server,notification}.rs
 │   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
@@ -624,15 +599,15 @@ koon-shell/
 
 ## Bilinen sınırlamalar ve yol haritası
 
-- Panel ve dock şimdilik yalnızca **etkin monitörde** açılır. Belirli bir monitör için `koon-panel --output <ad>` kullanılabilir. Çoklu monitör desteği planlanıyor.
-- Kilit ve giriş ekranı duvar kâğıdını koyu bir katmanın altında gösterir (oturum kilidi ve giriş ekranı yüzeyleri compositor blur'u almaz).
-- Bildirim ve albüm görselleri yalnızca yerel dosyalardan yüklenir. `http(s)` adresli görsellerin yerine yer tutucu gösterilir.
+- Kabuğun pencereleri yazılımla çizilir. Her karede ölçekleme, döndürme veya yuvarlak kırpma isteyen şeyler yoktur ya da durağandır: açılış yakınlaştırmaları kaymaya dönüşür, Waffle'daki tarama çizgisi kıpırdamaz, dönen saat saniyede bir adım atar.
+- Pencere önizlemeleri anlık görüntüdür: dock'ta ve görev çubuğunda saniyede bir, genel bakışta ve görev görünümünde açılırken bir kez ve yalnızca odaktaki ekranda yenilenir.
+- Video duvar kâğıdı yok; yüzen resim animasyon oynatmaz.
+- Şarkı tanıma `songrec`, alıntıya çizim `satty`, `koon-capture` yoksa renk seçici `hyprpicker` ister; Fedora depolarında bunların hepsi yok.
+- Resim panoları yalnızca güvenli olarak derecelendirilenleri gösterir.
+- Gece ışığı saate uyar; gücünü göstermez, çünkü `wlsunset` bunu bildirmez.
 - Giriş ekranı klavye düzenini gösterir ama henüz değiştiremez. Düzeni `XKB_DEFAULT_LAYOUT` veya `localectl` ile ayarlayın.
-- Tepsi menüsü ikonun altında değil, sağ üst köşede açılır; alt menüler iç içe (girintili) gösterilir. XEmbed tepsi ikonları (eski X11 uygulamaları) desteklenmez.
-- Arayüz metinleri İngilizce (Kōon Ayarları Türkçe de). Tarih biçimi sistem diline göre yerelleştirilir.
 - Bluetooth eşleştirmede henüz PIN penceresi yok: yalnızca kod istemeyen aygıtlar eşleşir.
-- Kōon Ayarları çözünürlük, yenileme hızı ve ölçeği yönetir.
-- `org.freedesktop.Notifications` adını başka bir bildirim sunucusu tutarken (ör. KDE içinde iç içe test ederken plasmashell) açılır bildirimleri o sunucu göstermeye devam eder; koon-notify o sunucu çekilince devralır.
+- `org.freedesktop.Notifications` adını başka bir bildirim sunucusu tutarken (ör. KDE içinde iç içe test ederken plasmashell) açılır bildirimleri o sunucu göstermeye devam eder; koon-notify o sunucu çekilince devralır. Geçmiş, oturumlar arasında saklanmaz.
 - Şifre ve arama alanlarında giriş yöntemi (IBus, Fcitx) desteği yok. Compose dizileri ve ölü tuşlar çalışır.
 
 ## Lisans

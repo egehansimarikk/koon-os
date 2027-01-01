@@ -1,0 +1,510 @@
+// The parts of the Waffle family: panels that come out of the bar, and the
+// controls on them.
+
+import { FocusRing, Icon, PillScroll, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+
+// What its panels say. `views::waffle::fill` fills it.
+export global Say {
+    in property <string> back;
+    in property <string> settings;
+    in property <string> brightness;
+    in property <string> volume;
+    in property <string> mute;
+    in property <string> unmute;
+    in property <string> previous;
+    in property <string> next;
+    in property <string> play;
+    in property <string> pause;
+    in property <string> more;
+    in property <string> page-up;
+    in property <string> page-down;
+
+    in property <string> connected;
+    in property <string> secured;
+    in property <string> open;
+    in property <string> connect;
+    in property <string> disconnect;
+    in property <string> pair;
+    in property <string> refresh;
+    in property <string> more-internet;
+    in property <string> more-bluetooth;
+    in property <string> more-volume;
+    in property <string> sound-output;
+    in property <string> sound-input;
+    in property <string> output-device;
+    in property <string> input-device;
+    in property <string> effects;
+    in property <string> off;
+    in property <string> mixer;
+    in property <string> eyes;
+    in property <string> night;
+    in property <string> automatic;
+    in property <string> now;
+    in property <string> now-hint;
+    in property <string> intensity;
+    in property <string> intensity-hint;
+    in property <string> flash;
+    in property <string> enable;
+    in property <string> flash-hint;
+
+    in property <string> notifications;
+    in property <string> nothing-new;
+    // After "+3".
+    in property <string> one-more;
+    in property <string> many-more;
+    in property <string> silent;
+    in property <string> clear;
+    in property <string> fold;
+    in property <string> shorter;
+    in property <string> longer;
+    in property <string> focusing;
+    in property <string> focus;
+    in property <string> end-focus;
+    in property <string> this-month;
+
+    in property <string> search-apps;
+    in property <string> pinned;
+    in property <string> all;
+    in property <string> nothing-found;
+    in property <string> power;
+    in property <string> account;
+    in property <string> close;
+    in property <string> on-all-desktops;
+    in property <string> cancel;
+}
+
+// A card of a panel: its foot, with `Body`s and `Line`s on it.
+export component Pane inherits Rectangle {
+    border-radius: Look.round-large;
+    border-width: 1px;
+    border-color: Look.edge;
+    background: Look.footer;
+    // A click beside the controls is not one beside the panel.
+    TouchArea { }
+}
+
+// The part with the content. `first`: at the top of its card.
+export component Body inherits Rectangle {
+    in property <bool> first: true;
+    background: Look.layer1;
+    border-top-left-radius: root.first ? Look.round-large - 1px : 0px;
+    border-top-right-radius: root.first ? Look.round-large - 1px : 0px;
+}
+
+export component Line inherits Rectangle {
+    height: 1px;
+    vertical-stretch: 0;
+    background: Look.edge;
+}
+
+// 40 px, with a picture only.
+export component PaneIcon inherits Press {
+    in property <image> icon;
+    in property <length> icon-size: 18px;
+    width: 40px;
+    height: 40px;
+    radius: Look.round-small;
+    base: transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: root.icon-size;
+        colorize: root.ink;
+    }
+}
+
+// 24 px high, with an edge.
+export component SmallButton inherits Press {
+    in property <image> icon;
+    in property <length> icon-size: 14px;
+    in property <string> text;
+    label: root.text;
+    height: 24px;
+    min-width: 24px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-width: 1px;
+    border-color: root.on ? transparent : Look.edge;
+    HorizontalLayout {
+        padding-left: root.text == "" ? 5px : 10px;
+        padding-right: root.text == "" ? 5px : 10px;
+        spacing: 6px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: root.icon-size; colorize: root.ink; }
+        }
+        if root.text != "": Label { text: root.text; color: root.ink; font-size: 13px; accessible-role: none; }
+    }
+}
+
+// A button with words in a row of its own or at the foot of a panel.
+export component PaneText inherits Press {
+    in property <string> text;
+    label: root.text;
+    height: 40px;
+    radius: Look.round-small;
+    base: transparent;
+    horizontal-stretch: 0;
+    HorizontalLayout {
+        padding-left: 15px;
+        padding-right: 15px;
+        alignment: center;
+        Label { text: root.text; color: root.ink; font-size: 13px; accessible-role: none; }
+    }
+}
+
+// The foot of a panel, 48 px high.
+export component Foot inherits HorizontalLayout {
+    height: 47px;
+    vertical-stretch: 0;
+    padding-left: 4px;
+    padding-right: 4px;
+    padding-top: 4px;
+    padding-bottom: 3px;
+    spacing: 4px;
+}
+
+export component Heading inherits Label {
+    font-size: 15px;
+    font-weight: 600;
+    height: 32px;
+    vertical-stretch: 0;
+    accessible-role: text;
+}
+
+// A thin line with a ring to pull.
+export component Slider inherits Rectangle {
+    // From 0 to 100.
+    in property <float> value;
+    in property <string> label;
+    in property <bool> wheel;
+    callback changed(value: float);
+    callback released(value: float);
+    property <float> shown: clamp(touch.pressed ? touch.picked : root.value, 0, 100);
+    property <length> at: 10px + (root.width - 20px) * (root.shown / 100);
+    function set(to: float) {
+        root.changed(clamp(to, 0, 100));
+        root.released(clamp(to, 0, 100));
+    }
+    height: 28px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.shown);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 2;
+    accessible-action-set-value(value) => { if (value.is-float()) { root.set(value.to-float()); } }
+    accessible-action-increment => { root.set(root.value + 2); }
+    accessible-action-decrement => { root.set(root.value - 2); }
+    Rectangle { x: 0px; width: root.at; height: 4px; border-radius: 2px; background: Theme.primary; }
+    Rectangle { x: root.at; width: root.width - root.at; height: 4px; border-radius: 2px; background: Look.control; }
+    Rectangle {
+        x: root.at - 10px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Look.layer3;
+        border-width: 1px;
+        border-color: Look.edge;
+        Rectangle {
+            property <length> size: touch.pressed ? 10px : touch.has-hover ? 14px : 12px;
+            width: self.size;
+            height: self.size;
+            border-radius: self.size / 2;
+            background: Theme.primary;
+        }
+    }
+    if touch.pressed: Rectangle {
+        x: root.at - self.width / 2;
+        y: -26px;
+        width: 36px;
+        height: 26px;
+        border-radius: Look.round-small;
+        background: Look.layer3;
+        border-width: 1px;
+        border-color: Look.edge;
+        Label { text: round(root.shown); font-size: 15px; horizontal-alignment: center; accessible-role: none; }
+    }
+    FocusRing { shown: scope.has-focus; radius: Look.round-small; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.set(root.value + 2); return accept; }
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.set(root.value - 2); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        property <float> picked;
+        function pick() {
+            let to = round(clamp((self.mouse-x - 10px) / max(1px, root.width - 20px), 0, 1) * 100);
+            if (to != self.picked) {
+                self.picked = to;
+                root.changed(to);
+            }
+        }
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left) { return; }
+            if (event.kind == PointerEventKind.down) {
+                self.picked = root.value;
+                self.pick();
+            } else if (event.kind == PointerEventKind.up) {
+                root.released(self.picked);
+            }
+        }
+        moved => { self.pick(); }
+        scroll-event(event) => {
+            if (!root.wheel || event.delta-y == 0px) { return reject; }
+            root.set(root.value + (event.delta-y > 0px ? 2 : -2));
+            return accept;
+        }
+    }
+}
+
+export global Tweaks {
+    // The handle of a switch that is off stands as far from its edge as it
+    // is from the others.
+    in property <bool> switch-handle: true;
+    in property <bool> smooth-search: true;
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled();
+    // The target is larger than what is seen.
+    width: 44px;
+    height: 28px;
+    opacity: root.enabled ? 1 : Theme.disabled-opacity;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggled(); } }
+    Rectangle {
+        width: 40px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.checked ? Theme.primary : transparent;
+        border-width: root.checked ? 0px : 1px;
+        border-color: Look.control;
+        animate background { duration: Theme.fast; easing: ease-out; }
+        Rectangle {
+            property <length> size: touch.pressed ? 14px : 12px;
+            width: touch.pressed ? 17px : 12px;
+            height: self.size;
+            border-radius: self.size / 2;
+            property <length> gap: touch.pressed || !Tweaks.switch-handle ? 3px : 4px;
+            x: root.checked ? 40px - self.gap - self.width : self.gap;
+            background: root.checked ? Theme.on-primary : Look.control;
+            animate x { duration: Theme.fast; easing: ease-out; }
+        }
+        FocusRing { shown: scope.has-focus; }
+    }
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.toggled(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+// One of several: a line of the accent stands beside the chosen one.
+export component ChoiceRow inherits Press {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> chosen;
+    label: root.text;
+    height: 40px;
+    vertical-stretch: 0;
+    radius: Look.round-large;
+    base: root.chosen ? Look.layer3 : transparent;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    if root.chosen: Rectangle { x: 0px; width: 3px; height: 16px; border-radius: 1.5px; background: Theme.primary; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 18px; colorize: root.ink; }
+        }
+        Label { text: root.text; font-size: 13px; horizontal-stretch: 1; min-width: 0px; accessible-role: none; }
+    }
+}
+
+// Which page of several is shown, one above the other.
+export component PageDots inherits VerticalLayout {
+    in property <int> count;
+    in property <int> at;
+    callback picked(index: int);
+    width: 16px;
+    alignment: center;
+    Rectangle {
+        height: 16px;
+        visible: root.at > 0;
+        Icon { source: @image-url("../../koon-core/ui/icons/chevron-up.svg"); size: 12px; colorize: up.has-hover ? Theme.on-surface : Look.control; }
+        up := TouchArea { clicked => { root.picked(root.at - 1); } }
+        accessible-role: button;
+        accessible-label: Say.page-up;
+        accessible-action-default => { root.picked(root.at - 1); }
+    }
+    for i in root.count: Rectangle {
+        height: 12px;
+        Rectangle {
+            property <length> size: i == root.at || dot.has-hover ? 6px : 4px;
+            width: self.size;
+            height: self.size;
+            border-radius: self.size / 2;
+            background: dot.has-hover ? Theme.on-surface : Look.control;
+        }
+        dot := TouchArea { clicked => { root.picked(i); } }
+    }
+    Rectangle {
+        height: 16px;
+        visible: root.at < root.count - 1;
+        Icon { source: @image-url("../../koon-core/ui/icons/chevron-down.svg"); size: 12px; colorize: down.has-hover ? Theme.on-surface : Look.control; }
+        down := TouchArea { clicked => { root.picked(root.at + 1); } }
+        accessible-role: button;
+        accessible-label: Say.page-down;
+        accessible-action-default => { root.picked(root.at + 1); }
+    }
+}
+
+// A page in the place of the first one of a panel: what it is called, its
+// content, which scrolls, and a foot.
+export component SubPage inherits VerticalLayout {
+    in property <string> heading;
+    in property <string> foot;
+    in property <bool> has-switch;
+    in property <bool> checked;
+    in property <bool> has-refresh;
+    in property <bool> busy;
+    in property <length> room: 400px;
+    callback back();
+    callback toggled();
+    callback refresh();
+    callback foot-clicked();
+    Body {
+        height: root.room;
+        // A line that runs while something is looked for would draw all the
+        // time: it stands still.
+        if root.busy: Rectangle { y: 47px; height: 2px; x: 12px; width: parent.width - 24px; border-radius: 1px; background: Theme.primary.with-alpha(0.6); }
+        VerticalLayout {
+            padding: 4px;
+            spacing: 8px;
+            HorizontalLayout {
+                height: 40px;
+                vertical-stretch: 0;
+                padding-right: 8px;
+                spacing: 8px;
+                PaneIcon { icon: @image-url("../../koon-core/ui/icons/back.svg"); label: Say.back; clicked => { root.back(); } }
+                Label { text: root.heading; font-size: 17px; horizontal-stretch: 1; }
+                if root.has-switch: VerticalLayout {
+                    alignment: center;
+                    Switch { checked: root.checked; label: root.heading; toggled => { root.toggled(); } }
+                }
+            }
+            PillScroll {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    padding-bottom: 12px;
+                    spacing: 4px;
+                    alignment: start;
+                    @children
+                }
+            }
+        }
+    }
+    Line { }
+    Foot {
+        if root.foot != "": PaneText { text: root.foot; clicked => { root.foot-clicked(); } }
+        Rectangle { horizontal-stretch: 1; min-width: 0px; }
+        if root.has-refresh: PaneIcon { icon: @image-url("../../koon-core/ui/icons/restart.svg"); label: Say.refresh; clicked => { root.refresh(); } }
+    }
+}
+
+export struct PopItem {
+    icon: image,
+    // It has colours of its own.
+    colourful: bool,
+    label: string,
+    // A line above it.
+    parted: bool,
+}
+
+// What a menu offers.
+export component PopRows inherits Rectangle {
+    in property <[PopItem]> items;
+    // Chosen with the keys; none below 0.
+    in property <int> at: -1;
+    callback picked(index: int);
+    width: max(160px, rows.preferred-width);
+    height: rows.preferred-height;
+    border-radius: Look.round-large;
+    border-width: 1px;
+    border-color: Look.edge;
+    background: Look.layer1;
+    accessible-role: list;
+    TouchArea { }
+    rows := VerticalLayout {
+        padding: 4px;
+        for item[i] in root.items: VerticalLayout {
+            if item.parted: VerticalLayout { padding-top: 3px; padding-bottom: 3px; Line { } }
+            Press {
+                label: item.label;
+                height: 36px;
+                radius: Look.round-small;
+                base: root.at == i ? Look.layer3 : transparent;
+                clicked => { root.picked(i); }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        if !item.colourful: Icon { source: item.icon; size: 16px; colorize: Theme.on-surface; }
+                        if item.colourful: Image { source: item.icon; width: 16px; height: 16px; accessible-role: none; }
+                    }
+                    Label { text: item.label; font-size: 13px; horizontal-stretch: 1; accessible-role: none; }
+                }
+            }
+        }
+    }
+}
+
+// A menu over a panel. What is beside it closes it.
+export component PopMenu inherits Rectangle {
+    in property <[PopItem]> items;
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <int> at: -1;
+    callback picked(index: int);
+    callback leave();
+    TouchArea {
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { root.leave(); } }
+        scroll-event => { accept }
+    }
+    PopRows {
+        x: clamp(root.at-x, 8px, root.width - self.width - 8px);
+        y: clamp(root.at-y, 8px, root.height - self.height - 8px);
+        items: root.items;
+        at: root.at;
+        picked(i) => { root.picked(i); }
+    }
+}

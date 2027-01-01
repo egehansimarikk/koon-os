@@ -1,0 +1,524 @@
+// The bar of the Waffle family, 48 px high: the widgets, the start menu with
+// the programs in the middle, and the state of the computer. What comes out of
+// it: the windows of a program, and menus.
+
+import { Icon, Theme } from "@koon-theme";
+import { Look, Slide } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+import { PopItem, PopRows } from "waffle.slint";
+import { Glyph, TrayIcon } from "bar.slint";
+
+export struct TaskItem {
+    // Stays with the program.
+    number: int,
+    name: string,
+    icon: image,
+    windows: int,
+    active: bool,
+}
+
+export struct WaffleBarWords {
+    widgets: string,
+    start: string,
+    search: string,
+    tasks: string,
+    more-icons: string,
+    recording: string,
+    updates: string,
+}
+
+// A name for what the pointer rests on.
+export global Tips {
+    in property <string> screen;
+    callback show(screen: string, text: string, place: length, there: bool);
+}
+
+// 40 px high. It is filled while what it opens is open.
+component BarButton inherits Press {
+    in property <bool> active;
+    in property <string> tip: root.label;
+    // What lies over it may have the pointer.
+    in property <bool> tipped: true;
+    out property <length> middle: self.absolute-position.x + self.width / 2;
+    height: 40px;
+    radius: Look.round;
+    focusable: false;
+    base: root.active ? Look.layer3 : Look.layer3.with-alpha(0);
+    border-width: 1px;
+    border-color: root.active || root.hovered ? Look.edge : transparent;
+    changed hovered => {
+        if (root.tipped && root.tip != "") { Tips.show(Tips.screen, root.tip, root.middle, self.hovered); }
+    }
+}
+
+// In the middle of its button.
+component BarIcon inherits Rectangle {
+    in property <image> source;
+    in property <length> size;
+    in property <color> colorize: Theme.on-surface;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.source;
+        size: root.size;
+        colorize: root.colorize;
+    }
+}
+
+component AppButton inherits BarButton {
+    in property <image> icon;
+    in property <length> icon-size: 22px;
+    in property <color> tint: Theme.on-surface;
+    width: 40px;
+    BarIcon { source: root.icon; size: root.pressed ? root.icon-size - 4px : root.icon-size; colorize: root.tint; }
+}
+
+// Its windows lie one behind the other.
+component TaskButton inherits BarButton {
+    in property <TaskItem> task;
+    width: 40px;
+    label: root.task.name;
+    active: root.task.active;
+    tipped: root.task.windows == 0;
+    if root.task.windows > 1 && (root.active || root.hovered): Rectangle {
+        width: parent.width - 5px;
+        height: 100%;
+        border-radius: Look.round;
+        border-width: 1px;
+        border-color: Look.edge;
+        background: Look.layer3;
+    }
+    if root.task.icon.width > 0: Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 26px;
+        source: root.task.icon;
+        accessible-role: none;
+    }
+    if root.task.icon.width == 0: BarIcon {
+        source: @image-url("../../koon-core/ui/icons/app-fallback.svg");
+        size: 24px;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 4px;
+        width: root.active ? 16px : 6px;
+        height: 3px;
+        border-radius: 1.5px;
+        opacity: root.task.windows > 0 ? 1 : 0;
+        background: root.active ? Theme.primary : Theme.on-surface-variant;
+        animate width, background, opacity { duration: Theme.fast; easing: ease-out; }
+    }
+}
+
+// 32 px wide, for what is small.
+component SmallIcon inherits BarButton {
+    width: 32px;
+}
+
+component WidgetsButton inherits BarButton {
+    in property <bool> wide;
+    width: root.wide ? 148px : 40px;
+    BarIcon {
+        x: 0px;
+        width: 40px;
+        source: @image-url("../../koon-core/ui/icons/grid.svg");
+        size: root.pressed ? 18px : 22px;
+        colorize: Theme.primary;
+    }
+    if root.wide: Label {
+        x: 38px;
+        height: 100%;
+        text: root.label;
+        font-size: 13px;
+        accessible-role: none;
+    }
+}
+
+export component WaffleBarWindow inherits Window {
+    in property <WaffleBarWords> words;
+    in property <bool> bottom: true;
+    in property <bool> left-align;
+    in property <bool> center-open;
+    in property <bool> start-open;
+    in property <bool> search-open;
+    in property <bool> tasks-open;
+    in property <bool> bell-open;
+    in property <[TaskItem]> tasks;
+    in property <string> date;
+    in property <string> time;
+    in property <string> time-tip;
+    in property <bool> silent;
+    in property <bool> recording;
+    in property <[TrayIcon]> tray;
+    in property <bool> tray-more;
+    in property <bool> tray-open;
+    in property <bool> updates;
+    in property <bool> updates-urgent;
+    in property <string> updates-tip;
+    in property <[Glyph]> system;
+    in property <image> logo;
+
+    callback toggle(view: string);
+    callback start-menu(screen: string, place: length);
+    callback task-over(screen: string, number: int, place: length, inside: bool);
+    callback task-clicked(screen: string, number: int, place: length);
+    callback task-again(number: int);
+    callback task-menu(screen: string, number: int, place: length);
+    callback open-recorder();
+    callback open-updates();
+    callback scroll-volume(up: bool);
+    callback tray-pressed(screen: string, key: string, button: string, place: length);
+    callback tray-more-pressed(screen: string, place: length);
+
+    background: transparent;
+    Rectangle { background: Look.footer; }
+    Rectangle {
+        y: root.bottom ? 0px : parent.height - 1px;
+        height: 1px;
+        background: Look.edge;
+    }
+
+    // The corner belongs to the button beside it.
+    TouchArea {
+        width: 12px;
+        clicked => { root.toggle(root.left-align ? "start" : "action-center"); }
+    }
+    TouchArea {
+        x: parent.width - 12px;
+        width: 12px;
+        clicked => { root.toggle("notification-center"); }
+    }
+
+    if !root.left-align: WidgetsButton {
+        x: 12px;
+        y: 4px;
+        label: root.words.widgets;
+        active: root.center-open;
+        clicked => { root.toggle("action-center"); }
+    }
+
+    property <length> from: root.left-align ? 12px : 60px;
+    property <length> room: right.x - 8px - root.from;
+    middle := HorizontalLayout {
+        x: root.left-align ? root.from : max(root.from, min((root.width - self.width) / 2, root.from + root.room - self.width));
+        y: 4px;
+        width: 128px + pages.width + (root.tasks.length > 0 ? 4px : 0px);
+        height: 40px;
+        spacing: 4px;
+        AppButton {
+            label: root.words.start;
+            icon: root.logo;
+            icon-size: 26px;
+            tint: Theme.primary;
+            active: root.start-open;
+            clicked => { root.toggle("start"); }
+            alt-clicked => { root.start-menu(Tips.screen, self.middle); }
+        }
+        AppButton {
+            label: root.words.search;
+            icon: @image-url("../../koon-core/ui/icons/search.svg");
+            active: root.search-open;
+            clicked => { root.toggle("start"); }
+        }
+        AppButton {
+            label: root.words.tasks;
+            icon: @image-url("../../koon-core/ui/icons/task-view.svg");
+            active: root.tasks-open;
+            clicked => { root.toggle("overview"); }
+        }
+        // More than fit are reached with the wheel.
+        pages := Flickable {
+            width: clamp(row.preferred-width, 0px, max(0px, root.room - 132px));
+            content-width: row.preferred-width;
+            content-height: self.height;
+            interactive: false;
+            row := HorizontalLayout {
+                spacing: 4px;
+                for task in root.tasks: button := TaskButton {
+                    task: task;
+                    changed hovered => { root.task-over(Tips.screen, task.number, self.middle, self.hovered); }
+                    clicked => { root.task-clicked(Tips.screen, task.number, self.middle); }
+                    middle-clicked => { root.task-again(task.number); }
+                    alt-clicked => { root.task-menu(Tips.screen, task.number, self.middle); }
+                }
+            }
+        }
+    }
+
+    right := HorizontalLayout {
+        x: root.width - self.width - 12px;
+        y: 4px;
+        width: self.preferred-width;
+        height: 40px;
+        if root.left-align: WidgetsButton {
+            wide: true;
+            label: root.words.widgets;
+            tip: "";
+            active: root.center-open;
+            clicked => { root.toggle("action-center"); }
+        }
+        if root.recording: SmallIcon {
+            label: root.words.recording;
+            clicked => { root.open-recorder(); }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Theme.error;
+            }
+        }
+        if root.tray-more: SmallIcon {
+            label: root.words.more-icons;
+            active: root.tray-open;
+            clicked => { root.tray-more-pressed(Tips.screen, self.middle); }
+            BarIcon {
+                size: 16px;
+                source: root.bottom != root.tray-open ? @image-url("../../koon-core/ui/icons/chevron-up.svg")
+                    : @image-url("../../koon-core/ui/icons/chevron-down.svg");
+            }
+        }
+        for item in root.tray: SmallIcon {
+            label: item.title;
+            active: item.open;
+            clicked => { root.tray-pressed(Tips.screen, item.key, "left", self.middle); }
+            middle-clicked => { root.tray-pressed(Tips.screen, item.key, "middle", self.middle); }
+            alt-clicked => { root.tray-pressed(Tips.screen, item.key, "right", self.middle); }
+            if item.picture.width > 0: Image {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                source: item.picture;
+                accessible-role: none;
+            }
+            if item.picture.width == 0: BarIcon {
+                source: @image-url("../../koon-core/ui/icons/app-fallback.svg");
+                size: 16px;
+            }
+            if item.attention: Rectangle {
+                x: parent.width - 11px;
+                y: 10px;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.warning;
+            }
+        }
+        if root.updates: SmallIcon {
+            label: root.words.updates;
+            tip: root.updates-tip;
+            clicked => { root.open-updates(); }
+            BarIcon { source: @image-url("../../koon-core/ui/icons/update.svg"); size: 18px; }
+            Rectangle {
+                x: parent.width - 14px;
+                y: parent.height - 18px;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.updates-urgent ? Theme.warning : Theme.primary;
+            }
+        }
+        system := BarButton {
+            width: glyphs.preferred-width;
+            label: root.words.widgets;
+            tip: "";
+            active: root.center-open;
+            clicked => { root.toggle("action-center"); }
+            glyphs := HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                // Each says what it is about.
+                for glyph[i] in root.system: TouchArea {
+                    width: 24px;
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle("action-center"); }
+                    changed has-hover => {
+                        Tips.show(Tips.screen, glyph.text, self.absolute-position.x + self.width / 2, self.has-hover);
+                    }
+                    scroll-event(event) => {
+                        if (event.delta-y == 0px) { return reject; }
+                        root.scroll-volume(event.delta-y > 0px);
+                        return accept;
+                    }
+                    BarIcon {
+                        source: glyph.icon;
+                        size: 18px;
+                        colorize: glyph.faint ? Theme.on-surface-variant : Theme.on-surface;
+                    }
+                }
+            }
+        }
+        BarButton {
+            width: clock.preferred-width;
+            label: root.time + ", " + root.date;
+            tip: root.time-tip;
+            active: root.bell-open;
+            clicked => { root.toggle("notification-center"); }
+            clock := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 10px;
+                spacing: 7px;
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: root.time; font-size: 13px; horizontal-alignment: TextHorizontalAlignment.right; min-width: self.preferred-width; accessible-role: none; }
+                    Label { text: root.date; font-size: 13px; horizontal-alignment: TextHorizontalAlignment.right; min-width: self.preferred-width; accessible-role: none; }
+                }
+                if root.silent: VerticalLayout {
+                    alignment: center;
+                    Icon { source: @image-url("../../koon-core/ui/icons/bell-off.svg"); size: 18px; colorize: Theme.on-surface; }
+                }
+            }
+        }
+    }
+}
+
+export struct TaskShot {
+    title: string,
+    icon: image,
+    picture: image,
+    width: length,
+    height: length,
+}
+
+// The windows of a program. Its surface reaches down to the bar, so that the
+// pointer finds the way to it.
+export component TaskPreviewWindow inherits Window {
+    in property <[TaskShot]> shots;
+    in property <bool> open;
+    in property <bool> bottom: true;
+    in property <string> close-label;
+    callback hover(inside: bool);
+    callback clicked(index: int);
+    callback closed(index: int);
+    title: "Kōon Panel";
+    background: transparent;
+    preferred-width: cells.preferred-width;
+    preferred-height: cells.preferred-height + 12px;
+
+    slide := Slide { open: root.open; }
+    TouchArea {
+        changed has-hover => { root.hover(self.has-hover); }
+        Rectangle {
+            y: (root.bottom ? 0px : 12px) + (slide.progress - 1) * (root.bottom ? -12px : 12px);
+            height: parent.height - 12px;
+            opacity: slide.progress;
+            border-radius: Look.round-large;
+            border-width: 1px;
+            border-color: Look.edge;
+            background: Look.layer1;
+            accessible-role: list;
+            cells := HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+                for shot[index] in root.shots: cell := Press {
+                    width: shot.width;
+                    label: shot.title;
+                    radius: Look.round;
+                    base: self.hovered ? Look.layer2 : Look.layer2.with-alpha(0);
+                    focusable: false;
+                    clicked => { root.clicked(index); }
+                    middle-clicked => { root.closed(index); }
+                    VerticalLayout {
+                        padding: 5px;
+                        spacing: 5px;
+                        alignment: start;
+                        HorizontalLayout {
+                            height: 30px;
+                            padding-left: 5px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                Image { width: 16px; height: 16px; source: shot.icon; accessible-role: none; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                Label {
+                                    x: 0px;
+                                    width: parent.width - (closer.opacity > 0 ? closer.width : 0px);
+                                    height: 100%;
+                                    text: shot.title;
+                                    font-size: 13px;
+                                    accessible-role: none;
+                                }
+                                closer := Press {
+                                    x: parent.width - self.width;
+                                    width: 30px;
+                                    height: 30px;
+                                    opacity: cell.hovered || self.hovered ? 1 : 0;
+                                    label: root.close-label;
+                                    radius: Look.round-small;
+                                    base: self.hovered ? Theme.error : Theme.error.with-alpha(0);
+                                    ink-off: self.hovered ? Theme.on-error : Theme.on-surface;
+                                    focusable: false;
+                                    clicked => { root.closed(index); }
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        source: @image-url("../../koon-core/ui/icons/close.svg");
+                                        size: 14px;
+                                        colorize: closer.ink;
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-bottom: 3px;
+                            alignment: center;
+                            Image { height: shot.height; source: shot.picture; accessible-role: none; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A menu beside the bar.
+export component BarMenuWindow inherits Window {
+    in property <bool> open;
+    in property <bool> bottom: true;
+    in property <[PopItem]> items;
+    // The middle of what it belongs to, in this window.
+    in property <length> place;
+    callback picked(index: int);
+    callback leave();
+    property <int> at: -1;
+    changed open => { root.at = -1; }
+
+    title: "Kōon Panel";
+    background: transparent;
+    preferred-width: 300px;
+    preferred-height: rows.height;
+    forward-focus: keys;
+    slide := Slide { open: root.open; }
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.leave();
+            } else if (event.text == Key.DownArrow) {
+                root.at = mod(root.at + 1, root.items.length);
+            } else if (event.text == Key.UpArrow) {
+                root.at = root.at <= 0 ? root.items.length - 1 : root.at - 1;
+            } else if (event.text == Key.Return && root.at >= 0) {
+                root.picked(root.at);
+            } else {
+                return reject;
+            }
+            return accept;
+        }
+        TouchArea { clicked => { root.leave(); } }
+        rows := PopRows {
+            x: clamp(root.place - self.width / 2, 0px, parent.width - self.width);
+            y: (slide.progress - 1) * (root.bottom ? -12px : 12px);
+            opacity: slide.progress;
+            items: root.items;
+            at: root.at;
+            picked(i) => { root.picked(i); }
+        }
+    }
+}

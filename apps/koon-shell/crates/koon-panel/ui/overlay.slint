@@ -1,0 +1,787 @@
+// Widgets over the windows, and the bar at the top that opens them.
+
+import { MixerApp } from "connections.slint";
+import { Icon, M3Input, M3Slider, PillScroll, PillTabs, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { IconPress, Label, Press, TextPress } from "@koon-shell/ii.slint";
+
+export struct OverlayPlace {
+    open: bool,
+    shown: bool,
+    pinned: bool,
+    through: bool,
+    // With its frame.
+    x: float,
+    y: float,
+    // Of what is in it.
+    width: float,
+    height: float,
+    least-width: float,
+    least-height: float,
+}
+export struct CrosshairPart { x: float, y: float, width: float, height: float, color: color }
+export struct NoteRow { text: string, copy: string }
+export struct MixerDevice { name: string, used: bool }
+export struct OverlayWords {
+    crosshair: string, fps-limit: string, picture: string, recorder: string,
+    resources: string, notes: string, mixer: string,
+    center: string, through: string, pin: string, close: string,
+    limit-hint: string, limit-wrong: string, save: string,
+    no-picture: string,
+    shot-region: string, shot: string, record-region: string, record-screen: string,
+    stop: string, recordings: string,
+    write: string, saved: string, saving: string, copy: string,
+    cpu: string, memory: string, swap: string,
+    output: string, input: string, no-apps: string, mute: string, unmute: string,
+    device: string,
+}
+
+component TitleButton inherits IconPress {
+    width: 30px;
+    height: 30px;
+    base-on: Theme.secondary-container;
+    ink-on: Theme.on-secondary-container;
+}
+
+// The frame that a widget is moved and resized by.
+component Widget inherits Rectangle {
+    in property <OverlayPlace> place;
+    in property <bool> showing;
+    in property <float> faint: 1;
+    in property <length> room-width;
+    in property <length> room-height;
+    in property <string> title;
+    in property <image> icon;
+    in property <OverlayWords> words;
+    // The frame has no space around what is in it, and nothing behind it.
+    in property <bool> bare;
+    in property <bool> centers;
+    in property <bool> has-through: true;
+    in property <bool> resizable: true;
+    callback moved(float, float, float, float);
+    callback recenter();
+    callback pin();
+    callback through();
+    callback close();
+
+    property <length> left: root.place.x * 1px;
+    property <length> top: root.place.y * 1px;
+    property <length> wide: root.place.width * 1px;
+    property <length> high: root.place.height * 1px;
+    // It is where it was put until the program says otherwise.
+    changed place => {
+        root.left = root.place.x * 1px;
+        root.top = root.place.y * 1px;
+        root.wide = root.place.width * 1px;
+        root.high = root.place.height * 1px;
+    }
+    property <length> margin: 8px;
+    property <length> space: root.bare ? 0px : 6px;
+    x: root.left;
+    y: root.top;
+    width: root.wide + 2 * (root.margin + root.space);
+    height: root.high + 2 * root.margin + 41px + root.space;
+    visible: root.place.shown;
+    opacity: root.showing || !root.place.through ? 1 : root.faint;
+
+    if root.showing: Rectangle {
+        x: root.margin;
+        y: root.margin;
+        width: root.width - 2 * root.margin;
+        height: root.height - 2 * root.margin;
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        background: root.bare ? transparent : Look.layer1;
+        if root.bare: Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: 41px;
+            border-top-left-radius: 17px;
+            border-top-right-radius: 17px;
+            background: Look.layer1;
+        }
+    }
+    if root.showing: grip := TouchArea {
+        property <length> from-x;
+        property <length> from-y;
+        property <length> old-left;
+        property <length> old-top;
+        property <length> old-wide;
+        property <length> old-high;
+        property <int> across;
+        property <int> down;
+        pure function edge(at: length, size: length) -> int {
+            return !root.resizable ? 0 : at < 10px ? -1 : at > size - 10px ? 1 : 0;
+        }
+        property <int> over-x: self.edge(self.mouse-x, self.width);
+        property <int> over-y: self.edge(self.mouse-y, self.height);
+        mouse-cursor: self.over-x == 0 && self.over-y == 0 ? (self.pressed ? grabbing : default)
+            : (self.mouse-x < self.width / 2) == (self.mouse-y < self.height / 2) ? nwse-resize : nesw-resize;
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left) { return; }
+            if (event.kind == PointerEventKind.down) {
+                self.from-x = root.left + self.mouse-x;
+                self.from-y = root.top + self.mouse-y;
+                self.old-left = root.left;
+                self.old-top = root.top;
+                self.old-wide = root.wide;
+                self.old-high = root.high;
+                self.across = self.over-x;
+                self.down = self.over-y;
+                // At an edge the nearer corner is meant.
+                if (self.across != 0 && self.down == 0) { self.down = self.mouse-y < self.height / 2 ? -1 : 1; }
+                if (self.down != 0 && self.across == 0) { self.across = self.mouse-x < self.width / 2 ? -1 : 1; }
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                if (root.left != self.old-left || root.top != self.old-top || root.wide != self.old-wide || root.high != self.old-high) {
+                    root.moved(round(root.left / 1px), round(root.top / 1px), round(root.wide / 1px), round(root.high / 1px));
+                }
+            }
+        }
+        moved => {
+            if (self.across == 0) {
+                root.left = clamp(self.old-left + root.left + self.mouse-x - self.from-x, 0px, max(0px, root.room-width - root.width));
+                root.top = clamp(self.old-top + root.top + self.mouse-y - self.from-y, 0px, max(0px, root.room-height - root.height));
+                return;
+            }
+            // The other corner stays where it is.
+            self.drag-to(root.left + self.mouse-x - self.from-x, root.top + self.mouse-y - self.from-y);
+        }
+        function drag-to(by-x: length, by-y: length) {
+            root.wide = max(root.place.least-width * 1px, self.old-wide + self.across * by-x);
+            root.high = max(root.place.least-height * 1px, self.old-high + self.down * by-y);
+            if (self.across < 0) { root.left = self.old-left + self.old-wide - root.wide; }
+            if (self.down < 0) { root.top = self.old-top + self.old-high - root.high; }
+        }
+    }
+    if root.showing: HorizontalLayout {
+        x: root.margin + 6px;
+        y: root.margin + 6px;
+        width: root.width - 2 * root.margin - 12px;
+        height: 30px;
+        spacing: 2px;
+        Rectangle {
+            width: 30px;
+            Icon { x: 6px; source: root.icon; size: 20px; colorize: Theme.on-surface; }
+        }
+        Label { text: root.title; horizontal-stretch: 1; }
+        if root.centers: TitleButton {
+            label: root.words.center;
+            icon: @image-url("../../koon-core/ui/icons/center.svg");
+            clicked => { root.recenter(); }
+        }
+        if root.has-through && root.place.pinned: TitleButton {
+            label: root.words.through;
+            on: !root.place.through;
+            icon: @image-url("../../koon-core/ui/icons/mouse.svg");
+            clicked => { root.through(); }
+        }
+        TitleButton {
+            label: root.words.pin;
+            on: root.place.pinned;
+            icon: @image-url("../../koon-core/ui/icons/pin.svg");
+            clicked => { root.pin(); }
+        }
+        TitleButton {
+            label: root.words.close;
+            icon: @image-url("../../koon-core/ui/icons/close.svg");
+            clicked => { root.close(); }
+        }
+    }
+    Rectangle {
+        x: root.margin + root.space;
+        y: root.margin + 41px;
+        width: root.wide;
+        height: root.high;
+        @children
+    }
+}
+
+// What most of the widgets lie on.
+component Sheet inherits Rectangle {
+    border-radius: 12px;
+    background: Theme.surface-container;
+    // A press beside its buttons does not move the widget.
+    TouchArea { }
+}
+
+component Notes inherits Sheet {
+    in property <OverlayWords> words;
+    in property <string> text;
+    in property <[NoteRow]> lines;
+    in property <bool> saved;
+    callback wrote(string);
+    callback copy(string);
+    property <length> line: 0px;
+    property <int> copied: -1;
+    clip: true;
+    changed text => { if (input.text != root.text) { input.text = root.text; } }
+    init => { input.text = root.text; }
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height - 32px;
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: input.height;
+        input := TextInput {
+            x: 24px;
+            width: flick.width - 48px;
+            height: max(self.preferred-height + 24px, flick.height);
+            single-line: false;
+            wrap: word-wrap;
+            color: Theme.on-surface;
+            font-size: 15px;
+            vertical-alignment: top;
+            // Its text begins below the edge.
+            y: 16px;
+            selection-background-color: Theme.primary;
+            selection-foreground-color: Theme.on-primary;
+            accessible-role: text-input;
+            accessible-label: root.words.notes;
+            edited => { root.wrote(self.text); }
+            cursor-position-changed(at) => {
+                root.line = at.y;
+                if (at.y + 40px + flick.content-y > flick.height) { flick.content-y = flick.height - at.y - 40px; }
+                if (at.y + flick.content-y < 0px) { flick.content-y = -at.y; }
+            }
+        }
+        if input.text == "": Text {
+            x: 24px;
+            y: 16px;
+            width: flick.width - 48px;
+            text: root.words.write;
+            color: Theme.on-surface-variant;
+            font-size: 15px;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        // The same lines once more, only to know where each of them is.
+        rows := VerticalLayout {
+            x: 24px;
+            y: 16px;
+            width: flick.width - 48px;
+            alignment: start;
+            for row[i] in root.lines: Rectangle {
+                height: shape.preferred-height;
+                shape := Text {
+                    visible: false;
+                    width: parent.width;
+                    text: row.text == "" ? " " : row.text;
+                    font-size: 15px;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+                // Not beside the line that is written.
+                if row.copy != "" && !(input.has-focus && root.line >= self.y - 1px && root.line < self.y + self.height - 1px): IconPress {
+                    x: parent.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: 28px;
+                    height: 28px;
+                    icon-size: 16px;
+                    label: root.words.copy + ": " + row.copy;
+                    icon: root.copied == i ? @image-url("../../koon-core/ui/icons/check.svg") : @image-url("../../koon-core/ui/icons/copy.svg");
+                    clicked => { root.copied = i; root.copy(row.copy); reset.running = true; }
+                }
+            }
+        }
+    }
+    reset := Timer {
+        interval: 700ms;
+        running: false;
+        triggered => { root.copied = -1; self.running = false; }
+    }
+    Label {
+        x: 16px;
+        y: parent.height - 28px;
+        width: parent.width - 32px;
+        height: 20px;
+        text: root.saved ? root.words.saved : root.words.saving;
+        color: Theme.on-surface-variant;
+        font-size: Theme.text-caption;
+        horizontal-alignment: right;
+    }
+}
+
+component Resources inherits Sheet {
+    in property <OverlayWords> words;
+    in property <int> tab;
+    in property <string> value;
+    in property <string> all;
+    in property <string> line;
+    in property <string> area;
+    in property <float> graph-width: 1;
+    in property <float> graph-height: 1;
+    callback pick-tab(int);
+    PillTabs {
+        x: 4px;
+        y: 4px;
+        width: parent.width - 8px;
+        compact: true;
+        tabs: [
+            { text: root.words.cpu, icon: @image-url("../../koon-core/ui/icons/chip.svg") },
+            { text: root.words.memory, icon: @image-url("../../koon-core/ui/icons/memory.svg") },
+            { text: root.words.swap, icon: @image-url("../../koon-core/ui/icons/swap.svg") },
+        ];
+        current: root.tab;
+        selected(tab) => { root.pick-tab(tab); }
+    }
+    Text {
+        x: 12px;
+        y: 50px;
+        text: root.value;
+        color: Theme.on-surface;
+        font-size: 22px;
+    }
+    Text {
+        x: 12px;
+        y: 80px;
+        width: 92px;
+        text: root.all;
+        color: Theme.on-surface-variant;
+        font-size: 13px;
+        overflow: elide;
+    }
+    Rectangle {
+        x: 112px;
+        y: 48px;
+        width: parent.width - 124px;
+        height: parent.height - 60px;
+        border-radius: 12px;
+        background: Theme.secondary-container;
+        for part in 2: Path {
+            x: 2px;
+            y: 2px;
+            width: root.graph-width * 1px;
+            height: root.graph-height * 1px;
+            viewbox-width: root.graph-width;
+            viewbox-height: root.graph-height;
+            commands: part == 0 ? root.area : root.line;
+            fill: part == 0 ? Theme.primary.with-alpha(0.5) : transparent;
+            stroke: part == 0 ? transparent : Theme.primary;
+            stroke-width: part == 0 ? 0px : 2px;
+        }
+    }
+}
+
+component Mixer inherits Sheet {
+    in property <OverlayWords> words;
+    in property <int> tab;
+    in property <[MixerApp]> apps;
+    in property <[MixerDevice]> devices;
+    callback pick-tab(int);
+    callback volume(int, float);
+    callback mute(int);
+    callback device(int);
+    property <bool> choosing;
+    property <length> devices-height: root.choosing ? min(root.devices.length * 40px + 8px, root.height - 120px) : 0px;
+    PillTabs {
+        x: 6px;
+        y: 6px;
+        width: parent.width - 12px;
+        compact: true;
+        tabs: [
+            { text: root.words.output, icon: @image-url("../../koon-core/ui/icons/volume.svg") },
+            { text: root.words.input, icon: @image-url("../../koon-core/ui/icons/mic.svg") },
+        ];
+        current: root.tab;
+        selected(tab) => { root.choosing = false; root.pick-tab(tab); }
+    }
+    if root.apps.length == 0: VerticalLayout {
+        y: 48px;
+        height: parent.height - 108px;
+        alignment: center;
+        spacing: 8px;
+        HorizontalLayout {
+            alignment: center;
+            Icon { source: @image-url("../../koon-core/ui/icons/apps.svg"); size: 48px; colorize: Theme.on-surface-variant; }
+        }
+        Label { text: root.words.no-apps; color: Theme.on-surface-variant; font-size: 17px; horizontal-alignment: center; }
+    }
+    PillScroll {
+        x: 12px;
+        y: 52px;
+        width: parent.width - 18px;
+        height: parent.height - 112px;
+        clip: true;
+        for app in root.apps: HorizontalLayout {
+            height: 60px;
+            padding-right: 12px;
+            spacing: 8px;
+            Press {
+                y: 12px;
+                width: 36px;
+                height: 36px;
+                label: (app.muted ? root.words.unmute : root.words.mute) + ": " + app.name;
+                base: transparent;
+                clicked => { root.mute(app.id); }
+                if app.icon.width > 0: Image { width: 36px; height: 36px; source: app.icon; opacity: app.muted ? 0.4 : 1; }
+                if app.icon.width == 0 || app.muted: Icon {
+                    source: root.tab == 1
+                        ? (app.muted ? @image-url("../../koon-core/ui/icons/mic-off.svg") : @image-url("../../koon-core/ui/icons/mic.svg"))
+                        : (app.muted ? @image-url("../../koon-core/ui/icons/volume-muted.svg") : @image-url("../../koon-core/ui/icons/volume.svg"));
+                    size: 22px;
+                    colorize: Theme.on-surface;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Label { text: app.name; font-size: 13px; color: Theme.on-surface-variant; height: 18px; }
+                M3Slider {
+                    height: 28px;
+                    label: app.name;
+                    value: app.volume;
+                    changed(value) => { root.volume(app.id, value); }
+                }
+            }
+        }
+    }
+    if root.choosing: Rectangle {
+        x: 8px;
+        y: parent.height - 52px - self.height;
+        width: parent.width - 16px;
+        height: root.devices-height;
+        border-radius: 12px;
+        background: Theme.surface-container-highest;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        PillScroll {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            clip: true;
+            for item[i] in root.devices: Press {
+                height: 40px;
+                label: item.name;
+                on: item.used;
+                base: transparent;
+                base-on: Theme.secondary-container;
+                clicked => { root.choosing = false; root.device(i); }
+                Label {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    text: item.name;
+                    color: item.used ? Theme.on-secondary-container : Theme.on-surface;
+                }
+            }
+        }
+    }
+    Press {
+        x: 8px;
+        y: parent.height - 48px;
+        width: parent.width - 16px;
+        height: 40px;
+        label: root.words.device;
+        enabled: root.devices.length > 0;
+        base: Theme.secondary-container;
+        clicked => { root.choosing = !root.choosing; }
+        for item in root.devices: Label {
+            visible: item.used;
+            x: 14px;
+            width: parent.width - 52px;
+            text: item.name;
+            color: Theme.on-secondary-container;
+        }
+        Icon {
+            x: parent.width - 34px;
+            source: root.choosing ? @image-url("../../koon-core/ui/icons/chevron-down.svg") : @image-url("../../koon-core/ui/icons/chevron-up.svg");
+            size: 20px;
+            colorize: Theme.on-secondary-container;
+        }
+    }
+}
+
+component RoundButton inherits Press {
+    in property <image> icon;
+    width: 66px;
+    height: 66px;
+    radius: 33px;
+    radius-pressed: Look.round;
+    base: Look.layer3;
+    Icon { source: root.icon; size: 28px; colorize: root.ink; }
+}
+
+component Divider inherits VerticalLayout {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    Rectangle { width: 1px; background: Theme.outline-variant; }
+}
+
+export component OverlayWindow inherits Window {
+    in property <OverlayWords> words;
+    in property <bool> showing;
+    in property <bool> darken;
+    in property <bool> moves;
+    in property <float> faint: 1;
+    in property <string> time;
+    in property <bool> has-battery;
+    in property <string> battery;
+    in property <bool> battery-low;
+    in property <image> battery-icon;
+    in property <[OverlayPlace]> places;
+    in property <[CrosshairPart]> crosshair;
+    in property <int> limit-state;
+    in property <image> picture;
+    in property <bool> recording;
+    in property <string> notes;
+    in property <[NoteRow]> note-lines;
+    in property <bool> notes-saved;
+    in property <int> resources-tab;
+    in property <string> resource-value;
+    in property <string> resource-all;
+    in property <string> graph-line;
+    in property <string> graph-area;
+    in property <float> graph-width;
+    in property <float> graph-height;
+    in property <int> mixer-tab;
+    in property <[MixerApp]> mixer-apps;
+    in property <[MixerDevice]> mixer-devices;
+
+    callback leave();
+    callback room(float, float, float);
+    callback open(int);
+    callback recenter(int);
+    callback moved(int, float, float, float, float);
+    callback pin(int);
+    callback through(int);
+    callback pick-tab(int, int);
+    callback limit-fps(string);
+    callback zoom(float);
+    callback wrote(string);
+    callback copy(string);
+    callback record(int);
+    callback app-volume(int, float);
+    callback app-mute(int);
+    callback device(int);
+
+    background: root.showing && root.darken ? Look.scrim : transparent;
+    property <float> density: 1px / 1phx;
+    property <string> shape: self.width / 1px + " " + self.height / 1px + " " + root.density;
+    changed shape => { root.room(root.width / 1px, root.height / 1px, root.density); }
+    changed showing => { if (root.showing) { root.opening(); } }
+    public function opening() {
+        entrance.play();
+        if (root.showing) { keys.focus(); }
+    }
+    property <[image]> icons: [
+        @image-url("../../koon-core/ui/icons/crosshair.svg"),
+        @image-url("../../koon-core/ui/icons/gauge.svg"),
+        @image-url("../../koon-core/ui/icons/image.svg"),
+        @image-url("../../koon-core/ui/icons/record-region.svg"),
+        @image-url("../../koon-core/ui/icons/chip.svg"),
+        @image-url("../../koon-core/ui/icons/note.svg"),
+        @image-url("../../koon-core/ui/icons/volume.svg"),
+    ];
+    property <[string]> names: [
+        root.words.crosshair, root.words.fps-limit, root.words.picture, root.words.recorder,
+        root.words.resources, root.words.notes, root.words.mixer,
+    ];
+    entrance := Entrance { }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            return reject;
+        }
+        if root.showing: TouchArea { clicked => { root.leave(); } }
+
+        for place[i] in root.places: Widget {
+            place: place;
+            showing: root.showing;
+            faint: i == 0 ? 1 : root.faint;
+            room-width: root.width;
+            room-height: root.height;
+            title: root.names[i];
+            icon: root.icons[i];
+            words: root.words;
+            bare: i == 0;
+            centers: i == 0 || i == 5;
+            has-through: i != 0 && i != 2;
+            resizable: i != 0 && i != 2;
+            moved(x, y, width, height) => { root.moved(i, x, y, width, height); }
+            recenter => { root.recenter(i); }
+            pin => { root.pin(i); }
+            through => { root.through(i); }
+            close => { root.open(i); }
+
+            if i == 0 && place.shown: Rectangle {
+                for part in root.crosshair: Rectangle {
+                    x: parent.width / 2 + part.x * 1px;
+                    y: parent.height / 2 + part.y * 1px;
+                    width: part.width * 1px;
+                    height: part.height * 1px;
+                    background: part.color;
+                }
+            }
+            if i == 1 && place.shown: Sheet {
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 4px;
+                    VerticalLayout {
+                        alignment: center;
+                        limit := M3Input {
+                            compact: true;
+                            label: root.words.limit-hint;
+                            placeholder: root.limit-state == 2 ? root.words.limit-wrong : root.words.limit-hint;
+                            invalid: root.limit-state == 2;
+                            accepted(text) => { root.limit-fps(text); self.text = ""; }
+                        }
+                    }
+                    IconPress {
+                        label: root.words.save;
+                        enabled: root.limit-state == 0 && limit.text != "";
+                        icon: root.limit-state == 1 ? @image-url("../../koon-core/ui/icons/check.svg")
+                            : root.limit-state == 2 ? @image-url("../../koon-core/ui/icons/close.svg")
+                            : @image-url("../../koon-core/ui/icons/save.svg");
+                        clicked => { root.limit-fps(limit.text); limit.text = ""; }
+                    }
+                }
+            }
+            if i == 2 && place.shown: Rectangle {
+                if root.picture.width > 0: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.picture;
+                }
+                if root.picture.width == 0 && root.showing: Rectangle {
+                    border-radius: 12px;
+                    background: Theme.surface-container;
+                    Text {
+                        width: parent.width - 32px;
+                        text: root.words.no-picture;
+                        color: Theme.on-surface-variant;
+                        font-size: Theme.text-body;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.showing && root.picture.width > 0: TouchArea {
+                    scroll-event(event) => {
+                        if (event.delta-y != 0px) { root.zoom(event.delta-y / 1px); }
+                        return accept;
+                    }
+                    // The rest is for the frame, which moves it.
+                    enabled: true;
+                }
+            }
+            if i == 3 && place.shown: Sheet {
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        RoundButton {
+                            label: root.words.shot-region;
+                            icon: @image-url("../../koon-core/ui/icons/snip.svg");
+                            clicked => { root.record(0); }
+                        }
+                        RoundButton {
+                            label: root.words.shot;
+                            icon: @image-url("../../koon-core/ui/icons/camera.svg");
+                            clicked => { root.record(1); }
+                        }
+                        RoundButton {
+                            label: root.recording ? root.words.stop : root.words.record-region;
+                            on: root.recording;
+                            icon: root.recording ? @image-url("../../koon-core/ui/icons/stop.svg") : @image-url("../../koon-core/ui/icons/record-region.svg");
+                            clicked => { root.record(2); }
+                        }
+                        RoundButton {
+                            label: root.recording ? root.words.stop : root.words.record-screen;
+                            on: root.recording;
+                            icon: root.recording ? @image-url("../../koon-core/ui/icons/stop.svg") : @image-url("../../koon-core/ui/icons/record.svg");
+                            clicked => { root.record(3); }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        TextPress {
+                            base: Look.layer3;
+                            icon: @image-url("../../koon-core/ui/icons/movie.svg");
+                            text: root.words.recordings;
+                            clicked => { root.record(4); }
+                        }
+                    }
+                }
+            }
+            if i == 4 && place.shown: Resources {
+                words: root.words;
+                tab: root.resources-tab;
+                value: root.resource-value;
+                all: root.resource-all;
+                line: root.graph-line;
+                area: root.graph-area;
+                graph-width: root.graph-width;
+                graph-height: root.graph-height;
+                pick-tab(tab) => { root.pick-tab(4, tab); }
+            }
+            if i == 5 && place.shown: Notes {
+                words: root.words;
+                text: root.notes;
+                lines: root.note-lines;
+                saved: root.notes-saved;
+                wrote(text) => { root.wrote(text); }
+                copy(text) => { root.copy(text); }
+            }
+            if i == 6 && place.shown: Mixer {
+                words: root.words;
+                tab: root.mixer-tab;
+                apps: root.mixer-apps;
+                devices: root.mixer-devices;
+                pick-tab(tab) => { root.pick-tab(6, tab); }
+                volume(id, value) => { root.app-volume(id, value); }
+                mute(id) => { root.app-mute(id); }
+                device(index) => { root.device(index); }
+            }
+        }
+        if root.showing: Rectangle {
+            y: 50px - (root.moves && !Look.calm ? (1 - entrance.progress) * 16px : 0px);
+            width: bar.preferred-width;
+            height: 60px;
+            border-radius: Look.round-large;
+            background: Theme.surface-container;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            TouchArea { }
+            bar := HorizontalLayout {
+                padding: 8px;
+                spacing: 4px;
+                for place[i] in root.places: IconPress {
+                    width: 44px;
+                    height: 44px;
+                    icon-size: 24px;
+                    radius: 15px;
+                    label: root.names[i];
+                    on: place.open;
+                    base-on: Theme.secondary-container;
+                    ink-on: Theme.on-secondary-container;
+                    ink-off: Theme.on-surface-variant;
+                    icon: root.icons[i];
+                    right-button: true;
+                    clicked => { root.open(i); }
+                    alt-clicked => { root.recenter(i); }
+                }
+                Divider { }
+                Text {
+                    text: "  " + root.time + "  ";
+                    color: Theme.on-surface;
+                    font-size: 22px;
+                    vertical-alignment: center;
+                }
+                if root.has-battery: Divider { }
+                if root.has-battery: VerticalLayout {
+                    padding-left: 6px;
+                    alignment: center;
+                    Icon { source: root.battery-icon; size: 24px; colorize: root.battery-low ? Theme.error : Theme.on-surface; }
+                }
+                if root.has-battery: Text {
+                    text: root.battery + " ";
+                    color: root.battery-low ? Theme.error : Theme.on-surface;
+                    font-size: 18px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

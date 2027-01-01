@@ -1,0 +1,161 @@
+// What lies on the wallpaper of a screen.
+
+import { Curve, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { ClockFace, DesktopClock } from "@koon-shell/clock.slint";
+
+// Can be dragged elsewhere, if `free`.
+component Placed inherits Rectangle {
+    in property <float> at-x;
+    in property <float> at-y;
+    in property <length> shift-x;
+    in property <length> shift-y;
+    in property <bool> free;
+    callback dropped(float, float);
+    property <length> moved-x;
+    property <length> moved-y;
+    // Rust knows the new place with the next message.
+    changed at-x => { root.moved-x = 0px; }
+    changed at-y => { root.moved-y = 0px; }
+    x: root.at-x * 1px + root.shift-x + root.moved-x;
+    y: root.at-y * 1px + root.shift-y + root.moved-y;
+    @children
+    if root.free: TouchArea {
+        mouse-cursor: self.pressed ? grabbing : grab;
+        moved => {
+            root.moved-x += self.mouse-x - self.pressed-x;
+            root.moved-y += self.mouse-y - self.pressed-y;
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && (root.moved-x != 0px || root.moved-y != 0px)) {
+                root.dropped(max(0, root.at-x + root.moved-x / 1px), max(0, root.at-y + root.moved-y / 1px));
+            }
+        }
+    }
+}
+
+export component DesktopWindow inherits Window {
+    in property <bool> calm;
+    // The wallpaper is not for everyone who can see it now.
+    in property <bool> covered;
+    in property <string> status;
+    in property <image> status-icon;
+
+    // The wallpaper, if it moves.
+    in property <image> wallpaper;
+    in property <float> wallpaper-width;
+    in property <float> wallpaper-height;
+    in property <float> wallpaper-x;
+    in property <float> wallpaper-y;
+    in property <float> shift-x;
+    in property <float> shift-y;
+
+    in property <bool> clock-shown;
+    in property <bool> clock-free;
+    in property <ClockFace> face;
+    in property <float> clock-x;
+    in property <float> clock-y;
+    in property <color> ink;
+    // -1 at the left, 1 at the right of the screen.
+    in property <int> side;
+    out property <float> clock-width: clock.preferred-width / 1px;
+    out property <float> clock-height: clock.preferred-height / 1px;
+    callback clock-dropped(float, float);
+    // Its place follows from its size, which is known only once its parts exist.
+    callback clock-measured();
+    changed clock-width => { root.clock-measured(); }
+    changed clock-height => { root.clock-measured(); }
+
+    in property <bool> weather-shown;
+    in property <bool> weather-free;
+    in property <float> weather-x;
+    in property <float> weather-y;
+    in property <string> pill;
+    in property <string> temperature;
+    in property <string> place;
+    in property <image> sky;
+    callback weather-dropped(float, float);
+
+    property <length> offset-x: root.shift-x * 1px;
+    property <length> offset-y: root.shift-y * 1px;
+    animate offset-x, offset-y { duration: root.calm ? 0ms : 600ms; easing: Curve.decelerate; }
+
+    background: root.covered ? Look.layer0.mix(Theme.primary, 0.75).with-alpha(1) : transparent;
+    if root.wallpaper.width > 0: Image {
+        x: root.wallpaper-x * 1px;
+        y: root.wallpaper-y * 1px;
+        animate x, y { duration: root.calm ? 0ms : 600ms; easing: Curve.decelerate; }
+        width: root.wallpaper-width * 1px;
+        height: root.wallpaper-height * 1px;
+        source: root.wallpaper;
+    }
+
+    Placed {
+        visible: root.weather-shown;
+        at-x: root.weather-x;
+        at-y: root.weather-y;
+        shift-x: root.offset-x;
+        shift-y: root.offset-y;
+        free: root.weather-free;
+        width: 200px;
+        height: 200px;
+        accessible-role: text;
+        accessible-label: root.place + ", " + root.temperature;
+        dropped(x, y) => { root.weather-dropped(x, y); }
+        for step in 2: Path {
+            y: 2px + step * 2px;
+            width: 200px;
+            height: 200px;
+            viewbox-width: 200;
+            viewbox-height: 200;
+            fill: Theme.shadow.with-alpha(0.12);
+            commands: root.pill;
+        }
+        Path {
+            width: 200px;
+            height: 200px;
+            viewbox-width: 200;
+            viewbox-height: 200;
+            fill: Theme.primary-container;
+            commands: root.pill;
+        }
+        Text {
+            x: parent.width - self.width - 20px;
+            y: 14px;
+            text: root.temperature;
+            color: Theme.primary;
+            font-size: 80px;
+            font-weight: 500;
+            accessible-role: none;
+        }
+        Image {
+            x: 16px;
+            y: parent.height - self.height - 20px;
+            width: 80px;
+            height: 80px;
+            source: root.sky;
+            colorize: Theme.on-primary-container;
+        }
+    }
+
+    Placed {
+        visible: root.clock-shown;
+        at-x: root.clock-x;
+        at-y: root.clock-y;
+        shift-x: root.offset-x;
+        shift-y: root.offset-y;
+        free: root.clock-free;
+        width: clock.preferred-width;
+        height: clock.preferred-height;
+        dropped(x, y) => { root.clock-dropped(x, y); }
+        clock := DesktopClock {
+            width: self.preferred-width;
+            height: self.preferred-height;
+            face: root.face;
+            ink: root.covered ? Theme.on-surface.mix(Theme.primary, 0.75) : root.ink;
+            align: root.side < 0 ? left : root.side > 0 ? right : center;
+            status: root.status;
+            status-icon: root.status-icon;
+        }
+    }
+}

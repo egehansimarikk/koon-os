@@ -5,26 +5,12 @@
 # change them for your account, copy that file to ~/.config/koon/shell.toml
 # and edit it.
 
-terminal = "kitty"
-
-[dock]
-# Desktop file IDs, in order. Missing apps are skipped. prism.desktop is the
-# default browser; Firefox is in the launcher.
-pinned = [
-    "org.gnome.Nautilus.desktop",
-    "prism.desktop",
-    "kitty.desktop",
-    "io.github.egehansimarikk.koondsp.desktop",
-]
-
-# The login screen, lock screen and desktop show one picture: the Kōon OS
-# wallpaper, drawn on the Kōon Dark night colour (#0b0e17) that the boot menu
-# and the Plymouth boot splash also use, so the boot flows into the desktop
-# without a change of tone. The desktop gets it from KOON_WALLPAPER
-# (/etc/profile.d/koon-wallpaper.sh).
-
-[lock]
-wallpaper = "/usr/share/wallpapers/KoonOS/contents/images/3840x2160.png"
+# The login screen and a new desktop show one picture: the Kōon OS wallpaper,
+# drawn on the Kōon Dark night colour (#0b0e17) that the boot menu and the
+# Plymouth boot splash also use, so the boot flows into the desktop without a
+# change of tone. The desktop gets it from KOON_WALLPAPER
+# (/etc/profile.d/koon-wallpaper.sh), and the lock screen shows what the
+# desktop does.
 
 [greeter]
 # The login screen (koon-greeter) has no user config and reads only this

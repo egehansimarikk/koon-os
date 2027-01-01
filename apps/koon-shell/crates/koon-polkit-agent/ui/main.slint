@@ -2,6 +2,7 @@ import {
     Body, ButtonStyle, Caption, Heading, Icon, M3Input, PillButton, Scheme, Theme
 } from "@koon-theme";
 import { AuthStatus, Avatar, Entrance, Look, Shake } from "@koon-shell/shell.slint";
+import { IconPress, Press } from "@koon-shell/ii.slint";
 
 export { Look, Scheme, Theme }
 
@@ -16,6 +17,10 @@ export struct Fact {
 export global Strings {
     in property <string> cancel;
     in property <string> change;
+    // What the Waffle family asks.
+    in property <string> question;
+    in property <string> yes;
+    in property <string> no;
     in property <string> show-password;
     in property <string> hide-password;
     in property <string> caps-lock;
@@ -36,6 +41,24 @@ component FactRow inherits HorizontalLayout {
         font-size: Theme.text-caption;
         font-family: root.fact.code ? Theme.mono : "";
         wrap: word-wrap;
+    }
+}
+
+// Yes or No of the Waffle family.
+component Answer inherits Press {
+    in property <string> text;
+    label: root.text;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    height: 36px;
+    radius: Look.round-small;
+    base: Look.layer2;
+    Text {
+        text: root.text;
+        color: root.ink;
+        font-size: Theme.text-body;
+        accessible-role: none;
     }
 }
 
@@ -112,134 +135,193 @@ export component PromptWindow inherits Window {
         card := Rectangle {
             x: (root.width - self.width) / 2 + shake.offset;
             y: (root.height - self.height) / 2 + (1 - entrance.progress) * 12px;
-            width: min(420px, root.width - 32px);
+            width: min(Look.waffle ? 436px : 420px, root.width - 32px);
             height: content.preferred-height;
-            border-radius: Theme.radius-window;
+            border-radius: Look.waffle ? Look.round-large : Theme.radius-window;
             border-width: 1px;
             border-color: Look.rim;
-            background: Theme.surface-container-high;
+            background: Look.waffle ? Look.layer1 : Theme.surface-container-high;
             drop-shadow-blur: 24px;
             drop-shadow-offset-y: 6px;
             drop-shadow-color: Theme.shadow;
 
             content := VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
-                HorizontalLayout {
-                    spacing: 16px;
+                padding: Look.waffle ? 1px : 0px;
+                if Look.waffle: Rectangle {
+                    background: Look.layer2;
+                    border-top-left-radius: Look.round-large - 1px;
+                    border-top-right-radius: Look.round-large - 1px;
                     VerticalLayout {
-                        alignment: start;
-                        Rectangle {
-                            width: 48px;
-                            height: 48px;
-                            border-radius: self.height / 2;
-                            background: Theme.secondary-container;
-                            Icon {
-                                source: root.symbol;
-                                size: 24px;
-                                colorize: Theme.on-secondary-container;
+                        padding: 20px;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-bottom: 12px;
+                        spacing: 16px;
+                        Text {
+                            text: root.heading;
+                            color: Theme.on-surface;
+                            font-size: Theme.text-caption;
+                        }
+                        Text {
+                            text: Strings.question;
+                            color: Theme.on-surface;
+                            font-size: 20px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                    }
+                    IconPress {
+                        x: parent.width - self.width;
+                        y: 0px;
+                        icon: @image-url("../../koon-core/ui/icons/close.svg");
+                        icon-size: 16px;
+                        label: Strings.cancel;
+                        radius: Look.round-tiny;
+                        focusable: false;
+                        clicked => { root.cancel(); }
+                    }
+                }
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: 48px;
+                                height: 48px;
+                                border-radius: self.height / 2;
+                                background: Theme.secondary-container;
+                                Icon {
+                                    source: root.symbol;
+                                    size: 24px;
+                                    colorize: Theme.on-secondary-container;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            alignment: center;
+                            spacing: 4px;
+                            if !Look.waffle: Heading { text: root.heading; }
+                            StyledText {
+                                min-width: 0px;
+                                text: root.message;
+                                default-color: Theme.on-surface-variant;
+                                default-font-size: Theme.text-body;
                             }
                         }
                     }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        alignment: center;
-                        spacing: 4px;
-                        Heading { text: root.heading; }
-                        StyledText {
+
+                    Rectangle {
+                        border-radius: Look.waffle ? Look.round : Theme.radius-item;
+                        background: Look.waffle ? Look.layer2 : Theme.surface-container-low;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 8px;
+                            for fact in root.facts: FactRow { fact: fact; }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Avatar {
+                            picture: root.account-picture;
+                            initial: root.account-initial;
+                            size: 40px;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
                             min-width: 0px;
-                            text: root.message;
-                            default-color: Theme.on-surface-variant;
-                            default-font-size: Theme.text-body;
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: root.account;
+                                color: Theme.on-surface;
+                                font-size: Theme.text-body;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Caption {
+                                text: root.account-note;
+                                wrap: no-wrap;
+                                overflow: elide;
+                            }
+                        }
+                        if root.several-accounts: PillButton {
+                            text: Strings.change;
+                            style: ButtonStyle.plain;
+                            enabled: !root.checking;
+                            clicked => {
+                                field.text = "";
+                                root.next-account();
+                                field.focus();
+                            }
                         }
                     }
-                }
 
-                Rectangle {
-                    border-radius: Theme.radius-item;
-                    background: Theme.surface-container-low;
                     VerticalLayout {
-                        padding: 16px;
+                        spacing: 6px;
+                        field := M3Input {
+                            placeholder: root.placeholder;
+                            password: !root.echo;
+                            reveal-label: Strings.show-password;
+                            hide-label: Strings.hide-password;
+                            read-only: root.checking;
+                            invalid: root.error != "";
+                            edited => { root.edited(); }
+                            accepted => { root.send(); }
+                        }
+                        AuthStatus {
+                            error: root.error;
+                            caps-lock: root.caps-lock && !root.echo ? Strings.caps-lock : "";
+                            info: root.info;
+                        }
+                    }
+
+                    if !Look.waffle: HorizontalLayout {
                         spacing: 8px;
-                        for fact in root.facts: FactRow { fact: fact; }
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 12px;
-                    Avatar {
-                        picture: root.account-picture;
-                        initial: root.account-initial;
-                        size: 40px;
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        alignment: center;
-                        spacing: 2px;
-                        Text {
-                            text: root.account;
-                            color: Theme.on-surface;
-                            font-size: Theme.text-body;
-                            font-weight: 600;
-                            overflow: elide;
+                        PillButton {
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            horizontal-stretch: 1;
+                            text: Strings.cancel;
+                            style: ButtonStyle.tonal;
+                            clicked => { root.cancel(); }
                         }
-                        Caption {
-                            text: root.account-note;
-                            wrap: no-wrap;
-                            overflow: elide;
-                        }
-                    }
-                    if root.several-accounts: PillButton {
-                        text: Strings.change;
-                        style: ButtonStyle.plain;
-                        enabled: !root.checking;
-                        clicked => {
-                            field.text = "";
-                            root.next-account();
-                            field.focus();
+                        PillButton {
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            horizontal-stretch: 1;
+                            text: root.action;
+                            busy: root.checking;
+                            enabled: field.text != "";
+                            clicked => { root.send(); }
                         }
                     }
                 }
-
-                VerticalLayout {
-                    spacing: 6px;
-                    field := M3Input {
-                        placeholder: root.placeholder;
-                        password: !root.echo;
-                        reveal-label: Strings.show-password;
-                        hide-label: Strings.hide-password;
-                        read-only: root.checking;
-                        invalid: root.error != "";
-                        edited => { root.edited(); }
-                        accepted => { root.send(); }
-                    }
-                    AuthStatus {
-                        error: root.error;
-                        caps-lock: root.caps-lock && !root.echo ? Strings.caps-lock : "";
-                        info: root.info;
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    PillButton {
-                        min-width: 0px;
-                        preferred-width: 0px;
-                        horizontal-stretch: 1;
-                        text: Strings.cancel;
-                        style: ButtonStyle.tonal;
-                        clicked => { root.cancel(); }
-                    }
-                    PillButton {
-                        min-width: 0px;
-                        preferred-width: 0px;
-                        horizontal-stretch: 1;
-                        text: root.action;
-                        busy: root.checking;
-                        enabled: field.text != "";
-                        clicked => { root.send(); }
+                if Look.waffle: Rectangle {
+                    height: 80px;
+                    background: Look.footer;
+                    border-bottom-left-radius: Look.round-large - 1px;
+                    border-bottom-right-radius: Look.round-large - 1px;
+                    HorizontalLayout {
+                        padding: 22px;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        spacing: 8px;
+                        Answer {
+                            text: Strings.yes;
+                            enabled: field.text != "" && !root.checking;
+                            clicked => { root.send(); }
+                        }
+                        Answer {
+                            text: Strings.no;
+                            on: true;
+                            clicked => { root.cancel(); }
+                        }
                     }
                 }
             }

@@ -21,6 +21,8 @@
 pub mod apps;
 pub mod battery;
 pub mod bluetooth;
+pub mod fingerprint;
+pub mod keyring;
 pub mod mpris;
 pub mod network;
 pub mod notify_center;

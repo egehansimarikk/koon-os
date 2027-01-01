@@ -1,0 +1,560 @@
+// The action center of the Waffle family: what plays, what can be switched
+// and how loud and bright it is, with a page for what has more to say.
+
+import { Icon, M3Input, Theme } from "@koon-theme";
+import { Look, Slide } from "@koon-shell/shell.slint";
+import { Label, Press, TextPress } from "@koon-shell/ii.slint";
+import { Access, Device, Failure, Links, MixerApp, Nothing, Strings } from "connections.slint";
+import { QuickToggle, SideDialog } from "sidebar-right.slint";
+import { Body, ChoiceRow, Foot, Heading, Line, PageDots, Pane, PaneIcon, PaneText, Say, Slider, SubPage, Switch } from "waffle.slint";
+
+component Toggle inherits VerticalLayout {
+    in property <QuickToggle> data;
+    callback switched();
+    callback opened();
+    HorizontalLayout {
+        height: 48px;
+        Press {
+            label: root.data.name;
+            enabled: root.data.enabled;
+            on: root.data.on;
+            base: Look.layer2;
+            border-width: 1px;
+            border-color: Look.edge;
+            border-top-left-radius: Look.round-large;
+            border-bottom-left-radius: Look.round-large;
+            border-top-right-radius: root.data.menu ? 0px : Look.round-large;
+            border-bottom-right-radius: root.data.menu ? 0px : Look.round-large;
+            clicked => { root.switched(); }
+            alt-clicked => { if (root.data.menu) { root.opened(); } }
+            Icon { source: root.data.icon; size: 18px; colorize: parent.ink; }
+        }
+        if root.data.menu: Press {
+            label: root.data.name + " – " + Say.more;
+            on: root.data.on;
+            base: Look.layer2;
+            border-width: 1px;
+            border-color: Look.edge;
+            border-top-left-radius: 0px;
+            border-bottom-left-radius: 0px;
+            border-top-right-radius: Look.round-large;
+            border-bottom-right-radius: Look.round-large;
+            clicked => { root.opened(); }
+            Icon { source: @image-url("../../koon-core/ui/icons/chevron-right.svg"); size: 16px; colorize: parent.ink; }
+        }
+    }
+    Label {
+        height: 36px;
+        text: root.data.name;
+        font-size: 13px;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component NetworkRow inherits Press {
+    in property <Access> data;
+    in property <bool> open;
+    callback leave();
+    label: root.data.ssid;
+    accessible-description: root.data.active ? Say.connected : root.data.secured ? Say.secured : Say.open;
+    height: content.preferred-height;
+    vertical-stretch: 0;
+    radius: Look.round-large;
+    base: root.open ? Look.layer2 : transparent;
+    content := HorizontalLayout {
+        padding: 10px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 30px;
+                height: 28px;
+                Icon { source: root.data.icon; size: 26px; colorize: Theme.on-surface; }
+                if root.data.secured: Icon {
+                    x: parent.width - self.width;
+                    y: parent.height - self.height;
+                    source: @image-url("../../koon-core/ui/icons/lock.svg");
+                    size: 12px;
+                    colorize: Theme.on-surface;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            alignment: center;
+            Label { text: root.data.ssid; font-size: 15px; min-width: 0px; accessible-role: none; }
+            if root.data.active || root.open: Label {
+                text: root.data.active ? Say.connected : root.data.secured ? Say.secured : Say.open;
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+                accessible-role: none;
+            }
+            if root.open && root.data.picked && Links.asks-password: M3Input {
+                label: Strings.password;
+                placeholder: Strings.password;
+                password: true;
+                reveal-label: Strings.show-password;
+                hide-label: Strings.hide-password;
+                value: Links.password;
+                enabled: !Links.connecting;
+                invalid: Links.wifi-error != "";
+                edited(text) => { Links.password-edited(text); }
+                accepted => { Links.connect-network(); }
+                init => { self.focus(); }
+            }
+            if root.open && root.data.picked && Links.wifi-error != "": Failure { text: Links.wifi-error; }
+            if root.open: HorizontalLayout {
+                alignment: end;
+                padding-top: 4px;
+                TextPress {
+                    property <bool> typed: root.data.picked && Links.asks-password;
+                    width: 148px;
+                    height: 32px;
+                    radius: Look.round-small;
+                    text: root.data.active ? Say.disconnect : Links.connecting && root.data.picked ? Strings.connecting : Say.connect;
+                    text-size: 13px;
+                    on: !root.data.active;
+                    base: Look.layer3;
+                    enabled: !Links.connecting && (!self.typed || Links.password != "");
+                    clicked => {
+                        if (root.data.active) { Links.leave-network(); } else if (self.typed) { Links.connect-network(); } else { Links.pick-network(root.data.ssid); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component DeviceRow inherits Press {
+    in property <Device> data;
+    in property <bool> known;
+    in property <bool> open;
+    label: root.data.name;
+    accessible-description: root.data.status;
+    height: content.preferred-height;
+    vertical-stretch: 0;
+    radius: Look.round-large;
+    base: root.open ? Look.layer2 : transparent;
+    content := HorizontalLayout {
+        padding: 10px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Icon { source: root.data.icon; size: 18px; colorize: Theme.on-surface; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Label { text: root.data.name; font-size: 15px; min-width: 0px; accessible-role: none; }
+            if root.known || root.open || root.data.busy: Label {
+                text: root.data.battery == "" ? root.data.status : root.data.status + " • " + root.data.battery;
+                color: root.data.battery-low ? Theme.error : Theme.on-surface-variant;
+                font-size: 13px;
+                accessible-role: none;
+            }
+            if root.open: HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                padding-top: 4px;
+                if root.known: TextPress {
+                    height: 32px;
+                    radius: Look.round-small;
+                    text: Strings.forget;
+                    text-size: 13px;
+                    base: Look.layer3;
+                    enabled: !root.data.busy;
+                    clicked => { Links.forget-device(root.data.path); }
+                }
+                TextPress {
+                    width: 148px;
+                    height: 32px;
+                    radius: Look.round-small;
+                    text: root.data.connected ? Say.disconnect : root.known ? Say.connect : Say.pair;
+                    text-size: 13px;
+                    on: !root.data.connected;
+                    base: Look.layer3;
+                    enabled: root.data.enabled;
+                    clicked => { if (root.known) { Links.use-device(root.data.path, root.data.connected); } else { Links.pair-device(root.data.path); } }
+                }
+            }
+        }
+    }
+}
+
+// What is played by one program, or everything.
+component Loudness inherits HorizontalLayout {
+    in property <string> name;
+    in property <image> icon;
+    // Of the shell, in the colour of the text.
+    in property <bool> plain;
+    in property <bool> muted;
+    in property <float> value;
+    callback mute();
+    callback set(value: float);
+    height: 44px;
+    spacing: 4px;
+    padding-right: 10px;
+    PaneIcon {
+        label: root.name + " – " + (root.muted ? Say.unmute : Say.mute);
+        icon: root.plain ? root.icon : @image-url("");
+        clicked => { root.mute(); }
+        if !root.plain && root.icon.width > 0: Image { width: 20px; height: 20px; source: root.icon; accessible-role: none; }
+        if !root.plain && root.icon.width == 0: Icon { source: @image-url("../../koon-core/ui/icons/app-fallback.svg"); size: 18px; colorize: Theme.on-surface; }
+        if root.muted && !root.plain: Icon { x: parent.width - 20px; y: parent.height - 20px; source: @image-url("../../koon-core/ui/icons/volume-muted.svg"); size: 14px; colorize: Theme.on-surface; }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Label { text: root.name; font-size: 12px; color: Theme.on-surface-variant; accessible-role: none; }
+        Slider { height: 22px; value: root.value; label: root.name; released(value) => { root.set(value); } }
+    }
+}
+
+component SwitchRow inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> name;
+    in property <string> hint;
+    in property <bool> checked;
+    callback toggled();
+    height: 48px;
+    padding-left: 8px;
+    padding-right: 4px;
+    spacing: 12px;
+    VerticalLayout { alignment: center; Icon { source: root.icon; size: 18px; colorize: Theme.on-surface; } }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Label { text: root.name; font-size: 15px; }
+        Label { text: root.hint; font-size: 13px; color: Theme.on-surface-variant; }
+    }
+    VerticalLayout { alignment: center; Switch { checked: root.checked; label: root.name; toggled => { root.toggled(); } } }
+}
+
+export component ActionCenterWindow inherits Window {
+    in property <bool> open;
+    // The bar is at the bottom.
+    in property <bool> bottom: true;
+    in property <SideDialog> page;
+
+    in property <bool> plays;
+    in property <string> player;
+    in property <string> track;
+    in property <string> artist;
+    in property <bool> playing;
+    in property <bool> has-previous;
+    in property <bool> has-next;
+    in property <image> art;
+    in property <length> art-size;
+
+    in property <[QuickToggle]> toggles;
+    // Below 0 there is none.
+    in property <int> brightness: -1;
+    in property <int> volume: -1;
+    in property <bool> muted;
+    in property <int> microphone: -1;
+    in property <bool> microphone-muted;
+    in property <string> battery;
+    in property <image> battery-icon;
+    // Kōon DSP: 0 off, 1 on, below 0 it is not installed.
+    in property <int> dsp: -1;
+    in property <bool> flash;
+    in property <[MixerApp]> apps;
+
+    callback leave();
+    callback switched(index: int);
+    callback opened(index: int);
+    callback show(page: SideDialog);
+    callback level(which: int, value: int);
+    callback level-set(which: int, value: int);
+    callback mute(which: int);
+    callback app-volume(id: int, value: float);
+    callback app-mute(id: int);
+    callback use-dsp(on: bool);
+    callback toggle-flash();
+    callback settings();
+    callback media(what: int);
+
+    public function opening() { root.at = 0; root.expanded = ""; keys.focus(); }
+    background: transparent;
+    preferred-width: 384px;
+    forward-focus: keys;
+    property <int> at;
+    property <int> pages: ceil(root.toggles.length / 6);
+    // The network or device whose button is shown.
+    property <string> expanded;
+    changed page => { root.expanded = ""; if (root.page == SideDialog.none) { keys.focus(); } }
+    function turn(to: int) { root.at = clamp(to, 0, max(0, root.pages - 1)); }
+    property <length> room: min(400px, max(200px, root.height - 24px - 50px));
+    slide := Slide { open: root.open; }
+
+    TouchArea { clicked => { root.leave(); } }
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.page != SideDialog.none) { root.show(SideDialog.none); } else { root.leave(); }
+                return accept;
+            }
+            return reject;
+        }
+        key-pressed(event) => {
+            if (event.text == Key.PageDown) { root.turn(root.at + 1); return accept; }
+            if (event.text == Key.PageUp) { root.turn(root.at - 1); return accept; }
+            return reject;
+        }
+        column := VerticalLayout {
+            property <length> away: (1 - slide.progress) * (self.preferred-height + 12px);
+            x: 12px;
+            y: root.bottom ? root.height - 12px - self.height + self.away : 12px - self.away;
+            width: 360px;
+            height: self.preferred-height;
+            spacing: 12px;
+            if root.plays: Pane {
+                height: 178px;
+                Body {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    border-radius: Look.round-large - 1px;
+                    VerticalLayout {
+                        padding-left: 23px;
+                        padding-right: 23px;
+                        padding-top: 16px;
+                        padding-bottom: 14px;
+                        spacing: 16px;
+                        HorizontalLayout {
+                            height: 20px;
+                            spacing: 8px;
+                            Icon { source: @image-url("../../koon-core/ui/icons/music.svg"); size: 18px; colorize: Theme.on-surface; }
+                            Label { text: root.player; font-size: 13px; horizontal-stretch: 1; }
+                        }
+                        HorizontalLayout {
+                            spacing: 16px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Label { text: root.track; font-size: 15px; font-weight: 600; }
+                                Label { text: root.artist; font-size: 13px; }
+                            }
+                            if root.art.width > 0: VerticalLayout {
+                                alignment: center;
+                                Image { width: root.art-size; height: root.art-size; source: root.art; accessible-role: none; }
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 40px;
+                            alignment: center;
+                            spacing: 26px;
+                            PaneIcon { icon: @image-url("../../koon-core/ui/icons/previous.svg"); label: Say.previous; enabled: root.has-previous; clicked => { root.media(0); } }
+                            PaneIcon { icon: root.playing ? @image-url("../../koon-core/ui/icons/pause.svg") : @image-url("../../koon-core/ui/icons/play.svg"); label: root.playing ? Say.pause : Say.play; clicked => { root.media(1); } }
+                            PaneIcon { icon: @image-url("../../koon-core/ui/icons/next.svg"); label: Say.next; enabled: root.has-next; clicked => { root.media(2); } }
+                        }
+                    }
+                }
+            }
+            Pane {
+                VerticalLayout {
+                    padding: 1px;
+                    if root.page == SideDialog.none: VerticalLayout {
+                        Body {
+                            VerticalLayout {
+                                grid := Rectangle {
+                                    height: 22px + 2 * 84px + 12px + 10px;
+                                    clip: true;
+                                    TouchArea {
+                                        scroll-event(event) => {
+                                            if (event.delta-y == 0px || root.pages < 2) { return reject; }
+                                            root.turn(root.at + (event.delta-y > 0px ? -1 : 1));
+                                            return accept;
+                                        }
+                                    }
+                                    Rectangle {
+                                        x: 22px;
+                                        y: 22px - root.at * (grid.height);
+                                        width: parent.width - 44px;
+                                        height: root.pages * grid.height;
+                                        animate y { duration: Theme.medium; easing: ease-out; }
+                                        for toggle[i] in root.toggles: Toggle {
+                                            property <length> cell: (parent.width - 24px) / 3;
+                                            x: mod(i, 3) * (self.cell + 12px);
+                                            y: floor(i / 6) * grid.height + floor(mod(i, 6) / 3) * 96px;
+                                            width: self.cell;
+                                            // The others cannot be reached with Tab either.
+                                            visible: floor(i / 6) == root.at;
+                                            data: toggle;
+                                            switched => { root.switched(i); }
+                                            opened => { root.opened(i); }
+                                        }
+                                    }
+                                    if root.pages > 1: PageDots {
+                                        x: parent.width - 20px;
+                                        count: root.pages;
+                                        at: root.at;
+                                        picked(index) => { root.turn(index); }
+                                    }
+                                }
+                                Line { }
+                                VerticalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    padding-top: 14px;
+                                    padding-bottom: 12px;
+                                    spacing: 8px;
+                                    if root.brightness >= 0: HorizontalLayout {
+                                        spacing: 4px;
+                                        Rectangle { width: 40px; height: 40px; Icon { source: @image-url("../../koon-core/ui/icons/sun.svg"); size: 18px; colorize: Theme.on-surface; } }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            Slider { wheel: true; value: root.brightness; label: Say.brightness; changed(value) => { root.level(0, value); } released(value) => { root.level-set(0, value); } }
+                                        }
+                                        Rectangle { width: 40px; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        PaneIcon { icon: root.muted ? @image-url("../../koon-core/ui/icons/volume-muted.svg") : @image-url("../../koon-core/ui/icons/volume.svg"); label: root.muted ? Say.unmute : Say.mute; enabled: root.volume >= 0; clicked => { root.mute(1); } }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            Slider { wheel: true; value: root.volume; label: Say.volume; changed(value) => { root.level(1, value); } released(value) => { root.level-set(1, value); } }
+                                        }
+                                        PaneIcon {
+                                            label: Say.sound-output;
+                                            clicked => { root.show(SideDialog.output); }
+                                            Icon { x: 6px; source: @image-url("../../koon-core/ui/icons/equalizer.svg"); size: 16px; colorize: Theme.on-surface; }
+                                            Icon { x: 23px; source: @image-url("../../koon-core/ui/icons/chevron-right.svg"); size: 12px; colorize: Theme.on-surface; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Line { }
+                        Foot {
+                            if root.battery != "": HorizontalLayout {
+                                padding-left: 12px;
+                                spacing: 6px;
+                                VerticalLayout { alignment: center; Icon { source: root.battery-icon; size: 18px; colorize: Theme.on-surface; } }
+                                Label { text: root.battery; font-size: 13px; }
+                            }
+                            Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                            PaneIcon { icon: @image-url("../../koon-core/ui/icons/gear.svg"); label: Say.settings; clicked => { root.settings(); } }
+                        }
+                    }
+                    if root.page == SideDialog.wifi: SubPage {
+                        heading: Strings.wifi;
+                        room: root.room;
+                        has-switch: true;
+                        checked: Links.wifi;
+                        has-refresh: true;
+                        foot: Say.more-internet;
+                        back => { root.show(SideDialog.none); }
+                        toggled => { Links.toggle-wifi(); }
+                        refresh => { Links.rescan(); }
+                        foot-clicked => { Links.details(); }
+                        if Links.networks.length == 0: Nothing { text: Strings.no-networks; }
+                        for network in Links.networks: NetworkRow {
+                            data: network;
+                            open: root.expanded == network.ssid;
+                            clicked => { root.expanded = self.open ? "" : network.ssid; }
+                        }
+                    }
+                    if root.page == SideDialog.bluetooth: SubPage {
+                        heading: Strings.bluetooth;
+                        room: root.room;
+                        has-switch: true;
+                        checked: Links.bluetooth;
+                        has-refresh: true;
+                        busy: Links.scanning;
+                        foot: Say.more-bluetooth;
+                        back => { root.show(SideDialog.none); }
+                        toggled => { Links.toggle-bluetooth(); }
+                        refresh => { Links.scan-devices(); }
+                        foot-clicked => { Links.details(); }
+                        if Links.bluetooth-error != "": Failure { text: Links.bluetooth-error; }
+                        for device in Links.devices: DeviceRow {
+                            data: device;
+                            known: true;
+                            open: root.expanded == device.path;
+                            clicked => { root.expanded = self.open ? "" : device.path; }
+                        }
+                        for device in Links.available: DeviceRow {
+                            data: device;
+                            open: root.expanded == device.path;
+                            clicked => { root.expanded = self.open ? "" : device.path; }
+                        }
+                        if Links.devices.length + Links.available.length == 0: Nothing { text: Links.nothing-available; }
+                    }
+                    if root.page == SideDialog.output || root.page == SideDialog.input: SubPage {
+                        property <bool> sink: root.page == SideDialog.output;
+                        heading: self.sink ? Say.sound-output : Say.sound-input;
+                        room: root.room;
+                        foot: Say.more-volume;
+                        back => { root.show(SideDialog.none); }
+                        foot-clicked => { Links.details(); }
+                        Heading { text: root.page == SideDialog.output ? Say.output-device : Say.input-device; }
+                        for device in Links.audio-devices: ChoiceRow {
+                            icon: root.page == SideDialog.output ? @image-url("../../koon-core/ui/icons/headphones.svg") : @image-url("../../koon-core/ui/icons/mic.svg");
+                            text: device.name;
+                            chosen: device.chosen;
+                            clicked => { Links.pick-audio(device.key); }
+                        }
+                        if root.page == SideDialog.output && root.dsp >= 0: Line { }
+                        if root.page == SideDialog.output && root.dsp >= 0: Heading { text: Say.effects; }
+                        if root.page == SideDialog.output && root.dsp >= 0: ChoiceRow { text: Say.off; chosen: root.dsp == 0; clicked => { root.use-dsp(false); } }
+                        if root.page == SideDialog.output && root.dsp >= 0: ChoiceRow { text: "Kōon DSP"; chosen: root.dsp == 1; clicked => { root.use-dsp(true); } }
+                        Line { }
+                        Heading { text: Say.mixer; }
+                        Loudness {
+                            property <bool> out: root.page == SideDialog.output;
+                            plain: true;
+                            name: self.out ? Say.volume : Say.sound-input;
+                            icon: self.out ? (root.muted ? @image-url("../../koon-core/ui/icons/volume-muted.svg") : @image-url("../../koon-core/ui/icons/volume.svg"))
+                                : root.microphone-muted ? @image-url("../../koon-core/ui/icons/mic-off.svg") : @image-url("../../koon-core/ui/icons/mic.svg");
+                            muted: self.out ? root.muted : root.microphone-muted;
+                            value: self.out ? root.volume : root.microphone;
+                            mute => { root.mute(self.out ? 1 : 2); }
+                            set(value) => { root.level-set(self.out ? 1 : 2, value); }
+                        }
+                        for app in root.apps: Loudness {
+                            name: app.name;
+                            icon: app.icon;
+                            muted: app.muted;
+                            value: app.volume;
+                            mute => { root.app-mute(app.id); }
+                            set(value) => { root.app-volume(app.id, value); }
+                        }
+                    }
+                    if root.page == SideDialog.night: SubPage {
+                        heading: Say.eyes;
+                        room: root.room;
+                        foot: Strings.settings;
+                        back => { root.show(SideDialog.none); }
+                        foot-clicked => { Links.details(); }
+                        Heading { text: Say.night; }
+                        SwitchRow { icon: @image-url("../../koon-core/ui/icons/clock.svg"); name: Say.automatic; hint: Links.night-hours; checked: Links.night-automatic; toggled => { Links.toggle-night-automatic(); } }
+                        SwitchRow { icon: @image-url("../../koon-core/ui/icons/moon.svg"); name: Say.now; hint: Say.now-hint; checked: Links.night; toggled => { Links.toggle-night(); } }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 4px;
+                            padding-top: 4px;
+                            spacing: 12px;
+                            VerticalLayout { alignment: start; Icon { source: @image-url("../../koon-core/ui/icons/palette.svg"); size: 18px; colorize: Theme.on-surface; } }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                Label { text: Say.intensity; font-size: 15px; }
+                                Label { text: Say.intensity-hint; font-size: 13px; color: Theme.on-surface-variant; }
+                                Slider { value: Links.night-warmth; label: Say.intensity; released(value) => { Links.warmth(value); } }
+                            }
+                        }
+                        Heading { text: Say.flash; }
+                        SwitchRow { icon: @image-url("../../koon-core/ui/icons/flask.svg"); name: Say.enable; hint: Say.flash-hint; checked: root.flash; toggled => { root.toggle-flash(); } }
+                    }
+                }
+            }
+        }
+    }
+}

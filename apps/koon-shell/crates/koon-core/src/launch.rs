@@ -51,6 +51,29 @@ pub fn spawn_shell(cmdline: &str, cwd: Option<&Path>) -> io::Result<()> {
     }
 }
 
+/// The programs of these names that run in this session of Hyprland, and in no
+/// other of the same user.
+pub fn in_session(names: &[&str]) -> Vec<(i32, String)> {
+    let Ok(instance) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") else {
+        return Vec::new();
+    };
+    let expected = format!("HYPRLAND_INSTANCE_SIGNATURE={instance}");
+    let here = |entry: std::fs::DirEntry| {
+        let pid = entry.file_name().to_str()?.parse::<i32>().ok()?;
+        let name = std::fs::read_to_string(entry.path().join("comm")).ok()?;
+        let name = name.trim_end();
+        if pid <= 1 || !names.contains(&name) {
+            return None;
+        }
+        let environment = std::fs::read(entry.path().join("environ")).ok()?;
+        let mut variables = environment.split(|b| *b == 0);
+        let ours = variables.any(|v| v == expected.as_bytes());
+        ours.then(|| (pid, name.to_owned()))
+    };
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    all.filter_map(here).collect()
+}
+
 /// Full path of executable `name` in `$PATH`, if any. Cheap enough to call
 /// while building UI state (a few `stat`s).
 pub fn find_in_path(name: &str) -> Option<std::path::PathBuf> {

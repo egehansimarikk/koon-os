@@ -1,0 +1,154 @@
+// What a part of the bar has to tell, beside it; and the icons that are kept
+// off the bar.
+
+import { Icon, Theme } from "@koon-theme";
+import { Look, Slide } from "@koon-shell/shell.slint";
+import { TrayIcon, TrayItem } from "bar.slint";
+
+export struct PopupLine {
+    icon: image,
+    label: string,
+    value: string,
+}
+
+export struct PopupGroup {
+    icon: image,
+    title: string,
+    detail: string,
+    lines: [PopupLine],
+    note: string,
+}
+
+component Words inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: 15px;
+    vertical-alignment: center;
+}
+
+component Row inherits HorizontalLayout {
+    in property <PopupLine> line;
+    spacing: 5px;
+    if root.line.icon.width > 0: VerticalLayout {
+        alignment: center;
+        Icon { size: 17px; source: root.line.icon; colorize: Theme.on-surface-variant; }
+    }
+    if root.line.label != "": Words { text: root.line.label; }
+    if root.line.value != "": Words {
+        horizontal-stretch: 1;
+        min-width: self.preferred-width;
+        text: root.line.value;
+        color: Theme.on-surface;
+        horizontal-alignment: root.line.label != "" ? right : left;
+    }
+}
+
+// One of the numbers of the weather.
+component Tile inherits Rectangle {
+    in property <PopupLine> line;
+    min-width: 128px;
+    border-radius: Look.round-small;
+    background: Theme.surface-container-high;
+    VerticalLayout {
+        padding: 10px;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            VerticalLayout {
+                alignment: center;
+                Icon { size: 14px; source: root.line.icon; colorize: Theme.on-surface-variant; }
+            }
+            Words { text: root.line.label; font-size: 12px; }
+        }
+        Words { text: root.line.value; color: Theme.on-surface; horizontal-alignment: center; }
+    }
+}
+
+export component BarPopupWindow inherits Window {
+    in property <bool> open;
+    in property <string> screen;
+    in property <bool> vertical;
+    // The bar is at the bottom, or at the right.
+    in property <bool> bottom;
+    // The middle of what it belongs to, in this window.
+    in property <length> place;
+    in property <[PopupGroup]> groups;
+    // The first group as cards.
+    in property <bool> tiled;
+    in property <[TrayIcon]> tray;
+    in property <int> columns: 1;
+    callback tray-pressed(screen: string, key: string, button: string, place: length);
+    callback leave();
+
+    background: transparent;
+    forward-focus: keys;
+    slide := Slide { open: root.open; }
+    property <length> away: (slide.progress - 1) * (root.bottom ? -8px : 8px);
+    keys := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            return reject;
+        }
+    }
+
+    if root.tray.length > 0: TouchArea { clicked => { root.leave(); } }
+    Rectangle {
+        width: root.tray.length > 0 ? root.columns * 32px + 12px : content.preferred-width;
+        height: root.tray.length > 0 ? ceil(root.tray.length / root.columns) * 32px + 12px : content.preferred-height;
+        x: root.vertical ? (root.bottom ? parent.width - self.width : 0px) + root.away
+            : clamp(root.place - self.width / 2, 5px, parent.width - self.width - 5px);
+        y: root.vertical ? clamp(root.place - self.height / 2, 5px, parent.height - self.height - 5px)
+            : (root.bottom ? parent.height - self.height : 0px) + root.away;
+        opacity: slide.progress;
+        border-radius: Look.round-small;
+        border-width: 1px;
+        border-color: Look.edge;
+        background: Theme.surface-container;
+        accessible-role: AccessibleRole.list;
+
+        for item[i] in root.tray: TrayItem {
+            x: 8px + mod(i, root.columns) * 32px;
+            y: 8px + floor(i / root.columns) * 32px;
+            item: item;
+            used(button, at) => { root.tray-pressed(root.screen, item.key, button, at); }
+        }
+        content := HorizontalLayout {
+            visible: root.tray.length == 0;
+            padding: 12px;
+            spacing: 16px;
+            for group in root.groups: VerticalLayout {
+                alignment: start;
+                spacing: 6px;
+                HorizontalLayout {
+                    alignment: root.tiled ? center : start;
+                    spacing: 5px;
+                    if group.icon.width > 0: VerticalLayout {
+                        alignment: center;
+                        Icon { size: 19px; source: group.icon; colorize: Theme.on-surface-variant; }
+                    }
+                    Words { text: group.title; font-weight: 600; }
+                }
+                if group.detail != "": Words {
+                    text: group.detail;
+                    horizontal-alignment: root.tiled ? center : left;
+                }
+                if !root.tiled: VerticalLayout {
+                    spacing: 4px;
+                    for line in group.lines: Row { line: line; }
+                }
+                if root.tiled: VerticalLayout {
+                    spacing: 5px;
+                    for row in floor((group.lines.length + 1) / 2): HorizontalLayout {
+                        spacing: 5px;
+                        for side in 2: Tile { line: group.lines[row * 2 + side]; }
+                    }
+                }
+                if group.note != "": Words {
+                    text: group.note;
+                    font-size: 12px;
+                    horizontal-alignment: root.tiled ? center : left;
+                }
+            }
+        }
+    }
+}

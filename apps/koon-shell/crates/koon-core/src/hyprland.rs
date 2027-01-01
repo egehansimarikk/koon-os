@@ -22,7 +22,10 @@ use std::path::PathBuf;
 
 use crate::config::config_home;
 
-pub mod overlap;
+pub mod capture;
+pub mod ipc;
+pub mod keys;
+pub mod screens;
 
 /// Hyprland configuration directory of the running Kōon session.
 pub fn config_dir() -> PathBuf {
@@ -290,6 +293,20 @@ pub fn set_effects(effects: Effects) -> io::Result<()> {
     }
 }
 
+/// Has the compositor darken what is very bright (`dim-bright.frag`). Writes
+/// nothing if it does already. Blocking.
+pub fn set_dim_bright(on: bool) -> io::Result<()> {
+    let is = value_now("effects", "dim_bright");
+    if is.as_deref().unwrap_or("false") == on.to_string() {
+        return Ok(());
+    }
+    update(&[("effects", "dim_bright", &on.to_string())])
+}
+
+fn value_now(section: &str, key: &str) -> Option<String> {
+    get(&std::fs::read_to_string(ini_path()).ok()?, section, key)
+}
+
 /// Pure part of [`set_effects`]: the new ini and the new state file (`None`
 /// = delete it). The state file is itself ini-formatted.
 pub fn effects_patch(ini: &str, saved: Option<&str>, effects: Effects) -> (String, Option<String>) {
@@ -333,17 +350,21 @@ pub fn effects_patch(ini: &str, saved: Option<&str>, effects: Effects) -> (Strin
 // Title bars
 // ---------------------------------------------------------------------------
 
-/// Palette values retained from the title bar settings. Hyprland uses the
-/// active and inactive colours for borders.
+/// Palette values retained from the title bar settings, as `r g b a`. Hyprland
+/// uses the active and inactive colours for borders.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TitleBars {
     pub active: String,
     pub inactive: String,
     pub text: String,
+    /// The border of a pinned window.
+    pub accent: String,
+    /// Behind everything while there is no wallpaper.
+    pub background: String,
 }
 
 /// What Kōon shipped so far.
-const SHIPPED_TITLE_BARS: [(&str, &str, &str); 2] = [
+const SHIPPED_TITLE_BARS: [(&str, &str, &str); 3] = [
     (
         "0.133 0.122 0.114 1.0",
         "0.082 0.075 0.067 1.0",
@@ -354,33 +375,42 @@ const SHIPPED_TITLE_BARS: [(&str, &str, &str); 2] = [
         "0.118 0.106 0.098 1.0",
         "0.910 0.882 0.867 1.0",
     ),
+    (
+        "0.290 0.275 0.263 0.467",
+        "0.118 0.106 0.098 0.200",
+        "0.910 0.882 0.867 1.000",
+    ),
 ];
 
 impl TitleBars {
     pub fn new(scheme: &koon_theme::Scheme) -> Self {
-        let rgba = |color: slint::Color| {
+        let rgba = |color: slint::Color, alpha: f32| {
             let part = |v: u8| f32::from(v) / 255.0;
             let (r, g, b) = (color.red(), color.green(), color.blue());
-            format!("{:.3} {:.3} {:.3} 1.0", part(r), part(g), part(b))
+            format!("{:.3} {:.3} {:.3} {alpha:.3}", part(r), part(g), part(b))
         };
         Self {
-            active: rgba(scheme.surface_container_high),
-            inactive: rgba(scheme.surface_container_low),
-            text: rgba(scheme.on_surface),
+            active: rgba(scheme.outline_variant, 0.467),
+            inactive: rgba(scheme.surface_container_low, 0.2),
+            text: rgba(scheme.on_surface, 1.),
+            accent: rgba(scheme.primary, 1.),
+            background: rgba(scheme.surface, 1.),
         }
     }
 
-    fn options(&self) -> [(&str, &str); 3] {
+    fn options(&self) -> [(&str, &str); 5] {
         [
             ("active_color", &self.active),
             ("inactive_color", &self.inactive),
             ("font_color", &self.text),
+            ("accent_color", &self.accent),
+            ("background_color", &self.background),
         ]
     }
 
-    /// Are these the colours in `ini`?
+    /// Are these the colours in `ini`? Older files have only the first three.
     fn in_use(&self, ini: &str) -> bool {
-        self.options()
+        self.options()[..3]
             .iter()
             .all(|(key, value)| get(ini, "decoration", key).as_deref() == Some(value))
     }
@@ -424,12 +454,16 @@ fn title_bars_patch(ini: &str, written: &str, new: &TitleBars) -> String {
         active: active.into(),
         inactive: inactive.into(),
         text: text.into(),
+        accent: String::new(),
+        background: String::new(),
     });
     let last = |key| get(written, "decoration", key).unwrap_or_default();
     let last = TitleBars {
         active: last("active_color"),
         inactive: last("inactive_color"),
         text: last("font_color"),
+        accent: last("accent_color"),
+        background: last("background_color"),
     };
     if !shipped.iter().chain([&last]).any(|own| own.in_use(ini)) {
         return ini.to_string();

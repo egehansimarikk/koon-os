@@ -19,7 +19,7 @@
 //!   blur, glass opacity, animations and the language.
 //! * `panel`: clock, top-bar modules, Do Not Disturb (live, over
 //!   `org.koon.Notify`), popup duration and corner.
-//! * `dock`: icon size, wave magnification, intelli-hide and pinned apps.
+//! * `dock`: its options and the pinned apps.
 //! * `startup`: apps started by the session's `autostart` script.
 //! * `shortcuts`: the bindings of `settings.ini`.
 //! * `about`: versions, hardware, Secure Boot key enrolment, project links.
@@ -27,8 +27,8 @@
 //! Shell settings are written to `~/.config/koon/shell.toml` with
 //! [`config::save_patch`] (comments survive), then
 //! `org.koon.Shell.ReloadConfig` is broadcast so the running panel, dock
-//! and notification centre apply them without a new login. Dock pins go to
-//! the dock's own pins file. Every system call is async; nothing blocks
+//! and notification centre apply them without a new login. The options
+//! of `impulse.json` are saved the same way. Every system call is async; nothing blocks
 //! `update()`. A page loads its data when it is opened ([`App::enter`]), so
 //! the window starts fast on slow machines.
 //!
@@ -94,10 +94,6 @@ const WIFI_SCAN: Duration = Duration::from_secs(4);
 const PIN_ICON: u32 = 56;
 /// Size of a wallpaper preview and its corners, as in `ui/rows.slint`.
 const THUMBNAIL: (f32, f32, f32) = (143.0, 80.0, 10.0);
-/// Popup duration slider range (seconds).
-const TOAST_SECS: (f32, f32) = (3.0, 10.0);
-/// Dock icon size slider range (px).
-const ICON_SIZES: (f32, f32) = (36.0, 64.0);
 
 fn main() -> ExitCode {
     // The wallpaper previews decode full-size images.
@@ -364,23 +360,6 @@ impl Layout {
     }
 }
 
-/// `strftime` clock format for the two switches.
-pub fn clock_format(h24: bool, seconds: bool) -> &'static str {
-    match (h24, seconds) {
-        (true, false) => "%H:%M",
-        (true, true) => "%H:%M:%S",
-        (false, false) => "%I:%M %p",
-        (false, true) => "%I:%M:%S %p",
-    }
-}
-
-/// Whether a clock format is 24-hour / shows seconds.
-pub fn clock_flags(format: &str) -> (bool, bool) {
-    let h12 = format.contains("%I") || format.contains("%l") || format.contains("%r");
-    let seconds = format.contains("%S") || format.contains("%T") || format.contains("%r");
-    (!h12, seconds)
-}
-
 /// A wallpaper candidate and its (lazily decoded) thumbnail.
 pub struct Wallpaper {
     pub path: PathBuf,
@@ -472,8 +451,6 @@ pub enum Message {
     AccentInput(String),
     AccentSubmit,
     Blur(bool),
-    Glass(f32),
-    GlassRelease,
     Motion(Motion),
     PerformanceMode(bool),
     DarkLoaded(Option<bool>),
@@ -481,21 +458,13 @@ pub enum Message {
     Language(bool),
 
     // Panel & notifications
-    Clock24(bool),
-    ClockSeconds(bool),
     ShowDate(bool),
     Module(Module, bool),
     Center(Option<CenterState>),
     Dnd(bool),
-    ToastSecs(f32),
-    ToastRelease,
     Position(NotifyPosition),
 
     // Dock
-    IconSize(f32),
-    IconSizeRelease,
-    Magnification(bool),
-    IntelliHide(bool),
     EntriesLoaded(Arc<Vec<DesktopEntry>>),
     PinMove(usize, bool),
     PinRemove(usize),
@@ -650,7 +619,6 @@ pub struct App {
 impl App {
     fn new(page: Page, config: Config) -> Self {
         let theme = ThemeFile::load();
-        let pins = dock_pins::load().unwrap_or_else(|| config.dock.pinned.clone());
         let accent_input = match config.appearance.accent {
             accent @ Accent::Custom(_) => accent.to_string(),
             _ => String::new(),
@@ -669,7 +637,7 @@ impl App {
             scale: Cell::new(1.0),
             shown: form::Shown::default(),
             tabs: Rc::default(),
-            terminal: config.terminal.clone(),
+            terminal: config.impulse.terminal().to_owned(),
             config,
             status: Status::Idle,
             light: false,
@@ -686,7 +654,7 @@ impl App {
             center: None,
             entries: Arc::default(),
             pin_icons: HashMap::new(),
-            pins,
+            pins: Vec::new(),
             outputs: None,
             output_choice: HashMap::new(),
             applying_output: None,
@@ -1129,15 +1097,6 @@ impl App {
                     accent.to_string(),
                 )])
             }
-            Message::Glass(value) => {
-                self.config.appearance.glass_opacity = value;
-                self.restyle();
-                Task::none()
-            }
-            Message::GlassRelease => {
-                let v = f64::from(self.config.appearance.glass());
-                self.save(vec![ConfigEdit::new("appearance", "glass_opacity", v)])
-            }
             Message::Motion(motion) => {
                 self.config.appearance.motion = motion;
                 self.restyle();
@@ -1189,14 +1148,6 @@ impl App {
             // -------------------------------------------------------------
             // Panel & notifications
             // -------------------------------------------------------------
-            Message::Clock24(h24) => {
-                let (_, seconds) = clock_flags(&self.config.panel.clock_format);
-                self.set_clock(h24, seconds)
-            }
-            Message::ClockSeconds(seconds) => {
-                let (h24, _) = clock_flags(&self.config.panel.clock_format);
-                self.set_clock(h24, seconds)
-            }
             Message::ShowDate(on) => {
                 self.config.panel.show_date = on;
                 self.save(vec![ConfigEdit::new("panel", "show_date", on)])
@@ -1215,15 +1166,6 @@ impl App {
                 }
                 Task::perform(notify_center::set_dnd(on), Message::Done)
             }
-            Message::ToastSecs(secs) => {
-                self.config.notify.default_timeout_ms =
-                    (secs.clamp(TOAST_SECS.0, TOAST_SECS.1).round() * 1000.0) as u32;
-                Task::none()
-            }
-            Message::ToastRelease => {
-                let ms = i64::from(self.config.notify.default_timeout_ms);
-                self.save(vec![ConfigEdit::new("notify", "default_timeout_ms", ms)])
-            }
             Message::Position(position) => {
                 self.config.notify.position = position;
                 self.save(vec![ConfigEdit::new(
@@ -1236,28 +1178,10 @@ impl App {
             // -------------------------------------------------------------
             // Dock
             // -------------------------------------------------------------
-            Message::IconSize(size) => {
-                self.config.dock.icon_size = size.clamp(ICON_SIZES.0, ICON_SIZES.1).round() as u16;
-                Task::none()
-            }
-            Message::IconSizeRelease => {
-                let size = i64::from(self.config.dock.icon_size);
-                self.save(vec![ConfigEdit::new("dock", "icon_size", size)])
-            }
-            Message::Magnification(on) => {
-                self.config.dock.magnification = on;
-                self.save(vec![ConfigEdit::new("dock", "magnification", on)])
-            }
-            Message::IntelliHide(on) => {
-                self.config.dock.intelli_hide = on;
-                self.save(vec![ConfigEdit::new("dock", "intelli_hide", on)])
-            }
             Message::EntriesLoaded(entries) => {
                 self.entries = entries;
-                // `shell.toml` pins may list alternatives: show the one the
-                // dock shows.
                 let installed = |id: &str| self.entries.iter().any(|e| e.id == id);
-                self.pins = dock_pins::resolve(&self.pins, installed);
+                self.pins = dock_pins::load(&self.config.impulse, installed);
                 self.load_pin_icons()
             }
             Message::PinIcon(id, icon) => {
@@ -1658,12 +1582,6 @@ impl App {
         }
     }
 
-    fn set_clock(&mut self, h24: bool, seconds: bool) -> Task<Message> {
-        let format = clock_format(h24, seconds);
-        self.config.panel.clock_format = format.into();
-        self.save(vec![ConfigEdit::new("panel", "clock_format", format)])
-    }
-
     fn output(&self, name: &str) -> Option<&Output> {
         self.outputs
             .as_ref()?
@@ -1722,6 +1640,9 @@ impl koon_m3::App for App {
         self.scale.set(window.window().scale_factor());
         window.set_window_title(strings::WINDOW_TITLE.get().into());
         window.set_heading(strings::HEADING.get().into());
+        let o = &self.config.impulse;
+        window.set_titled(o.enabled("windows.showTitlebar"));
+        window.set_centered(o.enabled("windows.centerTitle"));
         let controls = window.global::<Controls>();
         controls.set_show_password(strings::SHOW_PASSWORD.get().into());
         controls.set_hide_password(strings::HIDE_PASSWORD.get().into());
@@ -1827,21 +1748,9 @@ async fn choose_file(tool: &'static str) -> Option<PathBuf> {
 mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     use koon_m3::testing::Ui;
 
     use super::*;
-
-    #[test]
-    fn clock_formats_roundtrip() {
-        for h24 in [true, false] {
-            for seconds in [true, false] {
-                assert_eq!(clock_flags(clock_format(h24, seconds)), (h24, seconds));
-            }
-        }
-        assert_eq!(clock_flags("%l:%M %p"), (false, false));
-        assert_eq!(clock_flags("%T"), (true, true));
-    }
 
     #[test]
     fn layout_from_xkb() {
@@ -1968,33 +1877,14 @@ mod tests {
         ui.click(strings::MOTION_FAST.get());
         assert_eq!(ui.app.config.appearance.motion, Motion::Fast);
         // Opacity needs the blur.
-        ui.assert_shows(strings::GLASS_LABEL.get());
+        ui.assert_shows("Background transparency");
         ui.click(strings::BLUR.get());
-        assert!(!ui.app.config.appearance.blur && !ui.shows(strings::GLASS_LABEL.get()));
+        assert!(!ui.app.config.appearance.blur && !ui.shows("Background transparency"));
 
         // The whole window changes its language at once.
         ui.click(strings::LANG_TR);
         ui.assert_shows("Vurgu rengi");
         assert_eq!(ui.window.get_page_title(), "Görünüm");
-    }
-
-    #[test]
-    fn a_slider_previews_and_then_saves() {
-        let mut ui = ui(Page::Dock);
-        let label = strings::ICON_SIZE.get();
-        let slider = ElementHandle::find_by_accessible_label(&ui.window, label)
-            .find(|e| e.accessible_role() == Some(AccessibleRole::Slider))
-            .unwrap();
-        slider.set_accessible_value("50");
-        let sent = ui.sent();
-        assert!(matches!(
-            sent[..],
-            [Message::IconSize(50.0), Message::IconSizeRelease]
-        ));
-        for message in sent {
-            ui.send(message);
-        }
-        assert_eq!(ui.app.config.dock.icon_size, 50);
     }
 
     #[test]

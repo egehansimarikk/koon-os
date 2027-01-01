@@ -62,6 +62,30 @@ pub async fn state() -> BluetoothState {
     }
 }
 
+/// Whether there is an adapter, whether it is on, and whether a device is
+/// connected to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Brief {
+    pub present: bool,
+    pub powered: bool,
+    pub connected: bool,
+}
+
+/// That, now and whenever it changes.
+pub fn brief_stream() -> impl futures::Stream<Item = Brief> {
+    async fn brief() -> Brief {
+        let state = state().await;
+        Brief {
+            present: state.adapter.is_some(),
+            powered: state.powered,
+            connected: state.devices.iter().any(|d| d.connected),
+        }
+    }
+    // Searching reports the strength of each device again and again.
+    let settle = std::time::Duration::from_millis(500);
+    super::watch(BLUEZ, "/org/bluez", settle, brief, Brief::eq)
+}
+
 async fn managed_objects() -> zbus::Result<ManagedObjects> {
     let conn = system_bus().await?;
     proxy(conn, BLUEZ, static_path("/"), OBJECT_MANAGER)

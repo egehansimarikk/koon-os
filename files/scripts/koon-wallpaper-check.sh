@@ -35,8 +35,8 @@ while read -r path; do
     paths+=("$path")
 done < <(sed -n 's/^[[:space:]]*wallpaper[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$shell_toml")
 
-(( ${#paths[@]} >= 3 )) ||
-    fail "expected KOON_WALLPAPER and the [lock] and [greeter] wallpapers, found ${#paths[@]} path(s)"
+(( ${#paths[@]} >= 2 )) ||
+    fail "expected KOON_WALLPAPER and the [greeter] wallpaper, found ${#paths[@]} path(s)"
 for path in "${paths[@]}"; do
     [[ "$path" == /usr/share/wallpapers/* ]] ||
         fail "$path is not under /usr/share/wallpapers"

@@ -12,34 +12,22 @@ Hyprland 0.57.2 manages windows. Kōon keeps its Slint panel, dock, launcher, no
 
 Since v0.1.1 the shell has no external desktop helpers: `koon-notify` replaces mako, `koon-lock` replaces swaylock, and `koon-greeter` (for greetd) replaces SDDM/GDM.
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│ ◐  Firefox — Kōon OS        Wed 2 Dec  14:05     🔔2  🔊 45% 📶 Home ⏻ │ ← koon-panel
-│                                              ╭──────────────────────╮ │
-│                                              │ 👤 Egehan · Wednesday │ │ ← Quick Settings
-│  ╭──────────────────────╮                    │ [Wi-Fi ›][Bluetooth ›]│ │   (click the
-│  │ 🔍 Search apps…       │ ← koon-launcher    │ [Do Not ][Balanced   ]│ │    system area)
-│  │ ▸ Firefox             │                    │ 🔊 ━━━━━━━━○──── 45%  │ │
-│  │   Files               │                    │ 🎧 Output: FiiO K3  › │ │
-│  ╰──────────────────────╯                    │ ♫ Song — Artist ⏮⏯⏭  │ │
-│                                              │ 🔋 82%          🔒 ⏻  │ │
-│                                              ╰──────────────────────╯ │
-│                      ╭─────────────────────╮                          │
-│                      │ 🔊 ━━━━━━━━━━──── 60 │ ← OSD (volume/brightness) │
-│                      ╰─────────────────────╯                          │
-│                  ╭─────────────────────────────────╮                  │
-│                  │  📁  🌐  ⌨  📝  ▏ ⋮⋮⋮           │ ← koon-dock       │
-│                  ╰──────────•──────────────────────╯                  │
-└──────────────────────────────────────────────────────────────────────┘
-```
+## The shell at a glance
 
-## Experimental layouts
+The look and the surfaces are those of [end-4's illogical-impulse](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201), written anew in Rust and Slint. There are two panel families; `Ctrl+Super+P` or **Quick** in Kōon Settings changes between them.
 
-Open **Quick** in `koon-settings` to switch between **Illogical Impulse** and **Waffle**. Waffle places tasks on the bar and hides the separate dock. The native layouts and services are still a partial implementation of [the reference](https://github.com/end-4/dots-hyprland/tree/cbd6bd02f80547431d0e68b095f1d3ae4aeab201).
+| | Illogical Impulse | Waffle |
+|---|---|---|
+| Bar | workspaces, resources, media, utility buttons, clock, tray; at any edge, hugging, floating or square | taskbar with pinned programs, window previews and menus |
+| Panels | left sidebar (AI, translator, picture boards), right sidebar (quick toggles, notifications, calendar, tasks, timers) | action center, notification center, start menu |
+| Windows | overview with search, separate dock | task view |
+| Both | on-screen display, notifications, lock screen, session menu, cheat sheet, on-screen keyboard, media controls, widget overlay (crosshair, notes, mixer, recorder, floating picture), wallpaper selector, region tools (snip, text, translation, Google Lens, recording), clock and weather on the wallpaper, screen corners | |
 
-Use `koon-settings --page quick`. The other shell page IDs are `general`, `bar`, `background`, `interface`, `services`, `advanced` and `about`. The original system pages remain available. Use the filter to find settings without an immediate effect. **Saved only** means no component consumes the preference. **Partial support** covers only some behaviour. Other labels indicate the next use or component restart. See [all activation states](assets/config/impulse-activation.json) and [defaults](assets/config/impulse.json).
+**One source for each setting.** Kōon Settings lists every option of the shell with its name in English and Turkish. Only what differs from the [defaults](assets/config/impulse.json) is saved, to `~/.config/koon/impulse.json`. What has an older key in `shell.toml` (terminal, font, glass opacity, clock and date format, OSD timeout) is taken from there until you change it in the new place. Window effects are in `[effects]` of `hyprland/settings.ini`. Every file is locked, written atomically, and keeps `.filename.koon-original` and `.filename.koon-previous` beside it. Most options work at once; those that do not say so, and [this list](assets/config/impulse-activation.json) has all of them. `background.thumbnailPath` alone is without effect: there are no video wallpapers.
 
-Overrides go to `$XDG_CONFIG_HOME/koon/impulse.json` (normally `~/.config/koon/impulse.json`). Window effects use the `[effects]` section in `hyprland/settings.ini`. The atomic editor keeps hidden `.filename.koon-original` and `.filename.koon-previous` backups beside existing files. Review differences before restoring. Weather, translation and AI queries can send data to external providers when enabled.
+**One palette.** It is made from the wallpaper and reaches the shell, Hyprland's borders, GTK 3 and 4, Qt (`qt6ct`), kitty, fuzzel, and the *Material Code* theme of VS Code if its key is there.
+
+**What leaves the computer:** weather, translation, AI, picture boards and Google Lens ask other servers when you use or switch them on. API keys are kept in the keyring. `policies.ai` and `policies.weeb` switch AI and the boards off for good; an AI on this computer (Ollama) works too.
 
 To check the tray after building the panel, run `scripts/test-tray-xembed.sh` here. It creates a private bus and a headless labwc display, rejects a dead registration, and checks an X11 nm-applet through xembedsniproxy. Steam, Beam, the actual Hyprland session and physical monitors need separate live verification.
 
@@ -238,11 +226,11 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 |---|---|---|
 | `koon-wayland` | library | Slint windows on `wlr-layer-shell` and `ext-session-lock-v1` surfaces, drawn in software |
 | `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Hyprland (`settings.ini` editing, shortcuts, log out) and light mode |
-| `koon-panel` | binary | Top status bar with an exclusive zone. **Left:** logo (opens the launcher), animated workspace pills and active window title. **Centre:** date and clock. **Right:** system tray icons (StatusNotifierItem; right click opens the app's menu), the notification bell (count, DND) and one capsule with network, volume (scroll to change it) and battery, which opens **Quick Settings**. It also draws the volume and brightness **OSD** |
-| `koon-dock` | binary | Centred, rounded glass dock on the bottom edge. Shows pinned apps, a divider, then running apps that aren't pinned, with animated running indicators. Icons magnify in a wave that follows the pointer, show a floating name bubble and hop on launch; middle click opens a new window and right click offers New Window, Pin / Unpin and Close. Optional intelli-hide. Clicking an app launches it, focuses it, minimises it, or cycles through its windows; minimised windows shrink into their app's icon and come back out of it |
-| `koon-launcher` | binary | Full-screen overlay launcher with category tabs, fuzzy + frecency search, a calculator (`Enter` copies), a `>` command runner and system actions (lock, log out, suspend, restart, shut down). Running it again closes it. `koon-launcher --daemon` (started by the autostart) keeps it resident and hidden with the `.desktop` entries and icons cached, so `Super` only shows the card; it re-reads the application directories only when they change. `SIGUSR1` toggles it too |
-| `koon-notify` | binary | Notification daemon (`org.freedesktop.Notifications`) with sliding toast popups (top-right or bottom-right), a history drawer and Do Not Disturb, controlled over `org.koon.Notify` |
-| `koon-lock` | binary | Session lock screen (`ext-session-lock-v1`) with PAM authentication, one surface per monitor: clock, glass login card, status capsules, media card and a power bar that asks for a second click |
+| `koon-panel` | binary (daemon) | The bar or taskbar and everything that opens from it: sidebars, overview and task view, action and notification center, start menu, session menu, cheat sheet, media controls, on-screen keyboard, widget overlay, wallpaper selector, OSD, tray menus; the clock and weather on the wallpaper and the screen corners |
+| `koon-dock` | binary (daemon) | Dock of the Illogical Impulse family: pinned and running programs, previews of their windows, a button to keep it in view. Without that it comes up at the bottom edge |
+| `koon-launcher` | binary | Search over the screen: programs and their own actions, calculator, commands, clipboard, emojis, web and the shell's actions, each with a prefix (`>`, `=`, `$`, `;`, `:`, `?`, `/`), also in the overview and the start menu. Programs in `~/.config/koon/actions` become actions. `--daemon` keeps it resident; running it again or `SIGUSR1` toggles it |
+| `koon-notify` | binary (daemon) | Notification daemon (`org.freedesktop.Notifications`): pop-ups in groups, the history that the panel shows, and Do Not Disturb, over `org.koon.Notify` |
+| `koon-lock` | binary | Session lock screen (`ext-session-lock-v1`) with PAM, one surface per monitor: clock, password with shapes, battery, keyboard layout, media and power buttons, in the look of the panel family |
 | `koon-greeter` | binary | greetd login screen with user picker, session picker, layout indicator and power menu |
 | `koon-polkit-agent` | binary (daemon) | polkit authentication agent: the administrator password dialog |
 | `koon-settings` | binary | Kōon Settings (a regular window): network & Bluetooth, display & night light, sound, power, date & time, mouse & keyboard, appearance, panel & notifications, dock, startup, shortcuts, about. English and Turkish; changes apply live |
@@ -263,7 +251,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | App style (dark / light) | `gsettings` (`org.gnome.desktop.interface`) |
 | Brightness | Read from `/sys/class/backlight`, written through logind `Session.SetBrightness`, with `brightnessctl` as fallback. The slider is hidden on machines without a backlight |
 | Media | MPRIS2 (`org.mpris.MediaPlayer2.*`) over the session bus |
-| Notifications | `koon-notify` owns `org.koon.Notify` (always) and `org.freedesktop.Notifications` (or waits in the queue for it). The panel and koon-settings use `org.koon.Notify` for Do Not Disturb, the count and the drawer |
+| Notifications | `koon-notify` owns `org.koon.Notify` (always) and `org.freedesktop.Notifications` (or waits in the queue for it). The panel and koon-settings use `org.koon.Notify` for Do Not Disturb, the count and the history |
 | Live config reload | `org.koon.Shell.ReloadConfig` signal on the session bus (sent by `koon-settings`), followed by the panel, dock, launcher and notification centre |
 | Wallpaper | `koon-settings` writes `KOON_WALLPAPER` to the session's `environment` file and restarts `swaybg` |
 | Monitors | `wlr-randr` (wlr-output-management) applies changes; `[output:NAME]` in `settings.ini` keeps them |
@@ -274,7 +262,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Screen lock | `koon-lock`: `ext-session-lock-v1` + PAM service `koon-lock` |
 | Login | `koon-greeter` ↔ greetd over `$GREETD_SOCK` |
 | Windows | `zwlr_foreign_toplevel_manager_v1` |
-| Workspaces | `ext_workspace_manager_v1` |
+| Workspaces, window places, pictures of windows | Hyprland's sockets, `hyprland-toplevel-export-v1` |
 | Launcher history | `~/.local/state/koon-shell/launcher-history.json` (`$XDG_STATE_HOME`) |
 | Log out | SIGTERM to Hyprland (`$KOON_HYPRLAND_PID`) |
 | Light mode | software rendering or the `power-saver` profile: faster shell animations, no dock wave, Hyprland blur and window animations off |
@@ -300,7 +288,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | Package | Used for | Needed? |
 |---|---|---|
 | `hyprland` 0.57.2 | compositor; it also hosts the greeter | yes |
-| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots and file dialogs | required |
+| `xdg-desktop-portal`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk` | Desktop portals, screen sharing, screenshots, global shortcuts and file dialogs | required |
 | `xembedsniproxy`, `libayatana-appindicator-gtk3` | XEmbed → SNI, AppIndicator | Shell Edition |
 | PAM (`libpam0g` / `pam`) | `koon-lock` password check (present on every distribution) | yes |
 | Mesa (Vulkan or GL) | what Hyprland draws with. The shell's own windows need no GPU | recommended |
@@ -362,7 +350,7 @@ From a checkout, the script:
 - starts Hyprland and supervises the panel, dock, notification daemon, lock timer and Polkit agent via `--components`.
 - logs to `$XDG_RUNTIME_DIR/koon-desktop.log`.
 
-The host compositor may capture `Super` in a nested window. Use `Alt+Space` for the launcher in that case. To leave, choose **Log Out** in Quick Settings → power menu, or close the window.
+The host compositor may capture `Super` in a nested window. Use `Alt+Space` for the launcher in that case. To leave, choose **Log Out** in the session menu (`Ctrl+Alt+Delete`), or close the window.
 
 ### 2. Single components
 
@@ -434,15 +422,15 @@ The shell works with the [koon-apps](https://github.com/egehansimarikk/koon-apps
 | Service | What the shell shows | Click opens |
 |---|---|---|
 | `org.koon.Perf` | power profile and GPU mode badge in the bar (warning colour while a restart is pending) and a *Graphics* row in Quick Settings | `koon-perf` |
-| `org.koon.Hub` | badge with the number of pending updates | `koon-hub` |
+| `org.koon.Hub` | button with the number of pending updates; the shell also counts a waiting image and Flatpak updates itself (`updates.*`) | `koon-hub` |
 | `org.koon.Capture` | red dot while the instant replay buffer records | `koon-capture` |
 | `koon-wall` | the palette of the whole shell with `accent = "auto"`, from the wallpaper's colour in `~/.config/koon/theme.toml` | |
 
 `koon-perf` and `koon-hub` serve D-Bus only while their window is open, so their badges appear then (the last update count stays after `koon-hub` closes). The GPU mode is switched in `koon-perf`; the shell only displays it.
 
-*Advanced audio settings* in Quick Settings opens Kōon DSP (`koondsp`), or the sound page of Kōon Settings where it is not installed.
+*Advanced audio settings* in the panel opens Kōon DSP (`koondsp`), or the sound page of Kōon Settings where it is not installed.
 
-Hyprland does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen keeps `KOON_WALLPAPER`.
+Hyprland does not run XDG autostart, so the session's `autostart` starts `koon-clip --daemon` and `koon-wall --restore` when they are installed. A wallpaper saved by `koon-wall` replaces the one chosen in Kōon Settings at login; window decorations stay neutral and the lock screen shows the desktop's wallpaper unless `[lock] wallpaper` names another.
 
 
 ## Monitor layout
@@ -457,20 +445,15 @@ Hyprland does not run XDG autostart, so the session's `autostart` starts `koon-c
 Every key is optional. The annotated example is [`assets/config/shell.toml`](assets/config/shell.toml). **Kōon Settings** edits this file for you and the shell applies changes live; after a hand edit run `busctl --user emit /org/koon/Shell org.koon.Shell ReloadConfig`.
 
 ```toml
-terminal = "kitty"
 lock_command = "koon-lock"
 
 [appearance]
 accent = "auto"                 # auto (wallpaper), sky, indigo, emerald, rose, amber, "#rrggbb"
-glass_opacity = 0.78            # 0.50 – 0.95
 blur = true                     # compositor blur; off = nearly opaque surfaces
-font = ""                       # UI font; empty = Inter
 motion = "smooth"               # smooth, fast, reduced
 performance_mode = false        # old hardware: no blur, no window animations
 
 [panel]
-clock_format = "%H:%M"
-date_format = "%a %e %b"        # localised via $LC_TIME / $LANG
 show_date = true
 show_workspaces = true          # top-bar modules
 show_tray = true
@@ -479,39 +462,29 @@ show_network = true
 show_volume = true
 status_interval_secs = 3        # volume refresh, only used without pactl
 
-[dock]
-# "a|b": pin the first installed alternative (one browser, whichever exists)
-pinned = ["org.gnome.Nautilus.desktop", "firefox.desktop|org.mozilla.firefox.desktop|chromium.desktop", "kitty.desktop"]
-icon_size = 48
-exclusive = true
-intelli_hide = false            # hide when a window overlaps the dock
-magnification = true            # the pointer wave
-
 [launcher]
 width = 600
 height = 480
 max_results = 50
 
 [notify]
-default_timeout_ms = 5000       # when the app doesn't choose
 max_visible = 3                 # popups at once
 history_limit = 100
 do_not_disturb = false          # first start only; then ~/.local/state/koon-shell/dnd-state.json
 position = "top-right"          # or "bottom-right"
 
 [osd]
-timeout_ms = 1500
 step = 5                        # % per volume/brightness key press
 
 [lock]
 pam_service = "koon-lock"       # /etc/pam.d/koon-lock, falls back to "login"
-wallpaper = ""                  # empty: $KOON_WALLPAPER, then a gradient
-clock_format = "%H:%M"
-date_format = "%A, %e %B"
+wallpaper = ""                  # empty: the desktop's
 
 [greeter]                       # read from /etc/xdg/koon/shell.toml
 default_session = "koon-shell"
 wallpaper = ""
+clock_format = "%H:%M"
+date_format = "%A, %e %B"
 ```
 
 Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `KOON_WALLPAPER`, `TERMINAL`, `RUST_LOG`. You can put them in `~/.config/koon/hyprland/environment` (read at login).
@@ -520,29 +493,25 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 
 | Shortcut | Action |
 |---|---|
-| `Super` (on release), `Alt+Space`, `Super+Space` | Toggle the launcher |
-| `Super+A` | Toggle Quick Settings |
-| `Super+N` | Toggle the notification drawer |
-| `Super+L` | Lock the screen (`koon-lock`) |
-| `Super+Enter` | Terminal (`kitty`, or `$TERMINAL`) |
-| `Super+E` | File manager (`nautilus`; home folder via `xdg-open` without it) |
-| `Super+Q` | Close window |
-| `Super+↑` / `Super+↓` | Maximise / restore |
-| `Super+←` / `Super+→` | Snap left / right |
-| `Super+F` / `Super+H` / `Super+D` | Fullscreen / minimise / show the desktop |
-| `Super+1…4`, `Super+Shift+1…4` | Go to workspace / move window there |
-| `Super+Ctrl+←/→` (`+Shift`: with the window) | Previous / next workspace |
-| `Alt+Tab`, `Alt+Esc` | Switch windows |
-| `Super+Tab` | All workspaces (`fuzzel`) |
-| `Super+W` / `Super+Shift+W` | Windows of this workspace / of all workspaces (`fuzzel`) |
-| `Super`+drag / `Super`+right-drag | Move / resize a window |
-| `Super+Shift+Space` / `Super+Shift+H` | Toggle floating / show hidden windows |
-| Volume and brightness keys | `koon-panel --ctl …`: changes the level and shows the OSD |
-| Mic mute key | `wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle` |
-| Play / Pause / Stop / Next / Previous keys | Control the player that is playing (`playerctl`) |
-| `Print` / `Shift+Print` / `Ctrl+Print` | Region / full-screen screenshot / full screen to the clipboard only (`koon-capture`; without it `Print` is `grim -g "$(slurp)" - \| satty -f -`) |
-| `Super+V` | Clipboard history (`koon-clip --toggle`; without it a `cliphist` picker in fuzzel / wofi / bemenu) |
-| `Super+Shift+R` | Save the instant replay (`koon-capture --save-replay`; the replay buffer must be running) |
+| `Super` (on release), `Alt+Space`, `Super+Space` | Search |
+| `Super+Tab` | Overview |
+| `Super+A`, `Super+N` | Right sidebar, or the action and notification center |
+| `Super+B` | Left sidebar |
+| `Super+/` | Cheat sheet with every shortcut |
+| `Super+M`, `Super+K`, `Super+G`, `Super+J` | Media controls, on-screen keyboard, widget overlay, show or hide the bar |
+| `Ctrl+Alt+Delete`, `Super+L`, `Super+Shift+L` | Session menu, lock, sleep |
+| `Ctrl+Super+T` (`+Alt`), `Ctrl+Super+Shift+D`, `Ctrl+Super+P` | Wallpaper (random), light or dark, next panel family |
+| `Super+Shift+S` / `X` / `T` / `G` / `C` | Snip, text recognition, translation, Google Lens, pick a colour |
+| `Super+Alt+R`, `Ctrl+Alt+R` | Record a region, record the screen (with sound: `Super+Shift+Alt+R`) |
+| `Super+V`, `Super+.` | Clipboard history, emojis |
+| `Super+Enter`, `Ctrl+Alt+T` / `Super+E` / `Ctrl+Shift+Esc` | Terminal / file manager / task manager |
+| `Super+Q`, `Super+F`, `Super+H`, `Super+D` | Close, fullscreen, minimise, show the desktop |
+| `Super`+arrows, `Super+Shift+Space`, `Super+P`, `Super+S` | Snap or maximise, float or tile, pin, scratchpad |
+| `Super+1…0`, `Super+Shift+1…0` | Go to workspace / move window there |
+| `Alt+Tab`, `Super+W` | Switch windows, pick one (`fuzzel`) |
+| `Print` / `Shift+Print` / `Ctrl+Print` | Screenshot of a region / of the screen / of the screen to the clipboard only |
+| `Super+Shift+R` | Save the instant replay |
+| Volume, brightness and media keys | as written on them, with the OSD |
 
 ### Panel remote control
 
@@ -552,9 +521,11 @@ Environment variables: `KOON_ICON_THEME` (icon theme; overrides the GTK one), `K
 |---|---|
 | `volume-up`, `volume-down`, `volume-mute` | Change volume and show the OSD |
 | `brightness-up`, `brightness-down` | Change brightness and show the OSD |
-| `quick-settings` | Toggle Quick Settings |
-| `notifications` | Toggle the `koon-notify` history drawer |
-| `reload-config` | Re-read `shell.toml` (koon-settings also broadcasts this over D-Bus) |
+| `sidebar-left`, `sidebar-right`, `overview`, `session`, `cheatsheet`, `media`, `wallpaper-selector`, `osk`, `overlay` | Open or close that surface |
+| `quick-settings`, `notifications`, `calendar`, `todo`, `pomodoro` | The same, at that place |
+| `region-screenshot`, `region-text`, `region-translate`, `region-search`, `region-record`, `screen-record`, `pick-color`, `crosshair`, `image` | Start that tool |
+| `dark-mode`, `panel-family`, `wallpaper-random`, `bar` | Change the look |
+| `reload-config` | Read the settings again (koon-settings also broadcasts this over D-Bus) |
 
 Do Not Disturb from a script: `busctl --user call org.koon.Notify /org/koon/Notify org.koon.Notify ToggleDoNotDisturb`.
 
@@ -568,6 +539,11 @@ koon-shell/
 ├── crates/
 │   ├── koon-core/src/
 │   │   ├── look.rs               # palette, opacity and pace of the windows, followed live
+│   │   ├── impulse.rs             # the options: defaults, checks, saving
+│   │   ├── theme_sync.rs          # the palette for GTK, Qt, kitty, fuzzel, editors
+│   │   ├── finder.rs              # the search of launcher, overview and start menu
+│   │   ├── shelf.rs, previews.rs  # programs and window pictures of dock and taskbar
+│   │   ├── ai.rs, boards.rs, weather.rs, services.rs # what asks other servers
 │   │   ├── ui.rs                 # event loop, overlays and popovers
 │   │   ├── pictures.rs           # pictures scaled for the software renderer
 │   │   ├── session_screen.rs     # clock, wallpaper and status of login and lock screen
@@ -591,7 +567,6 @@ koon-shell/
 │   │   ├── keyboard.rs           # Caps Lock, keyboard layout
 │   │   ├── locale.rs             # localised dates
 │   │   ├── toplevel.rs           # wlr-foreign-toplevel tracking
-│   │   ├── workspace.rs          # ext-workspace-v1 tracking
 │   │   ├── setup.rs              # session environment, wallpaper, pointer
 │   │   ├── hyprland.rs            # settings.ini editing, log out, light effects
 │   │   ├── keybinds.rs           # settings.ini shortcuts (list, rebind)
@@ -599,10 +574,10 @@ koon-shell/
 │   │   ├── night_light.rs        # wlsunset settings in settings.ini
 │   │   ├── autostart.rs          # startup apps in the autostart script
 │   │   └── dbus/{network,battery,session,bluetooth,power_profiles,mpris,notify_center,shell,tray}.rs
-│   ├── koon-core/ui/{shell,session,media}.slint, icons/
+│   ├── koon-core/ui/{shell,ii,session,clock,notes}.slint, icons/
 │   ├── koon-wayland/src/         # Slint on layer-shell and session-lock surfaces
-│   ├── koon-panel/src/{main,quick_settings,tray,osd,ctl}.rs
-│   ├── koon-dock/src/{main,layout}.rs
+│   ├── koon-panel/src/{main,bar,taskbar,tray,desktop,overlay,osk,osd,tools,upkeep,ctl,…}.rs, views/ (one file for each panel)
+│   ├── koon-dock/src/{main,preview}.rs
 │   ├── koon-launcher/src/main.rs
 │   ├── koon-notify/src/{main,server,notification}.rs
 │   ├── koon-lock/src/{main,lock,screens,supervise,readiness}.rs
@@ -624,15 +599,15 @@ koon-shell/
 
 ## Known limitations and roadmap
 
-- The panel and dock open only on the **active monitor** (pin with `koon-panel --output <name>`). Multi-monitor support is planned.
-- The lock screen and greeter draw the wallpaper under a dark scrim (session-lock and greeter surfaces get no compositor blur).
-- Notification and album art only load from local files. Images from `http(s)` URLs show a placeholder.
+- The shell's windows are drawn in software. What needs scaling, rotation or round clipping in every frame is left out or stands still: opening zooms are slides, the scan line of Waffle's start does not move, a rotating clock takes one step a second.
+- Previews of windows are snapshots: in the dock and taskbar they are renewed once a second, in the overview and the task view once when it opens, on the focused screen only.
+- There are no video wallpapers, and the floating picture does not play animations.
+- Song recognition needs `songrec`, drawing on a snip `satty`, and the colour picker `hyprpicker` if `koon-capture` is missing; Fedora's repositories do not have all of them.
+- Picture boards show only what they rate as safe.
+- The night light follows the time; it does not show its strength, which `wlsunset` cannot tell.
 - The greeter shows the keyboard layout but can't switch it yet. Set the layout with `XKB_DEFAULT_LAYOUT` or `localectl`.
-- The tray menu opens in the top-right corner, not under its icon, and submenus are shown inline (indented). XEmbed tray icons (old X11 apps) aren't supported.
-- UI text is in English (Kōon Settings is also in Turkish), and dates follow the system locale.
 - Bluetooth pairing has no PIN prompt yet: only devices that pair without a code work.
-- Kōon Settings controls resolution, refresh rate and scale.
-- While another notification daemon holds `org.freedesktop.Notifications` (e.g. plasmashell when testing nested in KDE), that daemon still shows the popups; koon-notify takes over when it leaves.
+- While another notification daemon holds `org.freedesktop.Notifications` (e.g. plasmashell when testing nested in KDE), that daemon still shows the popups; koon-notify takes over when it leaves. The history is not kept across logins.
 - Password and search fields have no input methods (IBus, Fcitx). Compose sequences and dead keys work.
 
 ## License

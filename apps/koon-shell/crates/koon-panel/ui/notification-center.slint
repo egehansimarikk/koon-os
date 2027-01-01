@@ -1,0 +1,263 @@
+// The notification center of the Waffle family: the notifications, and below
+// them the month and the focus timer.
+
+import { Icon, PillScroll, Theme } from "@koon-theme";
+import { Look, Slide } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+import { NoteGroup, NoteWords, WaffleNote } from "@koon-shell/notes.slint";
+import { DayCell } from "sidebar-right.slint";
+import { Body, Line, Pane, Say, SmallButton } from "waffle.slint";
+
+component Notes inherits VerticalLayout {
+    in property <NoteGroup> group;
+    in property <NoteWords> words;
+    callback expand();
+    callback dismiss();
+    callback unfold(id: int);
+    callback opened(id: int);
+    callback acted(id: int, index: int);
+    callback dismissed-one(id: int);
+    spacing: 4px;
+    Rectangle {
+        height: 36px;
+        over := TouchArea { }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 4px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                if root.group.picture.width > 0: Image { width: 16px; height: 16px; source: root.group.picture; accessible-role: none; }
+                if root.group.picture.width == 0: Icon { source: @image-url("../../koon-core/ui/icons/bell.svg"); size: 16px; colorize: Theme.on-surface; }
+            }
+            Label { text: root.group.app == "" ? root.group.heading : root.group.app; font-size: 13px; horizontal-stretch: 1; min-width: 0px; }
+            VerticalLayout {
+                alignment: center;
+                Press {
+                    label: root.words.dismiss + " – " + root.group.app;
+                    width: 28px;
+                    height: 28px;
+                    radius: Look.round-small;
+                    base: transparent;
+                    opacity: over.has-hover || self.hovered || self.focused ? 1 : 0;
+                    clicked => { root.dismiss(); }
+                    Icon { source: @image-url("../../koon-core/ui/icons/close.svg"); size: 14px; colorize: Theme.on-surface-variant; }
+                }
+            }
+        }
+    }
+    for line[i] in root.group.lines: note := VerticalLayout {
+        if i == 0 || root.group.expanded: WaffleNote {
+            line: line;
+            words: root.words;
+            critical: root.group.critical;
+            more: root.group.count < 2 ? "" : !root.group.expanded ? "+" + (root.group.count - 1) + " " + (root.group.count == 2 ? Say.one-more : Say.many-more) : i == root.group.lines.length - 1 ? root.words.fewer : "";
+            unfold => { root.unfold(line.id); }
+            opened => { root.opened(line.id); }
+            acted(index) => { root.acted(line.id, index); }
+            dismissed => { root.dismissed-one(line.id); }
+            more-clicked => { root.expand(); }
+        }
+    }
+}
+
+export component NotificationCenterWindow inherits Window {
+    in property <bool> open;
+    in property <NoteWords> note-words;
+    in property <[NoteGroup]> notes;
+    in property <bool> silent;
+    in property <string> date;
+    in property <string> month;
+    in property <[DayCell]> weekdays;
+    in property <[DayCell]> days;
+    in property <bool> focusing;
+    in property <string> minutes;
+
+    callback leave();
+    callback toggle-silent();
+    callback clear();
+    callback expand(app: string);
+    callback dismiss-app(app: string);
+    callback unfold(id: int);
+    callback opened(id: int);
+    callback acted(id: int, index: int);
+    callback dismiss-note(id: int);
+    callback turn(by: int);
+    callback longer(by: int);
+    callback focus-toggle();
+
+    public function opening() { keys.focus(); }
+    background: transparent;
+    preferred-width: 360px;
+    forward-focus: keys;
+    property <bool> folded;
+    // A low screen has no room for both.
+    property <bool> small: root.height < 620px;
+    property <bool> shown: !root.folded && !(root.small && root.notes.length > 0);
+    slide := Slide { open: root.open; }
+
+    TouchArea { clicked => { root.leave(); } }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.leave(); return accept; }
+            if (event.text == Key.PageDown) { root.turn(1); return accept; }
+            if (event.text == Key.PageUp) { root.turn(-1); return accept; }
+            return reject;
+        }
+        column := Rectangle {
+            x: 12px + (1 - slide.progress) * (self.width + 12px);
+            y: 12px;
+            width: 336px;
+            height: root.height - 24px;
+            notes := Pane {
+                property <length> room: parent.height - calendar.height - 12px;
+                // Nothing to show and no room to say so.
+                visible: self.room >= 120px;
+                height: root.notes.length == 0 ? min(230px, self.room) : self.room;
+                y: self.room - self.height;
+                VerticalLayout {
+                    padding: 5px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        height: 32px;
+                        vertical-stretch: 0;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        spacing: 8px;
+                        Label { text: Say.notifications; font-size: 15px; horizontal-stretch: 1; }
+                        SmallButton { label: Say.silent; icon: @image-url("../../koon-core/ui/icons/bell-off.svg"); on: root.silent; clicked => { root.toggle-silent(); } }
+                        if root.notes.length > 0: SmallButton { text: Say.clear; clicked => { root.clear(); } }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        if root.notes.length == 0: Label { text: Say.nothing-new; font-size: 13px; horizontal-alignment: center; }
+                        if root.notes.length > 0: PillScroll {
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 4px;
+                                for group in root.notes: Notes {
+                                    group: group;
+                                    words: root.note-words;
+                                    expand => { root.expand(group.app); }
+                                    dismiss => { root.dismiss-app(group.app); }
+                                    unfold(id) => { root.unfold(id); }
+                                    opened(id) => { root.opened(id); }
+                                    acted(id, index) => { root.acted(id, index); }
+                                    dismissed-one(id) => { root.dismiss-note(id); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            calendar := Pane {
+                y: parent.height - self.height;
+                height: content.preferred-height;
+                content := VerticalLayout {
+                    padding: 1px;
+                    HorizontalLayout {
+                        height: 48px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Label { text: root.date; font-size: 15px; horizontal-stretch: 1; }
+                        VerticalLayout {
+                            alignment: center;
+                            SmallButton {
+                                label: Say.fold;
+                                icon: root.shown ? @image-url("../../koon-core/ui/icons/chevron-down.svg") : @image-url("../../koon-core/ui/icons/chevron-up.svg");
+                                clicked => { root.folded = !root.folded; }
+                            }
+                        }
+                    }
+                    if root.shown: Line { }
+                    if root.shown: Body {
+                        first: false;
+                        TouchArea {
+                            scroll-event(event) => {
+                                if (event.delta-y == 0px) { return reject; }
+                                root.turn(event.delta-y > 0px ? -1 : 1);
+                                return accept;
+                            }
+                        }
+                        VerticalLayout {
+                            padding-top: 10px;
+                            padding-bottom: 4px;
+                            padding-left: 5px;
+                            padding-right: 5px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                height: 34px;
+                                padding-left: 3px;
+                                padding-right: 3px;
+                                spacing: 4px;
+                                Press {
+                                    label: Say.this-month;
+                                    horizontal-stretch: 1;
+                                    radius: Look.round-small;
+                                    base: transparent;
+                                    clicked => { root.turn(0); }
+                                    Label { x: 8px; text: root.month; font-size: 15px; font-weight: 600; }
+                                }
+                                Press { label: Say.previous; width: 32px; radius: Look.round-small; base: transparent; clicked => { root.turn(-1); } Icon { source: @image-url("../../koon-core/ui/icons/chevron-up.svg"); size: 14px; colorize: Theme.on-surface; } }
+                                Press { label: Say.next; width: 32px; radius: Look.round-small; base: transparent; clicked => { root.turn(1); } Icon { source: @image-url("../../koon-core/ui/icons/chevron-down.svg"); size: 14px; colorize: Theme.on-surface; } }
+                            }
+                            Rectangle {
+                                height: 41px + 6 * 42px;
+                                for name[i] in root.weekdays: Label {
+                                    x: i * 46px;
+                                    y: 0px;
+                                    width: 41px;
+                                    height: 41px;
+                                    text: name.text;
+                                    font-size: 15px;
+                                    horizontal-alignment: center;
+                                }
+                                for day[i] in root.days: Rectangle {
+                                    x: mod(i, 7) * 46px;
+                                    y: 41px + floor(i / 7) * 42px;
+                                    width: 41px;
+                                    height: 41px;
+                                    border-radius: 20.5px;
+                                    background: day.today ? Theme.primary : over.has-hover ? Look.layer2 : transparent;
+                                    over := TouchArea { }
+                                    Text {
+                                        text: day.text;
+                                        color: day.today ? Theme.on-primary : Theme.on-surface;
+                                        opacity: day.other && !day.today && !over.has-hover ? 0.45 : 1;
+                                        font-size: 15px;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Line { }
+                    Body {
+                        first: false;
+                        border-bottom-left-radius: Look.round-large - 1px;
+                        border-bottom-right-radius: Look.round-large - 1px;
+                        HorizontalLayout {
+                            height: 48px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 12px;
+                            padding-bottom: 12px;
+                            if !root.focusing: SmallButton { label: Say.shorter; icon: @image-url("../../koon-core/ui/icons/minus.svg"); clicked => { root.longer(-5); } }
+                            if !root.focusing: Label { width: 81px; text: root.minutes; font-size: 13px; horizontal-alignment: center; }
+                            if !root.focusing: SmallButton { label: Say.longer; icon: @image-url("../../koon-core/ui/icons/plus.svg"); clicked => { root.longer(5); } }
+                            if root.focusing: Label { text: Say.focusing; font-size: 15px; }
+                            Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                            SmallButton {
+                                text: root.focusing ? Say.end-focus : Say.focus;
+                                icon: root.focusing ? @image-url("../../koon-core/ui/icons/stop.svg") : @image-url("../../koon-core/ui/icons/play.svg");
+                                icon-size: 12px;
+                                clicked => { root.focus-toggle(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

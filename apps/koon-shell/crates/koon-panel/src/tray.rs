@@ -1,4 +1,4 @@
-//! System tray: the icon strip left of the bell, and the menu popover.
+//! System tray: the icons of the bar, and the menu popover.
 //!
 //! Items come from [`koon_core::dbus::tray::stream`] (the panel is the
 //! StatusNotifierWatcher and host). Left click calls `Activate` (or opens
@@ -14,21 +14,23 @@ use std::sync::Arc;
 
 use koon_core::connect;
 use koon_core::dbus::tray::{self, MenuEntry, MenuKind, Toggle, TrayEvent};
-use koon_core::pictures::Scalable;
+use koon_core::pictures::Tinted;
 use koon_core::ui::{Popover, refreshed, truncate};
 use koon_m3::{Dispatch, Task};
-use slint::{Image, PlatformError};
+use slint::{Color, Image, PlatformError};
 
-use crate::{MenuLine, Message, Panel, TRAY_PICTURE, TrayIcon, TrayMenuWindow, apply_look};
+use crate::{MenuLine, Message, Panel, TrayIcon, TrayMenuWindow, apply_look};
 
 /// More of a title is never seen.
 const LONGEST: usize = 120;
+/// Width of the menu.
+pub const MENU: u32 = 260;
 
-/// The items, and their pictures in the size of the bar.
+/// The items, and their pictures.
 #[derive(Default)]
 pub struct Tray {
     items: Arc<Vec<tray::TrayItem>>,
-    pictures: Vec<Option<Scalable>>,
+    pictures: Vec<Option<Tinted>>,
     pub popover: Popover,
     /// The menu shown, also while it closes.
     menu: Option<TrayMenu>,
@@ -54,10 +56,16 @@ impl Tray {
         self.popover.is_open() && self.menu.as_ref().is_some_and(|m| m.key == key)
     }
 
-    /// What the bar shows.
-    pub fn icons(&self, scale: f32, o: &koon_core::impulse::Options) -> Vec<TrayIcon> {
-        let items = self.items.iter().zip(&self.pictures);
-        let icon = |(item, picture): (&tray::TrayItem, &Option<Scalable>)| TrayIcon {
+    /// The items that are on the bar, and those that the user keeps off it.
+    /// With `ink` they have hardly a colour of their own.
+    pub fn icons(
+        &self,
+        size: f32,
+        scale: f32,
+        ink: Option<Color>,
+        o: &koon_core::impulse::Options,
+    ) -> (Vec<TrayIcon>, Vec<TrayIcon>) {
+        let icon = |(item, picture): (&tray::TrayItem, &Option<Tinted>)| TrayIcon {
             key: item.key.as_str().into(),
             title: if o.enabled("tray.showItemId") {
                 format!("{} [{}]", item.title, item.id).into()
@@ -66,17 +74,22 @@ impl Tray {
             },
             picture: picture
                 .as_ref()
-                .map_or_else(Image::default, |p| p.at(TRAY_PICTURE, scale)),
+                .map_or_else(Image::default, |p| p.at(size, scale, ink)),
             attention: item.status == tray::ItemStatus::NeedsAttention,
             open: self.is_open(&item.key),
         };
-        let mut visible: Vec<_> = items
+        let shown = |item: &tray::TrayItem| {
+            let listed = o.strings("tray.pinnedItems").any(|id| id == item.id);
+            // What asks for attention is not to be missed.
+            listed != o.enabled("tray.invertPinnedItems")
+                || item.status == tray::ItemStatus::NeedsAttention
+        };
+        let items = self.items.iter().zip(&self.pictures);
+        let (shown, hidden): (Vec<_>, Vec<_>) = items
             .filter(|(i, _)| i.visible() || !o.enabled("tray.filterPassive"))
-            .collect();
-        visible.sort_by_key(|(i, _)| {
-            o.strings("tray.pinnedItems").any(|s| s == i.id) == o.enabled("tray.invertPinnedItems")
-        });
-        visible.into_iter().map(icon).collect()
+            .partition(|(i, _)| shown(i));
+        let icons = |list: Vec<_>| list.into_iter().map(icon).collect();
+        (icons(shown), icons(hidden))
     }
 
     /// The popover's surface has gone.
@@ -115,7 +128,7 @@ impl Panel {
     pub(crate) fn update_tray(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Tray(TrayEvent::Items(items)) => {
-                let picture = |i: &tray::TrayItem| i.icon.as_ref().map(Scalable::new);
+                let picture = |i: &tray::TrayItem| i.icon.as_ref().map(Tinted::new);
                 self.tray.pictures = items.iter().map(picture).collect();
                 self.tray.items = items;
                 let menu = self.tray.menu.as_ref();
@@ -191,7 +204,7 @@ impl Panel {
                         });
                         self.tray.popover.open();
                         // Only one popover at a time.
-                        self.close_quick_settings()
+                        self.close_view()
                     }
                     other => {
                         if let Err(err) = other {
@@ -227,13 +240,14 @@ impl Panel {
     }
 
     pub(crate) fn close_tray_menu(&mut self) -> Task<Message> {
-        let pace = self.look.pace;
+        let pace = self.menu_pace();
         self.tray.popover.close(pace, Message::TrayMenuGone)
     }
 
     pub(crate) fn sync_tray_menu(&self, ui: &TrayMenuWindow) {
         apply_look(ui, &self.look);
         ui.set_open(self.tray.popover.is_open());
+        ui.set_rises(crate::bar::Edge::of(&self.config.impulse).far);
         let Some(menu) = &self.tray.menu else {
             ui.set_owner(Default::default());
             ui.set_lines(Default::default());
@@ -247,10 +261,6 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
-    use koon_core::audio::Volume;
-    use koon_core::dbus::battery::Battery;
-    use koon_core::dbus::network::NetworkStatus;
-    use koon_core::dbus::notify_center::CenterState;
     use koon_core::dbus::tray::{ItemStatus, TrayItem};
     use koon_core::pictures::Pixels;
     use koon_m3::App;
@@ -380,57 +390,52 @@ mod tests {
         assert!(ui.app.0.tray.menu.is_none());
     }
 
-    /// The tray, the bell and the system capsule are one row of equal targets.
     #[test]
-    fn the_right_side_is_one_row() {
+    fn the_icons_are_one_row() {
         let mut ui = bar(panel());
         let icon = Some(Pixels::clone_from_slice(
             &[90_u8, 110, 240, 255].repeat(64 * 64),
             64,
             64,
         ));
-        let with_icon = |key| TrayItem {
-            icon: icon.clone(),
-            ..item(key)
+        let one = TrayItem {
+            icon,
+            ..item("one")
         };
-        ui.send(items(vec![with_icon("one"), item("two")]));
-        ui.send(Message::Center(Some(CenterState {
-            dnd: false,
-            count: 0,
-        })));
-        ui.send(Message::Network(NetworkStatus::Wired {
-            name: "Wired".into(),
+        ui.send(items(vec![one, item("two")]));
+        ui.shot("bar-tray", 1920., 63.);
+        settle();
+        ui.window
+            .window()
+            .set_size(slint::LogicalSize::new(1920., 63.));
+        let [one, two] = ["one", "two"].map(|name| ui.bounds(name));
+        assert_eq!(one[0] + one[2] + 4., two[0], "side by side");
+        assert_eq!((one[1], one[2], one[3]), (6., 28., 28.));
+        assert_eq!(two[1..], one[1..]);
+    }
+
+    #[test]
+    fn some_icons_are_kept_off_the_bar() {
+        let mut ui = bar(panel());
+        let o = &ui.app.0.config.impulse;
+        ui.app.0.config.impulse = o.with("tray.pinnedItems", serde_json::json!(["two"]));
+        ui.send(items(vec![item("one"), item("two")]));
+        assert!(ui.shows("one") && !ui.shows("two") && ui.shows("Hidden icons"));
+        ui.click("Hidden icons");
+        assert!(ui.app.0.bar.takes_clicks());
+        // It is chosen there, and its menu comes where they were.
+        ui.send(Message::Bar(crate::bar::Event::Tray {
+            screen: "DP-1".into(),
+            key: "two".into(),
+            button: "right".into(),
+            place: 12.,
         }));
-        ui.send(Message::Volume(Some(Volume {
-            percent: 40,
-            muted: false,
-        })));
-        ui.send(Message::Battery(Some(Battery {
-            percent: 82,
-            charging: true,
-        })));
-        // Ui::new uses a 6000px viewport for scrollable forms. A shot restores
-        // that viewport and is skipped entirely without KOON_SHOTS. Measure
-        // the actual layer size independently of whether a shot was requested.
-        for bar_height in [34.0, crate::HEIGHT as f32, 48.0] {
-            ui.window
-                .window()
-                .set_size(slint::LogicalSize::new(1280.0, bar_height));
-            ui.sync();
-            settle();
-            let row =
-                ["one", "two", "Notifications", "Quick Settings"].map(|label| ui.bounds(label));
-            for pair in row.windows(2) {
-                assert_eq!(pair[0][0] + pair[0][2], pair[1][0], "side by side");
-            }
-            for [_, y, _, height] in row {
-                assert_eq!((y, height), ((bar_height - 28.0) / 2.0, 28.0));
-            }
-            for [_, _, width, _] in &row[..3] {
-                assert_eq!(*width, 28.0, "a target for each icon");
-            }
-        }
-        ui.shot("bar-right", 1280.0, crate::HEIGHT as f32);
+        assert!(!ui.app.0.bar.takes_clicks());
+        assert!(ui.app.0.bar.menu.as_ref().is_some_and(|p| p.at > 100.));
+        let o = &ui.app.0.config.impulse;
+        ui.app.0.config.impulse = o.with("tray.invertPinnedItems", serde_json::json!(false));
+        ui.sync();
+        assert!(!ui.shows("one") && ui.shows("two"));
     }
 
     #[test]
@@ -447,7 +452,10 @@ mod tests {
         };
         ui.send(items(vec![item("app"), passive, bare]));
         assert!(ui.shows("app") && ui.shows("bare") && !ui.shows("passive"));
-        assert!(matches!(&ui.press("app")[..], [Message::TrayActivate(key)] if key == "app"));
+        assert!(matches!(
+            &ui.press("app")[..],
+            [Message::Bar(crate::bar::Event::Tray { key, button, .. })] if key == "app" && button == "left"
+        ));
         ui.app.0.config.panel.show_tray = false;
         ui.sync();
         assert!(!ui.shows("app"));

@@ -77,6 +77,9 @@ pub mod symbolic {
     pub const CLOCK: &[u8] = icon!("clock");
     pub const MOON: &[u8] = icon!("moon");
     pub const BLUETOOTH: &[u8] = icon!("bluetooth");
+    pub const BLUETOOTH_CONNECTED: &[u8] = icon!("bluetooth-connected");
+    pub const BLUETOOTH_OFF: &[u8] = icon!("bluetooth-off");
+    pub const LOCATION: &[u8] = icon!("location");
     /// Brightness (sun).
     pub const SUN: &[u8] = icon!("sun");
     /// Power profile (gauge).
@@ -88,6 +91,7 @@ pub mod symbolic {
     pub const NEXT: &[u8] = icon!("next");
     pub const PREVIOUS: &[u8] = icon!("previous");
     pub const CHEVRON_RIGHT: &[u8] = icon!("chevron-right");
+    pub const CHEVRON_LEFT: &[u8] = icon!("chevron-left");
     pub const CHEVRON_DOWN: &[u8] = icon!("chevron-down");
     pub const CHEVRON_UP: &[u8] = icon!("chevron-up");
     /// Appearance (painter's palette).
@@ -106,6 +110,7 @@ pub mod symbolic {
     pub const HEADPHONES: &[u8] = icon!("headphones");
     pub const KEYBOARD: &[u8] = icon!("keyboard");
     pub const USER: &[u8] = icon!("user");
+    pub const FINGERPRINT: &[u8] = icon!("fingerprint");
     /// Warning triangle (Caps Lock on, errors).
     pub const ALERT: &[u8] = icon!("alert");
     pub const TRASH: &[u8] = icon!("trash");
@@ -130,6 +135,63 @@ pub mod symbolic {
     pub const EQUALS: &[u8] = icon!("equals");
     /// Disks and storage.
     pub const DISK: &[u8] = icon!("disk");
+    // The rest of what the sidebars, the overlay and the bar show.
+    pub const SPARK: &[u8] = icon!("spark");
+    pub const EDIT: &[u8] = icon!("edit");
+    pub const CALENDAR: &[u8] = icon!("calendar");
+    pub const TODO: &[u8] = icon!("todo");
+    pub const TIMER: &[u8] = icon!("timer");
+    pub const MIC: &[u8] = icon!("mic");
+    pub const MIC_OFF: &[u8] = icon!("mic-off");
+    pub const SNIP: &[u8] = icon!("snip");
+    pub const TRANSLATE: &[u8] = icon!("translate");
+    pub const IMAGE: &[u8] = icon!("image");
+    pub const COFFEE: &[u8] = icon!("coffee");
+    pub const EQUALIZER: &[u8] = icon!("equalizer");
+    pub const BOLT: &[u8] = icon!("bolt");
+    pub const CHIP: &[u8] = icon!("chip");
+    pub const MEMORY: &[u8] = icon!("memory");
+    pub const SWAP: &[u8] = icon!("swap");
+    pub const TASKS: &[u8] = icon!("tasks");
+    pub const CLEAR_ALL: &[u8] = icon!("clear-all");
+    pub const COPY: &[u8] = icon!("copy");
+    pub const PIN: &[u8] = icon!("pin");
+    pub const PLUS: &[u8] = icon!("plus");
+    pub const MINUS: &[u8] = icon!("minus");
+    pub const CLOUD: &[u8] = icon!("cloud");
+    pub const PARTLY_CLOUDY: &[u8] = icon!("partly-cloudy");
+    pub const RAIN: &[u8] = icon!("rain");
+    pub const SNOW: &[u8] = icon!("snow");
+    pub const FOG: &[u8] = icon!("fog");
+    pub const STORM: &[u8] = icon!("storm");
+    pub const CAMERA: &[u8] = icon!("camera");
+    pub const HOME: &[u8] = icon!("home");
+    pub const DOWNLOAD: &[u8] = icon!("download");
+    pub const MOVIE: &[u8] = icon!("movie");
+    pub const WALLPAPER: &[u8] = icon!("wallpaper");
+    pub const DICE: &[u8] = icon!("dice");
+    pub const OPEN: &[u8] = icon!("open");
+    pub const DROP: &[u8] = icon!("drop");
+    pub const WIND: &[u8] = icon!("wind");
+    pub const COLORIZE: &[u8] = icon!("colorize");
+    pub const CROSSHAIR: &[u8] = icon!("crosshair");
+    pub const NOTE: &[u8] = icon!("note");
+    pub const RECORD: &[u8] = icon!("record");
+    pub const SEND: &[u8] = icon!("send");
+    pub const SHUFFLE: &[u8] = icon!("shuffle");
+    pub const UPDATE: &[u8] = icon!("update");
+    pub const GRID: &[u8] = icon!("grid");
+    pub const TASK_VIEW: &[u8] = icon!("task-view");
+    pub const FLASK: &[u8] = icon!("flask");
+    pub const FLAG: &[u8] = icon!("flag");
+    pub const BACK: &[u8] = icon!("back");
+    pub const STOP: &[u8] = icon!("stop");
+    pub const BRUSH: &[u8] = icon!("brush");
+    pub const KEYBOARD_HIDE: &[u8] = icon!("keyboard-hide");
+    pub const BACKSPACE: &[u8] = icon!("backspace");
+    pub const ENTER: &[u8] = icon!("enter");
+    pub const CURSOR: &[u8] = icon!("cursor");
+    pub const MAGNET: &[u8] = icon!("magnet");
     /// Fallback for applications without a resolvable icon.
     pub const APP_FALLBACK: &[u8] = icon!("app-fallback");
 }

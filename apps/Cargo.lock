@@ -2925,6 +2925,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "skrifa 0.44.0",
  "slint",
  "tokio",
  "toml",
@@ -2932,6 +2933,7 @@ dependencies = [
  "ureq",
  "wayland-client",
  "wayland-protocols",
+ "wayland-protocols-misc",
  "wayland-protocols-wlr",
  "zbus",
 ]
@@ -2965,10 +2967,10 @@ dependencies = [
  "koon-theme",
  "koon-wayland",
  "log",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",
- "wayland-client",
 ]
 
 [[package]]
@@ -3035,7 +3037,6 @@ dependencies = [
 name = "koon-launcher"
 version = "0.1.13"
 dependencies = [
- "futures",
  "i-slint-backend-testing",
  "koon-core",
  "koon-m3",
@@ -3059,6 +3060,7 @@ dependencies = [
  "koon-wayland",
  "log",
  "rustix 1.1.7",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",
@@ -3110,6 +3112,8 @@ dependencies = [
  "koon-theme",
  "koon-wayland",
  "log",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",

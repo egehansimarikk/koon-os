@@ -1,5 +1,6 @@
 //! What the login screen and the lock screen have in common (`ui/session.slint`):
-//! the wallpaper, the clock, and the battery, keyboard layout and network.
+//! the wallpaper, sharp or out of focus, the clock, and the battery, keyboard
+//! layout and network.
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,7 @@ use crate::dbus::battery::{self, Battery};
 use crate::dbus::network::{self, NetworkStatus};
 use crate::icons::symbolic;
 use crate::pictures::{self, Opaque};
+use crate::placement::{Place, Spot};
 use crate::ui::truncate;
 use crate::{config, keyboard, locale};
 
@@ -24,14 +26,38 @@ pub enum Event {
     Clock(DateTime<Local>),
     Battery(Option<Battery>),
     Network(NetworkStatus),
+    /// Of the keyboard; `None` while there is only one.
+    Layout(Option<String>),
     /// The wallpaper for a window of this size, if it could be read.
     Wallpaper((u32, u32), Option<Wallpaper>),
 }
 
 #[derive(Debug, Clone)]
 pub struct Wallpaper {
-    picture: Opaque,
+    sharp: Option<Opaque>,
+    blurred: Option<Opaque>,
     seed: Option<Seed>,
+    spot: Option<Spot>,
+}
+
+/// How the wallpaper is shown.
+#[derive(Debug, Clone, Copy)]
+pub struct Backdrop {
+    pub sharp: bool,
+    /// Out of focus: how far its colours run ([`pictures::blurred`]), and how
+    /// much larger it is.
+    pub blur: Option<(f32, f32)>,
+    /// Something that looks for its place on it.
+    pub place: Option<Place>,
+}
+
+/// The wallpaper in the size of one window; empty while it is being read.
+#[derive(Default)]
+struct Pictures {
+    size: (u32, u32),
+    sharp: Image,
+    blurred: Image,
+    spot: Option<Spot>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,14 +84,16 @@ pub struct Screen {
     battery: Option<Battery>,
     network: NetworkStatus,
     layout: String,
+    /// Follow every second, whatever the format says.
+    seconds: bool,
     wallpaper: Option<PathBuf>,
-    /// For each size of a window; empty while it is being read.
-    pictures: Vec<((u32, u32), Image)>,
+    backdrop: Backdrop,
+    pictures: Vec<Pictures>,
     seed: Option<Seed>,
 }
 
 impl Screen {
-    /// `wallpaper` as in the config; `$KOON_WALLPAPER` if it is not there.
+    /// `wallpaper` as in the config ([`config::wallpaper_path`]).
     pub fn new(wallpaper: &str, clock_format: &str, date_format: &str) -> Self {
         Self {
             locale: locale::system_locale(),
@@ -75,15 +103,36 @@ impl Screen {
             battery: None,
             network: NetworkStatus::Unknown,
             layout: keyboard::layout_label(),
+            seconds: false,
             wallpaper: config::wallpaper_path(wallpaper),
+            backdrop: Backdrop {
+                sharp: true,
+                blur: None,
+                place: None,
+            },
             pictures: Vec::new(),
             seed: None,
         }
     }
 
+    pub fn with_backdrop(mut self, backdrop: Backdrop) -> Self {
+        self.backdrop = backdrop;
+        self
+    }
+
+    pub fn with_seconds(mut self, seconds: bool) -> Self {
+        self.seconds = seconds;
+        self
+    }
+
     /// Everything but the wallpaper, whenever it changes.
     pub fn events(&self) -> impl Stream<Item = Event> + Send + use<> {
-        let clock = clock::stream(Precision::of(&self.clock_format)).map(Event::Clock);
+        let precision = if self.seconds {
+            Precision::Second
+        } else {
+            Precision::of(&self.clock_format)
+        };
+        let clock = clock::stream(precision).map(Event::Clock);
         let network = network::stream().map(Event::Network);
         let state = stream::select(battery::stream().map(Event::Battery), network);
         stream::select(clock, state)
@@ -94,26 +143,40 @@ impl Screen {
             Event::Clock(now) => self.now = now,
             Event::Battery(battery) => self.battery = battery,
             Event::Network(network) => self.network = network,
+            Event::Layout(Some(layout)) => self.layout = layout.to_uppercase(),
+            Event::Layout(None) => {}
             Event::Wallpaper(size, Some(wallpaper)) => {
                 self.seed = wallpaper.seed;
-                let made = self.pictures.iter_mut().find(|(s, _)| *s == size);
-                if let Some((_, image)) = made {
-                    *image = Image::from_rgb8(wallpaper.picture);
+                if let Some(made) = self.pictures.iter_mut().find(|p| p.size == size) {
+                    let image = |picture: Option<Opaque>| picture.map(Image::from_rgb8);
+                    made.sharp = image(wallpaper.sharp).unwrap_or_default();
+                    made.blurred = image(wallpaper.blurred).unwrap_or_default();
+                    made.spot = wallpaper.spot;
                 }
             }
             Event::Wallpaper(_, None) => {}
         }
     }
 
-    /// Reads the wallpaper for a window of `size` pixels, once.
-    pub fn fit(&mut self, size: (u32, u32)) -> Option<impl Future<Output = Event> + Send + use<>> {
+    /// Reads the wallpaper for a window of `size` pixels, once. `scale` is how
+    /// many of them make a logical one.
+    pub fn fit(
+        &mut self,
+        size: (u32, u32),
+        scale: f32,
+    ) -> Option<impl Future<Output = Event> + Send + use<>> {
         let path = self.wallpaper.clone()?;
-        if size.0 == 0 || size.1 == 0 || self.pictures.iter().any(|(s, _)| *s == size) {
+        if size.0 == 0 || size.1 == 0 || self.pictures.iter().any(|p| p.size == size) {
             return None;
         }
-        self.pictures.push((size, Image::default()));
+        self.pictures.push(Pictures {
+            size,
+            ..Pictures::default()
+        });
+        let backdrop = self.backdrop;
         Some(async move {
-            let made = tokio::task::spawn_blocking(move || Wallpaper::read(&path, size)).await;
+            let read = move || Wallpaper::read(&path, size, scale, backdrop);
+            let made = tokio::task::spawn_blocking(read).await;
             Event::Wallpaper(size, made.ok().flatten())
         })
     }
@@ -123,9 +186,25 @@ impl Screen {
         self.seed
     }
 
-    pub fn picture(&self, size: (u32, u32)) -> Image {
-        let made = self.pictures.iter().find(|(s, _)| *s == size);
-        made.map(|(_, image)| image.clone()).unwrap_or_default()
+    /// The wallpaper for a window of `size` pixels: sharp, and out of focus.
+    pub fn pictures(&self, size: (u32, u32)) -> (Image, Image) {
+        let made = self.pictures.iter().find(|p| p.size == size);
+        made.map(|p| (p.sharp.clone(), p.blurred.clone()))
+            .unwrap_or_default()
+    }
+
+    /// Where [`Backdrop::place`] is in a window of `size` pixels, once the
+    /// wallpaper was looked at.
+    pub fn spot(&self, size: (u32, u32)) -> Option<Spot> {
+        self.pictures.iter().find(|p| p.size == size)?.spot
+    }
+
+    pub fn now(&self) -> DateTime<Local> {
+        self.now
+    }
+
+    pub fn locale(&self) -> Locale {
+        self.locale
     }
 
     pub fn time(&self) -> String {
@@ -137,40 +216,66 @@ impl Screen {
         date.to_string()
     }
 
-    pub fn statuses(&self) -> Vec<Status> {
-        let status = |icon, text, tone| Status { icon, text, tone };
-        let battery = self.battery.map(|b| {
+    /// `None` without one.
+    pub fn battery(&self) -> Option<Status> {
+        self.battery.map(|b| {
             let tone = match b.percent {
                 _ if b.charging => Tone::Good,
                 0..=15 => Tone::Danger,
                 16..=30 => Tone::Warning,
                 _ => Tone::Plain,
             };
-            let icon = symbolic::battery(b.percent, b.charging);
-            status(icon, format!("{}%", b.percent), tone)
-        });
-        let network = match &self.network {
-            NetworkStatus::Wifi { strength, .. } => Some(symbolic::wifi(*strength)),
-            NetworkStatus::Wired { .. } | NetworkStatus::Other { .. } => Some(symbolic::ETHERNET),
-            NetworkStatus::Disconnected => Some(symbolic::OFFLINE),
-            // No NetworkManager: nothing to say.
-            NetworkStatus::Unknown => None,
+            Status {
+                icon: symbolic::battery(b.percent, b.charging),
+                text: format!("{}%", b.percent),
+                tone,
+            }
+        })
+    }
+
+    /// `None` without NetworkManager: there is nothing to say.
+    pub fn network(&self) -> Option<Status> {
+        let icon = match &self.network {
+            NetworkStatus::Wifi { strength, .. } => symbolic::wifi(*strength),
+            NetworkStatus::Wired { .. } | NetworkStatus::Other { .. } => symbolic::ETHERNET,
+            NetworkStatus::Disconnected => symbolic::OFFLINE,
+            NetworkStatus::Unknown => return None,
         };
-        let network = network.map(|icon| {
-            let name = truncate(&self.network.label(), NETWORK_CHARACTERS);
-            status(icon, name, Tone::Plain)
-        });
-        let layout = status(symbolic::KEYBOARD, self.layout.clone(), Tone::Plain);
-        battery.into_iter().chain([layout]).chain(network).collect()
+        Some(Status {
+            icon,
+            text: truncate(&self.network.label(), NETWORK_CHARACTERS),
+            tone: Tone::Plain,
+        })
+    }
+
+    /// Of the keyboard, such as `TR`.
+    pub fn layout(&self) -> &str {
+        &self.layout
+    }
+
+    pub fn statuses(&self) -> Vec<Status> {
+        let layout = Status {
+            icon: symbolic::KEYBOARD,
+            text: self.layout.clone(),
+            tone: Tone::Plain,
+        };
+        let battery = self.battery().into_iter();
+        battery.chain([layout]).chain(self.network()).collect()
     }
 }
 
 impl Wallpaper {
-    fn read(path: &Path, (width, height): (u32, u32)) -> Option<Self> {
+    fn read(path: &Path, size: (u32, u32), scale: f32, backdrop: Backdrop) -> Option<Self> {
         let picture = pictures::read(path)?;
+        let logical = |pixels: u32| ((pixels as f32 / scale.max(0.1)) as u32).max(1);
+        let logical = (logical(size.0), logical(size.1));
+        let sharp = || pictures::opaque(&picture, size.0, size.1);
+        let blurred = |(radius, zoom)| pictures::blurred(&picture, size, radius, zoom);
         Some(Self {
-            picture: pictures::opaque(&picture, width, height),
+            sharp: backdrop.sharp.then(sharp),
+            blurred: backdrop.blur.map(blurred),
             seed: Seed::from_image(&picture),
+            spot: backdrop.place.map(|place| place.find(&picture, logical)),
         })
     }
 }
@@ -195,7 +300,9 @@ macro_rules! session_bindings {
             use $crate::ui::refreshed;
             let session = ui.global::<Session>();
             let size = ui.window().size();
-            session.set_wallpaper(screen.picture((size.width, size.height)));
+            let (sharp, blurred) = screen.pictures((size.width, size.height));
+            session.set_wallpaper(sharp);
+            session.set_blurred(blurred);
             let time = screen.time();
             session.set_time(refreshed(session.get_time(), characters(&time)));
             session.set_time_text(time.into());
@@ -250,15 +357,23 @@ mod tests {
         let green = image::RgbImage::from_pixel(64, 32, image::Rgb([20, 160, 60]));
         green.save(&path).unwrap();
         let mut screen = Screen::new(path.to_str().unwrap(), "%H:%M", "%d");
-        assert!(screen.fit((0, 0)).is_none(), "not on a screen yet");
-        let read = screen.fit((40, 30)).unwrap();
-        assert!(screen.fit((40, 30)).is_none());
-        assert_eq!(screen.picture((40, 30)).size().width, 0);
+        screen = screen.with_backdrop(Backdrop {
+            sharp: true,
+            blur: Some((100., 1.1)),
+            place: Some(Place::At(5., 5.)),
+        });
+        assert!(screen.fit((0, 0), 1.).is_none(), "not on a screen yet");
+        let read = screen.fit((40, 30), 2.).unwrap();
+        assert!(screen.fit((40, 30), 2.).is_none());
+        assert_eq!(screen.pictures((40, 30)).0.size().width, 0);
         let event = read.await;
         std::fs::remove_file(&path).unwrap();
         screen.update(event);
-        let size = screen.picture((40, 30)).size();
-        assert_eq!((size.width, size.height), (40, 30));
+        let (sharp, blurred) = screen.pictures((40, 30));
+        for size in [sharp.size(), blurred.size()] {
+            assert_eq!((size.width, size.height), (40, 30));
+        }
+        assert!(screen.spot((40, 30)).is_some_and(|s| s.dark));
         let [_, r, g, b] = screen.seed().unwrap().rgb().to_be_bytes();
         assert!(g > r && g > b);
     }

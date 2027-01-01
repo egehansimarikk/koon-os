@@ -80,8 +80,8 @@ modules:
         # the clipboard history picker, cliphist for the history (Super+V),
         # and wlsunset, the night light of Kōon Settings, off by default (location from
         # KOON_LATITUDE / KOON_LONGITUDE in ~/.config/koon/hyprland/environment).
-        # satty, its screenshot editor, is not in Fedora; Print falls back to
-        # koon-capture.
+        # satty is not in Fedora: swappy is what koon-capture's Edit opens.
+        - swappy
         - fuzzel
         - cliphist
         - wlsunset
@@ -116,8 +116,10 @@ modules:
         - upower
         - wireplumber
         - bluez
-        # File dialogs, screenshots and screen sharing for Flatpak apps
-        # (files/shell/usr/share/xdg-desktop-portal/koon-portals.conf).
+        # File dialogs, screenshots, screen sharing and global shortcuts
+        # (apps/koon-shell/assets/portals/koon-portals.conf). dbus-tools has
+        # dbus-update-activation-environment, for start-koon-desktop.
+        - dbus-tools
         - xdg-desktop-portal-gtk
         - xdg-desktop-portal
         # Icons for the shell and apps, and the GTK 3 version of the
@@ -131,13 +133,22 @@ modules:
         # fonts, and the build fails without these.
         - google-noto-sans-fonts
         - google-noto-sans-mono-fonts
+        # The emoji of the search.
+        - google-noto-color-emoji-fonts
         - xdg-user-dirs
         - xdg-utils
         # Used by koon-shell: wl-copy copies results from the launcher,
         # wlr-randr sets resolution, refresh rate and scale in Kōon Settings.
         - wl-clipboard
-        - wtype
+        # The waves behind the media controls (koon-core's wave.rs).
+        - cava
+        # The Secret Service, where libsecret's programs (and koon-panel's keys)
+        # store passwords: nothing else here provides one. koon-lock opens it.
+        - gnome-keyring
+        - gnome-keyring-pam
         - libsecret
+        # A finger at the lock screen (/etc/pam.d/koon-lock-fingerprint).
+        - fprintd-pam
         - tesseract
         - tesseract-langpack-eng
         - tesseract-langpack-tur
@@ -176,7 +187,7 @@ modules:
       - koon-files.sh
       - koon-disk.sh
 
-  # Shell Edition overlay, copied to /: the greeter and portal settings, the
+  # Shell Edition overlay, copied to /: the greeter settings, the
   # shell defaults and wallpaper (etc/profile.d/koon-wallpaper.sh), the
   # Shell commands and stand-ins for the KDE Edition's commands
   # (61-koon-edition.just) and the edition marker read by koon-branding.sh.

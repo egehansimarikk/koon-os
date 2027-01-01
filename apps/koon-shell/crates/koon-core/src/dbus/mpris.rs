@@ -141,6 +141,118 @@ pub async fn current() -> Option<MediaInfo> {
     best
 }
 
+/// A player, and where it is in what it plays.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Player {
+    pub info: MediaInfo,
+    /// Object path of the track, which [`seek`] needs.
+    track: Option<String>,
+    pub length: Duration,
+    pub position: Duration,
+    pub can_seek: bool,
+}
+
+impl Player {
+    pub fn new(info: MediaInfo, length: Duration, position: Duration) -> Self {
+        Self {
+            info,
+            track: Some("/track".into()),
+            length,
+            position,
+            can_seek: true,
+        }
+    }
+}
+
+/// Every player, those that play first.
+pub async fn all() -> Vec<Player> {
+    let names = players().await;
+    let queries = names
+        .iter()
+        .map(|player| tokio::time::timeout(PLAYER_TIMEOUT, describe(player)));
+    let found = futures::future::join_all(queries).await;
+    let mut found: Vec<Player> = found.into_iter().filter_map(|p| p.ok()?).collect();
+    found.sort_by(|a, b| (a.info.status, &a.info.player).cmp(&(b.info.status, &b.info.player)));
+    found
+}
+
+/// Leaves those out that only report what another one plays (a browser and its
+/// integration, for example); if possible, one with a picture stays.
+pub fn without_duplicates(players: Vec<Player>) -> Vec<Player> {
+    let same = |a: &Player, b: &Player| {
+        let (one, other) = (&a.info.title, &b.info.title);
+        let named = !one.is_empty() && !other.is_empty();
+        let near = |a: Duration, b: Duration| a.abs_diff(b) <= Duration::from_secs(2);
+        named && (one.contains(other) || other.contains(one))
+            || !a.length.is_zero() && near(a.length, b.length) && near(a.position, b.position)
+    };
+    let mut kept: Vec<Player> = Vec::new();
+    for player in players {
+        match kept.iter_mut().find(|other| same(other, &player)) {
+            Some(other) if other.info.art.is_none() && player.info.art.is_some() => *other = player,
+            Some(_) => {}
+            None => kept.push(player),
+        }
+    }
+    kept
+}
+
+/// [`all`] now, when something changes, and every `refresh`, as no player says
+/// how far it is.
+pub fn all_stream(refresh: Duration) -> impl Stream<Item = Vec<Player>> {
+    let settle = Duration::from_millis(100);
+    let changed = follow("media players", changes(), settle, all, |a, b| a == b);
+    let ticks = stream::unfold((), move |()| async move {
+        tokio::time::sleep(refresh.max(Duration::from_secs(1))).await;
+        Some((all().await, ()))
+    });
+    stream::select(changed, ticks)
+}
+
+/// The player that plays, else one that waits: now, when something changes and,
+/// while it plays, every `refresh`, as no player says how far it is.
+pub fn first_stream(refresh: Duration) -> impl Stream<Item = Option<Player>> {
+    async fn first() -> Option<Player> {
+        let players = all().await.into_iter();
+        let mut players = players.filter(|p| p.info.status != PlaybackStatus::Stopped);
+        players.next()
+    }
+    let refresh = refresh.max(Duration::from_secs(1));
+    crate::stream::channel(1, async move |mut output| {
+        use futures::SinkExt;
+        let settle = Duration::from_millis(100);
+        let changed = follow("the media player", changes(), settle, first, |a, b| a == b);
+        let mut changed = std::pin::pin!(changed);
+        let mut plays = false;
+        loop {
+            let limit = if plays { refresh } else { Duration::MAX };
+            let player = match tokio::time::timeout(limit, changed.next()).await {
+                Ok(Some(player)) => player,
+                Ok(None) => return,
+                Err(_) => first().await,
+            };
+            plays = (player.as_ref()).is_some_and(|p| p.info.status == PlaybackStatus::Playing);
+            if output.send(player).await.is_err() {
+                return;
+            }
+        }
+    })
+}
+
+/// Goes to `position` of the track that `player` had when it was asked.
+pub async fn seek(player: Player, position: Duration) -> Result<(), String> {
+    let track = player.track.ok_or("the player does not name its track")?;
+    let track = zbus::zvariant::ObjectPath::try_from(track).map_err(|e| e.to_string())?;
+    let conn = session_bus().await.map_err(|e| e.to_string())?;
+    proxy(conn, &player.info.player, static_path(PATH), PLAYER)
+        .await
+        .map_err(|e| e.to_string())?
+        .call_method("SetPosition", &(track, position.as_micros() as i64))
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// [`current`] now and whenever it changes.
 pub fn stream() -> impl Stream<Item = Option<MediaInfo>> {
     // A track change comes as several signals.
@@ -168,6 +280,37 @@ async fn changes() -> zbus::Result<BoxStream<'static, ()>> {
 }
 
 async fn query(player: &str) -> Option<MediaInfo> {
+    Some(ask(player).await?.0)
+}
+
+async fn describe(player: &str) -> Option<Player> {
+    let (info, metadata) = ask(player).await?;
+    let conn = session_bus().await.ok()?;
+    let p = proxy(conn, player, static_path(PATH), PLAYER).await.ok()?;
+    let position: i64 = p.get_property("Position").await.unwrap_or(0);
+    let can_seek: bool = p.get_property("CanSeek").await.unwrap_or(false);
+    let time = |micros: i64| Duration::from_micros(micros.max(0).cast_unsigned());
+    let track = match metadata.get("mpris:trackid").map(|v| &**v) {
+        Some(Value::ObjectPath(path)) => Some(path.to_string()),
+        // Against the specification, but common.
+        Some(Value::Str(path)) => Some(path.to_string()),
+        _ => None,
+    };
+    let length = match metadata.get("mpris:length").map(|v| &**v) {
+        Some(Value::I64(length)) => time(*length),
+        Some(Value::U64(length)) => Duration::from_micros(*length),
+        _ => Duration::ZERO,
+    };
+    Some(Player {
+        info,
+        can_seek: can_seek && track.is_some() && !length.is_zero(),
+        track,
+        length,
+        position: time(position),
+    })
+}
+
+async fn ask(player: &str) -> Option<(MediaInfo, HashMap<String, OwnedValue>)> {
     let conn = session_bus().await.ok()?;
     let p = proxy(conn, player, static_path(PATH), PLAYER).await.ok()?;
     let status: String = p.get_property("PlaybackStatus").await.ok()?;
@@ -184,7 +327,7 @@ async fn query(player: &str) -> Option<MediaInfo> {
         Some(ArtUrl::File(path)) => Some(ArtUrl::File(outside(conn, player, path).await)),
         art => art,
     };
-    Some(MediaInfo {
+    let info = MediaInfo {
         player: player.to_string(),
         identity: if identity.is_empty() {
             player.trim_start_matches(PREFIX).to_string()
@@ -198,7 +341,8 @@ async fn query(player: &str) -> Option<MediaInfo> {
         status: PlaybackStatus::parse(&status),
         can_go_previous,
         can_go_next,
-    })
+    };
+    Some((info, metadata))
 }
 
 /// The file that a player calls `path`. A Flatpak app has a `/tmp` of its own
@@ -420,6 +564,35 @@ mod tests {
                 art_url: Some("file:///tmp/a.png".into()),
             }
         );
+    }
+
+    #[test]
+    fn a_browser_and_its_integration_are_one_player() {
+        let player = |name: &str, title: &str, at: u64, art: Option<&str>| Player {
+            info: MediaInfo {
+                player: name.into(),
+                identity: name.into(),
+                title: title.into(),
+                artist: String::new(),
+                album: String::new(),
+                art: art.map(|a| ArtUrl::File(a.into())),
+                status: PlaybackStatus::Playing,
+                can_go_previous: false,
+                can_go_next: false,
+            },
+            track: None,
+            length: Duration::from_secs(200),
+            position: Duration::from_secs(at),
+            can_seek: false,
+        };
+        let found = without_duplicates(vec![
+            player("a", "Song", 10, None),
+            player("b", "Song - Video site", 90, Some("/art.png")),
+            player("c", "Other", 150, None),
+            player("d", "", 151, None),
+        ]);
+        let names: Vec<&str> = found.iter().map(|p| p.info.player.as_str()).collect();
+        assert_eq!(names, ["b", "c"]);
     }
 
     #[test]

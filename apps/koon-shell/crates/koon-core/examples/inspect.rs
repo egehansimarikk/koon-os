@@ -8,7 +8,6 @@ use koon_core::{audio, config::Config, dbus, desktop, icons};
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let config = Config::load();
-    println!("config: {:?}\n", config.dock);
 
     let entries = desktop::load_all();
     let query = std::env::args().nth(1).unwrap_or_default();
@@ -44,13 +43,9 @@ async fn main() {
         entries.len()
     );
 
-    let pinned: Vec<_> = config
-        .dock
-        .pinned
-        .iter()
-        .filter(|id| entries.iter().any(|e| &e.id == *id))
-        .collect();
-    println!("pinned & installed: {pinned:?}");
+    let installed = |id: &str| entries.iter().any(|e| e.id == id);
+    let pinned = koon_core::dock_pins::load(&config.impulse, installed);
+    println!("pinned: {pinned:?}");
     println!("network: {:?}", dbus::network::status().await);
     println!("battery: {:?}", dbus::battery::status().await);
     println!("volume:  {:?}", audio::get().await);

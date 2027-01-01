@@ -172,17 +172,25 @@ fn polkit_agent_comes_back_after_a_crash() {
 #[test]
 fn idle_locking_comes_back_after_a_crash() {
     let mut session = Session::new("idle");
+    std::fs::write(session.dir.join("koon-keep-awake"), "").unwrap();
     session.program("koon-lock", "");
     session.program("swayidle", r#"[ "$n" -ge 2 ]"#);
     let mut command = session.command(r#""$KOON_SESSION_SCRIPT" --components"#);
     command.env("KOON_HYPRLAND_CONFIG_DIR", &session.dir);
     session.run(command);
+    // It decides itself whether the account wants that.
+    assert_eq!(session.starts("koon-lock"), ["--startup"]);
     let starts = session.starts("swayidle");
     assert_eq!(starts.len(), 2);
     assert!(
         starts[1].contains("before-sleep koon-lock --wait-locked"),
         "{starts:?}"
     );
+    // Not while the screens are to stay on, which ends with the session.
+    let awake = session.dir.join("koon-keep-awake");
+    let lock = format!("timeout 600 [ -e '{}' ] || koon-lock", awake.display());
+    assert!(starts[1].contains(&lock), "{starts:?}");
+    assert!(!awake.exists());
 }
 
 #[test]
@@ -293,7 +301,13 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
         "koon-welcome",
         r#"wc -l < "$DIR/busctl.log" > "$DIR/ready""#,
     );
-    for name in ["systemctl", "koon-notify", "koon-panel", "koon-dock"] {
+    for name in [
+        "systemctl",
+        "dbus-update-activation-environment",
+        "koon-notify",
+        "koon-panel",
+        "koon-dock",
+    ] {
         session.program(name, "");
     }
     session.program(
@@ -305,7 +319,7 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
     std::fs::copy(asset("session/start-koon-desktop"), &script).unwrap();
     std::fs::write(
         session.dir.join("environment"),
-        "XCURSOR_THEME=Custom\nXCURSOR_SIZE=36\n",
+        "XCURSOR_THEME=Custom\nXCURSOR_SIZE=36\nGREETING=merhaba dünya\n",
     )
     .unwrap();
     let mut login = |outer: Option<&str>| {
@@ -324,16 +338,24 @@ fn systemd_learns_of_the_session_unless_it_is_nested() {
         session.starts("systemctl")
     };
     assert!(login(Some("wayland-0")).is_empty());
+    // With what the user's environment file adds.
+    let names = "WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP \
+        DESKTOP_SESSION QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE GREETING";
     assert_eq!(
         login(None),
         [
             "--user stop koon-session.target graphical-session.target",
-            "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP XCURSOR_THEME XCURSOR_SIZE",
+            "--user unset-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE",
+            &format!("--user import-environment {names}"),
             "--user start koon-session.target",
             "--user start koon-dpms.service xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service",
         ]
     );
     assert_eq!(session.lines("ready"), ["3"]);
+    assert_eq!(
+        session.starts("dbus-update-activation-environment"),
+        [format!("--systemd {names}")]
+    );
 }
 
 #[test]

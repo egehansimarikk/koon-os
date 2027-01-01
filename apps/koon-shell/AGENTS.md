@@ -20,39 +20,35 @@ controls come from `../koon-theme`, the update loop from
 
 ```
 crates/koon-wayland   lib: Slint on layer-shell and session-lock surfaces
-                      (`Shell`, `LayerWindow`, `LockSurface`); tests/nested runs
-                      it in a headless Wayfire
-crates/koon-core      lib: `look` (palette, opacity, pace), `ui` (event loop,
-                      overlays, popovers), `ui/*.slint` (parts the programs
-                      share: shell, session = login and lock screen, media),
+                      (`Shell`, `LayerWindow`, `LockSurface`, `set_scrolling`);
+                      tests/nested runs it in a headless Wayfire
+crates/koon-core      lib: `impulse` (the options, see below), `look` (palette,
+                      opacity, pace), `ui` (event loop, overlays, popovers),
+                      `ui/*.slint` (parts the programs share: shell, ii, session,
+                      clock, notes), `theme_sync` (palette for GTK, Qt, kitty,
+                      fuzzel, editors), `finder` (the search of launcher,
+                      overview and start menu), `shelf` + `previews` (programs
+                      and window pictures of dock and taskbar), `clock_face` +
+                      `shapes` + `outline` (the clock, as paths), `services`,
+                      `ai`, `boards`, `weather` (what asks other servers),
                       `pictures`, `session_screen`, `media`, `art`, icons,
-                      .desktop/session parsing + fuzzy search,
-                      launcher history (frecency) + calc,
-                      launching, config (+ `save_patch`, toml_edit), IPC,
-                      D-Bus (NetworkManager/UPower/logind/BlueZ/power-profiles/timedated/
-                      MPRIS2/notify centre (`org.koon.Notify`)/koon-apps
-                      services (`dbus::apps`)/SNI tray
-                      watcher+host/`shell` reload signal), audio + sinks,
-                      brightness, PAM (dlopen), users, keyboard, toplevels,
-                      workspaces (ext-workspace-v1), dock pins (`dock_pins`,
-                      ~/.config/koon-shell/dock-pins.json), `state` (DND in
-                      ~/.local/state/koon-shell/dnd-state.json), `display`
-                      (wlr-randr + `[output:NAME]` in settings.ini), `sysinfo`,
-                      `setup` (session env file, wallpaper, settings.ini [input]),
-                      `hyprland` (config dir, ini editor, log out, light
-                      effects), `keybinds` (settings.ini shortcuts),
-                      `autostart` (startup apps in the autostart script),
-                      `night_light` (wlsunset, `[autostart] nightlight`),
-                      `perf` (light mode: software rendering/power-saver/
-                      `[appearance].performance_mode`)
-crates/koon-panel     bin (daemon): top bar (+ system tray strip) + Quick
-                      Settings / tray-menu popovers + click catcher + OSD
-                      surfaces; `--ctl <cmd>` IPC client
-crates/koon-dock      bin: bottom floating dock (Bottom anchor, resizes itself in steps of 8 icons;
-                      oversized surface + input region for name/menu/hide)
-crates/koon-launcher  bin: Overlay launcher, exclusive keyboard, toggles via IPC
-crates/koon-notify    bin (daemon, Background start): org.freedesktop.Notifications
-                      server + org.koon.NotificationCenter; toasts + drawer
+                      .desktop/session parsing, launcher history, calc,
+                      `launch`, config (+ `save_patch`, toml_edit), IPC, D-Bus
+                      (`dbus::*`), audio, brightness, PAM (dlopen), users,
+                      keyboard, toplevels, `state` (DND), `display` (wlr-randr),
+                      `sysinfo`, `setup` (session env file, wallpaper, [input]),
+                      `hyprland` (settings.ini editor, sockets, screens, window
+                      capture), `keybinds`, `autostart`, `night_light`, `perf`
+crates/koon-panel     bin (daemon): `bar` or `taskbar`, `tray`, `desktop`
+                      (wallpaper widgets) + `corners`, `overlay`, `osk`, `osd`,
+                      `tools` (region tools, wallpaper, dark mode), `upkeep`
+                      (updates, programs in conflict), `views/` (one module for
+                      each panel); `--ctl <cmd>` IPC client
+crates/koon-dock      bin (daemon): dock of the Illogical Impulse family, one on
+                      each screen, with window previews
+crates/koon-launcher  bin: Overlay search, exclusive keyboard, toggles via IPC
+crates/koon-notify    bin (daemon): org.freedesktop.Notifications server, pop-ups,
+                      and the history for the panel (`org.koon.Notify`)
 crates/koon-lock      bin: ext-session-lock-v1 lock screen, PAM auth (`lock` =
                       what is shown, `screens` = the lock and its surfaces)
 crates/koon-greeter   bin: greetd greeter (full-screen Overlay layer surface)
@@ -60,8 +56,9 @@ crates/koon-polkit-agent  bin (daemon, Background start): polkit authentication
                       agent (`agent` D-Bus, `helper` = polkit-agent-helper-1
                       conversation, `request` model); modal Overlay dialog.
                       `--demo` (password `koon`), `--process PID`
-crates/koon-settings  bin: Kōon Settings (sidebar, twelve pages, TR/EN
-                      `strings::Text`; `--page <id>`; sound/power/night/
+crates/koon-settings  bin: Kōon Settings (sidebar, pages, TR/EN
+                      `strings::Text`, names of the options in
+                      `pages/labels.rs`; `--page <id>`; sound/power/night/
                       startup state in `system.rs`, the clock in `datetime.rs`;
                       single instance via IPC socket `settings`)
 assets/session/       start-koon-desktop (session script), koon-shell.desktop
@@ -136,7 +133,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   the window. Streams, D-Bus calls and timers are `Task`s. `koon_core::ui` runs
   it: `run_overlay` for one overlay that comes and goes (launcher, greeter,
   prompt), `run` for the rest. `connect!` turns callbacks into messages;
-  `ui_bindings!`, `session_bindings!` and `media_bindings!` fill the shared
+  `ui_bindings!` and `session_bindings!` fill the shared
   globals, which the crate's root `.slint` file must export.
 - `sync` runs after every message, and Slint redraws only what differs. Keep
   what is expensive to compare in the state: a `ModelRc` (`ui::refreshed`,
@@ -145,8 +142,19 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   scales pictures badly and draws an SVG file anew every time.
 - `build.rs` includes `../../../koon-theme/compile_ui.rs`, which knows `@koon-theme`
   and `@koon-shell`.
-- Fonts: the default one is set by `ui::init_fonts` (`[appearance].font`, else
-  Inter or the system's), the monospace one is `Theme.mono`.
+- **Options (`koon_core::impulse`).** Defaults are in `assets/config/impulse.json`,
+  flat dotted keys; the user's differences in `~/.config/koon/impulse.json`. It is the
+  only source for what it has: never add a second key to `shell.toml`. Old
+  `shell.toml` keys are read by `Options::inherit`. A new option needs its default, its
+  entry in `impulse-activation.json` (when it takes effect), a name in
+  `koon-settings/src/pages/labels.rs` (a test compares them) and code that uses it. Save
+  with `Options::save` in `spawn_blocking`, then `dbus::shell::emit_reload`.
+- **Two families** (`panelFamily`): code that both have is shared (`shelf`, `previews`,
+  `finder`, `controls`); `Options::waffle()` tells them apart. The parts of Waffle are in
+  `ui/waffle.slint`, those of the other in `koon-core/ui/ii.slint`.
+- Fonts: the default one is set by `ui::init_fonts` (`appearance.fonts.main`, else
+  Inter or the system's), the monospace one is `Theme.mono`
+  (`appearance.fonts.monospace`).
 - **Live config:** every component starts with `Look::load()` and follows
   `look::stream()` (`shell.toml`, `theme.toml`, power profile). Long-running ones
   (panel, dock, notify) also follow `dbus::shell::reload_stream` and on
@@ -168,9 +176,9 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Surfaces: `Shell::layer(LayerOptions, new)` makes a component with a surface that
   exists only while it is shown; `update` changes size, margins, input region
   and keyboard mode while it is. Popovers use exclusive zone 0 so the compositor
-  keeps them clear of the panel/dock. In the panel, Quick Settings and the
-  tray menu share one click catcher and only one of them is open at a time.
-- Popovers (Quick Settings, tray menu, notification drawer) are a
+  keeps them clear of the panel/dock. In the panel the
+  tray menu, cards and views share one click catcher, and only one of them is open.
+- Popovers (sidebars, tray menu, cards) are a
   `ui::Popover` with a `Slide`: closing gives up the keyboard and the catcher at
   once, and the surface goes when the card has slid out. Opening it again
   meanwhile keeps the surface.
@@ -180,19 +188,17 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   motion is a `Task::after` of the same length, not a frame counter. A new
   surface starts its motion with `Entrance.play()`.
 - Self-sizing surfaces use `Length::Content` and the component's preferred size.
-  Never animate that size: Quick Settings grows its surface at once and shrinks
-  it when the sections have folded.
+  Never animate that size.
 - Each expiring toast has one `Task::after`, no tick.
+- What opens over the windows from the panel is a view (`koon-panel/src/views`): one module, one `.slint` file and one
+  surface each, only one open at a time. `views::timers` counts by the clock; only a visible timer has a tick.
+- `$XDG_RUNTIME_DIR/koon-keep-awake` keeps the screens on and unlocked (`services::keep_awake`); swayidle's
+  commands look for it and the session removes it at login.
 - The launcher selects the row under the pointer only after the pointer has
   moved, so rows that appear or scroll beneath a
   resting pointer don't steal the selection.
-- The dock's layer surface is larger than its card (room for the name
-  and context menu; margin 0, the bottom gap is inside the
-  surface). Its input region must cover
-  only what is interactive: the card, the whole surface while the menu is
-  open, the 2 px reveal strip while intelli-hidden. All its numbers (card
-  64 px, exclusive zone 80 px at the default 48 px icons) come from
-  `koon-dock/src/layout.rs`, which has tests; the view uses the same ones.
+- A hidden bar or dock leaves a strip of a few pixels at the edge (its input region)
+  that brings it back. The input region never covers more than what can be used.
 - Window lists: a component that shows no titles uses
   `toplevel::states_stream_on` (on its own connection, so `set_rectangle` can name its surface), one that shows only the focused window
   `toplevel::active_stream`. Plain `toplevel::stream` reports every title
@@ -233,8 +239,9 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Power profiles: `dbus::power_profiles` merges power-profiles-daemon and
   TuneD. With TuneD running all three profiles are always offered (old
   laptops have no `platform_profile`); never D-Bus-activate PPD next to it.
-- UI strings are English for now (koon-settings: `Text(en, tr)`, both required); keep them in one place per component
-  (a `strings` module).
+- UI strings are English and Turkish: `Text(en, tr)` in koon-settings, `locale::text(en, tr)` or a `strings`
+  module made with `koon_core::texts!` elsewhere. `language.ui` picks one.
+  Tests call `locale::set_language("en")`.
 - Rust edition 2024, MSRV 1.97 (the workspace's).
 - **Docs are bilingual:** `README.md` (English) and `README.tr.md` (Turkish)
   must describe the same features; update both together, and keep the
@@ -287,14 +294,16 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   SIGTERM it) and `KOON_SESSION_SCRIPT`; `koon_core::setup` writes
   `LANG`/`XKB_DEFAULT_LAYOUT` to the `environment` file there and the layout
   to `[input]`, so a source-checkout session edits its throwaway copy.
-- Hyprland provides ext-workspace-v1 and draws borders and shadows. The session runs `koon-welcome --autostart`.
+- Workspaces, window places and special workspaces come from Hyprland's sockets
+  (`hyprland::ipc`). Hyprland draws borders and shadows. The session runs `koon-welcome --autostart`.
 - BlueZ discovery is per D-Bus client and the panel's system-bus
   connection lives forever, so every `bluetooth::start_discovery` needs a
-  matching `stop_discovery` (Quick Settings stops it after `SCAN_WINDOW`,
+  matching `stop_discovery` (the Bluetooth dialog stops it after `SCAN_WINDOW`,
   on Back and on close). Pairing has no agent yet: Just Works devices only.
 - `koon-notify` always owns `org.koon.Notify` (`/org/koon/Notify`, iface
   `org.koon.Notify`: Get/Set/ToggleDoNotDisturb, `DoNotDisturbChanged`,
-  `Count` with PropertiesChanged, ToggleDrawer, ClearAll) and requests
+  `Count` and `Revision` with PropertiesChanged, ClearAll; the
+  history for the panel's sidebar: List, Picture, Dismiss, Act) and requests
   `org.freedesktop.Notifications` with ReplaceExisting **queued**: next to
   another daemon (plasmashell in a nested KDE test) it keeps running and
   takes over when that one leaves. It exits (status 0, not restarted) only
@@ -314,8 +323,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   late `SUCCESS` of an old one can't authorise anything. Test the UI with
   `--demo`, the D-Bus side with a mock authority on a private bus
   (`DBUS_SYSTEM_BUS_ADDRESS`).
-- Album art (`art`, `pictures::Cover`): the lock screen never loads a picture
-  from the web (`NowPlaying::offline`). A cover is scaled once, to the pixels
+- Album art (`art`, `pictures::Cover`): a cover is scaled once, to the pixels
   of the output, and never enlarged.
 - Avatars go through `pictures::avatar` (decoded by content): AccountsService icons
   have no extension.

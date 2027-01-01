@@ -5,8 +5,8 @@
 //! won `org.freedesktop.Notifications` (another daemon, e.g. plasmashell in a
 //! nested session, may hold that one; koon-notify then queues for it). The
 //! panel uses this interface for the bell icon (count, Do Not Disturb), the
-//! Quick Settings tile and to open the history drawer; `koon-settings` uses
-//! it for its Do Not Disturb switch.
+//! quick toggle and its list of notifications; `koon-settings` uses it for its
+//! Do Not Disturb switch.
 //!
 //! The name has no D-Bus `.service` file, so querying it never autostarts
 //! anything. [`stream`] follows the daemon live: it yields `None` while no
@@ -30,12 +30,39 @@ pub const OBJECT_PATH: &str = "/org/koon/Notify";
 /// Kōon control interface served by `koon-notify`.
 pub const INTERFACE: &str = "org.koon.Notify";
 
+/// A notification in the history, as `List` gives it.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, zbus::zvariant::Type,
+)]
+pub struct Note {
+    pub id: u32,
+    pub app: String,
+    pub summary: String,
+    pub body: String,
+    /// Seconds since 1970.
+    pub time: i64,
+    pub critical: bool,
+    /// A click on it does something.
+    pub opens: bool,
+    /// The labels of its buttons, for [`act`].
+    pub actions: Vec<String>,
+    /// [`picture`] has one.
+    pub pictured: bool,
+    /// It is not the icon of the app.
+    pub photo: bool,
+}
+
+/// Width, height and RGBA bytes.
+pub type Picture = (u32, u32, Vec<u8>);
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CenterState {
     /// Do Not Disturb: new notifications go to history without a popup.
     pub dnd: bool,
-    /// Notifications in the history drawer.
+    /// Notifications in the history.
     pub count: u32,
+    /// Differs whenever the history does.
+    pub revision: u32,
 }
 
 async fn center() -> zbus::Result<zbus::Proxy<'static>> {
@@ -48,7 +75,36 @@ pub async fn state() -> Option<CenterState> {
     let p = center().await.ok()?;
     let dnd: bool = p.call("GetDoNotDisturb", &()).await.ok()?;
     let count: u32 = p.get_property("Count").await.unwrap_or(0);
-    Some(CenterState { dnd, count })
+    let revision: u32 = p.get_property("Revision").await.unwrap_or(0);
+    Some(CenterState {
+        dnd,
+        count,
+        revision,
+    })
+}
+
+/// The history, newest first.
+pub async fn list() -> Result<Vec<Note>, String> {
+    let p = center().await.map_err(|e| e.to_string())?;
+    p.call("List", &()).await.map_err(|e| e.to_string())
+}
+
+/// The picture of a notification.
+pub async fn picture(id: u32) -> Option<Picture> {
+    let picture: Picture = center().await.ok()?.call("Picture", &id).await.ok()?;
+    let (width, height, bytes) = &picture;
+    let whole = bytes.len() as u64 == u64::from(*width) * u64::from(*height) * 4;
+    (whole && *width > 0 && *height > 0).then_some(picture)
+}
+
+/// Remove one notification.
+pub async fn dismiss(id: u32) -> Result<(), String> {
+    call("Dismiss", id).await
+}
+
+/// Press a button of a notification; `None` is a click on it.
+pub async fn act(id: u32, button: Option<u32>) -> Result<(), String> {
+    call("Act", (id, button.map_or(-1, u32::cast_signed))).await
 }
 
 /// Show a critical notification through whichever daemon owns
@@ -92,9 +148,9 @@ pub async fn toggle_dnd() -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Open or close the history drawer.
-pub async fn toggle_drawer() -> Result<(), String> {
-    call("ToggleDrawer", ()).await
+/// While a list of them is open, notifications do not pop up as well.
+pub async fn hold_popups(hold: bool) -> Result<(), String> {
+    call("HoldPopups", hold).await
 }
 
 /// Remove every notification from history.
@@ -130,7 +186,7 @@ pub fn stream() -> impl Stream<Item = Option<CenterState>> {
 
 /// Every event that may change [`state`]: our name changing owner and any
 /// signal sent from the Kōon object (`DoNotDisturbChanged`,
-/// `PropertiesChanged` for `Count`).
+/// `PropertiesChanged` for `Count` and `Revision`).
 async fn triggers() -> zbus::Result<stream::BoxStream<'static, ()>> {
     let conn = session_bus().await?;
     let owner = DBusProxy::new(conn)

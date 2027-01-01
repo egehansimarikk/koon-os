@@ -1,7 +1,7 @@
 // The frozen screen on which a region is selected: the picture stays as it is
 // inside the region and is dimmed around it.
 
-import { ButtonStyle, Icons, PillButton, PillIconButton, Theme } from "@koon/koon.slint";
+import { ButtonStyle, FocusRing, Icon, Icons, PillButton, PillIconButton, StateLayer, Theme } from "@koon/koon.slint";
 
 component Dim inherits Rectangle {
     background: Theme.scrim.with-alpha(0.5);
@@ -47,7 +47,73 @@ component KeyHint inherits HorizontalLayout {
     }
 }
 
+// A button of the toolbar of the Waffle family.
+component Tool inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    callback clicked();
+    width: 36px;
+    height: 32px;
+    border-radius: 4px;
+    background: root.on ? Theme.surface-container-highest : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { border-radius: root.border-radius; hovered: touch.has-hover; pressed: touch.pressed; ink: Theme.on-surface; }
+    Icon { source: root.icon; size: 18px; colorize: Theme.on-surface; }
+    if root.on: Rectangle {
+        y: parent.height - 4px;
+        width: 12px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.primary;
+    }
+    FocusRing { shown: scope.has-focus; radius: root.border-radius; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) { root.clicked(); return EventResult.accept; }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Divider inherits VerticalLayout {
+    alignment: center;
+    Rectangle { width: 9px; height: 24px; Rectangle { width: 1px; background: Theme.outline-variant; } }
+}
+
+// What a click selects.
+export struct ClickTarget { x: float, y: float, width: float, height: float, name: string, picture: bool }
+
 export component SelectWindow inherits Window {
+    // 0: a screenshot, 1: a region at once, 2: drawn around, 3: a colour
+    in property <int> mode;
+    in property <bool> aim-lines;
+    in property <[ClickTarget]> targets;
+    // The one under the pointer.
+    in property <int> target: -1;
+    in property <float> target-opacity: 0.3;
+    in property <float> picture-opacity: 0.8;
+    // Drawn around something.
+    in property <string> line;
+    in property <float> line-width: 6;
+    in property <bool> has-color;
+    in property <color> swatch;
+    in property <bool> can-edit;
+    callback pointed(x: float, y: float);
+    callback edit();
+    // The Waffle family has a toolbar with what else a region is for.
+    in property <bool> toolbar;
+    // What is selected is drawn on at once.
+    in property <bool> markup;
+    callback toggle-markup();
+    callback other(tool: string);
+
     in property <image> picture;
     // The region, in logical pixels.
     in property <bool> selected;
@@ -99,12 +165,37 @@ export component SelectWindow inherits Window {
         image-rendering: pixelated;
     }
 
-    if !root.selected: Dim { }
+    if !root.selected && root.mode != 3: Dim { }
+    for target[i] in root.selected ? [] : root.targets: Rectangle {
+        property <bool> under: root.target == i;
+        x: target.x * 1px;
+        y: target.y * 1px;
+        width: target.width * 1px;
+        height: target.height * 1px;
+        opacity: self.under ? 1 : target.picture ? root.picture-opacity : root.target-opacity;
+        border-width: self.under ? 2px : 1px;
+        border-color: target.picture ? Theme.tertiary : Theme.secondary;
+        border-radius: 4px;
+        background: self.under ? self.border-color.with-alpha(0.25) : transparent;
+        if target.name != "": Bubble {
+            x: 8px;
+            y: 8px;
+            width: min(name.preferred-width + 20px, parent.width - 16px);
+            height: 28px;
+            name := Text {
+                width: parent.width - 20px;
+                text: target.name;
+                color: Theme.on-surface;
+                font-size: Theme.text-caption;
+                overflow: elide;
+            }
+        }
+    }
     if root.selected: Dim { x: 0; y: 0; width: root.width; height: root.top; }
     if root.selected: Dim { x: 0; y: root.bottom; width: root.width; height: root.height - root.bottom; }
     if root.selected: Dim { x: 0; y: root.top; width: root.left; height: root.bottom - root.top; }
     if root.selected: Dim { x: root.right; y: root.top; width: root.width - root.right; height: root.bottom - root.top; }
-    if root.selected: Rectangle {
+    if root.selected && root.mode != 2: Rectangle {
         // Around the region, not on it; at the edges of the screen inside.
         x: max(root.left - 1px, 0px);
         y: max(root.top - 1px, 0px);
@@ -135,8 +226,50 @@ export component SelectWindow inherits Window {
                 }
             }
         }
+        property <float> at-x: self.mouse-x / 1px;
+        property <float> at-y: self.mouse-y / 1px;
+        changed at-x => { root.pointed(self.at-x, self.at-y); }
+        changed at-y => { root.pointed(self.at-x, self.at-y); }
         moved => { root.dragged(self.mouse-x / 1px, self.mouse-y / 1px); }
-        double-clicked => { root.confirmed(); }
+        double-clicked => { if (root.mode == 0) { root.confirmed(); } }
+    }
+
+    if root.aim-lines && touch.has-hover && root.mode != 2 && !(root.selected && !root.dragging): Rectangle {
+        Rectangle { x: touch.mouse-x; y: 0; width: 1px; height: 100%; background: Theme.primary.with-alpha(0.6); }
+        Rectangle { x: 0; y: touch.mouse-y; width: 100%; height: 1px; background: Theme.primary.with-alpha(0.6); }
+    }
+    if root.line != "": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        commands: root.line;
+        stroke: Theme.primary;
+        stroke-width: root.line-width * 1px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    if root.has-color: Bubble {
+        x: root.left + 20px + self.width > root.width ? root.left - self.width - 20px : root.left + 20px;
+        y: root.top + 20px + self.height > root.height ? root.top - self.height - 20px : root.top + 20px;
+        width: 128px;
+        height: 40px;
+        Rectangle {
+            x: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.outline;
+            background: root.swatch;
+        }
+        Text {
+            x: 40px;
+            text: root.dimensions;
+            color: Theme.on-surface;
+            font-family: Theme.mono;
+            font-size: Theme.text-body;
+        }
     }
 
     keys := FocusScope {
@@ -149,6 +282,8 @@ export component SelectWindow inherits Window {
                 root.copy();
             } else if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
                 root.save();
+            } else if (event.modifiers.control && (event.text == "e" || event.text == "E")) {
+                if (root.toolbar && !root.selected) { root.toggle-markup(); } else if (root.can-edit) { root.edit(); }
             } else if (event.text == " ") {
                 if (!event.repeat) { root.toggle-whole(); }
             } else if (event.text == Key.LeftArrow) {
@@ -165,6 +300,35 @@ export component SelectWindow inherits Window {
             return EventResult.accept;
         }
 
+        if root.toolbar && root.mode == 0 && !root.used && !root.dragging: Rectangle {
+            y: 12px;
+            width: tools.preferred-width;
+            height: 50px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.outline-variant;
+            background: Theme.surface-container;
+            TouchArea { }
+            tools := HorizontalLayout {
+                padding: 9px;
+                spacing: 4px;
+                Tool { icon: Icons.picture; label: "Snip"; on: true; }
+                Tool { icon: Icons.video; label: "Record"; clicked => { root.other("region-record"); } }
+                Divider { }
+                if root.can-edit: Tool {
+                    icon: Icons.edit;
+                    label: "Quick markup (Ctrl+E)";
+                    on: root.markup;
+                    clicked => { root.toggle-markup(); }
+                }
+                Tool { icon: Icons.search; label: "Image search"; clicked => { root.other("region-search"); } }
+                Tool { icon: Icons.colorize; label: "Color picker"; clicked => { root.other("pick-color"); } }
+                Tool { icon: Icons.text; label: "Text extractor"; clicked => { root.other("region-text"); } }
+                Divider { }
+                Tool { icon: Icons.close; label: "Close (Esc)"; clicked => { root.cancelled(); } }
+            }
+        }
+
         // Before anything is selected: what to do.
         if !root.used && !root.dragging: Bubble {
             y: parent.height - self.height - 48px;
@@ -174,14 +338,19 @@ export component SelectWindow inherits Window {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 20px;
-                Hint { text: "Drag to select a region"; }
-                KeyHint { key: "Space"; text: "Whole screen"; }
+                Hint {
+                    text: root.mode == 3 ? "Click to pick a colour"
+                        : root.mode == 2 ? "Draw around what you mean"
+                        : root.targets.length > 0 ? "Drag to select a region, or click something"
+                        : "Drag to select a region";
+                }
+                if root.mode < 2: KeyHint { key: "Space"; text: "Whole screen"; }
                 KeyHint { key: "Esc"; text: "Cancel"; }
             }
         }
 
         // The size, above the region or in its corner.
-        if root.selected: Bubble {
+        if root.selected && root.mode < 2: Bubble {
             x: max(root.gap, min(root.left, root.width - self.width - root.gap));
             y: root.top >= self.height + 8px ? root.top - self.height - 8px : root.top + root.gap;
             width: size-text.preferred-width + 20px;
@@ -195,7 +364,7 @@ export component SelectWindow inherits Window {
         }
 
         // What to do with the region: below it, above it, or in it.
-        if root.selected && !root.dragging: Bubble {
+        if root.selected && !root.dragging && root.mode == 0: Bubble {
             property <bool> below: root.height - root.bottom >= self.height + 2 * root.gap;
             property <bool> above: root.top >= self.height + 2 * root.gap + 36px;
             x: max(root.gap, min(root.right - self.width, root.width - self.width - root.gap));
@@ -221,6 +390,12 @@ export component SelectWindow inherits Window {
                     compact: true;
                     enabled: root.can-copy;
                     clicked => { root.copy(); }
+                }
+                if root.can-edit: PillButton {
+                    text: "Edit";
+                    style: ButtonStyle.tonal;
+                    compact: true;
+                    clicked => { root.edit(); }
                 }
                 PillButton {
                     text: "Save";

@@ -18,13 +18,10 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(skip)]
     pub impulse: crate::impulse::Options,
-    /// Terminal used for `Terminal=true` apps (invoked as `<terminal> -e <cmd>`).
-    pub terminal: String,
     /// Command for the "Lock" entry of the session menu.
     pub lock_command: String,
     pub appearance: AppearanceConfig,
     pub panel: PanelConfig,
-    pub dock: DockConfig,
     pub launcher: LauncherConfig,
     pub notify: NotifyConfig,
     pub osd: OsdConfig,
@@ -64,13 +61,8 @@ impl Motion {
 #[serde(default)]
 pub struct AppearanceConfig {
     pub accent: Accent,
-    /// Opacity of the blurred surfaces (panel, dock, launcher, lock card),
-    /// 0.50–0.95.
-    pub glass_opacity: f32,
     /// Compositor blur. Without it those surfaces are nearly opaque.
     pub blur: bool,
-    /// UI font family; empty = Inter ([`crate::fonts`]). Read at start-up.
-    pub font: String,
     pub motion: Motion,
     /// Performance mode for old hardware: always run in light mode
     /// ([`crate::perf`]).
@@ -81,27 +73,9 @@ impl Default for AppearanceConfig {
     fn default() -> Self {
         Self {
             accent: Accent::Auto,
-            glass_opacity: GLASS_OPACITY_DEFAULT,
             blur: true,
-            font: String::new(),
             motion: Motion::Smooth,
             performance_mode: false,
-        }
-    }
-}
-
-/// Default and allowed range of `[appearance].glass_opacity`.
-pub const GLASS_OPACITY_DEFAULT: f32 = 0.78;
-pub const GLASS_OPACITY_RANGE: (f32, f32) = (0.50, 0.95);
-
-impl AppearanceConfig {
-    /// `glass_opacity` clamped to [`GLASS_OPACITY_RANGE`].
-    pub fn glass(&self) -> f32 {
-        let (lo, hi) = GLASS_OPACITY_RANGE;
-        if self.glass_opacity.is_finite() {
-            self.glass_opacity.clamp(lo, hi)
-        } else {
-            GLASS_OPACITY_DEFAULT
         }
     }
 }
@@ -109,10 +83,6 @@ impl AppearanceConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct PanelConfig {
-    /// `strftime` format of the clock.
-    pub clock_format: String,
-    /// `strftime` format of the date next to the clock.
-    pub date_format: String,
     /// Show the date next to the clock.
     pub show_date: bool,
     /// Workspace pills (when the compositor has more than one workspace).
@@ -132,24 +102,6 @@ pub struct PanelConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
-pub struct DockConfig {
-    /// Desktop file IDs pinned to the dock, in order. Entries that are not
-    /// installed are skipped silently; `a.desktop|b.desktop` pins the first
-    /// installed alternative ([`crate::dock_pins::resolve`]).
-    pub pinned: Vec<String>,
-    /// Icon size in logical pixels; the dock is 12 px taller.
-    pub icon_size: u16,
-    /// Reserve screen space so maximised windows don't cover the dock.
-    /// Ignored when `intelli_hide` is on.
-    pub exclusive: bool,
-    /// Hide the dock while a window overlaps it. Touch the bottom edge to reveal it.
-    pub intelli_hide: bool,
-    /// Icons near the pointer grow and lift (the "wave").
-    pub magnification: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
 pub struct LauncherConfig {
     pub width: u32,
     pub height: u32,
@@ -159,11 +111,9 @@ pub struct LauncherConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct NotifyConfig {
-    /// Popup lifetime when the sender doesn't set one (milliseconds).
-    pub default_timeout_ms: u32,
-    /// Popups shown at once; older ones stay in history only.
+    /// Cards that pop up at once; older ones stay in the history only.
     pub max_visible: usize,
-    /// Notifications kept in the history drawer.
+    /// Notifications kept in the history.
     pub history_limit: usize,
     /// Do Not Disturb at first start. Afterwards the last toggle is kept
     /// in `~/.local/state/koon-shell/dnd-state.json` ([`crate::state`]).
@@ -193,8 +143,6 @@ impl NotifyPosition {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct OsdConfig {
-    /// How long the volume/brightness OSD stays up (milliseconds).
-    pub timeout_ms: u64,
     /// Percentage step of the volume and brightness keys.
     pub step: u8,
 }
@@ -205,10 +153,8 @@ pub struct LockConfig {
     /// PAM service; `/etc/pam.d/<service>` must exist, otherwise `login`
     /// is used.
     pub pam_service: String,
-    /// Background image; empty uses `$KOON_WALLPAPER`, then a gradient.
+    /// Background image; empty shows the wallpaper of the desktop.
     pub wallpaper: String,
-    pub clock_format: String,
-    pub date_format: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -226,11 +172,9 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             impulse: Default::default(),
-            terminal: "kitty".into(),
             lock_command: "koon-lock".into(),
             appearance: AppearanceConfig::default(),
             panel: PanelConfig::default(),
-            dock: DockConfig::default(),
             launcher: LauncherConfig::default(),
             notify: NotifyConfig::default(),
             osd: OsdConfig::default(),
@@ -243,8 +187,6 @@ impl Default for Config {
 impl Default for PanelConfig {
     fn default() -> Self {
         Self {
-            clock_format: "%H:%M".into(),
-            date_format: "%a %e %b".into(),
             show_date: true,
             show_workspaces: true,
             show_tray: true,
@@ -252,40 +194,6 @@ impl Default for PanelConfig {
             show_network: true,
             show_volume: true,
             status_interval_secs: 3,
-        }
-    }
-}
-
-impl Default for DockConfig {
-    fn default() -> Self {
-        Self {
-            pinned: [
-                "koon-settings.desktop",
-                // File manager.
-                "org.gnome.Nautilus.desktop|org.kde.dolphin.desktop|pcmanfm-qt.desktop\
-                 |thunar.desktop|nemo.desktop",
-                // Browser: distribution packages first, then Flatpaks.
-                "firefox.desktop|firefox-esr.desktop|org.mozilla.firefox.desktop\
-                 |chromium.desktop|chromium-browser.desktop|org.chromium.Chromium.desktop\
-                 |google-chrome.desktop|com.google.Chrome.desktop\
-                 |brave-browser.desktop|com.brave.Browser.desktop\
-                 |librewolf.desktop|io.gitlab.librewolf-community.desktop\
-                 |zen.desktop|app.zen_browser.zen.desktop\
-                 |vivaldi-stable.desktop|org.gnome.Epiphany.desktop",
-                // Terminal.
-                "kitty.desktop|foot.desktop|org.gnome.Ptyxis.desktop|org.gnome.Console.desktop\
-                 |org.kde.konsole.desktop|Alacritty.desktop",
-                // Text editor.
-                "org.gnome.TextEditor.desktop|org.kde.kate.desktop",
-                "code.desktop",
-            ]
-            .into_iter()
-            .map(String::from)
-            .collect(),
-            icon_size: 48,
-            exclusive: true,
-            intelli_hide: false,
-            magnification: true,
         }
     }
 }
@@ -303,7 +211,6 @@ impl Default for LauncherConfig {
 impl Default for NotifyConfig {
     fn default() -> Self {
         Self {
-            default_timeout_ms: 5000,
             max_visible: 3,
             history_limit: 100,
             do_not_disturb: false,
@@ -314,10 +221,7 @@ impl Default for NotifyConfig {
 
 impl Default for OsdConfig {
     fn default() -> Self {
-        Self {
-            timeout_ms: 1500,
-            step: 5,
-        }
+        Self { step: 5 }
     }
 }
 
@@ -326,8 +230,6 @@ impl Default for LockConfig {
         Self {
             pam_service: "koon-lock".into(),
             wallpaper: String::new(),
-            clock_format: "%H:%M".into(),
-            date_format: "%A, %e %B".into(),
         }
     }
 }
@@ -343,15 +245,19 @@ impl Default for GreeterConfig {
     }
 }
 
-/// Resolve a wallpaper setting: the configured path, then `$KOON_WALLPAPER`.
+/// The wallpaper: the one that is configured, else the one on the desktop,
+/// else `$KOON_WALLPAPER`.
 pub fn wallpaper_path(configured: &str) -> Option<PathBuf> {
-    let configured = configured.trim();
-    let from_env = std::env::var("KOON_WALLPAPER").unwrap_or_default();
-    [configured, from_env.trim()]
-        .into_iter()
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .find(|p| p.is_file())
+    let is_there = |path: &PathBuf| path.is_file();
+    Some(PathBuf::from(configured.trim()))
+        .filter(is_there)
+        .or_else(|| koon_theme::file::ThemeFile::load().wallpaper)
+        .filter(is_there)
+        .or_else(|| {
+            let fallback = std::env::var("KOON_WALLPAPER").unwrap_or_default();
+            Some(PathBuf::from(fallback.trim()))
+        })
+        .filter(is_there)
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -510,54 +416,8 @@ impl Config {
     pub fn load() -> Self {
         let mut cfg = Self::read_base();
         cfg.impulse = crate::impulse::Options::load();
-        let opts = &cfg.impulse;
-        if opts.changed("osd.timeout") || cfg.osd.timeout_ms == OsdConfig::default().timeout_ms {
-            cfg.osd.timeout_ms = (opts.number("osd.timeout") as u64).clamp(100, 60000);
-        }
-        if opts.changed("notifications.timeout")
-            || cfg.notify.default_timeout_ms == NotifyConfig::default().default_timeout_ms
-        {
-            cfg.notify.default_timeout_ms =
-                (opts.number("notifications.timeout") as u32).clamp(100, 600000);
-        }
-        if opts.waffle() && opts.enabled("waffles.bar.bottom") {
+        if cfg.impulse.waffle() {
             cfg.notify.position = NotifyPosition::BottomRight;
-        }
-        if opts.changed("dock.height") {
-            cfg.dock.icon_size = (opts.number("dock.height") as u16)
-                .saturating_sub(16)
-                .clamp(24, 96);
-        }
-        if opts.changed("dock.pinnedApps") {
-            cfg.dock.pinned = opts
-                .strings("dock.pinnedApps")
-                .map(|id| format!("{}.desktop", id.trim_end_matches(".desktop")))
-                .collect();
-        }
-        if opts.enabled("dock.pinnedOnStartup") || !opts.enabled("dock.hoverToReveal") {
-            cfg.dock.intelli_hide = false;
-        }
-        if opts.changed("time.format") || opts.enabled("time.secondPrecision") {
-            let mut time = crate::impulse::format_clock(opts.text("time.format"));
-            if opts.enabled("time.secondPrecision") && !time.contains("%S") {
-                time.push_str(":%S");
-            }
-            cfg.panel.clock_format = time.clone();
-            cfg.lock.clock_format = time;
-        }
-        if opts.changed("time.dateFormat") {
-            cfg.panel.date_format = crate::impulse::format_clock(opts.text("time.dateFormat"));
-            cfg.lock.date_format = cfg.panel.date_format.clone();
-        }
-        if opts.changed("appearance.fonts.main") {
-            cfg.appearance.font = opts.text("appearance.fonts.main").to_string();
-        }
-        if opts.enabled("appearance.transparency.enable") {
-            cfg.appearance.glass_opacity =
-                1. - opts.number("appearance.transparency.backgroundTransparency") as f32;
-        }
-        if opts.changed("apps.terminal") {
-            cfg.terminal = opts.text("apps.terminal").to_owned();
         }
         cfg
     }
@@ -588,19 +448,17 @@ mod tests {
 
     #[test]
     fn partial_config_uses_defaults() {
-        let cfg: Config = toml::from_str("[dock]\nicon_size = 32\n").unwrap();
-        assert_eq!(cfg.dock.icon_size, 32);
-        assert_eq!(cfg.panel.clock_format, "%H:%M");
-        assert_eq!(cfg.terminal, "kitty");
+        let cfg: Config = toml::from_str("[launcher]\nwidth = 500\n").unwrap();
+        assert_eq!(cfg.launcher.width, 500);
         assert_eq!(cfg.lock_command, "koon-lock");
         assert_eq!(cfg.notify.max_visible, 3);
-        assert_eq!(cfg.osd.timeout_ms, 1500);
+        assert_eq!(cfg.osd.step, 5);
     }
 
     #[test]
     fn new_sections_parse() {
         let cfg: Config = toml::from_str(
-            "[appearance]\naccent = \"rose\"\nglass_opacity = 2.0\nmotion = \"reduced\"\n\
+            "[appearance]\naccent = \"rose\"\nmotion = \"reduced\"\n\
              performance_mode = true\n\
              [notify]\nposition = \"bottom-right\"\n",
         )
@@ -608,23 +466,22 @@ mod tests {
         assert_eq!(cfg.appearance.accent, Accent::Rose);
         assert_eq!(cfg.appearance.motion, Motion::Reduced);
         assert!(cfg.appearance.performance_mode);
-        assert_eq!(cfg.appearance.glass(), GLASS_OPACITY_RANGE.1);
         assert_eq!(cfg.notify.position, NotifyPosition::BottomRight);
-        assert!(cfg.dock.magnification);
         assert!(cfg.panel.show_tray);
     }
 
     #[test]
     fn patch_keeps_comments_and_adds_keys() {
-        let src = "# my config\nterminal = \"foot\" # keep me\n\n[dock]\n# size\nicon_size = 44\n";
+        let src =
+            "# my config\nlock_command = \"foot\" # keep me\n\n[launcher]\n# size\nwidth = 440\n";
         let out = patch_document(
             src,
             &[
-                ConfigEdit::new("dock", "icon_size", 52_i64),
-                ConfigEdit::new("dock", "magnification", false),
+                ConfigEdit::new("launcher", "width", 520_i64),
+                ConfigEdit::new("panel", "show_tray", false),
                 ConfigEdit::new("appearance", "accent", Accent::Amber.to_string()),
-                ConfigEdit::new("appearance", "glass_opacity", 0.7000001_f64),
-                ConfigEdit::new("", "terminal", "kitty"),
+                ConfigEdit::new("other", "ratio", 0.7000001_f64),
+                ConfigEdit::new("", "lock_command", "koon-lock"),
             ],
         )
         .unwrap();
@@ -632,18 +489,18 @@ mod tests {
         assert!(out.contains("# keep me"));
         assert!(out.contains("# size"));
         let cfg: Config = toml::from_str(&out).unwrap();
-        assert_eq!(cfg.dock.icon_size, 52);
-        assert!(!cfg.dock.magnification);
+        assert_eq!(cfg.launcher.width, 520);
+        assert!(!cfg.panel.show_tray);
         assert_eq!(cfg.appearance.accent, Accent::Amber);
-        assert_eq!(cfg.appearance.glass_opacity, 0.7);
-        assert_eq!(cfg.terminal, "kitty");
+        assert!(out.contains("ratio = 0.7\n"));
+        assert_eq!(cfg.lock_command, "koon-lock");
     }
 
     #[test]
     fn patch_rejects_invalid_results() {
         // A string where a number belongs would make the shell fall back to
         // defaults, so it must not be written.
-        assert!(patch_document("", &[ConfigEdit::new("dock", "icon_size", "big")]).is_err());
+        assert!(patch_document("", &[ConfigEdit::new("launcher", "width", "big")]).is_err());
         assert!(patch_document("not = [valid", &[]).is_err());
     }
 

@@ -35,12 +35,17 @@ export component KoonWindow inherits Window {
     // What the page lies on. `see-through` if its alpha is to show what is behind.
     in property <brush> surface: Theme.surface;
     in property <bool> see-through;
+    // Without the strip a window is moved and closed with the keys.
+    in property <bool> show-strip: true;
+    // For a window whose page has no title of its own.
+    in property <string> strip-title;
+    in property <bool> strip-centered: true;
     // A side bar on the left goes on beside the strip.
     in property <length> side-width;
     // The page has nothing but its surface in the corners; a side bar takes this
     // as its `border-bottom-left-radius`.
     out property <length> corner: Theme.own-frame && !root.maximized ? 12px : 0px;
-    out property <length> frame-height: Theme.own-frame ? 36px : 0px;
+    out property <length> frame-height: Theme.own-frame && root.show-strip ? 36px : 0px;
     background: Theme.own-frame || root.see-through ? transparent : root.surface;
     no-frame: Theme.own-frame;
     // Wayland does not say when a window is back. If it still counted as
@@ -57,13 +62,22 @@ export component KoonWindow inherits Window {
         border-radius: root.corner;
     }
     VerticalLayout {
-        if Theme.own-frame: Rectangle {
+        if Theme.own-frame && root.show-strip: Rectangle {
             height: root.frame-height;
             Rectangle {
                 x: 0;
                 width: root.side-width;
                 border-top-left-radius: root.corner;
                 background: Theme.surface-container-low;
+            }
+            if root.strip-title != "": Text {
+                x: root.strip-centered ? (parent.width - self.width) / 2 : 16px;
+                text: root.strip-title;
+                color: Theme.on-surface;
+                font-size: Theme.text-body;
+                font-weight: 500;
+                vertical-alignment: center;
+                height: 100%;
             }
             WindowMoveArea {
                 TouchArea {

@@ -4,7 +4,7 @@
 //!
 //! `org.koon.Notify` is always owned (a second koon-notify exits). The
 //! standard name is requested with replacement and otherwise queued, so
-//! koon-notify keeps running (Do Not Disturb, drawer) next to another
+//! koon-notify keeps running (Do Not Disturb, history) next to another
 //! daemon and takes over notifications as soon as that daemon leaves.
 //!
 //! Method calls arrive on zbus' executor; they are turned into
@@ -15,10 +15,12 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::{SinkExt, Stream, StreamExt};
-use koon_core::dbus::notify_center::{BUS_NAME, INTERFACE, OBJECT_PATH};
+use koon_core::dbus::notify_center::{BUS_NAME, INTERFACE, Note, OBJECT_PATH, Picture};
+use koon_core::pictures::Pixels;
 use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::OwnedValue;
@@ -35,6 +37,25 @@ static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 /// already answers with the new value.
 pub static DND: AtomicBool = AtomicBool::new(false);
 pub static COUNT: AtomicU32 = AtomicU32::new(0);
+pub static REVISION: AtomicU32 = AtomicU32::new(0);
+/// The history, newest first, with the picture of each.
+pub static HISTORY: Mutex<Vec<(Note, Option<Pixels>)>> = Mutex::new(Vec::new());
+
+fn history() -> MutexGuard<'static, Vec<(Note, Option<Pixels>)>> {
+    HISTORY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Shows clients another history. Tells whether it is another one.
+pub fn publish(notes: Vec<(Note, Option<Pixels>)>) -> bool {
+    let mut old = history();
+    let same = old.len() == notes.len() && old.iter().zip(&notes).all(|(a, b)| a.0 == b.0);
+    if !same {
+        COUNT.store(notes.len() as u32, Ordering::Relaxed);
+        REVISION.fetch_add(1, Ordering::Relaxed);
+        *old = notes;
+    }
+    !same
+}
 
 /// Why a notification was closed (spec values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,9 +77,13 @@ pub enum ServerEvent {
     Failed(String),
     Notify(Box<Notification>),
     Close(u32),
-    ToggleDrawer,
+    /// A list of them is open, so they do not pop up as well.
+    Hold(bool),
     ClearAll,
     SetDnd(bool),
+    Dismiss(u32),
+    /// A click on a notification, or on one of its buttons.
+    Act(u32, Option<usize>),
 }
 
 struct Notifications {
@@ -163,10 +188,6 @@ impl Center {
         set_dnd(&self.tx, enabled);
     }
 
-    fn toggle_drawer(&self) {
-        let _ = self.tx.unbounded_send(ServerEvent::ToggleDrawer);
-    }
-
     fn clear_all(&self) {
         let _ = self.tx.unbounded_send(ServerEvent::ClearAll);
     }
@@ -200,12 +221,38 @@ impl Koon {
         enabled
     }
 
-    fn toggle_drawer(&self) {
-        let _ = self.tx.unbounded_send(ServerEvent::ToggleDrawer);
+    /// Whoever shows the list of them does not want popups beside it.
+    fn hold_popups(&self, hold: bool) {
+        let _ = self.tx.unbounded_send(ServerEvent::Hold(hold));
     }
 
     fn clear_all(&self) {
         let _ = self.tx.unbounded_send(ServerEvent::ClearAll);
+    }
+
+    /// The history, newest first.
+    fn list(&self) -> Vec<Note> {
+        history().iter().map(|(note, _)| note.clone()).collect()
+    }
+
+    /// Width, height and RGBA bytes; empty without a picture.
+    fn picture(&self, id: u32) -> Picture {
+        let history = history();
+        let entry = history.iter().find(|(note, _)| note.id == id);
+        entry
+            .and_then(|(_, picture)| picture.as_ref())
+            .map(|p| (p.width(), p.height(), p.as_bytes().to_vec()))
+            .unwrap_or_default()
+    }
+
+    fn dismiss(&self, id: u32) {
+        let _ = self.tx.unbounded_send(ServerEvent::Dismiss(id));
+    }
+
+    /// Press button `button` of a notification; below 0, the card itself.
+    fn act(&self, id: u32, button: i32) {
+        let button = usize::try_from(button).ok();
+        let _ = self.tx.unbounded_send(ServerEvent::Act(id, button));
     }
 
     #[zbus(property)]
@@ -213,10 +260,16 @@ impl Koon {
         DND.load(Ordering::Relaxed)
     }
 
-    /// Notifications in the history drawer.
+    /// Notifications in the history.
     #[zbus(property)]
     fn count(&self) -> u32 {
         COUNT.load(Ordering::Relaxed)
+    }
+
+    /// Another number whenever `List` would answer something else.
+    #[zbus(property)]
+    fn revision(&self) -> u32 {
+        REVISION.load(Ordering::Relaxed)
     }
 
     #[zbus(signal, name = "DoNotDisturbChanged")]
@@ -314,18 +367,18 @@ pub async fn emit_dnd(conn: zbus::Connection, enabled: bool) -> Result<(), Strin
     Ok(())
 }
 
-/// Tell clients that the history count changed (`PropertiesChanged`).
-pub async fn emit_count(conn: zbus::Connection) -> Result<(), String> {
+/// Tell clients that the history changed (`PropertiesChanged`).
+pub async fn emit_history(conn: zbus::Connection) -> Result<(), String> {
     let server = conn.object_server();
     let koon = server
         .interface::<_, Koon>(OBJECT_PATH)
         .await
         .map_err(|e| e.to_string())?;
-    koon.get()
-        .await
-        .count_changed(koon.signal_emitter())
-        .await
-        .map_err(|e| e.to_string())?;
+    // One look at both: clients ask again for each signal.
+    let served = koon.get().await;
+    let count = served.count_changed(koon.signal_emitter()).await;
+    let revision = served.revision_changed(koon.signal_emitter()).await;
+    count.and(revision).map_err(|e| e.to_string())?;
     if let Ok(center) = server.interface::<_, Center>(FDO_PATH).await {
         let _ = center
             .get()

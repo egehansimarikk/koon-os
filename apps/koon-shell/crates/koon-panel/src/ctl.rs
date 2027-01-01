@@ -8,15 +8,29 @@
 use koon_core::{audio, brightness, ipc};
 
 use crate::osd::OsdKind;
+use crate::overlay::Kind;
+use crate::tools::Tool;
+use crate::views::View;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
-    Deck(usize),
+    View(View),
+    /// The right sidebar with one of its tabs.
+    SideTab(usize),
+    Tool(Tool),
     VolumeUp,
     VolumeDown,
     VolumeMute,
     BrightnessUp,
     BrightnessDown,
+    /// The one on the screen.
+    Keyboard,
+    /// The widgets over the windows.
+    Overlay,
+    /// One of them, which stays there until it is asked for again.
+    Widget(Kind),
+    /// A recording began or ended.
+    Recording,
     QuickSettings,
     Notifications,
     /// Re-read `shell.toml` (koon-settings broadcasts this over D-Bus too).
@@ -24,20 +38,33 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [(&'static str, Command); 8] = [
+    pub const ALL: [(&'static str, Command); 17] = [
         ("volume-up", Command::VolumeUp),
         ("volume-down", Command::VolumeDown),
         ("volume-mute", Command::VolumeMute),
         ("brightness-up", Command::BrightnessUp),
         ("brightness-down", Command::BrightnessDown),
+        ("osk", Command::Keyboard),
+        ("recording", Command::Recording),
+        ("overlay", Command::Overlay),
+        // Its name in the past.
+        ("tools", Command::Overlay),
+        ("crosshair", Command::Widget(Kind::Crosshair)),
+        ("image", Command::Widget(Kind::Picture)),
         ("quick-settings", Command::QuickSettings),
         ("notifications", Command::Notifications),
         ("reload-config", Command::ReloadConfig),
+        ("calendar", Command::SideTab(0)),
+        ("todo", Command::SideTab(1)),
+        ("pomodoro", Command::SideTab(2)),
     ];
 
     pub fn parse(s: &str) -> Option<Command> {
-        if let Some(i) = crate::deck::VIEWS.iter().position(|&v| v == s.trim()) {
-            return Some(Self::Deck(i));
+        if let Some(view) = View::parse(s.trim()) {
+            return Some(Self::View(view));
+        }
+        if let Some((_, tool)) = Tool::ALL.iter().find(|(name, _)| *name == s.trim()) {
+            return Some(Self::Tool(*tool));
         }
         Self::ALL
             .iter()
@@ -49,7 +76,10 @@ impl Command {
 /// Client entry point; returns the process exit code.
 pub fn run(arg: Option<&str>) -> i32 {
     let Some(cmd) = arg.and_then(Command::parse) else {
-        let names: Vec<&str> = Command::ALL.iter().map(|(n, _)| *n).collect();
+        let names = Command::ALL.iter().map(|(name, _)| *name);
+        let names = names.chain(View::ALL.iter().map(|(name, _)| *name));
+        let names = names.chain(Tool::ALL.iter().map(|(name, _)| *name));
+        let names: Vec<&str> = names.collect();
         eprintln!("usage: koon-panel --ctl <{}>", names.join("|"));
         return 2;
     };
@@ -59,7 +89,14 @@ pub fn run(arg: Option<&str>) -> i32 {
     }
     // No panel: do it ourselves.
     match cmd {
-        Command::Deck(_) | Command::QuickSettings => {
+        Command::View(_)
+        | Command::SideTab(_)
+        | Command::Overlay
+        | Command::Widget(_)
+        | Command::Tool(_)
+        | Command::Keyboard
+        | Command::Notifications
+        | Command::QuickSettings => {
             eprintln!("koon-panel is not running");
             1
         }
@@ -77,11 +114,7 @@ pub fn run(arg: Option<&str>) -> i32 {
                 }
             };
             runtime.block_on(async {
-                if cmd == Command::Notifications {
-                    let _ = koon_core::dbus::notify_center::toggle_drawer().await;
-                } else {
-                    execute(cmd, 5).await;
-                }
+                execute(cmd, 5).await;
             });
             0
         }
@@ -106,7 +139,13 @@ pub async fn execute(cmd: Command, step: i8) -> (OsdKind, Option<u8>, bool) {
         }
         Command::BrightnessUp => (OsdKind::Brightness, brightness::change(step).await, false),
         Command::BrightnessDown => (OsdKind::Brightness, brightness::change(-step).await, false),
-        Command::Deck(_)
+        Command::View(_)
+        | Command::SideTab(_)
+        | Command::Recording
+        | Command::Overlay
+        | Command::Widget(_)
+        | Command::Tool(_)
+        | Command::Keyboard
         | Command::QuickSettings
         | Command::Notifications
         | Command::ReloadConfig => (OsdKind::Volume, None, false),

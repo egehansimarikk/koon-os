@@ -1,7 +1,6 @@
 //! Shared building blocks for the Kōon desktop shell.
 //!
-//! Every shell component (`koon-panel`, `koon-dock`, `koon-launcher`,
-//! `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`,
+//! Every shell component (`koon-panel`, `koon-dock`, `koon-notify`, `koon-lock`, `koon-greeter`, `koon-polkit-agent`,
 //! `koon-settings`) depends on this crate so that colours, window parts,
 //! desktop-entry handling and system integration behave identically
 //! everywhere.
@@ -13,12 +12,14 @@
 //! | [`ui`]         | Runs Slint programs on layer surfaces; `ui/shell.slint`     |
 //! | [`pictures`]   | Pictures scaled and rounded for the software renderer       |
 //! | [`session_screen`] | Clock, wallpaper and status of login and lock screen; `ui/session.slint` |
-//! | [`media`]      | What plays, for the media card of `ui/media.slint`         |
+//! | [`media`]      | What plays, and its picture                                 |
 //! | [`stream`]     | Streams made by a function that sends items                 |
 //! | [`icons`]      | Built-in symbolic SVG icons + freedesktop icon-theme lookup |
 //! | [`desktop`]    | `.desktop` file discovery, parsing and fuzzy search scoring |
 //! | [`history`]    | Launcher frecency history (`~/.local/state/koon-shell`)     |
-//! | [`calc`]       | Expression evaluator for the launcher calculator            |
+//! | [`calc`]       | Expression evaluator for the search                         |
+//! | [`clips`]      | The history of `koon-clip`                                  |
+//! | [`finder`]     | What the search finds: apps, actions, clipboard, emoji, sums |
 //! | [`sessions`]   | Wayland session discovery for the greeter                   |
 //! | [`launch`]     | Detached process spawning (desktop entries, shell commands) |
 //! | [`config`]     | `~/.config/koon/shell.toml` loading and comment-preserving edits |
@@ -32,24 +33,31 @@
 //! | [`keyboard`]   | Caps Lock detection and keyboard layout name                |
 //! | [`locale`]     | System locale for localised dates                           |
 //! | [`toplevel`]   | Open windows via `wlr-foreign-toplevel-management`          |
-//! | [`workspace`]  | Workspaces via `ext-workspace-v1`                           |
 //! | [`setup`]      | Session language/keyboard, wallpaper, pointer               |
 //! | [`state`]      | Runtime state kept across logins (Do Not Disturb)           |
 //! | [`display`]    | Monitors: modes and scale via `wlr-randr`                   |
 //! | [`sysinfo`]    | OS / CPU / GPU / memory summary for the About page          |
 
+pub mod ai;
 pub mod art;
 pub mod atomic;
 pub mod audio;
 pub mod autostart;
+pub mod boards;
 pub mod brightness;
 pub mod calc;
+pub mod clips;
 pub mod clock;
+pub mod clock_face;
+pub mod clock_styling;
 pub mod config;
+pub mod crosshair;
 pub mod dbus;
 pub mod desktop;
 pub mod display;
 pub mod dock_pins;
+pub mod finder;
+pub mod folders;
 pub mod history;
 pub mod hyprland;
 pub mod icons;
@@ -60,24 +68,34 @@ pub mod keyboard;
 pub mod launch;
 pub mod locale;
 pub mod look;
+pub mod mangohud;
 pub mod media;
 pub mod night_light;
+pub mod notes;
+pub mod outline;
 pub mod outputs;
 pub mod pam;
 pub mod perf;
 pub mod pictures;
+pub mod placement;
+pub mod previews;
 pub mod services;
 pub mod session_screen;
 pub mod sessions;
 pub mod setup;
+pub mod shapes;
+pub mod shelf;
 pub mod state;
 pub mod stream;
 pub mod sysinfo;
 pub mod theme_sync;
 pub mod toplevel;
 pub mod ui;
+pub mod usage;
 pub mod users;
-pub mod workspace;
+pub mod virtual_keys;
+pub mod wave;
+pub mod weather;
 
 /// Initialise logging for a shell component. Honours `RUST_LOG`
 /// (defaults to `info` for Kōon crates, `warn` for everything else).

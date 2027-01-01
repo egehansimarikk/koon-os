@@ -43,6 +43,15 @@ pub fn cover(picture: &DynamicImage, width: u32, height: u32) -> Pixels {
     pixels(&filled(picture, width, height).into_rgba8())
 }
 
+/// The same picture with fewer pixels.
+pub fn smaller(picture: &Pixels, width: u32, height: u32) -> Pixels {
+    let bytes = picture.as_bytes().to_vec();
+    match RgbaImage::from_raw(picture.width(), picture.height(), bytes) {
+        Some(picture) => cover(&picture.into(), width, height),
+        None => picture.clone(),
+    }
+}
+
 /// [`cover`] for a picture behind everything else.
 pub fn opaque(picture: &DynamicImage, width: u32, height: u32) -> Opaque {
     let picture = filled(picture, width, height).into_rgb8();
@@ -59,6 +68,43 @@ pub fn rounded(picture: &DynamicImage, width: u32, height: u32, radius: f32) -> 
         pixel.a = (f32::from(pixel.a) * inside).round() as u8;
     }
     cut
+}
+
+/// The picture as colours without shapes, `width`×`height` pixels, with round
+/// corners: for what lies behind text.
+pub fn backdrop(picture: &Pixels, width: u32, height: u32, radius: f32) -> Option<Pixels> {
+    let bytes = picture.as_bytes().to_vec();
+    let picture = from_rgba(picture.width(), picture.height(), bytes)?;
+    // As small as this, a blur costs nothing and enlarging does the rest.
+    let small = filled(&picture, width / 12, height / 12).blur(1.6);
+    let large = small.resize_exact(width.max(1), height.max(1), FilterType::CatmullRom);
+    Some(rounded(&large, width, height, radius))
+}
+
+/// The picture out of focus where it fills `width`×`height` pixels, `zoom`
+/// times larger than that needs. `radius` is how far its colours run, on a
+/// screen of 1080 lines.
+pub fn blurred(
+    picture: &DynamicImage,
+    (width, height): (u32, u32),
+    radius: f32,
+    zoom: f32,
+) -> Opaque {
+    // A colour is hardly seen beyond three deviations.
+    let deviation = radius.max(0.) / 3.3 * height as f32 / 1080.;
+    // A small picture takes no time, and enlarging it smooths it further.
+    let step = (deviation / 2.).max(1.);
+    let small = |length: u32| (length as f32 / step).ceil() as u32;
+    let (w, h) = (picture.width(), picture.height());
+    let part = |length: u32| ((length as f32 / zoom.max(1.)) as u32).max(1);
+    let middle = picture.crop_imm((w - part(w)) / 2, (h - part(h)) / 2, part(w), part(h));
+    let mut blurred = filled(&middle, small(width), small(height));
+    if deviation > 0.3 {
+        blurred = blurred.blur(deviation / step);
+    }
+    let large = blurred.resize_exact(width.max(1), height.max(1), FilterType::CatmullRom);
+    let large = large.into_rgb8();
+    SharedPixelBuffer::clone_from_slice(large.as_raw(), large.width(), large.height())
 }
 
 /// How much of a pixel is left when the corners of a picture are cut off.
@@ -192,6 +238,32 @@ pub struct Scalable {
     made: RefCell<Vec<(u32, Image)>>,
 }
 
+/// The icons of programs with these names, in `size` pixels, a few at a time.
+/// Those that are not there are left out.
+pub fn read_icons(
+    names: Vec<String>,
+    size: u32,
+) -> impl futures::Stream<Item = Vec<(String, Pixels)>> + Send + 'static {
+    use futures::SinkExt;
+    const AT_ONCE: usize = 12;
+    crate::stream::channel(2, async move |mut output| {
+        for names in names.chunks(AT_ONCE) {
+            let names = names.to_vec();
+            let read = move || {
+                let icons = names.into_iter().filter_map(|name| {
+                    let icon = icon(&name, size)?;
+                    Some((name, icon))
+                });
+                icons.collect::<Vec<_>>()
+            };
+            let icons = tokio::task::spawn_blocking(read).await.unwrap_or_default();
+            if output.send(icons).await.is_err() {
+                return;
+            }
+        }
+    })
+}
+
 impl Scalable {
     pub fn new(source: &Pixels) -> Self {
         let bytes = source.as_bytes().to_vec();
@@ -212,6 +284,55 @@ impl Scalable {
         let image = Image::from_rgba8_premultiplied(pixels(&fitted(&self.source, size, true)));
         made.push((size, image.clone()));
         image
+    }
+}
+
+/// An icon in its own colours, or in few that fit what is around it.
+pub struct Tinted {
+    source: Pixels,
+    plain: Scalable,
+    toned: RefCell<Option<(slint::Color, Scalable)>>,
+}
+
+impl Tinted {
+    pub fn new(source: &Pixels) -> Self {
+        Self {
+            source: source.clone(),
+            plain: Scalable::new(source),
+            toned: RefCell::default(),
+        }
+    }
+
+    /// The picture for a square of `size` logical pixels: nearly grey and with
+    /// a hint of `ink`, if there is one.
+    pub fn at(&self, size: f32, scale: f32, ink: Option<slint::Color>) -> Image {
+        let Some(ink) = ink else {
+            return self.plain.at(size, scale);
+        };
+        let known = self.toned.take().filter(|(color, _)| *color == ink);
+        let toned = known.unwrap_or_else(|| {
+            let mut picture = self.source.clone();
+            for pixel in picture.make_mut_slice() {
+                *pixel = tone(*pixel, ink);
+            }
+            (ink, Scalable::new(&picture))
+        });
+        let image = toned.1.at(size, scale);
+        self.toned.replace(Some(toned));
+        image
+    }
+}
+
+/// Four fifths of the colour go, and a tenth of `ink` comes.
+fn tone(pixel: slint::Rgba8Pixel, ink: slint::Color) -> slint::Rgba8Pixel {
+    let [r, g, b] = [pixel.r, pixel.g, pixel.b].map(f32::from);
+    let grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let mix = |own: f32, ink: u8| ((own * 0.2 + grey * 0.8) * 0.9 + f32::from(ink) * 0.1).round();
+    slint::Rgba8Pixel {
+        r: mix(r, ink.red()) as u8,
+        g: mix(g, ink.green()) as u8,
+        b: mix(b, ink.blue()) as u8,
+        a: pixel.a,
     }
 }
 

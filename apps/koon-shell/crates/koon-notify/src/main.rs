@@ -1,118 +1,76 @@
-//! koon-notify: the Kōon notification centre.
+//! koon-notify: the notifications of the Kōon desktop.
 //!
 //! Owns `org.freedesktop.Notifications` on the session bus, so every
-//! `notify-send`, browser, Steam… notification lands here. New notifications
-//! pop up as toasts in the top-right corner (below the panel, on the
-//! `Overlay` layer, at most `[notify].max_visible` at once) and are kept in a
-//! history drawer that the panel's bell opens. With Do Not Disturb on, only
-//! critical notifications pop up; the rest go straight to history.
+//! `notify-send`, browser, Steam… notification lands here. New ones pop up in
+//! a corner of the screen (beside the bar, on the `Overlay` layer), a card for
+//! each app, or one for each notification in the Waffle family. All of them
+//! are kept in a history that the panel lists, in the sidebar or the
+//! notification center; while that is open nothing pops up beside it
+//! (`HoldPopups`). With Do Not Disturb on, only critical ones pop up.
 //!
-//! No surface exists while there is nothing to show; the popups and the drawer
-//! have one each ([`koon_wayland`]).
+//! No surface exists while there is nothing to show ([`koon_wayland`]).
 //!
-//! Toasts slide in from the right while fading in and slide out when they are
-//! dismissed or expire; then the cards below close the gap. Each toast that
-//! expires has one timer, so a popup that just sits there costs nothing. The
-//! drawer slides out from below the panel and back before its surface goes
-//! ([`Popover`], like the panel's popovers).
+//! Cards slide in from the right while fading in, and out when they are
+//! dismissed or expire; then the cards below close the gap. Each notification
+//! that expires has one timer, so a card that just sits there costs nothing.
+//! Under the pointer a card stays, and goes when the pointer does.
 
 mod notification;
 mod server;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use koon_core::config::{Config, NotifyConfig, NotifyPosition};
+use chrono::{Local, Locale};
+use koon_core::config::{Config, NotifyPosition};
+use koon_core::connect;
+use koon_core::dbus::notify_center::Note;
 use koon_core::look::{self, Look as ShellLook};
-use koon_core::pictures::Scalable;
-use koon_core::ui::{self, Popover, present, truncate};
+use koon_core::notes::{self, DISC, PHOTO};
+use koon_core::pictures::{self, Pixels, Scalable};
+use koon_core::ui::{self, present};
 use koon_m3::{Dispatch, Program, Task, sync_keyed};
-use koon_wayland::{
-    Anchor, KeyboardInteractivity, Layer, LayerOptions, LayerWindow, Length, Margin,
-};
-use slint::{ComponentHandle, Image, Model, ModelRc, PlatformError, SharedString, VecModel};
+use koon_wayland::{Anchor, Layer, LayerOptions, LayerWindow, Length, Margin, OutputChoice};
+use slint::{ComponentHandle, Image, Model, ModelRc, PlatformError, VecModel};
 
-use notification::{Notification, PICTURE_SIZE, Urgency};
+use notification::{Notification, Urgency};
 use server::{CloseReason, ServerEvent};
 
 slint::include_modules!();
 koon_core::ui_bindings!();
+koon_core::note_bindings!();
 
-/// UI strings.
-mod strings {
-    pub const TITLE: &str = "Notifications";
-    pub const EMPTY: &str = "No notifications";
-    pub const CLEAR_ALL: &str = "Clear All";
-    pub const DND: &str = "Do Not Disturb";
-    pub const UNNAMED: &str = "Notification";
-    pub const DISMISS: &str = "Dismiss";
-    pub const CLOSE: &str = "Close";
-}
-
-/// Width of a popup and its distance from the panel and the screen's edge.
-const TOAST_WIDTH: u32 = 340;
-const TOAST_MARGIN: i32 = 12;
-/// Like the panel's popovers.
-const DRAWER_WIDTH: u32 = 380;
-const DRAWER_MARGIN: i32 = 8;
-/// How long a toast takes to slide out (`Theme.medium`), and the frame in
-/// which it ends.
+/// Width of a card in the one family and in the other, and how far it is from
+/// the edge of the screen.
+const WIDTH: (u32, u32) = (390, 364);
+const MARGIN: (i32, i32) = (4, 16);
+/// How long a card takes to slide out (`Theme.medium`), and the frame in which
+/// it ends.
 const LEAVING: Duration = Duration::from_millis(200);
 const FRAME: Duration = Duration::from_millis(20);
-/// More of a text is never seen.
-const LONGEST: usize = 600;
+/// How often the cards that stay say anew how old they are.
+const AGE: Duration = Duration::from_secs(60);
 
 fn main() -> Result<(), String> {
     koon_core::init_logging();
     ui::run(|shell, dispatch| {
         shell.refuse_clipboard();
         let (center, task) = Center::new();
-        let options = Config::load().impulse;
-        let toasts = LayerOptions {
-            output: if options.enabled("notifications.monitor.enable")
-                && !options.text("notifications.monitor.name").is_empty()
-            {
-                koon_wayland::OutputChoice::Named(options.text("notifications.monitor.name").into())
-            } else {
-                Default::default()
-            },
+        let options = LayerOptions {
             layer: Layer::Overlay,
-            width: Length::Px(TOAST_WIDTH),
             height: Length::Content,
             ..LayerOptions::new("koon-notify")
         };
-        let drawer = LayerOptions {
-            layer: Layer::Overlay,
-            anchor: Anchor::TOP | Anchor::RIGHT | Anchor::BOTTOM,
-            width: Length::Px(DRAWER_WIDTH),
-            height: Length::Fill,
-            margin: Margin {
-                top: DRAWER_MARGIN,
-                right: DRAWER_MARGIN,
-                bottom: DRAWER_MARGIN,
-                left: 0,
-            },
-            keyboard: KeyboardInteractivity::OnDemand,
-            ..LayerOptions::new("koon-notify-drawer")
-        };
-        let toasts = shell.layer(toasts, || toast_window(&dispatch))?;
-        let drawer = shell.layer(drawer, || drawer_window(&dispatch))?;
-        let send = dispatch.clone();
-        drawer.on_closed(move || send.send(Message::DrawerGone));
-        let windows = Windows {
-            center,
-            toasts,
-            drawer,
-        };
-        Ok((windows, task))
+        let popups = shell.layer(options, || window(&dispatch))?;
+        Ok((Windows { center, popups }, task))
     })
 }
 
 struct Windows {
     center: Center,
-    toasts: LayerWindow<ToastWindow>,
-    drawer: LayerWindow<DrawerWindow>,
+    popups: LayerWindow<PopupWindow>,
 }
 
 impl Program for Windows {
@@ -124,25 +82,9 @@ impl Program for Windows {
 
     fn sync(&mut self) {
         let center = &self.center;
-        let position = center.config.position;
-        self.toasts.update(|options| {
-            let m = TOAST_MARGIN;
-            let (edge, top, bottom) = match position {
-                NotifyPosition::TopRight => (Anchor::TOP, m, 0),
-                NotifyPosition::BottomRight => (Anchor::BOTTOM, 0, m),
-            };
-            options.anchor = edge | Anchor::RIGHT;
-            options.margin = Margin {
-                top,
-                right: m,
-                bottom,
-                left: 0,
-            };
-        });
-        let any = !center.toasts.is_empty();
-        present(&self.toasts, any, |ui| center.sync_toasts(ui), |_| {});
-        let shown = center.drawer.is_shown();
-        present(&self.drawer, shown, |ui| center.sync_drawer(ui), |_| {});
+        self.popups.update(|options| center.place(options));
+        let any = !center.popups.is_empty();
+        present(&self.popups, any, |ui| center.sync_popups(ui), |_| {});
     }
 }
 
@@ -150,19 +92,24 @@ impl Program for Windows {
 enum Message {
     Look(Box<ShellLook>),
     Server(ServerEvent),
-    /// A toast's time may be up.
+    /// The time of a notification may be up.
     Expire,
-    /// The toast with this key has slid out.
+    /// The card with this key has slid out.
     Gone(i32),
-    /// User closed a toast or history entry.
+    /// The pointer came onto a card or left it.
+    Hover(i32, bool),
+    /// Unfold a card, or fold it.
+    Toggle(i32),
+    /// Dismiss everything on a card.
+    DismissAll(i32),
     Dismiss(u32),
-    /// User clicked a card.
+    /// The user clicked a notification.
     Click(u32),
-    /// User clicked the n-th button of a card.
+    /// The user clicked its n-th button.
     Act(u32, usize),
-    CloseDrawer,
-    /// The drawer has closed.
-    DrawerGone,
+    Copy(u32),
+    /// The cards are a minute older.
+    Aged,
     ClearAll,
     SetDnd(bool),
     Emitted(Result<(), String>),
@@ -171,77 +118,127 @@ enum Message {
     ReloadConfig,
 }
 
-/// A notification and what its card shows.
+/// A notification, as others get to see it and with its picture.
 struct Entry {
     n: Notification,
-    picture: Option<Scalable>,
-    actions: ModelRc<SharedString>,
+    note: Note,
+    disc: Option<Scalable>,
+    photo: Option<Scalable>,
 }
 
 impl Entry {
     fn new(n: Notification) -> Rc<Self> {
-        let actions = n.buttons().map(|(_, label)| truncate(label, 40).into());
+        let note = Note {
+            id: n.id,
+            app: n.app_name.clone(),
+            summary: n.summary.clone(),
+            body: n.body.clone(),
+            time: n.received.timestamp(),
+            critical: n.urgency == Urgency::Critical,
+            opens: n.has_default_action(),
+            actions: n.buttons().map(|(_, label)| label.clone()).collect(),
+            pictured: n.drawn.is_some(),
+            photo: n.drawn.as_ref().is_some_and(|(_, photo)| *photo),
+        };
+        let picture = n.drawn.as_ref().and_then(|(p, photo)| {
+            let bytes = p.as_bytes().to_vec();
+            Some((pictures::from_rgba(p.width(), p.height(), bytes)?, *photo))
+        });
+        let photo = picture.as_ref().filter(|(_, photo)| *photo).map(|(p, _)| {
+            let cut = pictures::rounded(p, 2 * PHOTO, 2 * PHOTO, 8.);
+            Scalable::new(&cut)
+        });
+        let disc = picture.map(|(p, photo)| Scalable::new(&notes::disc(&p, photo, DISC)));
         Rc::new(Self {
-            picture: n.drawn.as_ref().map(Scalable::new),
-            actions: ModelRc::new(VecModel::from_iter(actions)),
             n,
+            note,
+            disc,
+            photo,
         })
     }
 
-    fn note(&self, scale: f32) -> Note {
-        let n = &self.n;
-        let app = if n.app_name.is_empty() {
-            strings::UNNAMED
-        } else {
-            &n.app_name
-        };
-        let body = truncate(&n.body, LONGEST);
-        let body: Vec<&str> = body.split_whitespace().collect();
-        Note {
-            id: n.id.cast_signed(),
-            key: n.id.cast_signed(),
-            origin: format!("{} · {}", truncate(app, 24), n.received.format("%H:%M")).into(),
-            summary: truncate(&n.summary, LONGEST).into(),
-            body: body.join(" ").into(),
-            picture: self
-                .picture
-                .as_ref()
-                .map_or_else(Image::default, |p| p.at(PICTURE_SIZE as f32, scale)),
-            actions: self.actions.clone(),
-            critical: n.urgency == Urgency::Critical,
-            opens: n.has_default_action(),
-            leaving: false,
-        }
+    fn public(&self) -> (Note, Option<Pixels>) {
+        let picture = self.n.drawn.as_ref().map(|(picture, _)| picture.clone());
+        (self.note.clone(), picture)
     }
 }
 
-/// A popup on screen.
-struct Toast {
-    entry: Rc<Entry>,
+/// A card on the screen.
+struct Popup {
     key: i32,
+    /// Newest first, and all of the same app.
+    entries: Vec<Rc<Entry>>,
+    unfolded: bool,
+    hovered: bool,
     leaving: bool,
+    /// What is drawn, for a screen of this scale, until something changes.
+    /// Cards that stay the same are not drawn again.
+    drawn: RefCell<Option<(f32, NoteGroup)>>,
+}
+
+impl Popup {
+    fn has(&self, id: u32) -> bool {
+        self.entries.iter().any(|e| e.n.id == id)
+    }
+
+    fn changed(&mut self) {
+        self.drawn = RefCell::new(None);
+    }
+
+    fn group(&self, scale: f32, waffle: bool, locale: Locale) -> NoteGroup {
+        if let Some((s, group)) = &*self.drawn.borrow()
+            && *s == scale
+        {
+            return group.clone();
+        }
+        let now = Local::now();
+        let notes: Vec<&Note> = self.entries.iter().map(|e| &e.note).collect();
+        let app = notes.first().map_or("", |n| &n.app);
+        let picture = |of: fn(&Entry) -> &Option<Scalable>, size: u32| {
+            let picture = self.entries.iter().find_map(|e| of(e).as_ref());
+            picture.map_or_else(Image::default, |p| p.at(size as f32, scale))
+        };
+        let disc = picture(|e| &e.disc, DISC);
+        let mut group = note_group(app, &notes, self.unfolded, &|_| false, disc, now, locale);
+        if waffle && let Some(note) = notes.first() {
+            let photo = picture(|e| &e.photo, PHOTO);
+            // Its buttons are seen at once.
+            let unfolded = self.unfolded == note.actions.is_empty();
+            let line = note_line(note, unfolded, photo, now, locale);
+            group.lines = [line].as_slice().into();
+        }
+        group.key = self.key;
+        group.leaving = self.leaving;
+        *self.drawn.borrow_mut() = Some((scale, group.clone()));
+        group
+    }
 }
 
 struct Center {
-    config: NotifyConfig,
+    config: Config,
+    locale: Locale,
     look: ShellLook,
     conn: Option<zbus::Connection>,
     /// We own `org.freedesktop.Notifications` (else we are queued for it).
     owns_standard_name: bool,
     /// Newest first.
     history: Vec<Rc<Entry>>,
-    /// Popups, newest first; leaving ones stay until they have slid out.
-    toasts: Vec<Toast>,
+    /// Newest first; leaving ones stay until they have slid out.
+    popups: Vec<Popup>,
     next_key: i32,
     dnd: bool,
-    drawer: Popover,
+    /// The list of them is open.
+    held: bool,
+    /// [`Message::Aged`] is on its way.
+    aging: bool,
 }
 
 impl Center {
     fn new() -> (Self, Task<Message>) {
-        let config = Config::load().notify;
+        let config = Config::load();
+        koon_core::locale::set_language(config.impulse.text("language.ui"));
         // The last toggle wins over the configured default.
-        let dnd = koon_core::state::load_dnd().unwrap_or(config.do_not_disturb);
+        let dnd = koon_core::state::load_dnd().unwrap_or(config.notify.do_not_disturb);
         server::DND.store(dnd, Ordering::Relaxed);
         let tasks = [
             Task::run(server::stream(), Message::Server),
@@ -253,32 +250,34 @@ impl Center {
         (Center::with(config, dnd), Task::batch(tasks))
     }
 
-    fn with(config: NotifyConfig, dnd: bool) -> Self {
+    fn with(config: Config, dnd: bool) -> Self {
         Center {
             config,
+            locale: koon_core::locale::system_locale(),
             look: ShellLook::load(),
             conn: None,
             owns_standard_name: false,
             history: Vec::new(),
-            toasts: Vec::new(),
+            popups: Vec::new(),
             next_key: 0,
             dnd,
-            drawer: Popover::Closed,
+            held: false,
+            aging: false,
         }
     }
 
-    fn timeout_of(&self, n: &Notification) -> Option<Duration> {
-        n.timeout.map(|t| {
-            if t.is_zero() {
-                Duration::from_millis(u64::from(self.config.default_timeout_ms.max(1000)))
-            } else {
-                t
-            }
-        })
+    fn waffle(&self) -> bool {
+        self.config.impulse.waffle()
     }
 
-    /// Wake up when toast `n` runs out. A toast that was replaced or
-    /// dismissed meanwhile is simply not due yet, or gone.
+    fn timeout_of(&self, n: &Notification) -> Option<Duration> {
+        let usual = self.config.impulse.number("notifications.timeout");
+        let usual = Duration::from_millis(usual.clamp(100., 600_000.) as u64);
+        n.timeout.map(|t| if t.is_zero() { usual } else { t })
+    }
+
+    /// Wake up when the time of `n` is up. One that was replaced or dismissed
+    /// meanwhile is simply not due yet, or gone.
     fn expire_later(&self, n: &Notification) -> Task<Message> {
         match self.timeout_of(n) {
             Some(limit) => Task::after(limit, Message::Expire),
@@ -286,33 +285,32 @@ impl Center {
         }
     }
 
-    /// Ids of toasts that are on screen and not leaving.
-    fn visible(&self) -> impl Iterator<Item = &Toast> {
-        self.toasts.iter().filter(|t| !t.leaving)
-    }
-
-    /// Start the slide-out of toasts. Their cards go when it has been seen.
+    /// Takes notifications off the cards. A card with nothing left slides out
+    /// and goes when that has been seen.
     fn leave(&mut self, which: impl Fn(&Notification) -> bool) -> Task<Message> {
         let mut tasks = Vec::new();
-        for t in &mut self.toasts {
-            if !t.leaving && which(&t.entry.n) {
-                t.leaving = true;
+        for popup in self.popups.iter_mut().filter(|p| !p.leaving) {
+            if popup.entries.iter().all(|e| which(&e.n)) {
+                popup.leaving = true;
                 let time = LEAVING.mul_f32(self.look.pace) + FRAME;
-                tasks.push(Task::after(time, Message::Gone(t.key)));
+                tasks.push(Task::after(time, Message::Gone(popup.key)));
+            } else {
+                popup.entries.retain(|e| !which(&e.n));
             }
+            popup.changed();
         }
         Task::batch(tasks)
     }
 
-    /// Older popups beyond the limit slide out.
+    /// Older cards beyond the limit slide out.
     fn leave_surplus(&mut self) -> Task<Message> {
-        let max = self.config.max_visible.max(1);
-        let old: Vec<u32> = self.visible().skip(max).map(|t| t.entry.n.id).collect();
+        let max = self.config.notify.max_visible.max(1);
+        let old = self.popups.iter().filter(|p| !p.leaving).skip(max);
+        let old: Vec<u32> = old.flat_map(|p| p.entries.iter().map(|e| e.n.id)).collect();
+        if old.is_empty() {
+            return Task::none();
+        }
         self.leave(|n| old.contains(&n.id))
-    }
-
-    fn sync_count(&self) {
-        server::COUNT.store(self.history.len() as u32, Ordering::Relaxed);
     }
 
     fn emit(&self, fut: impl FnOnce(zbus::Connection) -> Task<Message>) -> Task<Message> {
@@ -326,16 +324,33 @@ impl Center {
         self.emit(|conn| Task::perform(server::emit_closed(conn, id, reason), Message::Emitted))
     }
 
-    /// Handle `message`, then tell D-Bus clients if the history count
-    /// changed.
+    /// Handle `message`, then tell D-Bus clients if the history changed.
     fn update(&mut self, message: Message) -> Task<Message> {
-        let before = self.history.len();
-        let task = self.handle(message);
-        if self.history.len() == before {
+        let mut task = self.handle(message);
+        if !self.aging && !self.popups.is_empty() {
+            self.aging = true;
+            task = Task::batch([task, Task::after(AGE, Message::Aged)]);
+        }
+        if !server::publish(self.history.iter().map(|e| e.public()).collect()) {
             return task;
         }
-        let count = self.emit(|conn| Task::perform(server::emit_count(conn), Message::Emitted));
-        Task::batch([task, count])
+        let changed = self.emit(|conn| Task::perform(server::emit_history(conn), Message::Emitted));
+        Task::batch([task, changed])
+    }
+
+    /// The time of these is up.
+    fn expire(&mut self, ids: &[u32]) -> Task<Message> {
+        if ids.is_empty() {
+            return Task::none();
+        }
+        let leave = self.leave(|n| ids.contains(&n.id));
+        // Transient notifications vanish entirely once their popup ends.
+        self.history
+            .retain(|e| !(e.n.transient && ids.contains(&e.n.id)));
+        let closed = ids
+            .iter()
+            .map(|id| self.emit_closed(*id, CloseReason::Expired));
+        Task::batch(closed.chain([leave]).collect::<Vec<_>>())
     }
 
     fn handle(&mut self, message: Message) -> Task<Message> {
@@ -346,33 +361,52 @@ impl Center {
             }
             Message::Server(event) => self.on_server(event),
             Message::Gone(key) => {
-                self.toasts.retain(|t| t.key != key);
+                self.popups.retain(|p| p.key != key);
+                Task::none()
+            }
+            Message::Aged => {
+                self.aging = false;
+                self.popups.iter_mut().for_each(Popup::changed);
                 Task::none()
             }
             Message::Expire => {
                 let now = Instant::now();
-                let expired: Vec<u32> = self
-                    .visible()
-                    .filter(|t| {
-                        self.timeout_of(&t.entry.n)
-                            .is_some_and(|limit| now.duration_since(t.entry.n.shown_at) >= limit)
-                    })
-                    .map(|t| t.entry.n.id)
-                    .collect();
-                if expired.is_empty() {
+                let due = |e: &&Rc<Entry>| {
+                    let limit = self.timeout_of(&e.n);
+                    limit.is_some_and(|limit| now.duration_since(e.n.shown_at) >= limit)
+                };
+                let shown = self.popups.iter().filter(|p| !p.leaving && !p.hovered);
+                let due = shown.flat_map(|p| p.entries.iter().filter(due));
+                let due: Vec<u32> = due.map(|e| e.n.id).collect();
+                self.expire(&due)
+            }
+            Message::Hover(key, on) => {
+                let Some(popup) = self.popups.iter_mut().find(|p| p.key == key) else {
+                    return Task::none();
+                };
+                let left = popup.hovered && !on && !popup.leaving;
+                popup.hovered = on;
+                if !left {
                     return Task::none();
                 }
-                let leave = self.leave(|n| expired.contains(&n.id));
-                // Transient notifications vanish entirely once their popup ends.
-                self.history
-                    .retain(|e| !(e.n.transient && expired.contains(&e.n.id)));
-                self.sync_count();
-                let mut tasks: Vec<Task<Message>> = expired
-                    .into_iter()
-                    .map(|id| self.emit_closed(id, CloseReason::Expired))
-                    .collect();
-                tasks.push(leave);
-                Task::batch(tasks)
+                let seen = popup.entries.iter().filter(|e| e.n.timeout.is_some());
+                let seen: Vec<u32> = seen.map(|e| e.n.id).collect();
+                self.expire(&seen)
+            }
+            Message::Toggle(key) => {
+                if let Some(popup) = self.popups.iter_mut().find(|p| p.key == key) {
+                    popup.unfolded = !popup.unfolded;
+                    popup.changed();
+                }
+                Task::none()
+            }
+            Message::DismissAll(key) => {
+                let Some(popup) = self.popups.iter().find(|p| p.key == key) else {
+                    return Task::none();
+                };
+                let ids: Vec<u32> = popup.entries.iter().map(|e| e.n.id).collect();
+                let all = ids.into_iter().map(|id| self.handle(Message::Dismiss(id)));
+                Task::batch(all.collect::<Vec<_>>())
             }
             Message::Dismiss(id) => {
                 let leave = self.remove(id);
@@ -390,15 +424,28 @@ impl Center {
                     None => Task::none(),
                 }
             }
-            Message::CloseDrawer => self.close_drawer(),
-            Message::DrawerGone => {
-                self.drawer.gone();
-                Task::none()
+            Message::Copy(id) => {
+                let Some(n) = self.find(id) else {
+                    return Task::none();
+                };
+                let text = if n.body.is_empty() {
+                    &n.summary
+                } else {
+                    &n.body
+                };
+                let text = text.clone();
+                let copy = move || koon_core::launch::copy_to_clipboard(&text);
+                let copy = async move {
+                    let copied = tokio::task::spawn_blocking(copy).await;
+                    copied
+                        .map_err(|e| e.to_string())?
+                        .map_err(|e| e.to_string())
+                };
+                Task::perform(copy, Message::Emitted)
             }
             Message::ClearAll => {
                 let ids: Vec<u32> = self.history.iter().map(|e| e.n.id).collect();
                 self.history.clear();
-                self.sync_count();
                 let leave = self.leave(|_| true);
                 let mut tasks: Vec<Task<Message>> = ids
                     .into_iter()
@@ -430,9 +477,16 @@ impl Center {
             }
             Message::ReloadConfig => {
                 log::info!("reloading config");
-                self.config = Config::load().notify;
-                self.history.truncate(self.config.history_limit.max(1));
-                self.sync_count();
+                let waffle = self.waffle();
+                self.config = Config::load();
+                koon_core::locale::set_language(self.config.impulse.text("language.ui"));
+                self.history
+                    .truncate(self.config.notify.history_limit.max(1));
+                self.popups.iter_mut().for_each(Popup::changed);
+                if waffle != self.waffle() {
+                    // Their cards are not made alike. The history has them.
+                    self.popups.clear();
+                }
                 self.leave_surplus()
             }
             Message::Saved(result) => {
@@ -453,11 +507,14 @@ impl Center {
         }
     }
 
-    /// Notification `id`, which a popup may show longer than the history.
+    /// Notification `id`, which a card may show longer than the history.
     fn find(&self, id: u32) -> Option<&Notification> {
         let mut history = self.history.iter();
         let kept = history.find(|e| e.n.id == id);
-        let popup = || Some(&self.toasts.iter().find(|t| t.entry.n.id == id)?.entry);
+        let popup = || {
+            let mut shown = self.popups.iter().flat_map(|p| &p.entries);
+            shown.find(|e| e.n.id == id)
+        };
         kept.or_else(popup).map(|e| &e.n)
     }
 
@@ -503,30 +560,15 @@ impl Center {
                 let mut n = *n;
                 n.shown_at = Instant::now();
                 let id = n.id;
-                let popup = shows_popup(self.dnd, n.urgency);
+                let pops_up = shows_popup(self.dnd, n.urgency) && !self.held;
                 let expire = self.expire_later(&n);
                 let entry = Entry::new(n);
                 // `replaces_id`: update in place.
                 self.history.retain(|old| old.n.id != id);
                 self.history.insert(0, entry.clone());
-                self.history.truncate(self.config.history_limit.max(1));
-                self.sync_count();
-                let old = |t: &&mut Toast| t.entry.n.id == id && !t.leaving;
-                if let Some(toast) = self.toasts.iter_mut().find(old) {
-                    toast.entry = entry;
-                } else if popup && !self.drawer.is_open() {
-                    self.next_key = self.next_key.wrapping_add(1);
-                    let key = self.next_key;
-                    let leaving = false;
-                    self.toasts.insert(
-                        0,
-                        Toast {
-                            entry,
-                            key,
-                            leaving,
-                        },
-                    );
-                } else {
+                self.history
+                    .truncate(self.config.notify.history_limit.max(1));
+                if !self.pop_up(entry, pops_up) {
                     return Task::none();
                 }
                 Task::batch([expire, self.leave_surplus()])
@@ -539,177 +581,191 @@ impl Center {
                 }
                 Task::batch([leave, self.emit_closed(id, CloseReason::Requested)])
             }
-            ServerEvent::ToggleDrawer => self.toggle_drawer(),
+            ServerEvent::Dismiss(id) => self.handle(Message::Dismiss(id)),
+            ServerEvent::Act(id, None) => self.handle(Message::Click(id)),
+            ServerEvent::Act(id, Some(button)) => self.handle(Message::Act(id, button)),
+            ServerEvent::Hold(hold) => {
+                self.held = hold;
+                // The list has them.
+                if hold {
+                    self.leave(|_| true)
+                } else {
+                    Task::none()
+                }
+            }
             ServerEvent::ClearAll => self.handle(Message::ClearAll),
             ServerEvent::SetDnd(enabled) => self.handle(Message::SetDnd(enabled)),
         }
     }
 
+    /// Shows a notification: where it was, on the card of its app, or, if
+    /// `new` ones are to pop up, on one of its own.
+    fn pop_up(&mut self, entry: Rc<Entry>, new: bool) -> bool {
+        let waffle = self.waffle();
+        let mut shown = self.popups.iter_mut().filter(|p| !p.leaving);
+        if let Some(popup) = shown.find(|p| p.has(entry.n.id)) {
+            let old = popup.entries.iter_mut().find(|e| e.n.id == entry.n.id);
+            if let Some(old) = old {
+                *old = entry;
+            }
+            popup.changed();
+            return true;
+        }
+        if !new {
+            return false;
+        }
+        let same = |p: &&mut Popup| p.entries[0].n.app_name == entry.n.app_name;
+        let mut shown = self.popups.iter_mut().filter(|p| !p.leaving && !waffle);
+        if let Some(popup) = shown.find(same) {
+            popup.entries.insert(0, entry);
+            popup.changed();
+            return true;
+        }
+        self.next_key = self.next_key.wrapping_add(1);
+        let popup = Popup {
+            key: self.next_key,
+            entries: vec![entry],
+            unfolded: false,
+            hovered: false,
+            leaving: false,
+            drawn: RefCell::new(None),
+        };
+        self.popups.insert(0, popup);
+        true
+    }
+
     fn remove(&mut self, id: u32) -> Task<Message> {
         self.history.retain(|e| e.n.id != id);
-        self.sync_count();
-        self.leave(|n| n.id == id)
-    }
-
-    fn toggle_drawer(&mut self) -> Task<Message> {
-        if self.drawer.is_open() {
-            return self.close_drawer();
+        if self.popups.iter().any(|p| p.has(id)) {
+            self.leave(|n| n.id == id)
+        } else {
+            Task::none()
         }
-        // The drawer shows everything; popups would only duplicate it.
-        self.toasts.clear();
-        self.drawer.open();
-        Task::none()
-    }
-
-    fn close_drawer(&mut self) -> Task<Message> {
-        self.drawer.close(self.look.pace, Message::DrawerGone)
     }
 
     // -----------------------------------------------------------------------
     // Views
     // -----------------------------------------------------------------------
 
-    fn sync_toasts(&self, ui: &ToastWindow) {
+    fn at_bottom(&self) -> bool {
+        self.config.notify.position == NotifyPosition::BottomRight
+    }
+
+    fn place(&self, options: &mut LayerOptions) {
+        let o = &self.config.impulse;
+        let (width, margin) = if self.waffle() {
+            (WIDTH.1, MARGIN.1)
+        } else {
+            (WIDTH.0, MARGIN.0)
+        };
+        let screen = o.text("notifications.monitor.name");
+        options.output = if o.enabled("notifications.monitor.enable") && !screen.is_empty() {
+            OutputChoice::Named(screen.into())
+        } else {
+            OutputChoice::default()
+        };
+        options.width = Length::Px(width);
+        let (edge, top, bottom) = if self.at_bottom() {
+            (Anchor::BOTTOM, 0, margin)
+        } else {
+            (Anchor::TOP, margin, 0)
+        };
+        options.anchor = edge | Anchor::RIGHT;
+        options.margin = Margin {
+            top,
+            right: margin,
+            bottom,
+            left: 0,
+        };
+    }
+
+    fn sync_popups(&self, ui: &PopupWindow) {
         apply_look(ui, &self.look);
-        let bottom = self.config.position == NotifyPosition::BottomRight;
+        ui.set_words(note_words());
+        let bottom = self.at_bottom();
         ui.set_bottom(bottom);
         let scale = ui.window().scale_factor();
         // The newest is nearest to the edge.
-        let notes = self.toasts.iter().map(|t| Note {
-            key: t.key,
-            leaving: t.leaving,
-            ..t.entry.note(scale)
-        });
-        let mut notes: Vec<Note> = notes.collect();
+        let groups = self.popups.iter();
+        let groups = groups.map(|p| p.group(scale, self.waffle(), self.locale));
+        let mut groups: Vec<NoteGroup> = groups.collect();
         if bottom {
-            notes.reverse();
+            groups.reverse();
         }
-        show_notes(&ui.get_notes(), notes);
-    }
-
-    fn sync_drawer(&self, ui: &DrawerWindow) {
-        apply_look(ui, &self.look);
-        ui.set_open(self.drawer.is_open());
-        ui.set_do_not_disturb(self.dnd);
-        let scale = ui.window().scale_factor();
-        let notes = self.history.iter().map(|e| e.note(scale));
-        show_notes(&ui.get_notes(), notes.collect());
+        // Changes only the cards that differ, so the others keep their place.
+        let model = ui.get_groups();
+        if let Some(model) = model.as_any().downcast_ref::<VecModel<NoteGroup>>() {
+            sync_keyed(model, groups, |g| g.key);
+        }
     }
 }
 
-/// Changes only the cards that differ, so the others keep their place.
-fn show_notes(model: &ModelRc<Note>, notes: Vec<Note>) {
-    if let Some(model) = model.as_any().downcast_ref::<VecModel<Note>>() {
-        sync_keyed(model, notes, |n| n.key);
-    }
-}
-
-fn texts<'a, W>(ui: &'a W)
-where
-    W: ComponentHandle,
-    Strings<'a>: slint::Global<'a, W>,
-{
-    let text = ui.global::<Strings>();
-    text.set_title(strings::TITLE.into());
-    text.set_empty(strings::EMPTY.into());
-    text.set_clear_all(strings::CLEAR_ALL.into());
-    text.set_do_not_disturb(strings::DND.into());
-    text.set_dismiss(strings::DISMISS.into());
-    text.set_close(strings::CLOSE.into());
-}
-
-fn toast_window(dispatch: &Dispatch<Message>) -> Result<ToastWindow, PlatformError> {
-    let ui = ToastWindow::new()?;
-    texts(&ui);
-    ui.set_notes(ModelRc::new(VecModel::default()));
-    let send = dispatch.clone();
-    ui.on_clicked(move |id| send.send(Message::Click(id.cast_unsigned())));
-    let send = dispatch.clone();
-    ui.on_act(move |id, i| send.send(Message::Act(id.cast_unsigned(), i as usize)));
-    let send = dispatch.clone();
-    ui.on_dismiss(move |id| send.send(Message::Dismiss(id.cast_unsigned())));
+fn window(dispatch: &Dispatch<Message>) -> Result<PopupWindow, PlatformError> {
+    let ui = PopupWindow::new()?;
+    ui.set_groups(ModelRc::new(VecModel::default()));
+    connect!(ui, dispatch, {
+        on_toggled(key) => Message::Toggle(key),
+        on_dismissed(key) => Message::DismissAll(key),
+        on_hovered(key, on) => Message::Hover(key, on),
+        on_opened(id) => Message::Click(id.cast_unsigned()),
+        on_acted(id, i) => Message::Act(id.cast_unsigned(), i as usize),
+        on_dismissed_one(id) => Message::Dismiss(id.cast_unsigned()),
+        on_copied(id) => Message::Copy(id.cast_unsigned()),
+    });
     Ok(ui)
 }
 
-fn drawer_window(dispatch: &Dispatch<Message>) -> Result<DrawerWindow, PlatformError> {
-    let ui = DrawerWindow::new()?;
-    texts(&ui);
-    ui.set_notes(ModelRc::new(VecModel::default()));
-    let send = dispatch.clone();
-    ui.on_clicked(move |id| send.send(Message::Click(id.cast_unsigned())));
-    let send = dispatch.clone();
-    ui.on_act(move |id, i| send.send(Message::Act(id.cast_unsigned(), i as usize)));
-    let send = dispatch.clone();
-    ui.on_dismiss(move |id| send.send(Message::Dismiss(id.cast_unsigned())));
-    let send = dispatch.clone();
-    ui.on_clear_all(move || send.send(Message::ClearAll));
-    let send = dispatch.clone();
-    ui.on_set_do_not_disturb(move |on| send.send(Message::SetDnd(on)));
-    let send = dispatch.clone();
-    ui.on_leave(move || send.send(Message::CloseDrawer));
-    Ok(ui)
-}
-
-/// Whether a notification of `urgency` pops up as a toast: with Do Not
-/// Disturb on only critical ones do (the rest still go to history).
+/// Whether a notification of `urgency` pops up: with Do Not Disturb on only
+/// critical ones do (the rest still go to history).
 fn shows_popup(dnd: bool, urgency: Urgency) -> bool {
     !dnd || urgency == Urgency::Critical
 }
 
 #[cfg(test)]
 mod tests {
-    use koon_core::pictures;
     use koon_m3::App;
     use koon_m3::testing::Ui;
     use koon_theme::testing::settle;
 
     use super::*;
 
-    struct Toasts(Center);
+    struct Popups(Center);
 
-    impl App for Toasts {
+    impl App for Popups {
         type Message = Message;
-        type Window = ToastWindow;
+        type Window = PopupWindow;
 
         fn update(&mut self, message: Message) -> Task<Message> {
             self.0.update(message)
         }
 
-        fn sync(&self, ui: &ToastWindow) {
-            self.0.sync_toasts(ui);
+        fn sync(&self, ui: &PopupWindow) {
+            self.0.sync_popups(ui);
         }
     }
 
-    struct Drawer(Center);
-
-    impl App for Drawer {
-        type Message = Message;
-        type Window = DrawerWindow;
-
-        fn update(&mut self, message: Message) -> Task<Message> {
-            self.0.update(message)
-        }
-
-        fn sync(&self, ui: &DrawerWindow) {
-            self.0.sync_drawer(ui);
+    fn center(family: &str) -> Center {
+        koon_core::locale::set_language("en");
+        let mut config = Config::default();
+        config.impulse = config.impulse.with("panelFamily", family.into());
+        let look = ShellLook::new(&config, &koon_theme::ThemeFile::default(), false);
+        Center {
+            look,
+            ..Center::with(config, false)
         }
     }
 
-    fn center() -> Center {
-        Center::with(NotifyConfig::default(), false)
+    fn popups(center: Center) -> Ui<Popups> {
+        Ui::new(Popups(center), |_, dispatch| window(&dispatch))
     }
 
-    fn toasts(center: Center) -> Ui<Toasts> {
-        Ui::new(Toasts(center), |_, dispatch| toast_window(&dispatch))
-    }
-
-    fn raw(id: u32, summary: &str) -> notification::RawNotification {
+    fn raw(id: u32, app: &str, summary: &str) -> notification::RawNotification {
         notification::RawNotification {
             id,
-            app_name: "App".into(),
+            app_name: app.into(),
             app_icon: String::new(),
             summary: summary.into(),
-            body: String::new(),
+            body: "Shall we meet at noon, or is that too early for you?".into(),
             actions: Vec::new(),
             hints: Default::default(),
             expire_timeout: -1,
@@ -722,67 +778,83 @@ mod tests {
     }
 
     /// The height that the window asks for.
-    fn height(ui: &Ui<Toasts>) -> f32 {
+    fn height(ui: &Ui<Popups>) -> f32 {
         settle();
         ui.window.get_wanted_height()
     }
 
-    #[test]
-    fn a_toast_is_as_high_as_its_texts() {
-        let mut ui = toasts(center());
-        let mut toast = |body: &str, actions: &[&str]| {
-            let actions = actions.iter().map(ToString::to_string).collect();
-            let body = body.into();
-            ui.send(notify(notification::RawNotification {
-                body,
-                actions,
-                ..raw(1, "Summary")
-            }));
-            height(&ui)
-        };
-        let bare = toast("", &[]);
-        assert_eq!(bare, 60.0, "the picture and the padding");
-        let one = toast("One line", &[]);
-        assert!(one > bare);
-        let long = "many words ".repeat(50);
-        let three = toast(&long, &[]);
-        assert!(three > one && three < one + 50.0, "{three}");
-        // One word that is too long for a line.
-        assert!(toast(&"word".repeat(200), &[]) <= three + 1.0);
-        assert_eq!(toast(&long, &["open", "Open"]), three + 40.0);
-        ui.shot("toast-long", 340.0, three + 40.0);
+    fn cards(ui: &Ui<Popups>) -> Vec<Vec<u32>> {
+        let shown = ui.app.0.popups.iter().filter(|p| !p.leaving);
+        shown
+            .map(|p| p.entries.iter().map(|e| e.n.id).collect())
+            .collect()
     }
 
     #[test]
-    fn popups_come_and_go() {
-        let mut ui = toasts(center());
-        for (id, summary) in [(1, "First"), (2, "Second"), (3, "Third")] {
-            ui.send(notify(raw(id, summary)));
-        }
-        let three = height(&ui);
-        ui.assert_shows("First");
+    fn an_app_has_one_card() {
+        let mut ui = popups(center("ii"));
+        ui.send(notify(raw(1, "Mail", "First")));
+        ui.send(notify(raw(2, "Chat", "Second")));
+        let two = height(&ui);
+        ui.send(notify(raw(3, "Mail", "Third")));
+        ui.send(notify(raw(4, "Mail", "Fourth")));
+        assert_eq!(cards(&ui), [vec![2], vec![4, 3, 1]]);
+        let folded = height(&ui);
+        assert!(folded > two, "a second line");
+        ui.shot("popups", 390., folded);
         // Updated in place.
-        ui.send(notify(raw(2, "Changed")));
-        assert!(ui.shows("Changed") && !ui.shows("Second"));
-        assert_eq!(height(&ui), three);
-        // Its card stays while it slides out.
-        ui.send(Message::Click(2));
-        assert_eq!(height(&ui), three);
-        let key = ui.app.0.toasts.iter().find(|t| t.leaving).unwrap().key;
+        ui.send(notify(raw(3, "Mail", "Changed")));
+        assert_eq!(cards(&ui)[1], [4, 3, 1]);
+        let key = ui.app.0.popups[1].key;
+        ui.send(Message::Toggle(key));
+        assert!(height(&ui) > folded);
+        ui.shot("popups-unfolded", 390., height(&ui));
+        // One goes, then the whole card, which stays while it slides out.
+        ui.send(Message::Dismiss(3));
+        assert_eq!(cards(&ui)[1], [4, 1]);
+        ui.send(Message::DismissAll(key));
+        assert_eq!(cards(&ui), [vec![2]]);
+        assert_eq!(ui.app.0.popups.len(), 2);
         ui.send(Message::Gone(key));
-        assert!(height(&ui) < three && !ui.shows("Changed"));
-        assert_eq!(ui.app.0.history.len(), 2);
-        // Only so many at a time; the rest is in the drawer.
-        ui.app.0.config.max_visible = 2;
-        ui.send(notify(raw(4, "Fourth")));
-        let leaving = |ui: &Ui<Toasts>| {
-            let toasts = ui.app.0.toasts.iter().filter(|t| t.leaving);
-            toasts.map(|t| t.entry.n.id).collect::<Vec<_>>()
-        };
-        assert_eq!(leaving(&ui), [1]);
+        assert_eq!(ui.app.0.popups.len(), 1);
+        assert_eq!(ui.app.0.history.len(), 1);
+    }
+
+    #[test]
+    fn only_so_many_cards_at_a_time() {
+        let mut center = center("ii");
+        center.config.notify.max_visible = 2;
+        let mut ui = popups(center);
+        for (id, app) in [(1, "A"), (2, "B"), (3, "C")] {
+            ui.send(notify(raw(id, app, "Text")));
+        }
+        assert_eq!(cards(&ui), [vec![3], vec![2]]);
+        assert_eq!(ui.app.0.history.len(), 3);
         ui.send(Message::ClearAll);
-        assert_eq!(leaving(&ui), [4, 3, 1]);
-        assert!(ui.app.0.history.is_empty());
+        assert!(cards(&ui).is_empty() && ui.app.0.history.is_empty());
+    }
+
+    #[test]
+    fn a_card_under_the_pointer_stays() {
+        let mut ui = popups(center("ii"));
+        let options = &ui.app.0.config.impulse;
+        ui.app.0.config.impulse = options.with("notifications.timeout", 100.into());
+        ui.send(notify(raw(1, "Mail", "First")));
+        let mut critical = raw(2, "Mail", "Second");
+        critical.hints.insert("urgency".into(), 2u8.into());
+        ui.send(notify(critical));
+        let key = ui.app.0.popups[0].key;
+        ui.send(Message::Hover(key, true));
+        std::thread::sleep(Duration::from_millis(120));
+        ui.send(Message::Expire);
+        assert_eq!(cards(&ui), [[2, 1]]);
+        ui.send(Message::Hover(key, false));
+        assert_eq!(cards(&ui), [[2]], "a critical one waits for an answer");
+        ui.send(notify(raw(3, "Mail", "Third")));
+        std::thread::sleep(Duration::from_millis(120));
+        ui.send(Message::Expire);
+        assert_eq!(cards(&ui), [[2]]);
+        assert_eq!(ui.app.0.history.len(), 3);
     }
 
     #[test]
@@ -795,80 +867,50 @@ mod tests {
     }
 
     #[test]
-    fn the_drawer_replaces_the_popups() {
-        let mut center = center();
-        let _ = center.update(notify(raw(1, "First")));
-        assert_eq!(center.toasts.len(), 1);
-        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
-        assert!(center.toasts.is_empty() && center.drawer.is_open());
-        let _ = center.update(notify(raw(2, "Second")));
-        assert!(center.toasts.is_empty() && center.history.len() == 2);
-        // It is seen until it has closed.
-        let _ = center.update(Message::CloseDrawer);
-        assert!(!center.drawer.is_open() && center.drawer.is_shown());
-        let _ = center.update(Message::DrawerGone);
-        assert!(!center.drawer.is_shown());
-        // Opened again before that, it stays.
-        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
-        let _ = center.update(Message::CloseDrawer);
-        let _ = center.update(Message::Server(ServerEvent::ToggleDrawer));
-        let _ = center.update(Message::DrawerGone);
-        assert!(center.drawer.is_open());
+    fn nothing_pops_up_beside_the_list() {
+        let mut ui = popups(center("ii"));
+        ui.send(notify(raw(1, "Mail", "First")));
+        ui.send(Message::Server(ServerEvent::Hold(true)));
+        ui.send(notify(raw(2, "Mail", "Second")));
+        assert!(cards(&ui).is_empty());
+        assert_eq!(ui.app.0.history.len(), 2);
+        ui.send(Message::Server(ServerEvent::Hold(false)));
+        ui.send(notify(raw(3, "Mail", "Third")));
+        assert_eq!(cards(&ui), [[3]]);
     }
 
     #[test]
-    fn a_card_in_the_drawer_opens_or_goes() {
-        let mut center = center();
-        center.drawer.open();
-        let mut ui = Ui::new(Drawer(center), |_, dispatch| drawer_window(&dispatch));
-        ui.assert_shows(strings::EMPTY);
-        assert!(!ui.can_click(strings::CLEAR_ALL));
-        ui.shot("drawer-empty", 380.0, 500.0);
-        let actions = ["default", "Open", "reply", "Reply"];
-        ui.send(notify(notification::RawNotification {
-            body: "Shall we meet at noon, or is that too early for you?".into(),
-            actions: actions.map(String::from).into(),
-            ..raw(1, "A message")
-        }));
-        ui.send(notify(raw(2, "Another one")));
-        let mut critical = raw(3, "The battery is almost empty");
-        critical.hints.insert("urgency".into(), 2u8.into());
-        ui.send(notify(critical));
-        settle();
-        // Only one with a default action does something when it is clicked.
-        assert!(ui.press("Another one").is_empty());
-        assert!(matches!(ui.press("A message")[..], [Message::Click(1)]));
-        assert!(matches!(ui.press("Reply")[..], [Message::Act(1, 0)]));
-        ui.click(strings::DND);
-        assert!(ui.app.0.dnd);
-        ui.shot("drawer", 380.0, 700.0);
-        ui.click("Reply");
-        assert!(!ui.shows("A message"));
-        ui.click(strings::CLEAR_ALL);
-        ui.assert_shows(strings::EMPTY);
-    }
-
-    #[test]
-    fn pictures_of_the_popups() {
-        let mut center = center();
-        center.config.max_visible = 5;
-        let mut ui = toasts(center);
-        ui.send(notify(notification::RawNotification {
-            body: "Shall we meet at noon?".into(),
-            actions: ["reply", "Reply", "later", "Remind me later"]
-                .map(String::from)
-                .into(),
-            ..raw(1, "A message")
-        }));
-        let mut critical = raw(2, "The battery is almost empty");
-        critical.body = "Connect the computer to power now.".into();
-        critical.hints.insert("urgency".into(), 2u8.into());
-        ui.send(notify(critical));
-        let mut photo = Notification::from_raw(raw(3, "Screenshot saved"));
-        let red = pictures::from_rgba(1, 1, vec![200, 80, 40, 255]).unwrap();
-        photo.drawn = Some(pictures::rounded(&red, 72, 72, 16.0));
+    fn a_waffle_card_has_one_notification() {
+        let mut ui = popups(center("waffle"));
+        ui.send(notify(raw(1, "Mail", "First")));
+        let mut asks = raw(2, "Mail", "A question");
+        asks.actions = ["default", "Open", "yes", "Yes", "no", "No"]
+            .map(String::from)
+            .into();
+        ui.send(notify(asks));
+        let mut photo = Notification::from_raw(raw(3, "Camera", "Screenshot saved"));
+        let red = [200, 80, 40, 255].repeat(96 * 96);
+        let red = pictures::from_rgba(96, 96, red).unwrap();
+        photo.drawn = Some((pictures::cover(&red, 96, 96), true));
         ui.send(Message::Server(ServerEvent::Notify(Box::new(photo))));
-        settle();
-        ui.shot("toasts", 340.0, height(&ui));
+        assert_eq!(cards(&ui), [[3], [2], [1]]);
+        let height = height(&ui);
+        ui.shot("popups-waffle", 364., height);
+        assert!(matches!(ui.press("Yes")[..], [Message::Act(2, 0)]));
+    }
+
+    #[test]
+    fn other_programs_see_the_history() {
+        let mut center = center("ii");
+        let _ = center.update(notify(raw(41, "App", "One")));
+        let _ = center.update(notify(raw(42, "App", "Two")));
+        let (note, picture) = center.history[0].public();
+        assert_eq!((note.id, note.summary.as_str()), (42, "Two"));
+        assert_eq!(note.pictured, picture.is_some());
+        // As the panel's sidebar asks for it.
+        let _ = center.update(Message::Server(ServerEvent::Dismiss(42)));
+        assert_eq!(center.history.len(), 1);
+        let _ = center.update(Message::Server(ServerEvent::Act(41, None)));
+        assert!(center.history.is_empty());
     }
 }
