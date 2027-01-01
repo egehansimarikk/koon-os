@@ -102,6 +102,9 @@ pub struct Client {
     pub xwayland: bool,
     #[serde(rename = "focusHistoryID")]
     pub focus_history: i64,
+    /// Its name for programs that take pictures of it.
+    #[serde(rename = "stableId")]
+    pub stable_id: String,
 }
 
 /// A screen. `width` and `height` are its pixels before `transform`.

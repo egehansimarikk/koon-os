@@ -19,7 +19,7 @@
 //!   blur, glass opacity, animations and the language.
 //! * `panel`: clock, top-bar modules, Do Not Disturb (live, over
 //!   `org.koon.Notify`), popup duration and corner.
-//! * `dock`: icon size, wave magnification, intelli-hide and pinned apps.
+//! * `dock`: its options and the pinned apps.
 //! * `startup`: apps started by the session's `autostart` script.
 //! * `shortcuts`: the bindings of `settings.ini`.
 //! * `about`: versions, hardware, Secure Boot key enrolment, project links.
@@ -27,8 +27,8 @@
 //! Shell settings are written to `~/.config/koon/shell.toml` with
 //! [`config::save_patch`] (comments survive), then
 //! `org.koon.Shell.ReloadConfig` is broadcast so the running panel, dock
-//! and notification centre apply them without a new login. Dock pins go to
-//! the dock's own pins file. Every system call is async; nothing blocks
+//! and notification centre apply them without a new login. The options
+//! of `impulse.json` are saved the same way. Every system call is async; nothing blocks
 //! `update()`. A page loads its data when it is opened ([`App::enter`]), so
 //! the window starts fast on slow machines.
 //!
@@ -94,9 +94,6 @@ const WIFI_SCAN: Duration = Duration::from_secs(4);
 const PIN_ICON: u32 = 56;
 /// Size of a wallpaper preview and its corners, as in `ui/rows.slint`.
 const THUMBNAIL: (f32, f32, f32) = (143.0, 80.0, 10.0);
-/// Popup duration slider range (seconds).
-/// Dock icon size slider range (px).
-const ICON_SIZES: (f32, f32) = (36.0, 64.0);
 
 fn main() -> ExitCode {
     // The wallpaper previews decode full-size images.
@@ -489,10 +486,6 @@ pub enum Message {
     Position(NotifyPosition),
 
     // Dock
-    IconSize(f32),
-    IconSizeRelease,
-    Magnification(bool),
-    IntelliHide(bool),
     EntriesLoaded(Arc<Vec<DesktopEntry>>),
     PinMove(usize, bool),
     PinRemove(usize),
@@ -647,7 +640,6 @@ pub struct App {
 impl App {
     fn new(page: Page, config: Config) -> Self {
         let theme = ThemeFile::load();
-        let pins = dock_pins::load().unwrap_or_else(|| config.dock.pinned.clone());
         let accent_input = match config.appearance.accent {
             accent @ Accent::Custom(_) => accent.to_string(),
             _ => String::new(),
@@ -683,7 +675,7 @@ impl App {
             center: None,
             entries: Arc::default(),
             pin_icons: HashMap::new(),
-            pins,
+            pins: Vec::new(),
             outputs: None,
             output_choice: HashMap::new(),
             applying_output: None,
@@ -1224,28 +1216,10 @@ impl App {
             // -------------------------------------------------------------
             // Dock
             // -------------------------------------------------------------
-            Message::IconSize(size) => {
-                self.config.dock.icon_size = size.clamp(ICON_SIZES.0, ICON_SIZES.1).round() as u16;
-                Task::none()
-            }
-            Message::IconSizeRelease => {
-                let size = i64::from(self.config.dock.icon_size);
-                self.save(vec![ConfigEdit::new("dock", "icon_size", size)])
-            }
-            Message::Magnification(on) => {
-                self.config.dock.magnification = on;
-                self.save(vec![ConfigEdit::new("dock", "magnification", on)])
-            }
-            Message::IntelliHide(on) => {
-                self.config.dock.intelli_hide = on;
-                self.save(vec![ConfigEdit::new("dock", "intelli_hide", on)])
-            }
             Message::EntriesLoaded(entries) => {
                 self.entries = entries;
-                // `shell.toml` pins may list alternatives: show the one the
-                // dock shows.
                 let installed = |id: &str| self.entries.iter().any(|e| e.id == id);
-                self.pins = dock_pins::resolve(&self.pins, installed);
+                self.pins = dock_pins::load(&self.config.impulse, installed);
                 self.load_pin_icons()
             }
             Message::PinIcon(id, icon) => {
@@ -1968,21 +1942,21 @@ mod tests {
 
     #[test]
     fn a_slider_previews_and_then_saves() {
-        let mut ui = ui(Page::Dock);
-        let label = strings::ICON_SIZE.get();
+        let mut ui = ui(Page::Appearance);
+        let label = strings::GLASS_LABEL.get();
         let slider = ElementHandle::find_by_accessible_label(&ui.window, label)
             .find(|e| e.accessible_role() == Some(AccessibleRole::Slider))
             .unwrap();
-        slider.set_accessible_value("50");
+        slider.set_accessible_value("0.8");
         let sent = ui.sent();
         assert!(matches!(
             sent[..],
-            [Message::IconSize(50.0), Message::IconSizeRelease]
+            [Message::Glass(_), Message::GlassRelease]
         ));
         for message in sent {
             ui.send(message);
         }
-        assert_eq!(ui.app.config.dock.icon_size, 50);
+        assert_eq!(ui.app.config.appearance.glass_opacity, 0.8);
     }
 
     #[test]

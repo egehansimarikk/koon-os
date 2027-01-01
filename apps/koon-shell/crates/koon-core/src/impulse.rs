@@ -260,10 +260,7 @@ mod tests {
         assert!(DEFAULTS.keys().eq(ACTIVATION.keys()));
         assert_eq!(activation("unlisted"), Activation::Stored);
         assert_eq!(activation("bar.vertical"), Activation::Reload);
-        assert_eq!(
-            activation("notifications.monitor.name"),
-            Activation::Startup
-        );
+        assert_eq!(activation("dock.pinnedOnStartup"), Activation::Startup);
         for (k, v) in DEFAULTS.iter() {
             validate(k, v).unwrap_or_else(|e| panic!("{k}: {e}"));
             assert_eq!(&parse(k, &display(v)).unwrap(), v);

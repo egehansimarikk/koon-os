@@ -163,10 +163,7 @@ strings! {
 
     // Dock
     DOCK_LOOK: "Look & behaviour", "Görünüm ve davranış";
-    ICON_SIZE: "Icon size", "Simge boyutu";
-    MAGNIFICATION: "Wave magnification", "Dalga büyütmesi";
-    INTELLI_HIDE: "Intelli-hide", "Akıllı gizleme";
-    INTELLI_HIDE_HINT: "Hides when a window overlaps the dock. Touch the bottom edge to bring it back.", "Bir pencere dock ile çakıştığında gizlenir. Alt kenara dokununca geri gelir.";
+    DOCK_HINT: "The dock is there while no window has the focus. Touch the bottom edge to bring it up, or keep it in place with its first button.", "Hiçbir pencere odakta değilken dock görünür. Alt kenara dokunarak çağırın veya ilk düğmesiyle sabit tutun.";
     PINNED: "Pinned apps", "Sabitlenen uygulamalar";
     NO_PINS: "Nothing pinned. Right-click an app in the dock to pin it.", "Sabitlenen uygulama yok. Dock'ta bir uygulamaya sağ tıklayıp sabitleyin.";
     NOT_INSTALLED: "Not installed", "Kurulu değil";

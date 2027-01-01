@@ -17,8 +17,8 @@ use koon_core::setup::Libinput;
 use crate::form::{Button, Field, Form, Item, Slider, option};
 use crate::system::{Level, SystemMessage};
 use crate::{
-    App, BtAction, GITHUB_URL, ICON_SIZES, KOFI_URL, KREOSUS_URL, Kind, Layout, Message, Module,
-    Page, RowKind, SECURE_BOOT_COMMAND, clock_flags, strings,
+    App, BtAction, GITHUB_URL, KOFI_URL, KREOSUS_URL, Kind, Layout, Message, Module, Page, RowKind,
+    SECURE_BOOT_COMMAND, clock_flags, strings,
 };
 
 /// Networks listed (strongest first).
@@ -260,25 +260,9 @@ fn panel(app: &App, page: &mut Form) {
 // ---------------------------------------------------------------------------
 
 fn dock(app: &App, page: &mut Form, scale: f32) {
-    let d = &app.config.dock;
-    let size = f32::from(d.icon_size).clamp(ICON_SIZES.0, ICON_SIZES.1);
     page.card(strings::DOCK_LOOK.get());
-    let slider = Slider {
-        label: strings::ICON_SIZE.get(),
-        text: format!("{size:.0} px"),
-        value: size,
-        range: ICON_SIZES,
-        step: 1.0,
-    };
-    page.slider(slider, Message::IconSize, Some(Message::IconSizeRelease));
-    let label = strings::MAGNIFICATION.get();
-    page.toggle(label, d.magnification, Message::Magnification);
-    page.toggle(
-        strings::INTELLI_HIDE.get(),
-        d.intelli_hide,
-        Message::IntelliHide,
-    );
-    page.hint(strings::INTELLI_HIDE_HINT.get());
+    page.hint(strings::DOCK_HINT.get());
+    impulse::options(app, page, "dock.", &["dock.pinnedApps"]);
 
     page.card(strings::PINNED.get());
     if app.pins.is_empty() {

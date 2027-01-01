@@ -52,29 +52,6 @@ show_volume = true
 # panel follows every change as it happens
 status_interval_secs = 3
 
-[dock]
-# Desktop file IDs, in order. Missing apps are skipped. "a.desktop|b.desktop"
-# pins the first of the alternatives that is installed (one file manager,
-# one browser, one terminal, whichever the system has).
-pinned = [
-    "koon-settings.desktop",
-    "org.gnome.Nautilus.desktop|org.kde.dolphin.desktop|pcmanfm-qt.desktop|thunar.desktop|nemo.desktop",
-    "firefox.desktop|firefox-esr.desktop|org.mozilla.firefox.desktop|chromium.desktop|chromium-browser.desktop|org.chromium.Chromium.desktop|google-chrome.desktop|com.google.Chrome.desktop|brave-browser.desktop|com.brave.Browser.desktop|librewolf.desktop|io.gitlab.librewolf-community.desktop|zen.desktop|app.zen_browser.zen.desktop|vivaldi-stable.desktop|org.gnome.Epiphany.desktop",
-    "kitty.desktop|foot.desktop|org.gnome.Ptyxis.desktop|org.gnome.Console.desktop|org.kde.konsole.desktop|Alacritty.desktop",
-    "org.gnome.TextEditor.desktop|org.kde.kate.desktop",
-    "code.desktop",
-]
-icon_size = 48
-# Reserve space at the bottom so maximised windows stay above the dock
-exclusive = true
-# Hide the dock while a window overlaps it. Move the pointer to the
-# bottom edge to bring it back.
-# Overrides `exclusive`. Pins changed from the dock's right-click menu are
-# saved to ~/.config/koon-shell/dock-pins.json and replace `pinned`.
-intelli_hide = false
-# Icons near the pointer grow and lift (the "wave")
-magnification = true
-
 [launcher]
 width = 600
 height = 480

@@ -62,6 +62,7 @@ fn section(key: &str) -> Page {
         "ai" | "apps" | "media" | "networking" | "resources" | "musicRecognition"
         | "screenRecord" | "screenSnip" | "search" | "updates" => Page::Services,
         "hacks" | "conflictKiller" => Page::Advanced,
+        "dock" => Page::Dock,
         _ => Page::Interface,
     }
 }
@@ -109,6 +110,12 @@ fn label(id: &str) -> String {
             "appearance.fonts" => "Yazı tipleri",
             "pinnedItems" => "Sabitlenen öğeler",
             "pinnedApps" => "Sabitlenen uygulamalar",
+            "height" => "Yükseklik",
+            "monochromeIcons" => "Tek renkli simgeler",
+            "hoverRegionHeight" => "Kenardaki duyarlı alanın yüksekliği",
+            "pinnedOnStartup" => "Başlangıçta sabit",
+            "hoverToReveal" => "Alt kenara gelince göster",
+            "ignoredAppRegexes" => "Gösterilmeyen uygulamalar (düzenli ifade)",
             "showNumber" => "Numarayı göster",
             "bar.workspaces" => "Çalışma alanları",
             "shown" => "Gösterilen sayı",
@@ -250,6 +257,16 @@ fn control(app: &App, page: &mut Form, key: &'static str, default: &Value, curre
     }
 }
 
+/// The options whose names begin with `prefix`, for a page that has more than
+/// those.
+pub fn options(app: &App, page: &mut Form, prefix: &str, except: &[&str]) {
+    for (key, default) in DEFAULTS.iter() {
+        if key.starts_with(prefix) && !except.contains(&key.as_str()) {
+            control(app, page, key, default, app.config.impulse.value(key));
+        }
+    }
+}
+
 pub fn form(app: &App, page: &mut Form) {
     let query = app.filter.to_lowercase();
     page.card("");
@@ -355,7 +372,8 @@ mod tests {
     #[test]
     fn settings_have_routes_and_round_trip() {
         for (key, v) in DEFAULTS.iter() {
-            assert!(Page::ALL[..7].contains(&section(key)));
+            let page = section(key);
+            assert!(Page::ALL[..7].contains(&page) || page == Page::Dock);
             let list = choices(key);
             for (raw, _) in list {
                 impulse::parse(key, raw).unwrap();

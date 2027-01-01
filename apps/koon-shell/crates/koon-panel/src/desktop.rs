@@ -17,32 +17,14 @@ use slint::{Rgb8Pixel, SharedPixelBuffer};
 use crate::views::blocking;
 use crate::*;
 
+pub use koon_core::outputs::Screen;
+
 koon_core::clock_bindings!();
 
 const CLOCK: &str = "background.widgets.clock";
 const WEATHER: &str = "background.widgets.weather";
 /// Of the weather.
 const PILL: f32 = 200.;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Screen {
-    pub name: String,
-    /// In logical pixels.
-    pub size: (i32, i32),
-    /// In its own.
-    pub pixels: (i32, i32),
-}
-
-impl Screen {
-    pub fn all(shell: &Shell) -> Vec<Self> {
-        let screen = |o: koon_wayland::Output| Self {
-            name: o.name,
-            size: o.size,
-            pixels: o.pixels,
-        };
-        shell.outputs().into_iter().map(screen).collect()
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Widget {

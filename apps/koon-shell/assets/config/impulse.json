@@ -149,8 +149,9 @@
   "dock.hoverToReveal": true,
   "dock.pinnedApps": [
     "org.gnome.Nautilus",
+    "prism",
     "kitty",
-    "prism"
+    "io.github.egehansimarikk.koondsp"
   ],
   "dock.ignoredAppRegexes": [],
   "interactions.scrolling.fasterTouchpadScroll": false,

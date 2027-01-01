@@ -24,7 +24,6 @@ pub struct Config {
     pub lock_command: String,
     pub appearance: AppearanceConfig,
     pub panel: PanelConfig,
-    pub dock: DockConfig,
     pub launcher: LauncherConfig,
     pub notify: NotifyConfig,
     pub osd: OsdConfig,
@@ -132,24 +131,6 @@ pub struct PanelConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
-pub struct DockConfig {
-    /// Desktop file IDs pinned to the dock, in order. Entries that are not
-    /// installed are skipped silently; `a.desktop|b.desktop` pins the first
-    /// installed alternative ([`crate::dock_pins::resolve`]).
-    pub pinned: Vec<String>,
-    /// Icon size in logical pixels; the dock is 12 px taller.
-    pub icon_size: u16,
-    /// Reserve screen space so maximised windows don't cover the dock.
-    /// Ignored when `intelli_hide` is on.
-    pub exclusive: bool,
-    /// Hide the dock while a window overlaps it. Touch the bottom edge to reveal it.
-    pub intelli_hide: bool,
-    /// Icons near the pointer grow and lift (the "wave").
-    pub magnification: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
 pub struct LauncherConfig {
     pub width: u32,
     pub height: u32,
@@ -228,7 +209,6 @@ impl Default for Config {
             lock_command: "koon-lock".into(),
             appearance: AppearanceConfig::default(),
             panel: PanelConfig::default(),
-            dock: DockConfig::default(),
             launcher: LauncherConfig::default(),
             notify: NotifyConfig::default(),
             osd: OsdConfig::default(),
@@ -250,40 +230,6 @@ impl Default for PanelConfig {
             show_network: true,
             show_volume: true,
             status_interval_secs: 3,
-        }
-    }
-}
-
-impl Default for DockConfig {
-    fn default() -> Self {
-        Self {
-            pinned: [
-                "koon-settings.desktop",
-                // File manager.
-                "org.gnome.Nautilus.desktop|org.kde.dolphin.desktop|pcmanfm-qt.desktop\
-                 |thunar.desktop|nemo.desktop",
-                // Browser: distribution packages first, then Flatpaks.
-                "firefox.desktop|firefox-esr.desktop|org.mozilla.firefox.desktop\
-                 |chromium.desktop|chromium-browser.desktop|org.chromium.Chromium.desktop\
-                 |google-chrome.desktop|com.google.Chrome.desktop\
-                 |brave-browser.desktop|com.brave.Browser.desktop\
-                 |librewolf.desktop|io.gitlab.librewolf-community.desktop\
-                 |zen.desktop|app.zen_browser.zen.desktop\
-                 |vivaldi-stable.desktop|org.gnome.Epiphany.desktop",
-                // Terminal.
-                "kitty.desktop|foot.desktop|org.gnome.Ptyxis.desktop|org.gnome.Console.desktop\
-                 |org.kde.konsole.desktop|Alacritty.desktop",
-                // Text editor.
-                "org.gnome.TextEditor.desktop|org.kde.kate.desktop",
-                "code.desktop",
-            ]
-            .into_iter()
-            .map(String::from)
-            .collect(),
-            icon_size: 48,
-            exclusive: true,
-            intelli_hide: false,
-            magnification: true,
         }
     }
 }
@@ -514,20 +460,6 @@ impl Config {
         if opts.waffle() {
             cfg.notify.position = NotifyPosition::BottomRight;
         }
-        if opts.changed("dock.height") {
-            cfg.dock.icon_size = (opts.number("dock.height") as u16)
-                .saturating_sub(16)
-                .clamp(24, 96);
-        }
-        if opts.changed("dock.pinnedApps") {
-            cfg.dock.pinned = opts
-                .strings("dock.pinnedApps")
-                .map(|id| format!("{}.desktop", id.trim_end_matches(".desktop")))
-                .collect();
-        }
-        if opts.enabled("dock.pinnedOnStartup") || !opts.enabled("dock.hoverToReveal") {
-            cfg.dock.intelli_hide = false;
-        }
         if opts.changed("time.format") || opts.enabled("time.secondPrecision") {
             let mut time = crate::impulse::format_clock(opts.text("time.format"));
             if opts.enabled("time.secondPrecision") && !time.contains("%S") {
@@ -579,8 +511,8 @@ mod tests {
 
     #[test]
     fn partial_config_uses_defaults() {
-        let cfg: Config = toml::from_str("[dock]\nicon_size = 32\n").unwrap();
-        assert_eq!(cfg.dock.icon_size, 32);
+        let cfg: Config = toml::from_str("[launcher]\nwidth = 500\n").unwrap();
+        assert_eq!(cfg.launcher.width, 500);
         assert_eq!(cfg.panel.clock_format, "%H:%M");
         assert_eq!(cfg.terminal, "kitty");
         assert_eq!(cfg.lock_command, "koon-lock");
@@ -601,18 +533,17 @@ mod tests {
         assert!(cfg.appearance.performance_mode);
         assert_eq!(cfg.appearance.glass(), GLASS_OPACITY_RANGE.1);
         assert_eq!(cfg.notify.position, NotifyPosition::BottomRight);
-        assert!(cfg.dock.magnification);
         assert!(cfg.panel.show_tray);
     }
 
     #[test]
     fn patch_keeps_comments_and_adds_keys() {
-        let src = "# my config\nterminal = \"foot\" # keep me\n\n[dock]\n# size\nicon_size = 44\n";
+        let src = "# my config\nterminal = \"foot\" # keep me\n\n[launcher]\n# size\nwidth = 440\n";
         let out = patch_document(
             src,
             &[
-                ConfigEdit::new("dock", "icon_size", 52_i64),
-                ConfigEdit::new("dock", "magnification", false),
+                ConfigEdit::new("launcher", "width", 520_i64),
+                ConfigEdit::new("panel", "show_tray", false),
                 ConfigEdit::new("appearance", "accent", Accent::Amber.to_string()),
                 ConfigEdit::new("appearance", "glass_opacity", 0.7000001_f64),
                 ConfigEdit::new("", "terminal", "kitty"),
@@ -623,8 +554,8 @@ mod tests {
         assert!(out.contains("# keep me"));
         assert!(out.contains("# size"));
         let cfg: Config = toml::from_str(&out).unwrap();
-        assert_eq!(cfg.dock.icon_size, 52);
-        assert!(!cfg.dock.magnification);
+        assert_eq!(cfg.launcher.width, 520);
+        assert!(!cfg.panel.show_tray);
         assert_eq!(cfg.appearance.accent, Accent::Amber);
         assert_eq!(cfg.appearance.glass_opacity, 0.7);
         assert_eq!(cfg.terminal, "kitty");
@@ -634,7 +565,7 @@ mod tests {
     fn patch_rejects_invalid_results() {
         // A string where a number belongs would make the shell fall back to
         // defaults, so it must not be written.
-        assert!(patch_document("", &[ConfigEdit::new("dock", "icon_size", "big")]).is_err());
+        assert!(patch_document("", &[ConfigEdit::new("launcher", "width", "big")]).is_err());
         assert!(patch_document("not = [valid", &[]).is_err());
     }
 

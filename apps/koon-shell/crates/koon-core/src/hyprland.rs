@@ -22,9 +22,9 @@ use std::path::PathBuf;
 
 use crate::config::config_home;
 
+pub mod capture;
 pub mod ipc;
 pub mod keys;
-pub mod overlap;
 pub mod screens;
 
 /// Hyprland configuration directory of the running Kōon session.

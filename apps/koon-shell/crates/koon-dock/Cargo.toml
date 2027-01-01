@@ -16,12 +16,13 @@ koon-wayland.workspace = true
 slint.workspace = true
 log.workspace = true
 tokio.workspace = true
-wayland-client.workspace = true
+futures.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 i-slint-backend-testing.workspace = true
 koon-m3 = { workspace = true, features = ["testing"] }
 koon-theme = { workspace = true, features = ["testing"] }
