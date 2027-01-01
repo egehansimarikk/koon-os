@@ -32,7 +32,7 @@ All colors MUST come from semantic tokens: `Theme` (`@koon-theme`) and, for the 
 ### Surfaces
 - **Glass** has one flat colour and the rim, no gradient and **no shadow**: a shadow shows through a translucent card.
 - Without blur, in light mode and in performance mode every surface is opaque.
-- **One accent moment per surface:** in the launcher that is the selected row. Tabs, tiles and keycaps stay neutral.
+- **One accent moment per surface:** in the search that is the selected row. Tabs, tiles and keycaps stay neutral.
 
 ## 3. Typography
 - **UI Font:** `Inter` (fallback: `Cantarell`, `Noto Sans`, sans-serif)
@@ -40,7 +40,7 @@ All colors MUST come from semantic tokens: `Theme` (`@koon-theme`) and, for the 
 - **Scale** (`Theme.text-*`):
   - `text-caption`: `12px` (panel items, captions, secondary lines)
   - `text-body`: `14px` (body, settings rows, notifications)
-  - `text-heading`: `16px` / weight `600` (section titles, dialog headers, the launcher's search)
+  - `text-heading`: `16px` / weight `600` (section titles, dialog headers, the search of the overview)
   - `text-title`: `24px` / weight `600` (page titles, the name on the login card)
   - The clock of the lock and login screen: `64px` / weight `600`
 - **Numbers** that change in place (clocks, percentages, timers) never move their neighbours: Slint has no setting for `tnum`, so use `Digits` for the large clock, `Theme.mono`, or a fixed width.
@@ -52,7 +52,7 @@ All colors MUST come from semantic tokens: `Theme` (`@koon-theme`) and, for the 
 - **Component Heights & Exclusive Zones:**
   - Bar: `40px` deep, `46px` wide when vertical; the taskbar of Waffle `48px`. `exclusive-zone` = depth plus the gap of a floating bar, 0 while it hides.
   - Dock: `dock.height` (`60px`) plus its gaps; an exclusive zone only while it is pinned.
-  - `koon-launcher`: width `600px`, max height `480px`, centered vertically at ~28% from top. Rows `48px` with `36px` icon tiles (`28px` icons), section headings `24px`, footer `32px`. The list sits `8px` inside the card.
+  - Search of the overview: one line of `600px` × `52px` above the workspaces, without tabs, labels or hints. Only what was typed opens the list below it, as high as its rows need, at most `480px` in all. Rows `48px` with `36px` icon tiles (`28px` icons), section headings `24px`. The list sits `8px` inside the card.
   - `koon-notify`: pop-ups in groups, `12px` from the edges and the bar.
   - Sidebars `460px`; their cards `radius-window`, `8px` from the edges. Measures of the Waffle family are in `ui/waffle.slint`.
   - `koon-polkit-agent`: dialog width `420px`, modal centered.
@@ -81,13 +81,15 @@ Blur on high-DPI or NVIDIA setups is a frequent source of frame drops. Keep it d
 Short, snappy, and interruptible. Animations must never block input.
 
 - **Easing** (`Curve`):
-  - Things that open, close or move: `decelerate`, `cubic-bezier(0.2, 0, 0, 1)`
+  - Surfaces that come: `settle`, `cubic-bezier(0.25, 0.46, 0.25, 1)`; when they go: `leave`, `cubic-bezier(0.4, 0, 1, 1)`. `hyprland.conf` has both too
+  - Things that move inside a surface: `decelerate`, `cubic-bezier(0.2, 0, 0, 1)`
   - The sliding pill and the switch: `springy`, which overshoots a little
 - **Durations** (`Theme.*`, shorter with `motion = "fast"`, near zero with `"reduced"` and in light mode):
-  - `fast` `120ms`: hover, press, focus, things that close
-  - `medium` `200ms`: popovers, launcher, notifications, login card
-  - `spring` `280ms`: the pill that slides to the current item
+  - `fast` `120ms`: hover, press, focus, menus and cards that close
+  - `medium` `200ms`: menus and cards that open, notifications, login card, panels that close
+  - `spring` `280ms`: panels that open (sidebars, action and notification center, start menu), the pill that slides to the current item
   - Windows and workspaces: Hyprland's curves in `hyprland.conf`
+- **One of both moves a surface, never both:** what slides out of an edge or a button does it by itself (`Slide`, `no_anim` in `hyprland.conf`). What fills the screen or comes as a whole (overview, task view, session screen, widget overlay, cheat sheet, media controls, on-screen keyboard, wallpaper selector, prompt) is moved by Hyprland on the GPU, `240ms` in and `180ms` out, also after the shell has let go of it. What darkens the screen only fades. `[effects] pace` follows `motion`.
 - **Forbidden:** Animations longer than `300ms` for everyday UI (Hyprland's window animations are the exception), continuous idle pulsing/breathing animations, and animating `blur_radius` or layout geometry every frame. Animate opacity, colour and position; Slint's software renderer cannot scale or rotate.
 
 ## 8. Performance Rules for Shell Components

@@ -89,7 +89,7 @@ impl Panel {
     pub(super) fn close_action_center(&mut self) -> Task<Message> {
         let pace = self.look.pace;
         let popover = &mut self.views.action_center.popover;
-        let gone = popover.close(pace, event(Event::Gone));
+        let gone = popover.close_far(pace, event(Event::Gone));
         // The mixer is not followed any longer.
         let mixer = self.follow_overlay();
         Task::batch([gone, mixer, self.close_day()])

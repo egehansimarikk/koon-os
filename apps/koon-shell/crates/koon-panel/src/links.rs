@@ -2,7 +2,9 @@
 //! Bluetooth, sound devices and the night light, and what can be done with
 //! them. Their state is in [`crate::controls`] and the sidebar's.
 
+use koon_core::audio::Shape;
 use koon_core::connect;
+use koon_core::icons::{glyph, symbolic};
 use koon_core::locale::text;
 use koon_core::night_light::{self, NightLight};
 use koon_core::ui::{refreshed, truncate};
@@ -61,13 +63,21 @@ impl Panel {
         links.set_available(refreshed(links.get_available(), qs.available()));
         links.set_nothing_available(qs.nothing_available().into());
         links.set_bluetooth_error(qs.bluetooth_error());
-        let devices = match side.dialog {
+        let dialog = side.seen_dialog();
+        let devices = match dialog {
             SideDialog::Output => qs.sinks(),
             SideDialog::Input => &side.state.sources,
             _ => &[],
         };
         let devices = devices.iter().map(|device| AudioDevice {
             key: device.key.as_str().into(),
+            icon: glyph(match device.shape {
+                _ if dialog == SideDialog::Input => symbolic::MIC,
+                Shape::Speaker => symbolic::SPEAKER,
+                Shape::Headphones => symbolic::HEADPHONES,
+                Shape::Headset => symbolic::HEADSET,
+                Shape::Screen => symbolic::DISPLAY,
+            }),
             name: truncate(&device.name, 120).into(),
             chosen: device.default,
         });

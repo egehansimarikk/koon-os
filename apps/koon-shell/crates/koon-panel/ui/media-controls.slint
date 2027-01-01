@@ -1,7 +1,7 @@
 // What plays: a card for each player, in the colours of its picture.
 
 import { Icon, Scheme, Theme } from "@koon-theme";
-import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Look } from "@koon-shell/shell.slint";
 import { Label, Panel, Press, WavySlider } from "@koon-shell/ii.slint";
 
 export struct PlayerCard {
@@ -193,11 +193,10 @@ export component MediaWindow inherits Window {
     callback toggle(index: int);
     callback next(index: int);
     callback sought(index: int, to: float);
-    public function opening() { entry.play(); keys.focus(); }
+    public function opening() { keys.focus(); }
     background: transparent;
     width: 440px;
     preferred-height: cards.preferred-height;
-    entry := Entrance { }
     keys := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Escape) { root.leave(); return accept; }
@@ -206,10 +205,8 @@ export component MediaWindow inherits Window {
         }
     }
     cards := VerticalLayout {
-        y: Look.calm ? 0px : -12px * (1 - entry.progress);
         width: 100%;
         height: self.preferred-height;
-        opacity: entry.progress;
         padding: 10px;
         spacing: 10px;
         for player[i] in root.players: Card {

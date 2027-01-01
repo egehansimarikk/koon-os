@@ -12,12 +12,12 @@ use koon_core::connect;
 use koon_core::hyprland::capture;
 use koon_core::hyprland::ipc::{self, Client, Monitor};
 use koon_core::impulse::Options;
-use koon_core::locale::text;
 use koon_core::pictures::{self, Pixels};
 use koon_core::ui::refreshed;
 use koon_m3::{Dispatch, Task};
 use slint::{Image, PlatformError};
 
+use super::search::{self, Search};
 use super::task_view::{LARGEST, THUMB, desk_at};
 use super::{View, blocking, quietly};
 use crate::{Message, OverviewWindow, Panel, SpaceCell, SpaceWindow, apply_look};
@@ -28,6 +28,7 @@ const ROOM: f64 = 96.0;
 
 #[derive(Debug, Clone)]
 pub enum Event {
+    Search(search::Event),
     Loaded(Vec<Monitor>, Vec<Client>),
     Icons(Vec<(String, Option<Pixels>)>),
     Choose(i64),
@@ -53,6 +54,7 @@ pub struct Shot {
 
 #[derive(Default)]
 pub struct Overview {
+    pub search: Search,
     pub(super) monitor: Monitor,
     pub(super) clients: Vec<Client>,
     /// By window class. Kept: programs come back.
@@ -67,6 +69,7 @@ pub struct Overview {
 
 impl Overview {
     pub fn close(&mut self) {
+        self.search.clear();
         self.clients.clear();
         // There are other things in them the next time.
         self.pictures.clear();
@@ -273,7 +276,6 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<OverviewWindow, PlatformEr
     let ui = OverviewWindow::new()?;
     connect!(ui, dispatch, {
         on_leave() => Message::View(super::Event::Close),
-        on_search(text) => Message::View(super::Event::Search(text.into())),
         on_step(by) => event(Event::Step(by)),
         on_chosen(id) => event(Event::Choose(id.into())),
         on_window_chosen(address) => event(Event::Focus(address.into())),
@@ -284,13 +286,14 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<OverviewWindow, PlatformEr
             [by_x.into(), by_y.into()],
         )),
     });
+    search::connect(&ui, dispatch);
     Ok(ui)
 }
 
 impl Panel {
     pub(super) fn open_overview(&mut self) -> Task<Message> {
         if !self.config.impulse.waffle() {
-            return load(Duration::ZERO);
+            return Task::batch([load(Duration::ZERO), self.open_search()]);
         }
         let overview = &self.views.overview;
         let known = overview.wallpaper.as_ref().map(|(path, _)| path);
@@ -368,6 +371,7 @@ impl Panel {
             })
         };
         match message {
+            Event::Search(event) => self.update_search(event),
             Event::Loaded(monitors, clients) => {
                 let used = monitors.iter().position(|m| m.focused).unwrap_or(0);
                 overview.monitor = monitors.into_iter().nth(used).unwrap_or_default();
@@ -451,7 +455,7 @@ impl Panel {
         let opts = &self.config.impulse;
         let monitor = &overview.monitor;
         let grid = Grid::new(opts, monitor);
-        ui.set_hint(text("Search, calculate or run", "Ara, hesapla ya da çalıştır").into());
+        self.sync_search(ui);
         ui.set_grid(opts.enabled("overview.enable") && !monitor.name.is_empty());
         ui.set_center_icons(opts.enabled("overview.centerIcons"));
         ui.set_top_gap((monitor.reserved[1] + 8.) as f32);
@@ -519,7 +523,7 @@ impl Panel {
 type Work = std::pin::Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use koon_core::hyprland::ipc::WorkspaceRef;
     use koon_m3::App;
     use koon_m3::testing::Ui;
@@ -527,7 +531,7 @@ mod tests {
 
     use super::*;
 
-    fn monitor(active: i64) -> Monitor {
+    pub fn monitor(active: i64) -> Monitor {
         Monitor {
             name: "DP-1".into(),
             width: 1920.,
@@ -595,7 +599,7 @@ mod tests {
         assert_eq!(grid.at([w + 2., 5.]), None, "between two");
     }
 
-    struct Shown(Panel);
+    pub(crate) struct Shown(pub Panel);
 
     impl App for Shown {
         type Message = Message;
@@ -623,7 +627,7 @@ mod tests {
         )));
         ui.window.invoke_opening();
         settle();
-        ui.shot("overview", 1920., 700.);
+        ui.shot("overview", 1920., 800.);
         assert!(ui.shows("Window 0x2 [kitty]"));
         // Dropped on the second workspace; a click on another one goes there.
         ui.send(event(Event::Drop("0x0".into(), [400., 20.], [300., 0.])));

@@ -31,6 +31,7 @@ export struct Device {
 
 export struct AudioDevice {
     key: string,
+    icon: image,
     name: string,
     chosen: bool,
 }
@@ -186,8 +187,81 @@ export component Entry inherits Rectangle {
 export component Mark inherits VerticalLayout {
     in property <image> source;
     in property <color> ink;
+    in property <length> size: 16px;
     alignment: center;
-    Icon { source: root.source; size: 16px; colorize: root.ink; }
+    Icon { source: root.source; size: root.size; colorize: root.ink; }
+}
+
+// One of several, with the ring of a radio button at its end.
+export component Choice inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked();
+    property <color> ink: root.chosen ? Theme.on-secondary-container : Theme.on-surface;
+    height: 48px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-item;
+    background: Theme.secondary-container.with-alpha(root.chosen ? 1 : 0);
+    animate background { duration: Theme.fast; easing: ease-out; }
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    StateLayer { hovered: touch.has-hover; pressed: touch.pressed; ink: root.ink; border-radius: parent.border-radius; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        Mark { source: root.icon; size: 20px; ink: root.ink; }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.text-body;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 2px;
+                border-color: root.chosen ? Theme.primary : Theme.on-surface-variant;
+                animate border-color { duration: Theme.fast; easing: ease-out; }
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: Theme.primary;
+                    opacity: root.chosen ? 1 : 0;
+                    animate opacity { duration: Theme.fast; easing: ease-out; }
+                }
+            }
+        }
+    }
+    FocusRing { shown: scope.has-focus; radius: root.border-radius; }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) { root.clicked(); }
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 // In the place of the first row of an empty list.

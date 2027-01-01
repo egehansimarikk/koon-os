@@ -112,6 +112,7 @@ pub async fn sync_compositor() -> Result<(), String> {
         };
         crate::hyprland::set_title_bars(&TitleBars::new(&scheme))?;
         crate::hyprland::set_effects(effects)?;
+        crate::hyprland::set_pace(look.pace)?;
         let dim = config.impulse.enabled("light.antiFlashbang.enable");
         crate::hyprland::set_dim_bright(dim)
     })

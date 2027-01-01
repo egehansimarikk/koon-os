@@ -5,9 +5,9 @@
 //! others (or a second instance of itself) call [`send`]. Sockets are scoped
 //! per Wayland display so nested test sessions don't interfere.
 //!
-//! Used for launcher toggling (the second `koon-launcher` invocation sends
-//! `toggle` to the running one and exits), for `koon-panel --ctl …` (media
-//! keys → OSD, Quick Settings) and to keep `koon-lock` single-instance.
+//! Used for `koon-launcher` (opens the search of the panel), for
+//! `koon-panel --ctl …` (media keys → OSD, Quick Settings) and to keep
+//! `koon-lock` single-instance.
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};

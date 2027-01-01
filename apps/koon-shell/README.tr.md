@@ -228,7 +228,7 @@ Otomatik kilitleme için **logind destekli `swayidle`** kurun. On dakika işlem 
 | `koon-core` | kütüphane | Kabuğun görünümü (palet, cam opaklığı, animasyon modu) ve programların ortak pencere parçaları; sembolik ikonlar ve ikon teması çözümleme; `.desktop` ve Wayland oturumu ayrıştırma; süreç başlatma; `shell.toml` yapılandırması (okuma ve yorumları koruyan düzenleme); Unix soket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, bildirim merkezi, StatusNotifierItem sistem tepsisi, canlı yapılandırma yenileme); ses seviyesi ve çıkış cihazları; ekran parlaklığı; monitörler (`wlr-randr`); sistem bilgisi; çalışma zamanında yüklenen PAM; kullanıcı hesapları ve avatarlar; `wlr-foreign-toplevel` pencere takibi; oturum ayarları (dil, klavye, duvar kağıdı, fare, karşılama bayrağı); Hyprland (`settings.ini` düzenleme, kısayollar, oturumu kapatma) ve hafif mod. Vurgu rengi, cam opaklığı ve animasyon modu çalışırken değiştirilebilir |
 | `koon-panel` | program (arka plan) | Çubuk veya görev çubuğu ve ondan açılan her şey: kenar çubukları, genel bakış ve görev görünümü, işlem ve bildirim merkezi, başlat menüsü, oturum menüsü, kısayol listesi, medya denetimi, ekran klavyesi, araç kaplaması, duvar kâğıdı seçici, OSD, tepsi menüleri; duvar kâğıdındaki saat ve hava durumu, ekran köşeleri |
 | `koon-dock` | program (arka plan) | Illogical Impulse ailesinin dock'u: sabitlenen ve çalışan programlar, pencerelerinin önizlemeleri, hep görünür tutan düğme. Sabit değilken alt kenara gelince çıkar |
-| `koon-launcher` | program | Ekran üzerinde arama: programlar ve kendi eylemleri, hesap makinesi, komutlar, pano, emojiler, web ve kabuğun eylemleri; her birinin öneki var (`>`, `=`, `$`, `;`, `:`, `?`, `/`). Aynı arama genel bakışta ve başlat menüsünde de çalışır. `~/.config/koon/actions` içindeki programlar eylem olur. `--daemon` bellekte tutar; yeniden çağırmak veya `SIGUSR1` aç/kapat yapar |
+| `koon-launcher` | program | Paneldeki aramayı açar veya kapatır: genel bakışta çalışma alanlarının üstündeki tek satır, Waffle ailesinde başlat menüsü. `--query METİN` bir şey yazılmış olarak açar. Sonuçlar ancak yazınca görünür: programlar ve kendi eylemleri, hesap makinesi, komutlar, pano, emojiler, web ve kabuğun eylemleri; her birinin öneki var (`>`, `=`, `$`, `;`, `:`, `?`, `/`). `~/.config/koon/actions` içindeki programlar eylem olur |
 | `koon-notify` | program (arka plan) | Bildirim sunucusu (`org.freedesktop.Notifications`): gruplanmış baloncuklar, panelin gösterdiği geçmiş ve Rahatsız Etme; `org.koon.Notify` üzerinden |
 | `koon-lock` | program | Oturum kilidi (`ext-session-lock-v1`), PAM ile, her monitörde ayrı yüzey: saat, şekilli parola, pil, klavye düzeni, medya ve güç düğmeleri; panel ailesinin görünümünde |
 | `koon-greeter` | program | greetd giriş ekranı: kullanıcı seçici, oturum seçici, klavye düzeni göstergesi, güç menüsü |
@@ -357,7 +357,7 @@ Kaynak klasöründen çalıştırıldığında betik şunları yapar:
 `wlr-layer-shell` destekleyen her compositor'de (Sway, Hyprland, labwc, KDE Plasma) bileşenleri tek tek çalıştırabilirsiniz:
 
 ```sh
-RUST_LOG=debug cargo run -p koon-launcher
+RUST_LOG=debug cargo run -p koon-panel
 cargo run -p koon-panel -- --output DP-1     # paneli belirli bir monitöre sabitle
 cargo run -p koon-dock
 cargo run -p koon-notify                     # önce mako/dunst'ı kapatın
@@ -462,7 +462,7 @@ show_network = true
 show_volume = true
 status_interval_secs = 3        # ses yenileme aralığı, yalnızca pactl yokken
 
-[launcher]
+[launcher]                      # genel bakıştaki arama
 width = 600
 height = 480
 max_results = 50
@@ -541,7 +541,7 @@ koon-shell/
 │   │   ├── look.rs               # pencerelerin paleti, opaklığı ve hızı; canlı izlenir
 │   │   ├── impulse.rs             # seçenekler: varsayılanlar, denetim, kayıt
 │   │   ├── theme_sync.rs          # GTK, Qt, kitty, fuzzel ve düzenleyiciler için palet
-│   │   ├── finder.rs              # başlatıcı, genel bakış ve başlat menüsünün araması
+│   │   ├── finder.rs              # genel bakış ve başlat menüsünün araması
 │   │   ├── shelf.rs, previews.rs  # dock ve görev çubuğunun programları ve pencere resimleri
 │   │   ├── ai.rs, boards.rs, weather.rs, services.rs # başka sunuculara soranlar
 │   │   ├── ui.rs                 # olay döngüsü, katmanlar ve açılır pencereler

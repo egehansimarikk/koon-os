@@ -612,7 +612,7 @@ export component SidebarLeftWindow inherits Window {
     title: "Kōon sidebar";
     background: transparent;
     default-font-size: 15px;
-    slide := Slide { open: root.open; }
+    slide := Slide { open: root.open; far: true; }
     // Stays at the end while more comes, unless one has scrolled up.
     property <bool> follows: true;
     property <length> all: scroll.content-height;

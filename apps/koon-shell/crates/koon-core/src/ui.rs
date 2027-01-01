@@ -115,8 +115,9 @@ pub fn present<W: ComponentHandle>(
     }
 }
 
-/// Theme.fast, and the frame in which it ends.
+/// Theme.fast, Theme.medium for what is `far`, and the frame in which it ends.
 const CLOSING: Duration = Duration::from_millis(120);
+const CLOSING_FAR: Duration = Duration::from_millis(200);
 const FRAME: Duration = Duration::from_millis(20);
 
 /// A popover (`Slide` in `ui/shell.slint`), which is still seen while it
@@ -147,11 +148,20 @@ impl Popover {
     /// Starts to close it. When that has been seen, `gone` is sent, for which
     /// [`Popover::gone`] is to be called. `pace` is that of the look.
     pub fn close<M: Send + 'static>(&mut self, pace: f32, gone: M) -> Task<M> {
+        self.close_in(CLOSING.mul_f32(pace), gone)
+    }
+
+    /// The same for a `Slide` that is `far`.
+    pub fn close_far<M: Send + 'static>(&mut self, pace: f32, gone: M) -> Task<M> {
+        self.close_in(CLOSING_FAR.mul_f32(pace), gone)
+    }
+
+    fn close_in<M: Send + 'static>(&mut self, closing: Duration, gone: M) -> Task<M> {
         if !self.is_open() {
             return Task::none();
         }
         let end = async move {
-            tokio::time::sleep(CLOSING.mul_f32(pace) + FRAME).await;
+            tokio::time::sleep(closing + FRAME).await;
             gone
         };
         let (task, job) = Task::job(futures::stream::once(end), |gone| gone);

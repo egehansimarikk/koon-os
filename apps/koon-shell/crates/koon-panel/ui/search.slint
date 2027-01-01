@@ -1,0 +1,379 @@
+// The search of the overview: one line, and below it what was found.
+
+import { Curve, Icon, M3Input, PillScroll, StateLayer, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { IconPress, Panel } from "@koon-shell/ii.slint";
+
+// What the picture of a result stands on.
+export enum FoundTile {
+    // The icon of an app, in its own colours; one without has a glyph.
+    app,
+    unknown,
+    // Something the shell does itself, and what cannot be taken back.
+    action,
+    danger,
+    // What was typed: a calculation or a command.
+    typed,
+    // An emoji.
+    text,
+}
+
+export struct FoundRow {
+    title: string,
+    detail: string,
+    // What Enter does with it.
+    verb: string,
+    tile: FoundTile,
+    emoji: string,
+    picture: image,
+    // From the top of the list.
+    y: length,
+}
+
+// Something else that the selected row can do.
+export struct FoundAction {
+    label: string,
+    icon: image,
+    // In the colour of the row.
+    tinted: bool,
+}
+
+export struct FoundHeading {
+    text: string,
+    y: length,
+}
+
+// The search and what it found. `views/search.rs` fills it.
+export global Finder {
+    in property <string> placeholder;
+    in property <string> clear;
+
+    in property <length> card-width: 600px;
+    in property <length> card-height: 480px;
+    in property <length> row-height;
+    in property <length> heading-height;
+
+    in property <string> query;
+    // Something was typed, and what was found is below it.
+    in property <bool> listing;
+
+    in property <[FoundRow]> rows;
+    in property <[FoundAction]> more;
+    in property <[FoundHeading]> headings;
+    in property <length> list-height;
+    in property <string> nothing;
+    in property <int> selected;
+    // The highlight moves to the selected row instead of jumping there.
+    in property <bool> glide;
+    // The part of the list to bring into view each time `reveals` goes up.
+    in property <int> reveals;
+    in property <length> reveal-y;
+    in property <length> reveal-height;
+
+    callback typed(text: string);
+    callback step(rows: int);
+    callback pointed(row: int, x: length, y: length);
+    callback pick(row: int);
+    callback pick-more(index: int);
+    callback forget();
+    callback activate();
+}
+
+component Key inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: Theme.on-surface;
+    height: 20px;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.ink.with-alpha(0.12);
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.text-caption;
+            font-weight: 500;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// A key and what it does.
+component Hint inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> text;
+    in property <color> ink: Theme.on-surface-variant;
+    spacing: 8px;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        alignment: center;
+        Key { text: root.key; ink: root.ink; }
+    }
+    Text {
+        text: root.text;
+        color: root.ink;
+        font-size: Theme.text-caption;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+}
+
+component Result inherits Rectangle {
+    in property <FoundRow> entry;
+    in property <bool> selected;
+    in property <[FoundAction]> more;
+    callback clicked();
+    callback more-clicked(index: int);
+    // The pointer is at this place of the window.
+    callback pointed(x: length, y: length);
+    property <color> ink: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+    property <{fill: color, ink: color}> tile:
+        root.entry.tile == FoundTile.app || root.entry.tile == FoundTile.unknown || root.entry.tile == FoundTile.text ? { fill: root.ink.with-alpha(0.08), ink: root.ink }
+        : root.entry.tile == FoundTile.danger ? { fill: Theme.error-container, ink: Theme.on-error-container }
+        : root.entry.tile == FoundTile.typed ? { fill: Theme.primary, ink: Theme.on-primary }
+        : { fill: Theme.tertiary-container, ink: Theme.on-tertiary-container };
+    accessible-role: list-item;
+    accessible-label: root.entry.title;
+    accessible-description: root.entry.detail;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    // The selection follows the pointer, so only a press needs a colour.
+    StateLayer {
+        border-radius: Theme.radius-item;
+        pressed: touch.pressed;
+        ink: root.ink;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.pointed(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: Theme.radius-small;
+                background: root.tile.fill;
+                if root.entry.tile == FoundTile.app: Image {
+                    width: 28px;
+                    height: 28px;
+                    source: root.entry.picture;
+                    accessible-role: none;
+                }
+                if root.entry.tile == FoundTile.text: Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.entry.emoji;
+                    font-family: "Noto Color Emoji";
+                    color: root.tile.ink;
+                    font-size: 22px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                if root.entry.tile != FoundTile.app && root.entry.tile != FoundTile.text: Icon {
+                    source: root.entry.picture;
+                    colorize: root.tile.ink;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: root.entry.title;
+                color: root.ink;
+                font-size: Theme.text-body;
+                font-weight: 600;
+                overflow: elide;
+                accessible-role: none;
+            }
+            // Without a comment the name is centred on its own.
+            if root.entry.detail != "": Text {
+                text: root.entry.detail;
+                color: root.selected ? root.ink : Theme.on-surface-variant;
+                font-size: Theme.text-caption;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.selected: HorizontalLayout {
+            spacing: 4px;
+            for more[i] in root.more: VerticalLayout {
+                alignment: center;
+                IconPress {
+                    width: 28px;
+                    height: 28px;
+                    label: more.label;
+                    icon: more.tinted ? more.icon : @image-url("");
+                    icon-size: 18px;
+                    ink-off: root.ink;
+                    focusable: false;
+                    clicked => { root.more-clicked(i); }
+                    if !more.tinted: Image {
+                        width: 18px;
+                        height: 18px;
+                        source: more.icon;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+        if root.selected: Hint { text: root.entry.verb; key: "\u{21b5}"; ink: root.ink; }
+    }
+}
+
+export component SearchCard inherits Panel {
+    // So much room there is for it.
+    in property <length> most: 480px;
+    callback leave();
+    // The workspace before or after this one.
+    callback turn(by: int);
+    out property <length> view-height: list.height;
+    out property <length> scrolled: -list.offset;
+    public function enter() {
+        list.offset = 0px;
+        field.focus();
+    }
+    property <int> reveals: Finder.reveals;
+    changed reveals => { list.reveal(Finder.reveal-y, Finder.reveal-height); }
+    // What is around the list: the field, the line below it and the lower edge.
+    property <length> frame: field.height + 1px + 8px;
+    property <length> wanted: Finder.rows.length == 0 ? 64px : Finder.list-height;
+
+    width: Finder.card-width;
+    height: !Finder.listing ? field.height
+        : root.frame + clamp(root.wanted, 0px, max(0px, min(Finder.card-height, root.most) - root.frame));
+    border-radius: field.height / 2;
+    forward-focus: field;
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.leave();
+            } else if (event.text == Key.Return) {
+                // Not again and again while it is held.
+                if (!event.repeat) { Finder.activate(); }
+            } else if (event.text == Key.Delete && event.modifiers.shift) {
+                Finder.forget();
+            } else if (event.text == Key.DownArrow) {
+                Finder.step(1);
+            } else if (event.text == Key.UpArrow) {
+                Finder.step(-1);
+            } else if (event.text == Key.PageDown) {
+                Finder.step(6);
+            } else if (event.text == Key.PageUp) {
+                Finder.step(-6);
+            } else if (event.text == Key.Backtab || (event.text == Key.Tab && event.modifiers.shift)) {
+                Finder.step(-1);
+            } else if (event.text == Key.Tab) {
+                Finder.step(1);
+            } else if (event.modifiers.control && event.text == "n") {
+                Finder.step(1);
+            } else if (event.modifiers.control && event.text == "p") {
+                Finder.step(-1);
+            } else if (!Finder.listing && event.text == Key.LeftArrow) {
+                root.turn(-1);
+            } else if (!Finder.listing && event.text == Key.RightArrow) {
+                root.turn(1);
+            } else {
+                return EventResult.reject;
+            }
+            return EventResult.accept;
+        }
+
+        VerticalLayout {
+            field := M3Input {
+                large: true;
+                // The card is its outline.
+                background: transparent;
+                border-width: 0px;
+                icon: @image-url("../../koon-core/ui/icons/search.svg");
+                placeholder: Finder.placeholder;
+                clear-label: Finder.clear;
+                value: Finder.query;
+                edited(text) => { Finder.typed(text); }
+            }
+            if Finder.listing: Rectangle {
+                height: 1px;
+                background: Theme.outline-variant;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 0px;
+                clip: true;
+                list := PillScroll {
+                    width: 100%;
+                    height: 100%;
+                    Rectangle {
+                        height: Finder.list-height;
+                        Rectangle {
+                            x: 8px;
+                            y: Finder.rows[Finder.selected].y;
+                            width: parent.width - 16px;
+                            height: Finder.row-height;
+                            visible: Finder.rows.length > 0;
+                            border-radius: Theme.radius-item;
+                            background: Theme.secondary-container;
+                            animate y {
+                                duration: Finder.glide ? Theme.medium : 0ms;
+                                easing: Curve.decelerate;
+                            }
+                        }
+                        for heading in Finder.headings: Text {
+                            x: 16px;
+                            y: heading.y;
+                            width: parent.width - 32px;
+                            height: Finder.heading-height - 4px;
+                            text: heading.text;
+                            color: Theme.on-surface-variant;
+                            font-size: Theme.text-caption;
+                            font-weight: 600;
+                            vertical-alignment: bottom;
+                            overflow: elide;
+                        }
+                        for row[index] in Finder.rows: Result {
+                            x: 8px;
+                            y: row.y;
+                            width: parent.width - 16px;
+                            height: Finder.row-height;
+                            entry: row;
+                            selected: index == Finder.selected;
+                            more: Finder.more;
+                            more-clicked(i) => { Finder.pick-more(i); }
+                            pointed(x, y) => { Finder.pointed(index, x, y); }
+                            clicked => { Finder.pick(index); }
+                        }
+                    }
+                }
+                if Finder.listing && Finder.rows.length == 0: Text {
+                    width: 100%;
+                    height: 100%;
+                    text: Finder.nothing;
+                    color: Theme.on-surface-variant;
+                    font-size: Theme.text-body;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            if Finder.listing: Rectangle { height: 8px; }
+        }
+    }
+}

@@ -223,7 +223,7 @@ export component StartWindow inherits Window {
     property <int> at;
     changed writes => { input.text = root.query; }
     changed folder => { root.at = 0; }
-    slide := Slide { open: root.open; }
+    slide := Slide { open: root.open; far: true; }
 
     TouchArea { clicked => { root.leave(); } }
     card := Pane {

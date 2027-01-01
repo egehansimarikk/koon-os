@@ -5,7 +5,7 @@ import { Caption, Dots, FocusRing, Icon, M3Input, M3Toggle, PillScroll, StateLay
 import { Look, Slide } from "@koon-shell/shell.slint";
 import { FatSlider, Group, IconPress, Label, Panel, Press, Ring, TextPress } from "@koon-shell/ii.slint";
 import { NoteCard, NoteGroup, NoteWords } from "@koon-shell/notes.slint";
-import { BluetoothDevices, Entry, Failure, Links, Mark, Networks, Nothing, Strings } from "connections.slint";
+import { BluetoothDevices, Choice, Failure, Links, Networks, Nothing, Strings } from "connections.slint";
 
 export enum SideDialog { none, wifi, bluetooth, output, input, night, task }
 
@@ -207,26 +207,38 @@ component Dialog inherits Rectangle {
     in property <string> close-label;
     in property <string> details-label;
     in property <bool> has-details: true;
+    // It fades out before it goes.
+    in property <bool> open;
     callback closed();
     callback details();
+    property <bool> here;
+    init => { root.here = true; }
+    slide := Slide { open: root.open && root.here; }
     border-radius: Look.round-large;
-    background: Look.scrim.with-alpha(0.45);
+    background: Look.scrim.transparentize(1 - slide.progress);
     TouchArea { clicked => { root.closed(); } }
     card := Rectangle {
+        y: (parent.height - self.height) / 2 + (1 - slide.progress) * 12px;
         width: parent.width - 40px;
         height: min(parent.height - 80px, content.preferred-height);
+        opacity: slide.progress;
         border-radius: Look.round-large;
+        border-width: 1px;
+        border-color: Look.rim;
         background: Theme.surface-container-high;
         accessible-role: groupbox;
         accessible-label: root.heading;
         TouchArea { }
         content := VerticalLayout {
             padding: 20px;
-            spacing: 14px;
+            padding-bottom: 16px;
+            spacing: 16px;
             Text { text: root.heading; color: Theme.on-surface; font-size: 22px; }
+            if root.has-details: Rectangle { height: 1px; background: Theme.outline-variant; }
             @children
+            if root.has-details: Rectangle { height: 1px; background: Theme.outline-variant; }
             HorizontalLayout {
-                spacing: 6px;
+                spacing: 8px;
                 if root.has-details: TextPress { text: root.details-label; base: transparent; ink-off: Theme.primary; clicked => { root.details(); } }
                 Rectangle { horizontal-stretch: 1; }
                 TextPress { text: root.close-label; base: transparent; ink-off: Theme.primary; clicked => { root.closed(); } }
@@ -299,7 +311,9 @@ export component SidebarRightWindow inherits Window {
     in property <bool> watch-used;
     in property <[string]> laps;
 
+    // Stays until it has faded out.
     in property <SideDialog> dialog;
+    in property <bool> dialog-open;
 
     callback leave();
     callback edit();
@@ -341,13 +355,13 @@ export component SidebarRightWindow inherits Window {
     forward-focus: keys;
     // There is no room for it on a low screen.
     property <bool> folded: root.collapsed || root.height < 560px;
-    slide := Slide { open: root.open; }
+    slide := Slide { open: root.open; far: true; }
 
     keys := FocusScope {
         focus-on-click: false;
         capture-key-pressed(event) => {
             if (event.text == Key.Escape) {
-                if (root.dialog != SideDialog.none) { root.show-dialog(SideDialog.none); keys.focus(); } else { root.leave(); }
+                if (root.dialog-open) { root.show-dialog(SideDialog.none); keys.focus(); } else { root.leave(); }
                 return accept;
             }
             if (event.modifiers.control && event.text == Key.PageDown) { root.pick-tab(min(2, root.tab + 1)); return accept; }
@@ -477,6 +491,9 @@ export component SidebarRightWindow inherits Window {
                             border-radius: Look.round - 5px;
                             list := PillScroll {
                                 visible: root.notes.length > 0;
+                                // Nothing sticks out from under a dialog.
+                                opacity: root.dialog-open ? 0 : 1;
+                                animate opacity { duration: Theme.fast; easing: ease-out; }
                                 width: 100%;
                                 height: 100%;
                                 VerticalLayout {
@@ -803,6 +820,7 @@ export component SidebarRightWindow inherits Window {
                 }
             }
             if root.dialog == SideDialog.wifi: Dialog {
+                open: root.dialog-open;
                 heading: Strings.wifi;
                 close-label: root.words.close;
                 details-label: root.words.details;
@@ -826,6 +844,7 @@ export component SidebarRightWindow inherits Window {
                 }
             }
             if root.dialog == SideDialog.bluetooth: Dialog {
+                open: root.dialog-open;
                 heading: Strings.bluetooth;
                 close-label: root.words.close;
                 details-label: root.words.details;
@@ -850,6 +869,7 @@ export component SidebarRightWindow inherits Window {
                 if Links.bluetooth-error != "": Failure { text: Links.bluetooth-error; }
             }
             if root.dialog == SideDialog.output || root.dialog == SideDialog.input: Dialog {
+                open: root.dialog-open;
                 property <bool> sink: root.dialog == SideDialog.output;
                 property <int> level: self.sink ? root.volume : root.microphone;
                 heading: self.sink ? root.words.output : root.words.input;
@@ -860,18 +880,18 @@ export component SidebarRightWindow inherits Window {
                 PillScroll {
                     height: min(max(140px, root.height - 320px), self.content-height);
                     VerticalLayout {
-                        spacing: 2px;
-                        for device in Links.audio-devices: Entry {
-                            icon: root.dialog == SideDialog.output ? @image-url("../../koon-core/ui/icons/headphones.svg") : @image-url("../../koon-core/ui/icons/mic.svg");
-                            title: device.name;
-                            highlighted: device.chosen;
+                        spacing: 4px;
+                        for device in Links.audio-devices: Choice {
+                            icon: device.icon;
+                            text: device.name;
+                            chosen: device.chosen;
                             clicked => { Links.pick-audio(device.key); }
-                            if device.chosen: Mark { source: @image-url("../../koon-core/ui/icons/check.svg"); ink: Theme.on-secondary-container; }
                         }
                     }
                 }
             }
             if root.dialog == SideDialog.night: Dialog {
+                open: root.dialog-open;
                 heading: root.words.night;
                 close-label: root.words.close;
                 details-label: root.words.details;
@@ -901,6 +921,7 @@ export component SidebarRightWindow inherits Window {
                 }
             }
             if root.dialog == SideDialog.task: Dialog {
+                open: root.dialog-open;
                 heading: root.words.add;
                 has-details: false;
                 close-label: root.words.cancel;

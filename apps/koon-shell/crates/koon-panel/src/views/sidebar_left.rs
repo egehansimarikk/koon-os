@@ -774,7 +774,7 @@ impl Panel {
     pub(super) fn close_sidebar_left(&mut self) -> Task<Message> {
         let side = &mut self.views.sidebar_left;
         side.translator.choosing = None;
-        side.popover.close(self.look.pace, event(Event::Gone))
+        side.popover.close_far(self.look.pace, event(Event::Gone))
     }
 
     /// Whether the model has its key, which the pill at the top tells.

@@ -3037,16 +3037,7 @@ dependencies = [
 name = "koon-launcher"
 version = "0.1.13"
 dependencies = [
- "i-slint-backend-testing",
  "koon-core",
- "koon-m3",
- "koon-theme",
- "koon-wayland",
- "libc",
- "log",
- "slint",
- "slint-build",
- "tokio",
 ]
 
 [[package]]

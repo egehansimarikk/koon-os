@@ -1026,6 +1026,7 @@ mod tests {
             name: "Headphones".into(),
             default: true,
             plugged: true,
+            shape: audio::Shape::Headphones,
         }];
         let mut ui = Ui::new(App(panel), |_, dispatch| window(&dispatch));
         ui.shot("overlay", 1920., 1080.);

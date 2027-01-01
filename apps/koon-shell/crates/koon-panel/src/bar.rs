@@ -12,6 +12,7 @@ use koon_core::audio::Levels;
 use koon_core::dbus::battery::{self, Details};
 use koon_core::dbus::bluetooth;
 use koon_core::dbus::mpris::{self, PlaybackStatus, Player};
+use koon_core::desktop::readable_app_id;
 use koon_core::hyprland::{ipc, keys, screens};
 use koon_core::impulse::{Options, format_clock};
 use koon_core::locale::text;
@@ -61,7 +62,6 @@ mod words {
         updates = "Updates available", "Güncelleme var";
         performance = "Performance", "Performans";
         desktop = "Desktop", "Masaüstü";
-        workspace = "Workspace", "Çalışma alanı";
         no_media = "No media", "Medya yok";
     }
 }
@@ -728,23 +728,30 @@ impl Panel {
         (list.collect(), (active - group.start) as i32)
     }
 
-    /// The program and the title of the window that this screen is about.
-    fn active_window(&self, screen: &str) -> (String, String) {
+    /// What the window that this screen is about is called.
+    fn active_window(&self, screen: &str) -> String {
         let state = self.desktop.state(screen);
         let focused = state.is_none_or(|s| s.focused);
         let active = self.windows.iter().find(|w| w.activated && focused);
         if let Some(window) = active {
-            return (window.app_id.clone(), window.title.clone());
+            return self.window_name(&window.app_id, &window.title);
         }
         let workspace = state.map_or(1, |s| s.workspace);
         let mut spaces = state.iter().flat_map(|s| &s.spaces);
-        match spaces.find(|s| s.id == workspace) {
-            Some(space) => (space.class.clone(), space.title.clone()),
-            None => (
-                words::desktop().into(),
-                format!("{} {workspace}", words::workspace()),
-            ),
+        match spaces.find(|s| s.id == workspace && !s.class.is_empty()) {
+            Some(space) => self.window_name(&space.class, &space.title),
+            None => words::desktop().into(),
         }
+    }
+
+    /// The title, or the name of the program while it has none of its own.
+    fn window_name(&self, app_id: &str, title: &str) -> String {
+        let title = title.trim();
+        if !title.is_empty() && title != app_id {
+            return title.to_owned();
+        }
+        let app = self.programs.of_window(app_id);
+        app.map_or_else(|| readable_app_id(app_id), |app| app.name.clone())
     }
 
     fn utilities(&self) -> Vec<Utility> {
@@ -909,8 +916,7 @@ impl Panel {
         }));
         ui.set_left_open(self.views.sidebar_left.is_open());
         ui.set_ping(self.bar.ping);
-        let (app, title) = self.active_window(&screen.name);
-        ui.set_app_name(truncate(&app, TITLE_MAX_CHARS).into());
+        let title = self.active_window(&screen.name);
         ui.set_window_title(truncate(&title, TITLE_MAX_CHARS).into());
 
         ui.set_meters(refreshed(ui.get_meters(), self.meters(form)));
@@ -1461,6 +1467,23 @@ mod tests {
             spaces: vec![space(1, "kitty"), space(2, "prism"), space(5, "steam")],
             ..State::default()
         }
+    }
+
+    #[test]
+    fn the_title_is_one_clean_name() {
+        let mut panel = panel();
+        let id = "io.github.egehansimarikk.Neiro";
+        assert_eq!(panel.window_name(id, " Neiro "), "Neiro");
+        assert_eq!(panel.window_name(id, ""), "Neiro");
+        assert_eq!(panel.window_name(id, id), "Neiro");
+        let app = koon_core::desktop::DesktopEntry {
+            id: format!("{id}.desktop"),
+            name: "Neiro Music".into(),
+            ..Default::default()
+        };
+        panel.programs.library.apps = vec![app];
+        assert_eq!(panel.window_name(id, id), "Neiro Music");
+        assert_eq!(panel.active_window("DP-1"), "Desktop");
     }
 
     fn states(state: State) -> Message {

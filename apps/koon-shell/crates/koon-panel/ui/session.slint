@@ -1,7 +1,7 @@
 // What ends or interrupts the session, over everything.
 
 import { Icon, Theme } from "@koon-theme";
-import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Look } from "@koon-shell/shell.slint";
 import { Label, Press } from "@koon-shell/ii.slint";
 import { PopMenu, Say } from "waffle.slint";
 
@@ -22,11 +22,9 @@ export component SessionWindow inherits Window {
     property <int> at: 0;
     public function opening() {
         root.at = 0;
-        entrance.play();
         keys.focus();
     }
     background: Theme.surface.with-alpha(root.blurred ? (Theme.dark ? 0.72 : 0.8) : 0.95);
-    entrance := Entrance { }
     TouchArea { clicked => { root.leave(); } }
     keys := FocusScope {
         key-pressed(event) => {
@@ -60,7 +58,6 @@ export component SessionWindow inherits Window {
             Rectangle {
                 width: 4 * 120px + 3 * 15px;
                 height: 2 * 120px + 15px;
-                opacity: Look.calm ? 1 : entrance.progress;
                 for choice[i] in root.choices: Press {
                     property <bool> current: root.at == i;
                     x: mod(i, 4) * 135px;

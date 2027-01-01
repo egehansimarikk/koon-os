@@ -1,8 +1,9 @@
-// All workspaces with their windows, each in its place.
+// The search, and all workspaces with their windows, each in its place.
 
-import { Curve, Icon, Theme } from "@koon-theme";
-import { Entrance, Look } from "@koon-shell/shell.slint";
-import { IconPress, Label, Panel } from "@koon-shell/ii.slint";
+import { Curve, Theme } from "@koon-theme";
+import { Look } from "@koon-shell/shell.slint";
+import { Panel } from "@koon-shell/ii.slint";
+import { Finder, SearchCard } from "search.slint";
 
 export struct SpaceCell {
     id: int,
@@ -44,12 +45,12 @@ export component OverviewWindow inherits Window {
     in property <bool> has-active;
     in property <bool> center-icons: true;
     in property <bool> grid: true;
-    in property <string> hint;
-    in property <string> close-label;
     in property <length> top-gap: 8px;
 
+    out property <length> scrolled: search.scrolled;
+    out property <length> view-height: search.view-height;
+
     callback leave();
-    callback search(text: string);
     callback step(by: int);
     callback chosen(id: int);
     callback window-chosen(address: string);
@@ -57,9 +58,9 @@ export component OverviewWindow inherits Window {
     // Where it was let go, and how far that is from where it was.
     callback window-dropped(address: string, x: length, y: length, by-x: length, by-y: length);
     public function opening() {
-        entrance.play();
         root.held = -1;
-        keys.focus();
+        root.pointed = -1;
+        search.enter();
     }
 
     property <int> held: -1;
@@ -69,48 +70,21 @@ export component OverviewWindow inherits Window {
     property <length> pad: 10px;
 
     background: transparent;
-    entrance := Entrance { }
+    forward-focus: search;
     TouchArea { clicked => { root.leave(); } }
-    keys := FocusScope {
-        key-pressed(event) => {
-            if (event.text == Key.Escape) { root.leave(); return accept; }
-            if (event.text == Key.LeftArrow) { root.step(-1); return accept; }
-            if (event.text == Key.RightArrow) { root.step(1); return accept; }
-            if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta) { return reject; }
-            if (event.text == "" || event.text == Key.Tab || event.text == Key.Return
-                || event.text == Key.UpArrow || event.text == Key.DownArrow
-                || event.text == Key.Shift || event.text == Key.Backspace) { return reject; }
-            root.search(event.text);
-            return accept;
-        }
-    }
     VerticalLayout {
-        y: root.top-gap - (Look.calm ? 0px : 24px * (1 - entrance.progress));
+        y: root.top-gap;
         height: self.preferred-height;
         spacing: 10px;
         HorizontalLayout {
             alignment: center;
-            bar := Panel {
-                width: 360px;
-                height: 52px;
-                border-radius: self.height / 2;
-                accessible-role: button;
-                accessible-label: root.hint;
-                accessible-action-default => { root.search(""); }
-                HorizontalLayout {
-                    padding-left: 18px;
-                    padding-right: 18px;
-                    spacing: 12px;
-                    VerticalLayout {
-                        alignment: center;
-                        Icon { source: @image-url("../../koon-core/ui/icons/search.svg"); size: 20px; colorize: Theme.on-surface-variant; }
-                    }
-                    Label { text: root.hint; color: Theme.on-surface-variant; font-size: 15px; horizontal-stretch: 1; accessible-role: none; }
-                }
-                TouchArea { mouse-cursor: text; clicked => { root.search(""); } }
+            search := SearchCard {
+                most: root.height - root.top-gap - 8px;
+                leave => { root.leave(); }
+                turn(by) => { root.step(by); }
             }
         }
-        if root.grid: HorizontalLayout {
+        if root.grid && !Finder.listing: HorizontalLayout {
             alignment: center;
             card := Panel {
                 width: root.grid-width + 2 * root.pad;
@@ -247,7 +221,7 @@ export component OverviewWindow inherits Window {
         HorizontalLayout {
             alignment: center;
             height: 28px;
-            if root.pointed >= 0 && root.held < 0 && root.pointed < root.windows.length: tip := Rectangle {
+            if !Finder.listing && root.pointed >= 0 && root.held < 0 && root.pointed < root.windows.length: tip := Rectangle {
                 property <SpaceWindow> window: root.windows[root.pointed];
                 border-radius: Look.round-smaller;
                 background: Theme.inverse-surface;

@@ -288,7 +288,7 @@ export component ActionCenterWindow inherits Window {
     changed page => { root.expanded = ""; if (root.page == SideDialog.none) { keys.focus(); } }
     function turn(to: int) { root.at = clamp(to, 0, max(0, root.pages - 1)); }
     property <length> room: min(400px, max(200px, root.height - 24px - 50px));
-    slide := Slide { open: root.open; }
+    slide := Slide { open: root.open; far: true; }
 
     TouchArea { clicked => { root.leave(); } }
     keys := FocusScope {
@@ -497,7 +497,7 @@ export component ActionCenterWindow inherits Window {
                         foot-clicked => { Links.details(); }
                         Heading { text: root.page == SideDialog.output ? Say.output-device : Say.input-device; }
                         for device in Links.audio-devices: ChoiceRow {
-                            icon: root.page == SideDialog.output ? @image-url("../../koon-core/ui/icons/headphones.svg") : @image-url("../../koon-core/ui/icons/mic.svg");
+                            icon: device.icon;
                             text: device.name;
                             chosen: device.chosen;
                             clicked => { Links.pick-audio(device.key); }

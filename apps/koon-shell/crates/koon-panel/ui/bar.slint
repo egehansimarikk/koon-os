@@ -616,7 +616,6 @@ export component BarWindow inherits Window {
     in property <image> left-icon;
     in property <bool> left-open;
     in property <bool> ping;
-    in property <string> app-name;
     in property <string> window-title;
 
     in property <[Meter]> meters;
@@ -757,27 +756,12 @@ export component BarWindow inherits Window {
                     ping: root.ping && !root.left-open;
                     clicked => { root.toggle-left(); }
                 }
-                if root.form == 0: Rectangle {
+                if root.form == 0: BarText {
                     x: Look.round-screen + (root.left-button ? 40px : 0px);
                     width: max(0px, parent.width - self.x - Look.round-screen);
-                    BarText {
-                        x: 0px;
-                        y: 3px;
-                        width: 100%;
-                        height: 16px;
-                        text: root.app-name;
-                        color: Theme.on-surface-variant;
-                        font-size: 12px;
-                        overflow: elide;
-                    }
-                    BarText {
-                        x: 0px;
-                        y: 17px;
-                        width: 100%;
-                        height: 19px;
-                        text: root.window-title;
-                        overflow: elide;
-                    }
+                    height: 100%;
+                    text: root.window-title;
+                    overflow: elide;
                 }
             }
 

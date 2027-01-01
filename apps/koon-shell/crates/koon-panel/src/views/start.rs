@@ -1,5 +1,5 @@
 //! The start menu of the Waffle family: programs, and the search that the
-//! launcher of the other one has too ([`koon_core::finder`]).
+//! overview of the other one has too ([`koon_core::finder`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -204,11 +204,15 @@ impl Panel {
     pub(super) fn close_start(&mut self) -> Task<Message> {
         let start = &mut self.views.start;
         start.menu.clear();
-        start.popover.close(self.look.pace, event(Event::Gone))
+        start.popover.close_far(self.look.pace, event(Event::Gone))
     }
 
     /// The programs or what was copied are others now.
-    pub fn refresh_start(&mut self) -> Task<Message> {
+    pub fn refresh_hits(&mut self) -> Task<Message> {
+        Task::batch([self.refresh_start(), self.refresh_search()])
+    }
+
+    fn refresh_start(&mut self) -> Task<Message> {
         if self.views.is_open(super::View::Start) && !self.views.start.query.is_empty() {
             let at = self.views.start.selected;
             self.find_hits(true);
@@ -343,7 +347,7 @@ impl Panel {
         let work = quietly(self.programs.library.perform(deed, &self.config));
         match deed {
             // There may be more to delete.
-            Deed::ForgetClip(_) => Task::batch([work, self.refresh_start()]),
+            Deed::ForgetClip(_) => Task::batch([work, self.refresh_hits()]),
             Deed::Open(_) | Deed::OpenWith(..) => {
                 let history = self.programs.library.history.clone();
                 let save = async move {

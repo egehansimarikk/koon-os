@@ -244,6 +244,39 @@ pub struct Sink {
     /// `false` for a port with nothing plugged in. It can be chosen all the same:
     /// not every jack reports its plug.
     pub plugged: bool,
+    pub shape: Shape,
+}
+
+/// What a [`Sink`] looks like.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Shape {
+    #[default]
+    Speaker,
+    Headphones,
+    /// Headphones with a microphone.
+    Headset,
+    Screen,
+}
+
+impl Shape {
+    /// From the first of `names` that tells: what a port is called and its type
+    /// are the same in every language, descriptions are not.
+    fn of<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
+        let known = |name: &str| {
+            let name = name.to_lowercase();
+            let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
+            if has(&["headset", "mikrofonlu kulaklık"]) {
+                Some(Self::Headset)
+            } else if has(&["headphone", "earphone", "earbud", "kulaklık"]) {
+                Some(Self::Headphones)
+            } else if has(&["hdmi", "displayport"]) {
+                Some(Self::Screen)
+            } else {
+                has(&["speaker", "hoparlör"]).then_some(Self::Speaker)
+            }
+        };
+        names.into_iter().find_map(known).unwrap_or_default()
+    }
 }
 
 /// Between the parts of the [`Sink::key`] of a port: the key of its device,
@@ -263,6 +296,8 @@ struct Ports {
 #[derive(Debug, PartialEq, Eq)]
 struct Port {
     name: String,
+    /// `Speaker`, `Headphones`, `HDMI`…
+    kind: String,
     description: String,
     plugged: bool,
 }
@@ -302,6 +337,7 @@ fn parse_ports(list: &str) -> Vec<Ports> {
             {
                 sink.list.push(Port {
                     name: name.into(),
+                    kind: details.split(',').next().unwrap_or_default().into(),
                     description: description.into(),
                     plugged: !details.ends_with("not available)"),
                 });
@@ -326,9 +362,14 @@ fn parse_ports(list: &str) -> Vec<Ports> {
 fn with_ports(sinks: Vec<Sink>, ports: &[Ports]) -> Vec<Sink> {
     let mut out: Vec<Sink> = Vec::new();
     let mut devices = Vec::new();
-    for sink in sinks {
+    for mut sink in sinks {
         let of = |p: &&Ports| p.id == sink.key || p.sink == sink.key;
-        let Some(ports) = ports.iter().find(of).filter(|p| p.list.len() > 1) else {
+        let ports = ports.iter().find(of);
+        let Some(ports) = ports.filter(|p| p.list.len() > 1) else {
+            let port = ports.and_then(|p| p.list.first());
+            let port = port.into_iter().flat_map(|p| [&*p.name, &*p.kind]);
+            let device = ports.map(|p| &*p.sink);
+            sink.shape = Shape::of(port.chain([&*sink.name]).chain(device));
             devices.push(None);
             out.push(sink);
             continue;
@@ -341,6 +382,7 @@ fn with_ports(sinks: Vec<Sink>, ports: &[Ports]) -> Vec<Sink> {
                 name: port.description.clone(),
                 default: sink.default && active,
                 plugged: port.plugged,
+                shape: Shape::of([&*port.name, &*port.kind, &*port.description]),
             });
         }
     }
@@ -422,6 +464,7 @@ fn parse_wpctl_devices(status: &str, section: &str) -> Vec<Sink> {
             name: name.to_string(),
             default,
             plugged: true,
+            shape: Shape::default(),
         });
     }
     sinks
@@ -453,6 +496,7 @@ fn parse_pactl_sinks(list: &str, default: &str) -> Vec<Sink> {
                 name: desc.trim().to_string(),
                 key,
                 plugged: true,
+                shape: Shape::default(),
             });
         }
     }
@@ -941,13 +985,15 @@ Video
                     key: "47".into(),
                     name: "Built-in Audio Analog Stereo".into(),
                     default: true,
-                    plugged: true
+                    plugged: true,
+                    shape: Shape::Speaker,
                 },
                 Sink {
                     key: "52".into(),
                     name: "FiiO K3 DAC".into(),
                     default: false,
-                    plugged: true
+                    plugged: true,
+                    shape: Shape::Speaker,
                 },
             ]
         );
@@ -991,6 +1037,26 @@ Sink #52
 \t\tanalog-output: Analog Output (type: Analog, priority: 9900, availability unknown)
 \tActive Port: analog-output
 ";
+
+    #[test]
+    fn outputs_are_told_apart_in_every_language() {
+        let turkish = PACTL_SINKS
+            .replace(": Speakers", ": Hoparlörler")
+            .replace(": Headphones", ": Kulaklık");
+        let sinks = with_ports(parse_wpctl_sinks(WPCTL_STATUS), &parse_ports(&turkish));
+        let show: Vec<_> = sinks.iter().map(|s| (&*s.name, s.shape)).collect();
+        assert_eq!(
+            show,
+            [
+                ("Hoparlörler", Shape::Speaker),
+                ("Kulaklık", Shape::Headphones),
+                ("FiiO K3 DAC", Shape::Speaker),
+            ]
+        );
+        assert_eq!(Shape::of(["headset-output", "Headphones"]), Shape::Headset);
+        assert_eq!(Shape::of(["hdmi-output-0", "HDMI"]), Shape::Screen);
+        assert_eq!(Shape::of(["x", "USB Headphone Set"]), Shape::Headphones);
+    }
 
     #[test]
     fn a_device_with_several_ports_is_listed_by_port() {

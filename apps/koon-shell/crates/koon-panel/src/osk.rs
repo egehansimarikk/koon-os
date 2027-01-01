@@ -567,7 +567,6 @@ mod tests {
         let (keys, width, height) = keys(layout);
         (panel.osk.keys, panel.osk.size) = (keys, (width, height));
         let mut ui = Ui::new(Shown(panel), |_, d| window(&d));
-        ui.window.invoke_opening();
         settle();
         ui.shot("osk", 841., 322.);
         assert!(ui.shows("ğ") && ui.shows("Backspace"));

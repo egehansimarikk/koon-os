@@ -2013,6 +2013,7 @@ mod tests {
             name: name.into(),
             default,
             plugged: name != "Headphones",
+            shape: Default::default(),
         };
         let mut ui = ui(Page::Sound);
         ui.assert_shows(strings::LOADING.get());

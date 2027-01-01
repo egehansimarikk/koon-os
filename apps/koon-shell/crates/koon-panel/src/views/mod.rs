@@ -11,6 +11,7 @@ pub mod cheatsheet;
 pub mod media;
 pub mod notification_center;
 pub mod overview;
+pub mod search;
 pub mod session;
 pub mod sidebar_left;
 pub mod sidebar_right;
@@ -66,6 +67,8 @@ impl View {
             View::SidebarRight if waffle => View::NotificationCenter,
             View::SidebarLeft | View::Media if waffle => View::ActionCenter,
             View::ActionCenter | View::NotificationCenter if !waffle => View::SidebarRight,
+            // One searches there.
+            View::Start if !waffle => View::Overview,
             view => view,
         }
     }
@@ -76,7 +79,7 @@ pub enum Event {
     /// Opens it, or closes it if it is open.
     Toggle(View),
     Close,
-    /// Opens the launcher with something typed.
+    /// Opens the search with something typed.
     Search(String),
     Overview(overview::Event),
     Session(session::Event),
@@ -171,10 +174,6 @@ impl Panel {
 
     pub fn update_view(&mut self, event: Event) -> Task<Message> {
         match event {
-            // The search of this family is a program of its own.
-            Event::Toggle(View::Start) if !self.look.waffle => {
-                self.update_view(Event::Search(String::new()))
-            }
             Event::Toggle(view) => {
                 let view = view.of_family(self.look.waffle);
                 let left = view == View::SidebarLeft && self.views.sidebar_left.is_open();
@@ -211,15 +210,12 @@ impl Panel {
                 self.update_start(start::Event::Search(text))
             }
             Event::Search(text) => {
-                let closing = self.close_view();
-                let command = if text.is_empty() {
-                    "koon-launcher".to_owned()
-                } else {
-                    let quoted = koon_core::launch::shell_quote(&text);
-                    format!("koon-launcher --query {quoted}")
+                let opening = match self.views.is_open(View::Overview) {
+                    true => Task::none(),
+                    false => self.update_view(Event::Toggle(View::Overview)),
                 };
-                self.start(&command);
-                closing
+                let search = overview::Event::Search(search::Event::Typed(text));
+                Task::batch([opening, self.update_overview(search)])
             }
             Event::Overview(event) => self.update_overview(event),
             Event::Session(event) => self.update_session(event),

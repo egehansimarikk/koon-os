@@ -101,7 +101,7 @@ pub mod weather;
 /// (defaults to `info` for Kōon crates, `warn` for everything else).
 pub fn init_logging() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(
-        "warn,koon_core=info,koon_panel=info,koon_dock=info,koon_launcher=info,\
+        "warn,koon_core=info,koon_panel=info,koon_dock=info,\
          koon_notify=info,koon_lock=info,koon_greeter=info,koon_settings=info,\
          koon_polkit_agent=info",
     ))

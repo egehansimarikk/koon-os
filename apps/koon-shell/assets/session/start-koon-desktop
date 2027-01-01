@@ -197,7 +197,6 @@ if [[ "${1:-}" == "--components" ]]; then
     # Locking is independent of portal, tray and user autostart failures.
     supervise swayidle -w timeout 600 "[ -e '$awake' ] || koon-lock --wait-locked" \
         before-sleep 'koon-lock --wait-locked' lock 'koon-lock --wait-locked' &
-    supervise koon-launcher --daemon &
     if [[ -n "${KOON_OWNS_SESSION:-}" ]]; then
         systemctl --user start koon-dpms.service xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service xdg-desktop-portal.service ||
             log "warning: portal startup failed"

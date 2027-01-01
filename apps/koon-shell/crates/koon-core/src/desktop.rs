@@ -63,6 +63,21 @@ impl DesktopEntry {
     }
 }
 
+/// A name for a program without an entry: the last part of a reverse domain
+/// name, in words (`io.github.user.my-app` is `My app`).
+pub fn readable_app_id(app_id: &str) -> String {
+    let id = app_id.strip_suffix(".desktop").unwrap_or(app_id);
+    let domain = id.matches('.').count() > 1 && !id.contains(char::is_whitespace);
+    let tail = id
+        .rsplit('.')
+        .next()
+        .filter(|tail| domain && !tail.is_empty());
+    let name = tail.unwrap_or(id).replace(['-', '_'], " ");
+    let mut letters = name.trim().chars();
+    let first = letters.next().map(char::to_uppercase);
+    first.into_iter().flatten().chain(letters).collect()
+}
+
 /// `$XDG_DATA_HOME` (default `~/.local/share`).
 pub fn data_home() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
@@ -465,6 +480,20 @@ impl DesktopEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn program_names_without_an_entry() {
+        for (id, name) in [
+            ("io.github.egehansimarikk.Neiro", "Neiro"),
+            ("org.example.my-app.desktop", "My app"),
+            ("kitty", "Kitty"),
+            ("gimp-2.10", "Gimp 2.10"),
+            ("Some App v1.2.3", "Some App v1.2.3"),
+            ("", ""),
+        ] {
+            assert_eq!(readable_app_id(id), name);
+        }
+    }
 
     const FIREFOX: &str = "[Desktop Entry]\nType=Application\nName=Firefox\nName[tr]=Firefox Tarayıcı\nGenericName=Web Browser\nExec=firefox %u\nIcon=firefox\nKeywords=web;internet;\nStartupWMClass=firefox\n\n[Desktop Action new-window]\nName=New Window\nExec=firefox --new-window\n";
 

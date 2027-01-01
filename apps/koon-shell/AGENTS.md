@@ -26,7 +26,7 @@ crates/koon-core      lib: `impulse` (the options, see below), `look` (palette,
                       opacity, pace), `ui` (event loop, overlays, popovers),
                       `ui/*.slint` (parts the programs share: shell, ii, session,
                       clock, notes), `theme_sync` (palette for GTK, Qt, kitty,
-                      fuzzel, editors), `finder` (the search of launcher,
+                      fuzzel, editors), `finder` (the search of
                       overview and start menu), `shelf` + `previews` (programs
                       and window pictures of dock and taskbar), `clock_face` +
                       `shapes` + `outline` (the clock, as paths), `services`,
@@ -46,7 +46,8 @@ crates/koon-panel     bin (daemon): `bar` or `taskbar`, `tray`, `desktop`
                       each panel); `--ctl <cmd>` IPC client
 crates/koon-dock      bin (daemon): dock of the Illogical Impulse family, one on
                       each screen, with window previews
-crates/koon-launcher  bin: Overlay search, exclusive keyboard, toggles via IPC
+crates/koon-launcher  bin: tells the panel to open the search (`views/search.rs` of the
+                      overview, or the start menu); no window of its own
 crates/koon-notify    bin (daemon): org.freedesktop.Notifications server, pop-ups,
                       and the history for the panel (`org.koon.Notify`)
 crates/koon-lock      bin: ext-session-lock-v1 lock screen, PAM auth (`lock` =
@@ -81,7 +82,7 @@ cargo test --workspace                                  # KOON_SHOTS=<folder> al
 KOON_NESTED_TEST=1 cargo test -p koon-wayland --test nested   # needs wayfire
 ../build.sh koon-shell                                  # release build + staged install layout
 ./assets/session/start-koon-desktop                     # nested Hyprland test session
-RUST_LOG=debug ../target/debug/koon-launcher            # one component, in any wlroots session
+RUST_LOG=debug ../target/debug/koon-panel               # one component, in any wlroots session
 ../target/debug/koon-greeter                            # demo mode without greetd (Esc quits)
 ../target/debug/koon-panel --ctl volume-up              # talk to the running panel
 ../target/debug/koon-settings --page dock               # settings (any compositor)
@@ -131,7 +132,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - **A program** is an `App` (one window) or a `Program` (no window, or several)
   of `koon_m3`: `update(message) -> Task` changes the state, `sync` copies it to
   the window. Streams, D-Bus calls and timers are `Task`s. `koon_core::ui` runs
-  it: `run_overlay` for one overlay that comes and goes (launcher, greeter,
+  it: `run_overlay` for one overlay that comes and goes (greeter,
   prompt), `run` for the rest. `connect!` turns callbacks into messages;
   `ui_bindings!` and `session_bindings!` fill the shared
   globals, which the crate's root `.slint` file must export.
@@ -185,8 +186,8 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
 - Animations are Slint's `animate`, with `Theme.fast`, `medium` or `spring` and a
   `Curve`. They are paced by the compositor's frames and stop by themselves (0 %
   idle CPU). `Look.calm` skips what is only decoration. What must happen after a
-  motion is a `Task::after` of the same length, not a frame counter. A new
-  surface starts its motion with `Entrance.play()`.
+  motion is a `Task::after` of the same length, not a frame counter.
+  A new surface that moves something by itself starts that with `Entrance.play()`.
 - Self-sizing surfaces use `Length::Content` and the component's preferred size.
   Never animate that size.
 - Each expiring toast has one `Task::after`, no tick.
@@ -194,7 +195,7 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   surface each, only one open at a time. `views::timers` counts by the clock; only a visible timer has a tick.
 - `$XDG_RUNTIME_DIR/koon-keep-awake` keeps the screens on and unlocked (`services::keep_awake`); swayidle's
   commands look for it and the session removes it at login.
-- The launcher selects the row under the pointer only after the pointer has
+- The search selects the row under the pointer only after the pointer has
   moved, so rows that appear or scroll beneath a
   resting pointer don't steal the selection.
 - A hidden bar or dock leaves a strip of a few pixels at the edge (its input region)
@@ -271,8 +272,10 @@ unmaintained `users` crate. `koon_core::pam` binds the few functions needed.
   window borders in the palette (`hyprland::set_title_bars`), unless one of their three
   colours is neither shipped nor written by Kōon: after a change of the shipped ones,
   add the old ones to `SHIPPED_TITLE_BARS`.
-- The launcher never fades: it opens with an opaque slide and closes in the same
-  update, so nothing translucent ghosts and focus is released.
+- A surface has one motion: its own `Slide` (then its namespace is under `no_anim` in
+  `hyprland.conf`) or Hyprland's. Those that Hyprland moves are hidden in the same update,
+  so focus is released at once; what reads the screen waits for `tools::CLEARED`. A `Slide`
+  that is `far` needs `Popover::close_far`.
 - Slint knows neither layer-shell nor session-lock; that is what `koon-wayland` is
   for. It has no input methods (compose and dead keys work) and no drag and drop.
   Its renderer cannot scale, rotate or clip to rounded corners, and a shadow

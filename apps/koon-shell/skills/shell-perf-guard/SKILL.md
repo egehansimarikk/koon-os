@@ -37,7 +37,7 @@ Keep idle CPU near 0 % and frame pacing smooth on both NVIDIA/high-DPI laptops a
 - **No surface resize per frame** (`LayerWindow::update`, `Length::Content`):
   - `koon-panel` Quick Settings must grow its surface immediately and shrink only *after* the card has reached its new height.
 - **Dock geometry discipline:** `koon-dock` uses an oversized surface with an `InputRegion`. Keep it tight (card only, full surface only while the context menu is open, 2 px reveal strip while intelli-hidden) so invisible surface areas do not intercept pointer events or trigger needless hover redraws.
-- **Overlays close cleanly:** Overlay surfaces (`koon-launcher`, Quick Settings) slide in opaque (`Entrance`, `Slide`) and release focus immediately on close rather than fading out across the whole screen.
+- **Overlays close cleanly:** Panels slide by themselves (`Slide`). Full-screen surfaces are faded by Hyprland on the GPU (`hyprland.conf`), never by Slint. Both release focus immediately on close.
 
 ## 5. Wayfire Blur & Compositor Effects Gate (`assets/wayfire/wayfire.ini`)
 - **Blur budget:** `kawase` blur only on major shell surfaces (`koon-panel`, `koon-dock`, `koon-launcher`, `koon-lock`).

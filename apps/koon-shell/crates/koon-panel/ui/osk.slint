@@ -1,7 +1,7 @@
 // The keyboard on the screen.
 
 import { Icon, Theme } from "@koon-theme";
-import { Entrance, Look } from "@koon-shell/shell.slint";
+import { Look } from "@koon-shell/shell.slint";
 import { Label, Press } from "@koon-shell/ii.slint";
 
 export struct OskKey {
@@ -77,17 +77,14 @@ export component OskWindow inherits Window {
     callback up(index: int);
     callback pin();
     callback leave();
-    public function opening() { entry.play(); }
     background: transparent;
     // Room for the gap around the card.
     preferred-width: card.width + 20px;
     preferred-height: card.height + 20px;
-    entry := Entrance { }
     card := Rectangle {
-        y: 10px + (Look.calm ? 0px : 24px * (1 - entry.progress));
+        y: 10px;
         width: 20px + 56px + root.keys-width;
         height: 20px + root.keys-height;
-        opacity: entry.progress;
         border-radius: 18px;
         background: Look.layer0;
         border-width: 1px;

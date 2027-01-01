@@ -250,7 +250,7 @@ export component LockWindow inherits Window {
 
     background: Theme.surface-dim;
     forward-focus: keys;
-    entrance := Entrance { }
+    entrance := Entrance { far: root.waffle; }
     shake := Shake { count: root.failures; }
 
     keys := FocusScope {

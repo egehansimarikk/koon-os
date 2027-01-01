@@ -1,6 +1,6 @@
 [package]
 name = "koon-launcher"
-description = "Keyboard-driven application launcher for the Kōon desktop"
+description = "Opens the search of the Kōon desktop"
 version = "0.1.13"
 edition.workspace = true
 rust-version.workspace = true
@@ -10,21 +10,6 @@ repository = "https://github.com/egehansimarikk/koon-shell"
 
 [dependencies]
 koon-core.workspace = true
-koon-m3.workspace = true
-koon-theme.workspace = true
-koon-wayland.workspace = true
-slint.workspace = true
-log.workspace = true
-tokio.workspace = true
-libc.workspace = true
-
-[build-dependencies]
-slint-build.workspace = true
-
-[dev-dependencies]
-i-slint-backend-testing.workspace = true
-koon-m3 = { workspace = true, features = ["testing"] }
-koon-theme = { workspace = true, features = ["testing"] }
 
 # Checked with the default lints, not the workspace's stricter ones.
 [lints]

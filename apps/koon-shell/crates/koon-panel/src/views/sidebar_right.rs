@@ -109,6 +109,7 @@ pub enum Event {
     WatchSecond,
     Tick,
     Dialog(SideDialog),
+    DialogGone,
     Details,
     PickAudio(String),
     NightToggle,
@@ -140,6 +141,9 @@ pub struct Sidebar {
     microphone_drag: Option<u8>,
     editing: bool,
     pub dialog: SideDialog,
+    /// The card of the dialog, and the last one: what is seen until it has faded.
+    card: Popover,
+    last_dialog: SideDialog,
     pub(super) notes: Vec<Note>,
     /// The state of the notification centre that they are from.
     revision: Option<u32>,
@@ -161,6 +165,17 @@ pub struct Sidebar {
     ticker: Option<(Duration, Job)>,
     /// Listens to what plays.
     song: Option<Job>,
+}
+
+impl Sidebar {
+    /// The dialog that is open, or still fades out.
+    pub fn seen_dialog(&self) -> SideDialog {
+        if self.card.is_shown() {
+            self.last_dialog
+        } else {
+            self.dialog
+        }
+    }
 }
 
 async fn state() -> State {
@@ -345,7 +360,7 @@ impl Panel {
     /// Starts to slide it out.
     pub(super) fn close_sidebar_right(&mut self) -> Task<Message> {
         let side = &mut self.views.sidebar_right;
-        let gone = side.popover.close(self.look.pace, event(Event::Gone));
+        let gone = side.popover.close_far(self.look.pace, event(Event::Gone));
         Task::batch([gone, self.close_day()])
     }
 
@@ -355,7 +370,7 @@ impl Panel {
         let side = &mut self.views.sidebar_right;
         side.month = 0;
         side.editing = false;
-        side.dialog = SideDialog::None;
+        (side.dialog, side.card) = (SideDialog::None, Popover::Closed);
         side.unfolded.clear();
         let (refresh, job) = Task::job(koon_m3::ticks(REFRESH), |()| event(Event::Refresh));
         side.refresh = Some(job);
@@ -375,7 +390,7 @@ impl Panel {
     pub(super) fn day_gone(&mut self) {
         if !self.views.shows_day() {
             let side = &mut self.views.sidebar_right;
-            side.dialog = SideDialog::None;
+            (side.dialog, side.card) = (SideDialog::None, Popover::Closed);
             side.editing = false;
             self.qs.reset_transient();
         }
@@ -547,7 +562,15 @@ impl Panel {
     }
 
     pub(super) fn open_dialog(&mut self, dialog: SideDialog) -> Task<Message> {
-        self.views.sidebar_right.dialog = dialog;
+        let side = &mut self.views.sidebar_right;
+        side.dialog = dialog;
+        let faded = if dialog == SideDialog::None {
+            side.card.close(self.look.pace, event(Event::DialogGone))
+        } else {
+            side.last_dialog = dialog;
+            side.card.open();
+            Task::none()
+        };
         let mixer = self.look.waffle.then(|| self.follow_overlay());
         let read = match dialog {
             SideDialog::Wifi => Message::WifiOpen,
@@ -555,7 +578,7 @@ impl Panel {
             // Ends the scan and forgets a password.
             _ => Message::QsBack,
         };
-        Task::batch([Task::done(read), mixer.unwrap_or_else(Task::none)])
+        Task::batch([faded, Task::done(read), mixer.unwrap_or_else(Task::none)])
     }
 
     pub(super) fn update_sidebar_right(&mut self, message: Event) -> Task<Message> {
@@ -786,16 +809,17 @@ impl Panel {
                 Task::none()
             }
             Event::AddTask(content) => {
-                side.dialog = SideDialog::None;
+                let closed = self.open_dialog(SideDialog::None);
                 let content = content.trim().to_owned();
                 if content.is_empty() {
-                    return Task::none();
+                    return closed;
                 }
-                side.task_tab = 0;
-                with_tasks(|| {
+                self.views.sidebar_right.task_tab = 0;
+                let added = with_tasks(|| {
                     let done = false;
                     services::edit_todos(|list| list.push(Todo { content, done }))
-                })
+                });
+                Task::batch([closed, added])
             }
             Event::MarkTask(i, done) => {
                 let Some(task) = side.tasks.get(i).cloned() else {
@@ -860,6 +884,10 @@ impl Panel {
             // `sync` reads the clock.
             Event::Tick => Task::none(),
             Event::Dialog(dialog) => self.open_dialog(dialog),
+            Event::DialogGone => {
+                side.card.gone();
+                Task::none()
+            }
             Event::Details => {
                 let program = match side.dialog {
                     SideDialog::Wifi => match options.text(match self.status.network {
@@ -1180,7 +1208,8 @@ impl Panel {
         });
         ui.set_tasks(refreshed(ui.get_tasks(), tasks.collect()));
         self.sync_timers(ui);
-        ui.set_dialog(side.dialog);
+        ui.set_dialog(side.seen_dialog());
+        ui.set_dialog_open(side.card.is_open());
         self.sync_links(ui);
         self.sync_words(ui, month);
     }
@@ -1474,6 +1503,17 @@ mod tests {
         ui.send(event(Event::Dialog(SideDialog::Night)));
         settle();
         ui.shot("sidebar-right-night", 460., 1040.);
+        ui.send(Message::QsSnapshot(
+            Box::new(crate::controls::tests::full()),
+        ));
+        ui.send(event(Event::Dialog(SideDialog::Output)));
+        ui.assert_shows("Headphones");
+        ui.shot("sidebar-right-output", 460., 1040.);
+        // It is there until it has faded, and only then.
+        ui.send(event(Event::Dialog(SideDialog::None)));
+        ui.assert_shows("Headphones");
+        ui.send(event(Event::DialogGone));
+        assert!(!ui.shows("Headphones"));
         ui.send(event(Event::Dialog(SideDialog::Wifi)));
         ui.shot("sidebar-right-wifi", 460., 1040.);
         ui.send(event(Event::Dialog(SideDialog::Task)));

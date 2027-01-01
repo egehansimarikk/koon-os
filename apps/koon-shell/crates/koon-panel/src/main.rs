@@ -445,7 +445,7 @@ impl Program for Surfaces {
             &self.osk,
             panel.osk.is_open(),
             |ui| panel.sync_osk(ui),
-            |ui| ui.invoke_opening(),
+            |_| (),
         );
         self.overlay.update(|options| {
             options.keyboard = panel.overlay.keyboard();

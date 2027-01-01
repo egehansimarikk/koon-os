@@ -314,7 +314,7 @@ pub const KREOSUS: &str = "Kreosus";
 
 /// Turkish for the shortcut descriptions of [`koon_core::keybinds`].
 const ACTIONS: [(&str, &str); 52] = [
-    ("Open the launcher", "Başlatıcıyı aç"),
+    ("Search and overview", "Arama ve Genel Bakış"),
     ("Lock the screen", "Ekranı kilitle"),
     ("Toggle Quick Settings", "Hızlı Ayarlar'ı aç/kapat"),
     (

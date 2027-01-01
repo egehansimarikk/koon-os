@@ -228,7 +228,7 @@ Install **`swayidle` with logind support** for automatic locking. After ten minu
 | `koon-core` | library | Look of the shell (palette, glass opacity, motion mode) and the parts of its windows that programs share; symbolic icons and icon-theme lookup; `.desktop` and Wayland-session parsing; process launching; `shell.toml` (loading and comment-preserving edits); Unix-socket IPC; D-Bus (NetworkManager, UPower, logind, BlueZ, power-profiles-daemon, MPRIS2, notification centre, StatusNotifierItem tray, live config reload); volume and output devices; backlight; monitors (`wlr-randr`); system information; runtime-loaded PAM; user accounts and avatars; `wlr-foreign-toplevel` window tracking; session setup (language, keyboard, wallpaper, pointer, welcome flag); Hyprland (`settings.ini` editing, shortcuts, log out) and light mode |
 | `koon-panel` | binary (daemon) | The bar or taskbar and everything that opens from it: sidebars, overview and task view, action and notification center, start menu, session menu, cheat sheet, media controls, on-screen keyboard, widget overlay, wallpaper selector, OSD, tray menus; the clock and weather on the wallpaper and the screen corners |
 | `koon-dock` | binary (daemon) | Dock of the Illogical Impulse family: pinned and running programs, previews of their windows, a button to keep it in view. Without that it comes up at the bottom edge |
-| `koon-launcher` | binary | Search over the screen: programs and their own actions, calculator, commands, clipboard, emojis, web and the shell's actions, each with a prefix (`>`, `=`, `$`, `;`, `:`, `?`, `/`), also in the overview and the start menu. Programs in `~/.config/koon/actions` become actions. `--daemon` keeps it resident; running it again or `SIGUSR1` toggles it |
+| `koon-launcher` | binary | Opens or closes the search, which is in the panel: one line above the workspaces of the overview, or the start menu of the Waffle family. `--query TEXT` opens it with something typed. Results appear only once you type: programs and their own actions, calculator, commands, clipboard, emojis, web and the shell's actions, each with a prefix (`>`, `=`, `$`, `;`, `:`, `?`, `/`). Programs in `~/.config/koon/actions` become actions |
 | `koon-notify` | binary (daemon) | Notification daemon (`org.freedesktop.Notifications`): pop-ups in groups, the history that the panel shows, and Do Not Disturb, over `org.koon.Notify` |
 | `koon-lock` | binary | Session lock screen (`ext-session-lock-v1`) with PAM, one surface per monitor: clock, password with shapes, battery, keyboard layout, media and power buttons, in the look of the panel family |
 | `koon-greeter` | binary | greetd login screen with user picker, session picker, layout indicator and power menu |
@@ -357,7 +357,7 @@ The host compositor may capture `Super` in a nested window. Use `Alt+Space` for 
 Each component runs on any compositor with `wlr-layer-shell` (Sway, Hyprland, labwc, KDE Plasma):
 
 ```sh
-RUST_LOG=debug cargo run -p koon-launcher
+RUST_LOG=debug cargo run -p koon-panel
 cargo run -p koon-panel -- --output DP-1   # pin the panel to one monitor
 cargo run -p koon-dock
 cargo run -p koon-notify                   # stop mako/dunst first
@@ -462,7 +462,7 @@ show_network = true
 show_volume = true
 status_interval_secs = 3        # volume refresh, only used without pactl
 
-[launcher]
+[launcher]                      # the search of the overview
 width = 600
 height = 480
 max_results = 50
@@ -541,7 +541,7 @@ koon-shell/
 │   │   ├── look.rs               # palette, opacity and pace of the windows, followed live
 │   │   ├── impulse.rs             # the options: defaults, checks, saving
 │   │   ├── theme_sync.rs          # the palette for GTK, Qt, kitty, fuzzel, editors
-│   │   ├── finder.rs              # the search of launcher, overview and start menu
+│   │   ├── finder.rs              # the search of overview and start menu
 │   │   ├── shelf.rs, previews.rs  # programs and window pictures of dock and taskbar
 │   │   ├── ai.rs, boards.rs, weather.rs, services.rs # what asks other servers
 │   │   ├── ui.rs                 # event loop, overlays and popovers

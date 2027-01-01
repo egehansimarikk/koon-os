@@ -303,6 +303,16 @@ pub fn set_dim_bright(on: bool) -> io::Result<()> {
     update(&[("effects", "dim_bright", &on.to_string())])
 }
 
+/// Has the surfaces of the shell come and go at its pace (`Look::pace`).
+/// Writes nothing if they do already. Blocking.
+pub fn set_pace(pace: f32) -> io::Result<()> {
+    let is = value_now("effects", "pace");
+    if is.as_deref().unwrap_or("1") == pace.to_string() {
+        return Ok(());
+    }
+    update(&[("effects", "pace", &pace.to_string())])
+}
+
 fn value_now(section: &str, key: &str) -> Option<String> {
     get(&std::fs::read_to_string(ini_path()).ok()?, section, key)
 }

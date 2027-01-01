@@ -50,11 +50,13 @@ export global Look {
 
 // How far something is that slides into its place.
 export component Entrance {
+    // It has a long way to go.
+    in property <bool> far;
     // 0 at the start, 1 when it is there.
     out property <float> progress: root.open ? 1 : 0;
     property <bool> open: true;
     property <float> start;
-    animate progress { duration: root.open ? Theme.medium : 0ms; easing: Curve.decelerate; }
+    animate progress { duration: !root.open ? 0ms : root.far ? Theme.spring : Theme.medium; easing: Curve.settle; }
     // Goes back to the start. The motion begins with the next frame, however
     // long that takes: a new surface has to wait for the compositor.
     public function play() {
@@ -69,10 +71,13 @@ export component Entrance {
 // before its surface does (`koon_core::ui::Popover`).
 export component Slide {
     in property <bool> open;
+    // A whole panel and not a menu or a card. Its program closes it with
+    // `Popover::close_far`.
+    in property <bool> far;
     out property <float> progress: root.open ? 1 : 0;
     animate progress {
-        duration: root.open ? Theme.medium : Theme.fast;
-        easing: Curve.decelerate;
+        duration: root.open ? (root.far ? Theme.spring : Theme.medium) : root.far ? Theme.medium : Theme.fast;
+        easing: root.open ? Curve.settle : Curve.leave;
     }
     // An animation starts at the last value that was read.
     property <float> start;

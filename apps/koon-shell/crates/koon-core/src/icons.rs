@@ -108,6 +108,7 @@ pub mod symbolic {
     pub const CHECK: &[u8] = icon!("check");
     pub const ARROW_RIGHT: &[u8] = icon!("arrow-right");
     pub const HEADPHONES: &[u8] = icon!("headphones");
+    pub const SPEAKER: &[u8] = icon!("speaker");
     pub const KEYBOARD: &[u8] = icon!("keyboard");
     pub const USER: &[u8] = icon!("user");
     pub const FINGERPRINT: &[u8] = icon!("fingerprint");

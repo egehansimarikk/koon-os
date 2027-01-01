@@ -346,10 +346,6 @@ impl Library {
         found.into_iter().map(|i| &self.apps[i]).collect()
     }
 
-    pub fn is_used(&self, app: &DesktopEntry) -> bool {
-        self.history.score(&app.id, history::now_secs()) > 0.
-    }
-
     /// Does what was chosen. A program counts as used from now on: save
     /// [`Self::history`] then.
     pub fn perform(
@@ -604,11 +600,6 @@ fn session_hit(action: SessionAction) -> Hit {
         deed: Deed::Order(Order::Session(action), String::new()),
         more: Vec::new(),
     }
-}
-
-/// What ends or interrupts the session.
-pub fn session_hits() -> Vec<Hit> {
-    SESSION.map(|(action, _)| session_hit(action)).into()
 }
 
 pub fn app_hit(app: &DesktopEntry) -> Hit {

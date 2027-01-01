@@ -52,6 +52,10 @@ impl Programs {
         icon.map_or_else(Image::default, |icon| icon.at(size, scale))
     }
 
+    pub fn scalable(&self, name: &str) -> Option<&Scalable> {
+        self.icons.get(name)
+    }
+
     pub fn avatar(&self, size: f32, scale: f32) -> Image {
         let avatar = self.avatar.as_ref();
         avatar.map_or_else(Image::default, |avatar| avatar.at(size, scale))
@@ -86,17 +90,19 @@ impl Programs {
 
     fn read_all(&mut self) -> Task<Message> {
         let apps = self.library.browse().into_iter();
-        let names: Vec<String> = apps.filter_map(|app| app.icon.clone()).collect();
+        let icons = |app: &DesktopEntry| {
+            let actions = app.actions.iter().map(|action| action.icon.clone());
+            let icons = [app.icon.clone()].into_iter().chain(actions).flatten();
+            icons.collect::<Vec<_>>()
+        };
+        let names: Vec<String> = apps.flat_map(icons).collect();
         self.read(names.into_iter())
     }
 }
 
 impl Panel {
-    /// Has the programs read if this family shows them.
+    /// Has the programs read.
     pub fn follow_programs(&mut self) -> Task<Message> {
-        if !self.config.impulse.waffle() {
-            return Task::none();
-        }
         let options = self.config.impulse.clone();
         if self.programs.library.stamp != 0 {
             let apps = self.programs.library.apps.iter();
@@ -147,7 +153,7 @@ impl Panel {
                 // Those without a program have an icon of their own, perhaps.
                 let windows = self.read_window_icons();
                 let avatar = avatar.unwrap_or_else(Task::none);
-                Task::batch([avatar, icons, windows, self.refresh_start()])
+                Task::batch([avatar, icons, windows, self.refresh_hits()])
             }
             Event::Found(found) => {
                 let icons = if programs.library.take(*found) {
@@ -156,7 +162,7 @@ impl Panel {
                     Task::none()
                 };
                 self.gather_tasks();
-                Task::batch([icons, self.refresh_start()])
+                Task::batch([icons, self.refresh_hits()])
             }
             Event::Pins(pins) => {
                 programs.pins = pins;
@@ -178,7 +184,8 @@ impl Panel {
 
     /// The icons of windows, once the programs are known.
     pub fn read_window_icons(&mut self) -> Task<Message> {
-        if self.programs.library.stamp == 0 {
+        // The overview of the other family reads them when it opens.
+        if self.programs.library.stamp == 0 || !self.config.impulse.waffle() {
             return Task::none();
         }
         let programs = &self.programs;

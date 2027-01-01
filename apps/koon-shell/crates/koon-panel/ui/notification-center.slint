@@ -94,7 +94,7 @@ export component NotificationCenterWindow inherits Window {
     // A low screen has no room for both.
     property <bool> small: root.height < 620px;
     property <bool> shown: !root.folded && !(root.small && root.notes.length > 0);
-    slide := Slide { open: root.open; }
+    slide := Slide { open: root.open; far: true; }
 
     TouchArea { clicked => { root.leave(); } }
     keys := FocusScope {

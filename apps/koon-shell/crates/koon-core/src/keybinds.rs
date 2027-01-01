@@ -145,7 +145,7 @@ fn pretty_token(token: &str) -> String {
 /// Friendly text for a `[command]` command line.
 fn describe_command(cmd: &str) -> String {
     const KNOWN: [(&str, &str); 22] = [
-        ("koon-launcher", "Open the launcher"),
+        ("koon-launcher", "Search and overview"),
         ("koon-lock", "Lock the screen"),
         ("koon-panel --ctl quick-settings", "Toggle Quick Settings"),
         (
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(
             actions,
             [
-                "Open the launcher",
+                "Search and overview",
                 "Open the file manager",
                 "Volume up",
                 "Close the window",

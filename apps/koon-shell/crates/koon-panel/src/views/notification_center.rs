@@ -57,7 +57,7 @@ impl Panel {
     pub(super) fn close_notification_center(&mut self) -> Task<Message> {
         let pace = self.look.pace;
         let popover = &mut self.views.notification_center.popover;
-        let gone = popover.close(pace, event(Event::Gone));
+        let gone = popover.close_far(pace, event(Event::Gone));
         Task::batch([gone, self.close_day()])
     }
 

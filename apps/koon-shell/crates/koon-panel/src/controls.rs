@@ -912,6 +912,7 @@ pub(crate) mod tests {
             name: name.into(),
             default,
             plugged: true,
+            shape: audio::Shape::default(),
         }
     }
 
@@ -948,9 +949,13 @@ pub(crate) mod tests {
                 sink("42", "Speakers", true),
                 Sink {
                     plugged: false,
+                    shape: audio::Shape::Headphones,
                     ..sink("44", "Headphones", false)
                 },
-                sink("43", "HDMI", false),
+                Sink {
+                    shape: audio::Shape::Screen,
+                    ..sink("43", "HDMI", false)
+                },
             ],
             sample_rate: Some(48_000),
             volume: Some(Volume {
