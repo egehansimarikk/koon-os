@@ -1,5 +1,5 @@
-// What the computer is or can be connected to: networks and devices, in Quick
-// Settings and in the sidebar.
+// What the computer is or can be connected to: networks, devices and what
+// plays, in the sidebar and in the action center. `links.rs` fills `Links`.
 
 import { ButtonStyle, FocusRing, Icon, M3Input, PillButton, PillIconButton, PillScroll, StateLayer, Theme } from "@koon-theme";
 
@@ -27,6 +27,59 @@ export struct Device {
     // The button that forgets it is shown.
     menu: bool,
     busy: bool,
+}
+
+export struct AudioDevice {
+    key: string,
+    name: string,
+    chosen: bool,
+}
+
+// A program that plays or records.
+export struct MixerApp { id: int, name: string, icon: image, volume: float, muted: bool }
+
+// Everything about them, and what can be done with them.
+export global Links {
+    in property <bool> wifi;
+    in property <[Access]> networks;
+    in property <bool> asks-password;
+    in property <string> password;
+    in property <bool> connecting;
+    in property <string> wifi-error;
+    callback toggle-wifi();
+    callback pick-network(ssid: string);
+    callback leave-network();
+    callback password-edited(text: string);
+    callback connect-network();
+    callback rescan();
+
+    in property <bool> bluetooth;
+    in property <bool> scanning;
+    in property <[Device]> devices;
+    in property <[Device]> available;
+    in property <string> nothing-available;
+    in property <string> bluetooth-error;
+    callback toggle-bluetooth();
+    callback use-device(path: string, connected: bool);
+    callback pair-device(path: string);
+    callback device-menu(path: string, open: bool);
+    callback forget-device(path: string);
+    callback scan-devices();
+
+    in property <[AudioDevice]> audio-devices;
+    callback pick-audio(key: string);
+
+    in property <bool> night;
+    in property <bool> night-automatic;
+    // 0 is the coldest, 100 the warmest.
+    in property <int> night-warmth;
+    in property <string> night-hours;
+    callback toggle-night();
+    callback toggle-night-automatic();
+    callback warmth(value: int);
+
+    // The settings of what is shown.
+    callback details();
 }
 
 export global Strings {

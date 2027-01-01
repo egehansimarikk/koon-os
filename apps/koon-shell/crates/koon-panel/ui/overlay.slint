@@ -1,5 +1,6 @@
 // Widgets over the windows, and the bar at the top that opens them.
 
+import { MixerApp } from "connections.slint";
 import { Icon, M3Input, M3Slider, PillScroll, PillTabs, Theme } from "@koon-theme";
 import { Entrance, Look } from "@koon-shell/shell.slint";
 import { IconPress, Label, Press, TextPress } from "@koon-shell/ii.slint";
@@ -20,7 +21,6 @@ export struct OverlayPlace {
 }
 export struct CrosshairPart { x: float, y: float, width: float, height: float, color: color }
 export struct NoteRow { text: string, copy: string }
-export struct MixerApp { id: int, name: string, icon: image, volume: float, muted: bool }
 export struct MixerDevice { name: string, used: bool }
 export struct OverlayWords {
     crosshair: string, fps-limit: string, picture: string, recorder: string,

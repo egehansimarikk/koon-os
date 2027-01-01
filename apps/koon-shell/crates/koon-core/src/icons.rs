@@ -91,6 +91,7 @@ pub mod symbolic {
     pub const NEXT: &[u8] = icon!("next");
     pub const PREVIOUS: &[u8] = icon!("previous");
     pub const CHEVRON_RIGHT: &[u8] = icon!("chevron-right");
+    pub const CHEVRON_LEFT: &[u8] = icon!("chevron-left");
     pub const CHEVRON_DOWN: &[u8] = icon!("chevron-down");
     pub const CHEVRON_UP: &[u8] = icon!("chevron-up");
     /// Appearance (painter's palette).

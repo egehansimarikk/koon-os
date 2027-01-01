@@ -199,7 +199,7 @@ impl Popup {
             picture.map_or_else(Image::default, |p| p.at(size as f32, scale))
         };
         let disc = picture(|e| &e.disc, DISC);
-        let mut group = note_group(app, &notes, self.unfolded, disc, now, locale);
+        let mut group = note_group(app, &notes, self.unfolded, &|_| false, disc, now, locale);
         if waffle && let Some(note) = notes.first() {
             let photo = picture(|e| &e.photo, PHOTO);
             // Its buttons are seen at once.

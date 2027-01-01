@@ -3,9 +3,12 @@
 //! What is where comes from Hyprland when it opens, after what was done here,
 //! and when a window comes or goes meanwhile.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
+use futures::{StreamExt, stream};
 use koon_core::connect;
+use koon_core::hyprland::capture;
 use koon_core::hyprland::ipc::{self, Client, Monitor};
 use koon_core::impulse::Options;
 use koon_core::locale::text;
@@ -14,6 +17,7 @@ use koon_core::ui::refreshed;
 use koon_m3::{Dispatch, Task};
 use slint::{Image, PlatformError};
 
+use super::task_view::{LARGEST, THUMB, desk_at};
 use super::{View, blocking, quietly};
 use crate::{Message, OverviewWindow, Panel, SpaceCell, SpaceWindow, apply_look};
 
@@ -31,21 +35,83 @@ pub enum Event {
     CloseWindow(String),
     /// Where a window was let go in the grid, and how far it was moved.
     Drop(String, [f64; 2], [f64; 2]),
+    /// Shows a window that floats on all workspaces, or no more.
+    Pin(String),
     Again,
+    Shot(Shot),
+    Wallpaper(PathBuf, Pixels),
+}
+
+/// What was in a window, in the size of the overview and smaller.
+#[derive(Debug, Clone)]
+pub struct Shot {
+    pub address: String,
+    pub large: Pixels,
+    pub small: Pixels,
 }
 
 #[derive(Default)]
 pub struct Overview {
-    monitor: Monitor,
-    clients: Vec<Client>,
+    pub(super) monitor: Monitor,
+    pub(super) clients: Vec<Client>,
     /// By window class. Kept: programs come back.
     icons: HashMap<String, Image>,
+    /// By the address of the window: the large one and the small one.
+    pictures: HashMap<String, (Image, Image)>,
+    /// The windows with their sizes of which a picture was asked for.
+    captured: HashSet<String>,
+    /// A small one of the wallpaper, for the task view.
+    wallpaper: Option<(PathBuf, Image)>,
 }
 
 impl Overview {
     pub fn close(&mut self) {
         self.clients.clear();
+        // There are other things in them the next time.
+        self.pictures.clear();
+        self.captured.clear();
     }
+
+    pub fn picture(&self, client: &Client) -> Image {
+        let pictures = self.pictures.get(&client.address);
+        pictures.map(|(large, _)| large.clone()).unwrap_or_default()
+    }
+
+    pub fn small(&self, client: &Client) -> Image {
+        let pictures = self.pictures.get(&client.address);
+        pictures.map(|(_, small)| small.clone()).unwrap_or_default()
+    }
+
+    pub fn wallpaper(&self) -> Image {
+        let wallpaper = self.wallpaper.as_ref();
+        wallpaper
+            .map(|(_, image)| image.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// Takes pictures of windows, a few at a time. `small` is the scale of the
+/// second one.
+fn capture(windows: Vec<(Client, (f32, f32))>, radius: f32, small: f32) -> Task<Message> {
+    let shot = move |(client, most): (Client, (f32, f32))| async move {
+        let large = capture::window(&client, most, radius).await?;
+        let width = capture::fit(&client, most).0;
+        let factor = client.size[0] as f32 * small / width.max(1.);
+        let source = large.clone();
+        let small = blocking(move || {
+            let side = |side: u32| ((side as f32 * factor).round() as u32).max(1);
+            let (width, height) = (side(source.width()), side(source.height()));
+            pictures::smaller(&source, width, height)
+        });
+        Some(Shot {
+            address: client.address,
+            large,
+            small: small.await?,
+        })
+    };
+    let shots = stream::iter(windows).map(shot).buffer_unordered(4);
+    let shots = shots.filter_map(|shot| async { shot });
+    Task::run(shots, |shot| event(Event::Shot(shot)))
 }
 
 fn load() -> Task<Message> {
@@ -61,7 +127,7 @@ fn load() -> Task<Message> {
     })
 }
 
-fn event(event: Event) -> Message {
+pub(super) fn event(event: Event) -> Message {
     Message::View(super::Event::Overview(event))
 }
 
@@ -219,7 +285,56 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<OverviewWindow, PlatformEr
 
 impl Panel {
     pub(super) fn open_overview(&mut self) -> Task<Message> {
-        load()
+        if !self.config.impulse.waffle() {
+            return load();
+        }
+        let overview = &self.views.overview;
+        let known = overview.wallpaper.as_ref().map(|(path, _)| path);
+        let path = self.desktop.wallpaper();
+        let wallpaper = path.filter(|path| Some(*path) != known).cloned();
+        let wallpaper = wallpaper.map_or_else(Task::none, |path| {
+            let small = |path: PathBuf| {
+                let picture = pictures::read(&path)?;
+                let height = THUMB as u32 * 2;
+                let width = height * picture.width() / picture.height().max(1);
+                Some((path, pictures::cover(&picture, width, height)))
+            };
+            let read = async move { blocking(move || small(path)).await.flatten() };
+            Task::perform(read, |read| match read {
+                Some((path, picture)) => event(Event::Wallpaper(path, picture)),
+                None => Message::Finished,
+            })
+        });
+        Task::batch([load(), wallpaper])
+    }
+
+    /// Of the windows that are seen and not known in this size.
+    fn capture_windows(&mut self) -> Task<Message> {
+        let waffle = self.config.impulse.waffle();
+        let overview = &mut self.views.overview;
+        let monitor = &overview.monitor;
+        let grid = Grid::new(&self.config.impulse, monitor);
+        let size = |client: &Client| {
+            if waffle {
+                return Some(LARGEST);
+            }
+            let [_, _, width, height] = grid.window(monitor, client)?;
+            Some((width as f32, height as f32))
+        };
+        let seen = overview.clients.iter();
+        let seen = seen.filter(|c| c.mapped && c.monitor == monitor.id);
+        let wanted = seen.filter_map(|client| {
+            let key = format!("{} {:?}", client.address, client.size);
+            let new = overview.captured.insert(key);
+            Some((client.clone(), size(client).filter(|_| new)?))
+        });
+        let wanted: Vec<_> = wanted.collect();
+        if wanted.is_empty() {
+            return Task::none();
+        }
+        let small = THUMB / (monitor.size().1 as f32).max(1.);
+        let radius = if waffle { 2. } else { 11. };
+        capture(wanted, radius, small)
     }
 
     /// A window came, went or changed while the overview is open.
@@ -234,10 +349,11 @@ impl Panel {
     pub(super) fn update_overview(&mut self, message: Event) -> Task<Message> {
         let overview = &mut self.views.overview;
         // An answer to what was closed meanwhile, or done with the last frame.
-        if self.views.open != Some(View::Overview) && !matches!(message, Event::Icons(_)) {
+        let kept = matches!(message, Event::Icons(_) | Event::Wallpaper(..));
+        if self.views.open != Some(View::Overview) && !kept {
             return Task::none();
         }
-        let then_again = |work| {
+        let then_again = |work: Work| {
             Task::perform(work, |result: Result<(), String>| {
                 if let Err(err) = result {
                     log::warn!("{err}");
@@ -257,11 +373,26 @@ impl Panel {
                 unknown.sort();
                 unknown.dedup();
                 overview.clients = clients;
-                if unknown.is_empty() {
-                    return Task::none();
+                let shots = self.capture_windows();
+                // The task view has those of the bar.
+                if unknown.is_empty() || self.config.impulse.waffle() {
+                    return shots;
                 }
                 let load = async { blocking(|| icons(unknown)).await.unwrap_or_default() };
-                Task::perform(load, |icons| event(Event::Icons(icons)))
+                let load = Task::perform(load, |icons| event(Event::Icons(icons)));
+                Task::batch([shots, load])
+            }
+            Event::Shot(shot) => {
+                let pictures = (pictures::image(shot.large), pictures::image(shot.small));
+                overview.pictures.insert(shot.address, pictures);
+                Task::none()
+            }
+            Event::Wallpaper(path, picture) => {
+                overview.wallpaper = Some((path, pictures::image(picture)));
+                Task::none()
+            }
+            Event::Pin(address) => {
+                then_again(Box::pin(async move { ipc::pin_window(&address).await }))
             }
             Event::Icons(icons) => {
                 let icons = icons.into_iter();
@@ -273,7 +404,7 @@ impl Panel {
             Event::Choose(id) => {
                 Task::batch([self.close_view(), quietly(ipc::focus_workspace(id))])
             }
-            Event::Step(by) => then_again(Box::pin(ipc::step_workspace(by)) as Work),
+            Event::Step(by) => then_again(Box::pin(ipc::step_workspace(by))),
             Event::Focus(address) => {
                 let focus = quietly(async move { ipc::focus_window(&address).await });
                 Task::batch([self.close_view(), focus])
@@ -284,7 +415,12 @@ impl Panel {
             Event::Drop(address, at, by) => {
                 let grid = Grid::new(&self.config.impulse, &overview.monitor);
                 let client = overview.clients.iter().find(|c| c.address == address);
-                let (Some(client), Some(target)) = (client, grid.at(at)) else {
+                let target = if self.config.impulse.waffle() {
+                    desk_at(&overview.monitor, &overview.clients, at)
+                } else {
+                    grid.at(at)
+                };
+                let (Some(client), Some(target)) = (client, target) else {
                     return Task::none();
                 };
                 if client.workspace.id != target {
@@ -309,7 +445,6 @@ impl Panel {
         let opts = &self.config.impulse;
         let monitor = &overview.monitor;
         let grid = Grid::new(opts, monitor);
-        ui.set_waffle(opts.waffle());
         ui.set_hint(text("Search, calculate or run", "Ara, hesapla ya da çalıştır").into());
         ui.set_grid(opts.enabled("overview.enable") && !monitor.name.is_empty());
         ui.set_center_icons(opts.enabled("overview.centerIcons"));
@@ -361,7 +496,7 @@ impl Panel {
                     .get(&client.class)
                     .cloned()
                     .unwrap_or_default(),
-                picture: Image::default(),
+                picture: overview.picture(client),
                 x: x as f32,
                 y: y as f32,
                 width: width as f32,

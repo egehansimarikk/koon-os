@@ -462,7 +462,6 @@ impl Panel {
                 // Something else that is open is more than a hint.
                 let busy = self.bar.takes_clicks()
                     || self.tray.popover.is_open()
-                    || self.qs_popover.is_open()
                     || self.views.any_is_open();
                 if !busy {
                     return self.open_card(card, Place { screen, at });
@@ -1001,7 +1000,7 @@ impl Panel {
         ui.set_show_bell(self.center.is_some());
         ui.set_bell(self.center.map(bell).unwrap_or_default());
         ui.set_system(refreshed(ui.get_system(), self.system_glyphs()));
-        ui.set_system_open(self.qs_popover.is_open());
+        ui.set_system_open(self.views.is_open(View::ActionCenter));
     }
 
     fn groups(&self, card: Card) -> Vec<Group> {
@@ -1248,7 +1247,7 @@ fn waffle_window(dispatch: &Dispatch<Message>) -> Result<WaffleBarWindow, Platfo
         on_open_recorder() => Message::Recorder,
         on_open_updates() => Message::Launch("koon-hub"),
         on_open_notifications() => Message::Bell,
-        on_open_quick_settings() => Message::ToggleQuickSettings,
+        on_open_quick_settings() => Message::View(crate::views::Event::Toggle(View::ActionCenter)),
         on_scroll_volume(up) => Message::VolumeScroll(up),
         on_tray_pressed(screen, key, button, place) => event(Event::Tray {
             screen: screen.into(), key: key.into(), button: button.into(), place,

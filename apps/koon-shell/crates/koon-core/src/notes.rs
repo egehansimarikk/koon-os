@@ -85,10 +85,12 @@ macro_rules! note_bindings {
         }
 
         /// `notes` of one app, newest first; all of them if it is `expanded`.
+        /// `unfolded` tells which show all of their text.
         pub fn note_group(
             app: &str,
             notes: &[&$crate::dbus::notify_center::Note],
             expanded: bool,
+            unfolded: &dyn Fn(u32) -> bool,
             picture: slint::Image,
             now: chrono::DateTime<chrono::Local>,
             locale: chrono::Locale,
@@ -100,7 +102,7 @@ macro_rules! note_bindings {
             };
             let shown = if expanded { notes.len() } else { 2 };
             let line = |n: &&$crate::dbus::notify_center::Note| {
-                note_line(n, false, slint::Image::default(), now, locale)
+                note_line(n, unfolded(n.id), slint::Image::default(), now, locale)
             };
             let lines: Vec<NoteLine> = notes.iter().take(shown).map(line).collect();
             let newest = notes.first();

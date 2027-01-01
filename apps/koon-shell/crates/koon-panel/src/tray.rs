@@ -204,7 +204,7 @@ impl Panel {
                         });
                         self.tray.popover.open();
                         // Only one popover at a time.
-                        self.close_quick_settings()
+                        self.close_view()
                     }
                     other => {
                         if let Err(err) = other {

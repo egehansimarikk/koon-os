@@ -113,7 +113,7 @@ impl Panel {
             return Task::batch([back, shown]);
         }
         // Not beside a slider that shows it.
-        if before == now || self.qs_popover.is_open() || self.views.any_is_open() {
+        if before == now || self.views.any_is_open() {
             return Task::none();
         }
         self.show_osd(OsdKind::Volume, now.percent.min(100), now.muted)

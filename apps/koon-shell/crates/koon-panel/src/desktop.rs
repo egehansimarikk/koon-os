@@ -93,6 +93,10 @@ pub struct Desktop {
 }
 
 impl Desktop {
+    pub fn wallpaper(&self) -> Option<&PathBuf> {
+        self.wallpaper.as_ref()
+    }
+
     pub fn state(&self, screen: &str) -> Option<&State> {
         self.states.iter().find(|s| s.name == screen)
     }
@@ -339,7 +343,7 @@ impl Panel {
         let (mut x, y) = if vertical { (0.5, along) } else { (along, 0.5) };
         if on("enableSidebar") {
             let step = zoom(o) / shown / 2.;
-            if self.views.is_open(View::SidebarRight) {
+            if self.views.shows_day() {
                 x += step;
             }
             if self.views.sidebar_left.is_open() {

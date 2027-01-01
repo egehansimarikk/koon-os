@@ -5,7 +5,7 @@ import { Caption, Dots, FocusRing, Icon, M3Input, M3Toggle, PillScroll, StateLay
 import { Look, Slide } from "@koon-shell/shell.slint";
 import { FatSlider, Group, IconPress, Label, Panel, Press, Ring, TextPress } from "@koon-shell/ii.slint";
 import { NoteCard, NoteGroup, NoteWords } from "@koon-shell/notes.slint";
-import { Access, BluetoothDevices, Device, Entry, Failure, Mark, Networks, Nothing, Strings } from "connections.slint";
+import { BluetoothDevices, Entry, Failure, Links, Mark, Networks, Nothing, Strings } from "connections.slint";
 
 export enum SideDialog { none, wifi, bluetooth, output, input, night, task }
 
@@ -31,11 +31,6 @@ export struct DayCell {
 export struct TodoLine {
     index: int,
     text: string,
-}
-export struct AudioDevice {
-    key: string,
-    name: string,
-    chosen: bool,
 }
 export struct SideWords {
     uptime: string,
@@ -305,24 +300,6 @@ export component SidebarRightWindow inherits Window {
     in property <[string]> laps;
 
     in property <SideDialog> dialog;
-    in property <bool> wifi;
-    in property <[Access]> networks;
-    in property <bool> asks-password;
-    in property <string> password;
-    in property <bool> connecting;
-    in property <string> wifi-error;
-    in property <bool> bluetooth;
-    in property <bool> scanning;
-    in property <[Device]> devices;
-    in property <[Device]> available;
-    in property <string> nothing-available;
-    in property <string> bluetooth-error;
-    in property <[AudioDevice]> audio-devices;
-    in property <bool> night;
-    in property <bool> night-automatic;
-    // 0 is the coldest, 100 the warmest.
-    in property <int> night-warmth;
-    in property <string> night-hours;
 
     callback leave();
     callback edit();
@@ -357,21 +334,6 @@ export component SidebarRightWindow inherits Window {
     callback watch-toggle();
     callback watch-second();
     callback show-dialog(which: SideDialog);
-    callback details();
-    callback toggle-wifi();
-    callback pick-network(ssid: string);
-    callback password-edited(text: string);
-    callback connect-network();
-    callback rescan();
-    callback toggle-bluetooth();
-    callback use-device(path: string, connected: bool);
-    callback pair-device(path: string);
-    callback device-menu(path: string, open: bool);
-    callback forget-device(path: string);
-    callback pick-audio(key: string);
-    callback toggle-night();
-    callback toggle-night-automatic();
-    callback warmth(value: int);
 
     public function opening() { keys.focus(); }
     background: transparent;
@@ -845,22 +807,22 @@ export component SidebarRightWindow inherits Window {
                 close-label: root.words.close;
                 details-label: root.words.details;
                 closed => { root.show-dialog(SideDialog.none); }
-                details => { root.details(); }
+                details => { Links.details(); }
                 HorizontalLayout {
                     Label { text: Strings.wifi; horizontal-stretch: 1; }
-                    M3Toggle { checked: root.wifi; label: Strings.wifi; toggled => { root.toggle-wifi(); } }
+                    M3Toggle { checked: Links.wifi; label: Strings.wifi; toggled => { Links.toggle-wifi(); } }
                 }
                 Networks {
                     room: max(140px, root.height - 420px);
-                    networks: root.networks;
-                    asks-password: root.asks-password;
-                    password: root.password;
-                    connecting: root.connecting;
-                    error: root.wifi-error;
-                    chosen(ssid) => { root.pick-network(ssid); }
-                    password-edited(text) => { root.password-edited(text); }
-                    accepted => { root.connect-network(); }
-                    rescan => { root.rescan(); }
+                    networks: Links.networks;
+                    asks-password: Links.asks-password;
+                    password: Links.password;
+                    connecting: Links.connecting;
+                    error: Links.wifi-error;
+                    chosen(ssid) => { Links.pick-network(ssid); }
+                    password-edited(text) => { Links.password-edited(text); }
+                    accepted => { Links.connect-network(); }
+                    rescan => { Links.rescan(); }
                 }
             }
             if root.dialog == SideDialog.bluetooth: Dialog {
@@ -868,24 +830,24 @@ export component SidebarRightWindow inherits Window {
                 close-label: root.words.close;
                 details-label: root.words.details;
                 closed => { root.show-dialog(SideDialog.none); }
-                details => { root.details(); }
+                details => { Links.details(); }
                 HorizontalLayout {
                     spacing: 8px;
                     Label { text: Strings.bluetooth; horizontal-stretch: 1; }
-                    if root.scanning: VerticalLayout { alignment: center; Dots { } }
-                    M3Toggle { checked: root.bluetooth; label: Strings.bluetooth; toggled => { root.toggle-bluetooth(); } }
+                    if Links.scanning: VerticalLayout { alignment: center; Dots { } }
+                    M3Toggle { checked: Links.bluetooth; label: Strings.bluetooth; toggled => { Links.toggle-bluetooth(); } }
                 }
                 BluetoothDevices {
                     room: max(140px, root.height - 320px);
-                    devices: root.devices;
-                    available: root.available;
-                    nothing-available: root.nothing-available;
-                    used(path, connected) => { root.use-device(path, connected); }
-                    paired(path) => { root.pair-device(path); }
-                    menu-toggled(path, open) => { root.device-menu(path, open); }
-                    forgotten(path) => { root.forget-device(path); }
+                    devices: Links.devices;
+                    available: Links.available;
+                    nothing-available: Links.nothing-available;
+                    used(path, connected) => { Links.use-device(path, connected); }
+                    paired(path) => { Links.pair-device(path); }
+                    menu-toggled(path, open) => { Links.device-menu(path, open); }
+                    forgotten(path) => { Links.forget-device(path); }
                 }
-                if root.bluetooth-error != "": Failure { text: root.bluetooth-error; }
+                if Links.bluetooth-error != "": Failure { text: Links.bluetooth-error; }
             }
             if root.dialog == SideDialog.output || root.dialog == SideDialog.input: Dialog {
                 property <bool> sink: root.dialog == SideDialog.output;
@@ -894,16 +856,16 @@ export component SidebarRightWindow inherits Window {
                 close-label: root.words.close;
                 details-label: root.words.details;
                 closed => { root.show-dialog(SideDialog.none); }
-                details => { root.details(); }
+                details => { Links.details(); }
                 PillScroll {
                     height: min(max(140px, root.height - 320px), self.content-height);
                     VerticalLayout {
                         spacing: 2px;
-                        for device in root.audio-devices: Entry {
+                        for device in Links.audio-devices: Entry {
                             icon: root.dialog == SideDialog.output ? @image-url("../../koon-core/ui/icons/headphones.svg") : @image-url("../../koon-core/ui/icons/mic.svg");
                             title: device.name;
                             highlighted: device.chosen;
-                            clicked => { root.pick-audio(device.key); }
+                            clicked => { Links.pick-audio(device.key); }
                             if device.chosen: Mark { source: @image-url("../../koon-core/ui/icons/check.svg"); ink: Theme.on-secondary-container; }
                         }
                     }
@@ -914,27 +876,27 @@ export component SidebarRightWindow inherits Window {
                 close-label: root.words.close;
                 details-label: root.words.details;
                 closed => { root.show-dialog(SideDialog.none); }
-                details => { root.details(); }
+                details => { Links.details(); }
                 HorizontalLayout {
                     Label { text: root.words.night-now; horizontal-stretch: 1; }
-                    M3Toggle { checked: root.night; label: root.words.night-now; toggled => { root.toggle-night(); } }
+                    M3Toggle { checked: Links.night; label: root.words.night-now; toggled => { Links.toggle-night(); } }
                 }
                 HorizontalLayout {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         Label { text: root.words.night-auto; }
-                        Text { text: root.night-hours; color: Theme.on-surface-variant; font-size: 12px; }
+                        Text { text: Links.night-hours; color: Theme.on-surface-variant; font-size: 12px; }
                     }
-                    VerticalLayout { alignment: center; M3Toggle { checked: root.night-automatic; label: root.words.night-auto; toggled => { root.toggle-night-automatic(); } } }
+                    VerticalLayout { alignment: center; M3Toggle { checked: Links.night-automatic; label: root.words.night-auto; toggled => { Links.toggle-night-automatic(); } } }
                 }
                 VerticalLayout {
                     spacing: 4px;
                     Label { text: root.words.temperature; }
                     FatSlider {
-                        value: root.night-warmth;
+                        value: Links.night-warmth;
                         icon: @image-url("../../koon-core/ui/icons/moon.svg");
                         label: root.words.temperature;
-                        released(value) => { root.warmth(value); }
+                        released(value) => { Links.warmth(value); }
                     }
                 }
             }

@@ -43,6 +43,15 @@ pub fn cover(picture: &DynamicImage, width: u32, height: u32) -> Pixels {
     pixels(&filled(picture, width, height).into_rgba8())
 }
 
+/// The same picture with fewer pixels.
+pub fn smaller(picture: &Pixels, width: u32, height: u32) -> Pixels {
+    let bytes = picture.as_bytes().to_vec();
+    match RgbaImage::from_raw(picture.width(), picture.height(), bytes) {
+        Some(picture) => cover(&picture.into(), width, height),
+        None => picture.clone(),
+    }
+}
+
 /// [`cover`] for a picture behind everything else.
 pub fn opaque(picture: &DynamicImage, width: u32, height: u32) -> Opaque {
     let picture = filled(picture, width, height).into_rgb8();
@@ -227,6 +236,32 @@ fn premultiplied(mut picture: RgbaImage) -> RgbaImage {
 pub struct Scalable {
     source: RgbaImage,
     made: RefCell<Vec<(u32, Image)>>,
+}
+
+/// The icons of programs with these names, in `size` pixels, a few at a time.
+/// Those that are not there are left out.
+pub fn read_icons(
+    names: Vec<String>,
+    size: u32,
+) -> impl futures::Stream<Item = Vec<(String, Pixels)>> + Send + 'static {
+    use futures::SinkExt;
+    const AT_ONCE: usize = 12;
+    crate::stream::channel(2, async move |mut output| {
+        for names in names.chunks(AT_ONCE) {
+            let names = names.to_vec();
+            let read = move || {
+                let icons = names.into_iter().filter_map(|name| {
+                    let icon = icon(&name, size)?;
+                    Some((name, icon))
+                });
+                icons.collect::<Vec<_>>()
+            };
+            let icons = tokio::task::spawn_blocking(read).await.unwrap_or_default();
+            if output.send(icons).await.is_err() {
+                return;
+            }
+        }
+    })
 }
 
 impl Scalable {

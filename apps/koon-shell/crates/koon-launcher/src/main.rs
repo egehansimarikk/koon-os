@@ -33,7 +33,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use futures::{SinkExt, Stream};
 use koon_core::config::Config;
 use koon_core::dbus::session::SessionAction;
 use koon_core::desktop::DesktopEntry;
@@ -61,8 +60,6 @@ const ROW_SPACING: f32 = 4.0;
 /// What stays free below the last row.
 const PAD: f32 = 8.0;
 const ICON_SIZE: u32 = 28;
-/// So many icons are read before the window gets them.
-const ICONS_AT_ONCE: usize = 12;
 /// So many other actions have room in a row.
 const MORE: usize = 4;
 
@@ -432,7 +429,7 @@ impl Launcher {
                 names.push(name.clone());
             }
         }
-        Task::run(read_icons(names), Message::Icons)
+        Task::run(pictures::read_icons(names, ICON_SIZE * 2), Message::Icons)
     }
 
     /// Reads the copied pictures among the results.
@@ -954,25 +951,6 @@ fn new_window(
     ui.on_activate(move || send.send(Message::Activate));
     ui.on_dismiss(move || dispatch.send(Message::Close));
     Ok(ui)
-}
-
-/// The icons with these names, a few at a time. Twice the size they are shown
-/// in, for sharp screens.
-fn read_icons(names: Vec<String>) -> impl Stream<Item = Vec<(String, Pixels)>> + Send + 'static {
-    koon_core::stream::channel(2, async move |mut output| {
-        for names in names.chunks(ICONS_AT_ONCE) {
-            let names = names.to_vec();
-            let read = move || {
-                let icon = |name: String| Some((pictures::icon(&name, ICON_SIZE * 2)?, name));
-                let icons = names.into_iter().filter_map(icon);
-                icons.map(|(icon, name)| (name, icon)).collect::<Vec<_>>()
-            };
-            let icons = tokio::task::spawn_blocking(read).await.unwrap_or_default();
-            if output.send(icons).await.is_err() {
-                return;
-            }
-        }
-    })
 }
 
 #[cfg(test)]

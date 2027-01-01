@@ -4,7 +4,7 @@ use super::*;
 use crate::tools::Tool;
 use koon_core::{desktop, impulse::Options, launch, pictures, services};
 
-pub const VIEWS: [&str; 2] = ["start", "action-center"];
+pub const VIEWS: [&str; 0] = [];
 
 #[derive(Clone, Debug)]
 pub enum Action {
@@ -319,7 +319,11 @@ impl Panel {
                         return Task::none();
                     }
                     "osk" => return self.update_osk(crate::osk::Event::Toggle),
-                    "quick-settings" => return Task::done(Message::ToggleQuickSettings),
+                    "quick-settings" => {
+                        return Task::done(Message::View(crate::views::Event::Toggle(
+                            crate::views::View::ActionCenter,
+                        )));
+                    }
                     "notifications" => return Task::done(Message::Bell),
                     "wallpaper-selector" => {
                         return Task::done(Message::View(crate::views::Event::Toggle(

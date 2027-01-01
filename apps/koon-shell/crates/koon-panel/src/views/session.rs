@@ -6,10 +6,10 @@ use koon_core::icons::{glyph, symbolic};
 use koon_core::locale::text;
 use koon_core::ui::refreshed;
 use koon_m3::{Dispatch, Task};
-use slint::PlatformError;
+use slint::{PlatformError, SharedString};
 
 use super::blocking;
-use crate::{Message, Panel, SessionChoice, SessionWindow, apply_look};
+use crate::{Message, Panel, SessionChoice, SessionWindow, WaffleSessionWindow, apply_look};
 
 #[derive(Debug, Clone)]
 pub enum Event {
@@ -33,6 +33,7 @@ pub struct Session {
 enum Choice {
     End(SessionAction),
     Tasks,
+    Password,
 }
 
 /// Four in a row.
@@ -47,10 +48,21 @@ const CHOICES: [Choice; 8] = [
     Choice::End(SessionAction::Firmware),
 ];
 
+/// What the Waffle family has: the last two are behind its power button.
+const WAFFLE: [Choice; 6] = [
+    Choice::End(SessionAction::Lock),
+    Choice::End(SessionAction::Logout),
+    Choice::Password,
+    Choice::Tasks,
+    Choice::End(SessionAction::PowerOff),
+    Choice::End(SessionAction::Reboot),
+];
+
 impl Choice {
     fn look(self) -> (&'static str, &'static [u8]) {
         match self {
             Choice::Tasks => (text("Task Manager", "Görev Yöneticisi"), symbolic::TASKS),
+            Choice::Password => (text("Change password", "Parolayı değiştir"), symbolic::USER),
             Choice::End(action) => match action {
                 SessionAction::Lock => (text("Lock", "Kilitle"), symbolic::LOCK),
                 SessionAction::Suspend => (text("Sleep", "Uyku"), symbolic::SUSPEND),
@@ -127,6 +139,15 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<SessionWindow, PlatformErr
     Ok(ui)
 }
 
+pub fn waffle_window(dispatch: &Dispatch<Message>) -> Result<WaffleSessionWindow, PlatformError> {
+    let ui = WaffleSessionWindow::new()?;
+    connect!(ui, dispatch, {
+        on_leave() => Message::View(super::Event::Close),
+        on_chosen(index) => event(Event::Choose(index as usize)),
+    });
+    Ok(ui)
+}
+
 impl Panel {
     pub(super) fn open_session(&mut self) -> Task<Message> {
         let look = async { blocking(warnings).await.unwrap_or_default() };
@@ -139,14 +160,21 @@ impl Panel {
                 self.views.session.warnings = found;
                 Task::none()
             }
-            Event::Choose(index) => match CHOICES.get(index) {
-                Some(Choice::End(action)) => self.end_session(*action),
-                Some(Choice::Tasks) => {
-                    self.start(self.config.impulse.text("apps.taskManager"));
-                    self.close_view()
-                }
-                None => Task::none(),
-            },
+            Event::Choose(index) => {
+                let choices: &[Choice] = if self.config.impulse.waffle() {
+                    &WAFFLE
+                } else {
+                    &CHOICES
+                };
+                let app = match choices.get(index) {
+                    Some(Choice::End(action)) => return self.end_session(*action),
+                    Some(Choice::Tasks) => "apps.taskManager",
+                    Some(Choice::Password) => "apps.changePassword",
+                    None => return Task::none(),
+                };
+                self.start(self.config.impulse.text(app));
+                self.close_view()
+            }
         }
     }
 
@@ -161,14 +189,18 @@ impl Panel {
             )
             .into(),
         );
-        let choices = CHOICES.map(|choice| {
-            let (label, icon) = choice.look();
-            SessionChoice {
-                label: label.into(),
-                icon: glyph(icon),
-            }
-        });
-        ui.set_choices(refreshed(ui.get_choices(), choices.into()));
+        ui.set_choices(refreshed(ui.get_choices(), shown(&CHOICES)));
+        ui.set_warnings(refreshed(ui.get_warnings(), self.session_warnings()));
+    }
+
+    pub fn sync_waffle_session(&self, ui: &WaffleSessionWindow) {
+        apply_look(ui, &self.look);
+        super::waffle::fill(ui);
+        ui.set_choices(refreshed(ui.get_choices(), words()));
+        ui.set_warnings(refreshed(ui.get_warnings(), self.session_warnings()));
+    }
+
+    fn session_warnings(&self) -> Vec<SharedString> {
         let warnings = self.views.session.warnings.iter().map(|warning| {
             match warning {
                 Warning::Update => text(
@@ -182,8 +214,31 @@ impl Panel {
             }
             .into()
         });
-        ui.set_warnings(refreshed(ui.get_warnings(), warnings.collect()));
+        warnings.collect()
     }
+}
+
+/// The family has the names of its start menu.
+fn words() -> Vec<SessionChoice> {
+    let choices = WAFFLE.iter().zip(shown(&WAFFLE)).map(|(choice, shown)| {
+        let label = match choice {
+            Choice::End(action) => action.label().into(),
+            _ => shown.label,
+        };
+        SessionChoice { label, ..shown }
+    });
+    choices.collect()
+}
+
+fn shown(choices: &[Choice]) -> Vec<SessionChoice> {
+    let choices = choices.iter().map(|choice| {
+        let (label, icon) = choice.look();
+        SessionChoice {
+            label: label.into(),
+            icon: glyph(icon),
+        }
+    });
+    choices.collect()
 }
 
 #[cfg(test)]
@@ -249,5 +304,40 @@ mod tests {
             of_programs(&names(&["bootc", "aria2c"])),
             [Warning::Update, Warning::Download]
         );
+    }
+
+    struct Words(Panel);
+
+    impl App for Words {
+        type Message = Message;
+        type Window = WaffleSessionWindow;
+        fn update(&mut self, message: Message) -> Task<Message> {
+            self.0.update(message)
+        }
+        fn sync(&self, ui: &WaffleSessionWindow) {
+            self.0.sync_waffle_session(ui);
+        }
+    }
+
+    #[test]
+    fn the_waffle_family_has_the_rest_behind_a_button() {
+        let mut panel = crate::tests::waffle();
+        let _ = panel.update_view(super::super::Event::Toggle(View::Session));
+        let mut ui = Ui::new(Words(panel), |_, dispatch| waffle_window(&dispatch));
+        ui.sync();
+        ui.window.invoke_opening();
+        ui.shot("session-waffle", 1280., 720.);
+        assert!(ui.can_click("Change password") && !ui.can_click("Restart"));
+        ui.click("Power");
+        ui.shot("session-waffle-power", 1280., 720.);
+        let sent = ui.press("Restart");
+        assert!(matches!(
+            sent[..],
+            [Message::View(super::super::Event::Session(Event::Choose(
+                5
+            )))]
+        ));
+        ui.click("Cancel");
+        assert!(!ui.app.0.views.is_open(View::Session));
     }
 }

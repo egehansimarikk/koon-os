@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use koon_core::boards;
 use koon_core::dbus::notify_center;
 use koon_core::launch;
 use koon_core::locale::text;
@@ -16,6 +17,7 @@ use crate::{Message, Panel};
 pub enum Tool {
     Bar,
     RandomWallpaper,
+    WebWallpaper,
     DarkMode,
     PanelFamily,
     Screenshot,
@@ -31,9 +33,10 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [(&'static str, Tool); 14] = [
+    pub const ALL: [(&'static str, Tool); 15] = [
         ("bar", Tool::Bar),
         ("wallpaper-random", Tool::RandomWallpaper),
+        ("wallpaper-web", Tool::WebWallpaper),
         ("dark-mode", Tool::DarkMode),
         ("panel-family", Tool::PanelFamily),
         ("region-screenshot", Tool::Screenshot),
@@ -131,6 +134,14 @@ fn random_wallpaper(current: Option<&Path>) -> Option<PathBuf> {
     })
 }
 
+/// Downloads any picture for a wide screen.
+fn web_wallpaper(o: &koon_core::impulse::Options) -> Result<PathBuf, String> {
+    let board = boards::board("konachan").ok_or("the board is not known")?;
+    let posts = boards::search(o, board, &["order:random".to_owned()], 1)?;
+    let wide = posts.iter().find(|post| post.width > post.height);
+    boards::download(o, wide.ok_or("no picture found")?)
+}
+
 impl Panel {
     pub fn use_tool(&mut self, tool: Tool) -> Task<Message> {
         let options = &self.config.impulse;
@@ -144,6 +155,21 @@ impl Panel {
                         .flatten();
                     let path = path.ok_or("no other wallpaper found")?;
                     crate::views::wallpapers::apply(path).await
+                });
+            }
+            Tool::WebWallpaper => {
+                let options = options.clone();
+                return quietly(async {
+                    let path = blocking(move || web_wallpaper(&options)).await;
+                    let path = path.ok_or("panicked")?;
+                    if let Err(err) = &path {
+                        let failed = text(
+                            "No wallpaper from the web",
+                            "Web'den duvar kağıdı alınamadı",
+                        );
+                        notify_center::alert("dialog-warning-symbolic", failed, err).await;
+                    }
+                    crate::views::wallpapers::apply(path?).await
                 });
             }
             Tool::DarkMode => return quietly(services::toggle("darkMode", options.clone())),

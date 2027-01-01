@@ -293,6 +293,22 @@ pub async fn request_scan() {
     }
 }
 
+/// Leaves the wireless network. It is not joined again by itself until it is
+/// chosen.
+pub async fn disconnect() -> Result<(), String> {
+    let conn = system_bus().await.map_err(readable)?;
+    for dev in wifi_devices().await {
+        let device = proxy(conn, NM, dev.as_ref(), NM_DEVICE)
+            .await
+            .map_err(readable)?;
+        // One that is not connected says so with an error.
+        if let Err(err) = device.call_method("Disconnect", &()).await {
+            log::debug!("cannot disconnect {dev}: {err}");
+        }
+    }
+    Ok(())
+}
+
 /// Visible networks, connected first, then by signal strength.
 pub async fn access_points() -> Vec<AccessPoint> {
     let mut by_ssid: HashMap<String, AccessPoint> = HashMap::new();

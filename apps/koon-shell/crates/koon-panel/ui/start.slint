@@ -1,0 +1,499 @@
+// The start menu of the Waffle family: the pinned programs, all others in
+// folders, and the search over everything.
+
+import { Icon, PillScroll, Theme } from "@koon-theme";
+import { Avatar, Look, Slide } from "@koon-shell/shell.slint";
+import { Label, Press } from "@koon-shell/ii.slint";
+import { Body, Line, PageDots, Pane, PaneIcon, PopItem, PopMenu, Say } from "waffle.slint";
+
+export struct StartApp { id: string, name: string, icon: image }
+
+export struct StartFolder { name: string, apps: [StartApp] }
+
+export struct StartHit {
+    name: string,
+    about: string,
+    // Above the first of its kind.
+    heading: string,
+    icon: image,
+    // A picture of the shell takes the colour of the text.
+    plain: bool,
+    emoji: string,
+    y: length,
+    height: length,
+}
+
+component AppPicture inherits Rectangle {
+    in property <image> source;
+    in property <length> size;
+    width: self.size;
+    height: self.size;
+    if root.source.width > 0: Image { width: 100%; height: 100%; source: root.source; accessible-role: none; }
+    if root.source.width == 0: Icon { source: @image-url("../../koon-core/ui/icons/app-fallback.svg"); size: root.size * 0.7; colorize: Theme.on-surface-variant; }
+}
+
+component AppTile inherits Press {
+    in property <StartApp> app;
+    // Where the pointer asked for the menu.
+    callback menu(x: length, y: length);
+    label: root.app.name;
+    radius: Look.round-small;
+    base: transparent;
+    alt-clicked => { root.menu(self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height / 2); }
+    VerticalLayout {
+        padding-top: 10px;
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout { alignment: center; AppPicture { source: root.app.icon; size: 34px; } }
+        Text {
+            text: root.app.name;
+            color: Theme.on-surface;
+            font-size: 13px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 34px;
+            accessible-role: none;
+        }
+    }
+}
+
+component FolderCard inherits VerticalLayout {
+    in property <StartFolder> folder;
+    callback run(id: string);
+    callback opened();
+    callback menu(id: string, x: length, y: length);
+    spacing: 4px;
+    Rectangle {
+        height: 156px;
+        border-radius: Look.round-large;
+        border-width: 1px;
+        border-color: Look.edge;
+        background: Look.layer2;
+        property <bool> more: root.folder.apps.length > 4;
+        for app[i] in root.folder.apps: cell := Rectangle {
+            x: 8px + mod(i, 2) * 72px;
+            y: 8px + floor(i / 2) * 72px;
+            width: 68px;
+            height: 68px;
+            visible: i < (parent.more ? 3 : 4);
+            if cell.visible: Press {
+                label: app.name;
+                radius: Look.round-small;
+                base: transparent;
+                clicked => { root.run(app.id); }
+                alt-clicked => { root.menu(app.id, self.absolute-position.x + 34px, self.absolute-position.y + 34px); }
+                AppPicture { source: app.icon; size: 34px; }
+            }
+        }
+        if self.more: Press {
+            x: 80px;
+            y: 80px;
+            width: 68px;
+            height: 68px;
+            label: root.folder.name + " – " + Say.more;
+            radius: Look.round-small;
+            base: transparent;
+            clicked => { root.opened(); }
+            for app[i] in root.folder.apps: Rectangle {
+                x: 15px + mod(i - 3, 2) * 22px;
+                y: 15px + floor((i - 3) / 2) * 22px;
+                width: 16px;
+                height: 16px;
+                visible: i >= 3 && i < 7;
+                if self.visible: AppPicture { source: app.icon; size: 16px; }
+            }
+        }
+    }
+    Press {
+        label: root.folder.name;
+        height: 32px;
+        radius: Look.round-small;
+        base: transparent;
+        clicked => { root.opened(); }
+        Label { text: root.folder.name; font-size: 13px; horizontal-alignment: center; accessible-role: none; }
+    }
+}
+
+component SectionTitle inherits Label {
+    x: 0px;
+    height: 24px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+component HitRow inherits Rectangle {
+    in property <StartHit> hit;
+    in property <bool> best;
+    in property <bool> selected;
+    callback clicked();
+    callback chosen();
+    accessible-role: list-item;
+    accessible-label: root.hit.name;
+    accessible-description: root.hit.about;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    border-radius: Look.round-small;
+    background: root.selected ? Look.layer3 : touch.has-hover || to-side.has-hover ? Look.layer2 : transparent;
+    if root.selected: Rectangle { x: 0px; width: 3px; height: 16px; border-radius: 1.5px; background: Theme.primary; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.best ? 32px : 24px;
+                height: self.width;
+                if root.hit.emoji != "": Text { text: root.hit.emoji; font-size: 20px; font-family: "Noto Color Emoji"; accessible-role: none; }
+                if root.hit.emoji == "" && root.hit.plain: Icon { source: root.hit.icon; size: 18px; colorize: Theme.on-surface; }
+                if root.hit.emoji == "" && !root.hit.plain: AppPicture { source: root.hit.icon; size: parent.width; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label { text: root.hit.name; font-size: root.best ? 15px : 13px; min-width: 0px; accessible-role: none; }
+            if root.best && root.hit.about != "": Label { text: root.hit.about; font-size: 12px; color: Theme.on-surface-variant; min-width: 0px; accessible-role: none; }
+        }
+        to-side := TouchArea {
+            width: 36px;
+            mouse-cursor: pointer;
+            clicked => { root.chosen(); }
+            Icon { source: @image-url("../../koon-core/ui/icons/chevron-right.svg"); size: 14px; colorize: Theme.on-surface-variant; }
+        }
+    }
+}
+
+export component StartWindow inherits Window {
+    in property <bool> open;
+    in property <bool> bottom: true;
+    in property <string> query;
+    // Goes up when the text has to be taken over from `query`.
+    in property <int> writes;
+    in property <[StartApp]> pins;
+    in property <[StartFolder]> folders;
+    // Below 0 none is open.
+    in property <int> folder: -1;
+
+    in property <[StartHit]> hits;
+    in property <length> list-height;
+    in property <int> selected;
+    in property <int> reveals;
+    in property <[string]> tabs;
+    in property <int> tab;
+    // The selected one.
+    in property <StartHit> chosen;
+    in property <string> chosen-kind;
+    in property <image> chosen-icon;
+    in property <[PopItem]> actions;
+
+    in property <string> user;
+    in property <string> initial;
+    in property <image> avatar;
+    in property <[PopItem]> menu;
+    in property <length> menu-x;
+    in property <length> menu-y;
+
+    callback leave();
+    callback typed(text: string);
+    callback clear();
+    callback move(by: int);
+    callback run-selected();
+    callback run-hit(index: int);
+    callback select(index: int);
+    callback act(index: int);
+    callback pick-tab(index: int);
+    callback turn-tab(by: int);
+    callback run(id: string);
+    callback open-folder(index: int);
+    callback app-menu(id: string, pinned: bool, x: length, y: length);
+    callback user-menu(x: length, y: length);
+    callback power-menu(x: length, y: length);
+    callback menu-picked(index: int);
+    callback menu-left();
+
+    public function opening() { root.at = 0; programs.offset = 0px; input.focus(); }
+    background: transparent;
+    preferred-width: 856px;
+    forward-focus: input;
+    property <bool> searching: root.query != "";
+    property <int> at;
+    changed writes => { input.text = root.query; }
+    changed folder => { root.at = 0; }
+    slide := Slide { open: root.open; }
+
+    TouchArea { clicked => { root.leave(); } }
+    card := Pane {
+        x: 12px;
+        y: root.bottom ? root.height - 12px - self.height + (1 - slide.progress) * (self.height + 12px)
+            : 12px - (1 - slide.progress) * (self.height + 12px);
+        width: root.width - 24px;
+        height: min(root.height - 24px, 868px);
+        VerticalLayout {
+            padding: 1px;
+            Body {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    keys := FocusScope {
+                        height: 64px;
+                        vertical-stretch: 0;
+                        focus-on-click: false;
+                        capture-key-pressed(event) => {
+                            if (event.text == Key.Escape) {
+                                if (root.menu.length > 0) { root.menu-left(); } else if (root.folder >= 0) { root.open-folder(-1); } else { root.leave(); }
+                                return accept;
+                            }
+                            if (!root.searching) { return reject; }
+                            if (event.text == Key.DownArrow) { root.move(1); return accept; }
+                            if (event.text == Key.UpArrow) { root.move(-1); return accept; }
+                            if (event.text == Key.PageDown) { root.move(5); return accept; }
+                            if (event.text == Key.PageUp) { root.move(-5); return accept; }
+                            if (event.text == Key.Return) { root.run-selected(); return accept; }
+                            if (event.text == Key.Tab && event.modifiers.control) { root.turn-tab(1); return accept; }
+                            return reject;
+                        }
+                        field := Rectangle {
+                            x: 32px;
+                            y: 24px;
+                            width: parent.width - 64px;
+                            height: 36px;
+                            border-radius: self.height / 2;
+                            border-width: 1px;
+                            border-color: input.has-focus ? Theme.primary : Look.edge;
+                            background: Look.layer2;
+                            TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+                            Icon { x: 16px; source: @image-url("../../koon-core/ui/icons/search.svg"); size: 18px; colorize: Theme.on-surface; }
+                            if input.text == "": Label { x: 48px; text: Say.search-apps; font-size: 13px; color: Theme.on-surface-variant; accessible-role: none; }
+                            input := TextInput {
+                                x: 48px;
+                                width: parent.width - 64px;
+                                color: Theme.on-surface;
+                                selection-background-color: Theme.primary;
+                                selection-foreground-color: Theme.on-primary;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                single-line: true;
+                                accessible-role: text-input;
+                                accessible-label: Say.search-apps;
+                                edited => { root.typed(self.text); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        programs := PillScroll {
+                            visible: !root.searching;
+                            VerticalLayout {
+                                padding-left: 32px;
+                                padding-right: 32px;
+                                padding-top: 20px;
+                                padding-bottom: 28px;
+                                spacing: 12px;
+                                alignment: start;
+                                if root.pins.length > 0: SectionTitle { text: "   " + Say.pinned; }
+                                if root.pins.length > 0: Rectangle {
+                                    height: ceil(root.pins.length / 8) * 88px;
+                                    for app[i] in root.pins: AppTile {
+                                        x: mod(i, 8) * 96px;
+                                        y: floor(i / 8) * 88px;
+                                        width: 96px;
+                                        height: 84px;
+                                        visible: !root.searching && root.folder < 0;
+                                        app: app;
+                                        clicked => { root.run(app.id); }
+                                        menu(x, y) => { root.app-menu(app.id, true, x, y); }
+                                    }
+                                }
+                                SectionTitle { text: "   " + Say.all; }
+                                Rectangle {
+                                    height: ceil(root.folders.length / 4) * 204px;
+                                    for folder[i] in root.folders: FolderCard {
+                                        x: 32px + mod(i, 4) * 182px;
+                                        y: floor(i / 4) * 204px;
+                                        width: 156px;
+                                        height: 192px;
+                                        visible: !root.searching && root.folder < 0;
+                                        folder: folder;
+                                        run(id) => { root.run(id); }
+                                        opened => { root.open-folder(i); }
+                                        menu(id, x, y) => { root.app-menu(id, false, x, y); }
+                                    }
+                                }
+                            }
+                        }
+                        if root.folder >= 0 && !root.searching: Rectangle {
+                            background: Look.layer1.with-alpha(0.7);
+                            TouchArea { clicked => { root.open-folder(-1); } scroll-event => { accept } }
+                            Rectangle {
+                                property <StartFolder> shown: root.folders[root.folder];
+                                property <int> pages: ceil(self.shown.apps.length / 12);
+                                width: 448px;
+                                height: 376px;
+                                border-radius: Look.round-large;
+                                border-width: 1px;
+                                border-color: Look.edge;
+                                background: Look.layer2;
+                                TouchArea {
+                                    scroll-event(event) => {
+                                        root.at = clamp(root.at + (event.delta-y > 0px ? -1 : 1), 0, max(0, parent.pages - 1));
+                                        return accept;
+                                    }
+                                }
+                                Label { x: 32px; y: 20px; width: parent.width - 64px; height: 28px; text: parent.shown.name; font-size: 17px; font-weight: 600; }
+                                for app[i] in self.shown.apps: Rectangle {
+                                    x: 32px + mod(i, 4) * 96px;
+                                    y: 64px + floor(mod(i, 12) / 4) * 96px;
+                                    width: 96px;
+                                    height: 88px;
+                                    visible: floor(i / 12) == root.at;
+                                    if self.visible: AppTile {
+                                        app: app;
+                                        clicked => { root.run(app.id); }
+                                        menu(x, y) => { root.app-menu(app.id, false, x, y); }
+                                    }
+                                }
+                                if self.pages > 1: PageDots { x: parent.width - 24px; count: parent.pages; at: root.at; picked(i) => { root.at = i; } }
+                            }
+                        }
+                        if root.searching: VerticalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-top: 16px;
+                            padding-bottom: 12px;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                height: 36px;
+                                vertical-stretch: 0;
+                                spacing: 4px;
+                                alignment: start;
+                                PaneIcon { width: 36px; height: 36px; icon: @image-url("../../koon-core/ui/icons/back.svg"); label: Say.back; clicked => { root.clear(); } }
+                                for name[i] in root.tabs: pill := Press {
+                                    label: name;
+                                    on: i == root.tab;
+                                    base: transparent;
+                                    radius: 18px;
+                                    clicked => { root.pick-tab(i); }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        Label { text: name; color: pill.ink; font-size: 13px; accessible-role: none; }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                vertical-stretch: 1;
+                                spacing: 12px;
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    if root.hits.length == 0: Label { text: Say.nothing-found; font-size: 13px; color: Theme.on-surface-variant; horizontal-alignment: center; }
+                                    property <int> reveals: root.reveals;
+                                    property <length> above: root.chosen.heading == "" ? 0px : 32px;
+                                    changed reveals => { results.reveal(root.chosen.y - self.above, root.chosen.height + self.above); }
+                                    results := PillScroll {
+                                        Rectangle {
+                                            height: root.list-height;
+                                            for hit[i] in root.hits: Rectangle {
+                                                y: hit.y;
+                                                height: hit.height;
+                                                width: 100%;
+                                                if hit.heading != "": Label { x: 12px; y: -28px; height: 24px; width: parent.width - 24px; text: hit.heading; font-size: 13px; font-weight: 600; }
+                                                HitRow {
+                                                    width: 100%;
+                                                    height: 100%;
+                                                    hit: hit;
+                                                    best: i == 0;
+                                                    selected: i == root.selected;
+                                                    clicked => { root.run-hit(i); }
+                                                    chosen => { root.select(i); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if root.hits.length > 0: Rectangle {
+                                    width: 386px;
+                                    border-radius: Look.round-large;
+                                    background: Look.layer2;
+                                    VerticalLayout {
+                                        padding: 16px;
+                                        padding-top: 28px;
+                                        spacing: 8px;
+                                        alignment: start;
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 64px;
+                                                height: 64px;
+                                                if root.chosen.emoji != "": Text { text: root.chosen.emoji; font-size: 48px; font-family: "Noto Color Emoji"; accessible-role: none; }
+                                                if root.chosen.emoji == "" && root.chosen.plain: Icon { source: root.chosen-icon; size: 40px; colorize: Theme.on-surface; }
+                                                if root.chosen.emoji == "" && !root.chosen.plain: AppPicture { source: root.chosen-icon; size: 64px; }
+                                            }
+                                        }
+                                        Text { text: root.chosen.name; color: Theme.on-surface; font-size: 17px; horizontal-alignment: center; wrap: word-wrap; overflow: elide; max-height: 120px; }
+                                        Text { text: root.chosen-kind; color: Theme.on-surface-variant; font-size: 13px; horizontal-alignment: center; }
+                                        VerticalLayout { padding-top: 8px; padding-bottom: 4px; Line { } }
+                                        for action[i] in root.actions: Press {
+                                            label: action.label;
+                                            height: 36px;
+                                            radius: Look.round-small;
+                                            base: transparent;
+                                            clicked => { root.act(i); }
+                                            HorizontalLayout {
+                                                padding-left: 12px;
+                                                padding-right: 12px;
+                                                spacing: 12px;
+                                                VerticalLayout { alignment: center; Icon { source: action.icon; size: 16px; colorize: Theme.on-surface; } }
+                                                Label { text: action.label; font-size: 13px; horizontal-stretch: 1; min-width: 0px; accessible-role: none; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Line { }
+            HorizontalLayout {
+                height: 63px;
+                vertical-stretch: 0;
+                padding-left: 52px;
+                padding-right: 52px;
+                padding-top: 11px;
+                padding-bottom: 12px;
+                account := Press {
+                    label: Say.account;
+                    accessible-description: root.user;
+                    horizontal-stretch: 0;
+                    radius: Look.round-small;
+                    base: transparent;
+                    clicked => { root.user-menu(self.absolute-position.x, self.absolute-position.y - 90px); }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; Avatar { size: 32px; picture: root.avatar; initial: root.initial; } }
+                        Label { text: root.user; font-size: 13px; accessible-role: none; }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                PaneIcon {
+                    icon: @image-url("../../koon-core/ui/icons/power.svg");
+                    label: Say.power;
+                    clicked => { root.power-menu(self.absolute-position.x - 60px, self.absolute-position.y - 160px); }
+                }
+            }
+        }
+    }
+    if root.menu.length > 0: PopMenu {
+        items: root.menu;
+        at-x: root.menu-x;
+        at-y: root.menu-y;
+        picked(i) => { root.menu-picked(i); }
+        leave => { root.menu-left(); }
+    }
+}

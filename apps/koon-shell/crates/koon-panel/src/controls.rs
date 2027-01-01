@@ -1,53 +1,31 @@
-//! Quick Settings: the control centre that drops down from the panel's
-//! system area (top-right, `Overlay` layer).
+//! What the sidebar of the one family and the action center of the other
+//! control: Wi-Fi, Bluetooth, power profile, volume and brightness, and what
+//! plays. Both read and change this one state; `links.rs` and the views bring
+//! it to their windows.
 //!
-//! Main view: user header, a 2×2 grid of toggles (Wi-Fi, Bluetooth, Do Not
-//! Disturb, power profile), volume with output-device picker, brightness
-//! (hidden without a backlight), the now-playing card (hidden without a
-//! player), and a footer with battery and the power menu. Wi-Fi and
-//! Bluetooth have detail views for picking networks and devices.
-//!
-//! The Bluetooth view scans for devices while it is open (BlueZ
-//! `StartDiscovery`, stopped after [`SCAN_WINDOW`], on Back and when the
-//! card closes; the header's Scan button starts a new round). It lists
-//! "My Devices" (paired: click to connect / disconnect, battery level,
-//! a ⋮ button to forget) above "Available Devices" (discovered ones with a
-//! real name: click to pair, trust and connect; the device then moves up).
-//!
-//! Layout and motion are in `ui/quick-settings.slint`: the surface is as high
-//! as the page and what is unfolded on it. It grows at once and shrinks only
-//! after the card has settled, so it is never resized per frame; the output
-//! list and the power menu unfold, a page slides in from its side, and sliders
-//! glide to new levels. The card slides out from below the panel and back
-//! before its surface goes ([`koon_core::ui::Popover`]); meanwhile what is
-//! behind it can be used already.
+//! Everything is read again every few seconds while one of them is open. Their
+//! Bluetooth page scans for devices while it is open (BlueZ `StartDiscovery`),
+//! for [`SCAN_WINDOW`] at most.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use koon_core::audio::{self, Sink, Volume};
 use koon_core::brightness;
-use koon_core::connect;
 use koon_core::dbus::apps::Perf;
-use koon_core::dbus::battery::Battery;
 use koon_core::dbus::bluetooth::{self, BluetoothDevice, BluetoothState};
-use koon_core::dbus::mpris::{self, MediaCommand, MediaInfo};
+use koon_core::dbus::mpris::{self, MediaInfo};
 use koon_core::dbus::network::{self, AccessPoint, NetworkStatus};
 use koon_core::dbus::notify_center::{self, CenterState};
 use koon_core::dbus::power_profiles::{self, PowerProfile, PowerProfiles};
-use koon_core::dbus::session::{self, SessionAction};
+use koon_core::dbus::session;
 use koon_core::icons::{glyph, symbolic};
 use koon_core::media::NowPlaying;
-use koon_core::pictures::{self, Scalable};
-use koon_core::ui::{refreshed, truncate};
-use koon_core::users::{self, UserAccount};
-use koon_m3::{Dispatch, Job, Task};
-use slint::{ComponentHandle, Global, Image, PlatformError, SharedString};
+use koon_core::ui::truncate;
+use koon_m3::{Job, Task};
+use slint::{ComponentHandle, Global, SharedString};
 
-use crate::{
-    Access, Action, Device, Message, Output, Page, Panel, QuickSettingsWindow, Strings, Tile,
-    apply_look, battery_look, media, volume_icon,
-};
+use crate::{Access, Device, Message, Panel, Strings};
 
 /// UI strings.
 mod strings {
@@ -104,12 +82,8 @@ mod strings {
     }
 }
 
-/// Size of the picture in the header (`Avatar`).
-const AVATAR: u32 = 36;
 /// More of a name or an error is never seen.
 const LONGEST: usize = 120;
-/// How often everything is read again while the card is open.
-const REFRESH: Duration = Duration::from_secs(2);
 /// Minimum delay between live slider applications (spawning `wpctl`).
 const LIVE_APPLY_INTERVAL: Duration = Duration::from_millis(60);
 /// How long one Bluetooth scan runs (discovery drains the battery).
@@ -134,47 +108,6 @@ impl BtOp {
     }
 }
 
-/// The four quick toggles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Quick {
-    Wifi,
-    Bluetooth,
-    Dnd,
-    Profile,
-}
-
-impl Quick {
-    /// In the order of the grid.
-    const ALL: [Quick; 4] = [Quick::Wifi, Quick::Bluetooth, Quick::Dnd, Quick::Profile];
-
-    fn at(index: i32) -> Option<Self> {
-        Self::ALL.get(usize::try_from(index).ok()?).copied()
-    }
-
-    fn toggle(self) -> Message {
-        match self {
-            Quick::Wifi => Message::WifiToggle,
-            Quick::Bluetooth => Message::BluetoothToggle,
-            Quick::Dnd => Message::DndToggle,
-            Quick::Profile => Message::ProfileCycle,
-        }
-    }
-
-    fn open(self) -> Message {
-        match self {
-            Quick::Wifi => Message::WifiOpen,
-            Quick::Bluetooth => Message::BluetoothOpen,
-            Quick::Dnd | Quick::Profile => Message::Finished,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SliderKind {
-    Volume,
-    Brightness,
-}
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum View {
     #[default]
@@ -183,7 +116,7 @@ pub enum View {
     Bluetooth,
 }
 
-/// Everything Quick Settings shows, fetched in one go.
+/// Everything that is read, in one go.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     wifi_enabled: Option<bool>,
@@ -199,8 +132,6 @@ pub struct Snapshot {
     center: Option<CenterState>,
     /// What opens the advanced audio settings, see [`audio_app`].
     audio_app: Option<&'static str>,
-    /// Whether `koon-perf` is installed.
-    perf_app: bool,
 }
 
 /// The equalizer, Kōon DSP; without it the sound page of Kōon Settings.
@@ -249,21 +180,16 @@ pub async fn fetch() -> Snapshot {
         // Fed by the panel's live notification-centre stream.
         center: None,
         audio_app: audio_app(|p| koon_core::launch::find_in_path(p).is_some()),
-        perf_app: koon_core::launch::find_in_path("koon-perf").is_some(),
     }
 }
 
 #[derive(Default)]
-pub struct QuickSettings {
+pub struct Controls {
     view: View,
     data: Snapshot,
     playing: NowPlaying,
     /// Fed by the panel's live koon-apps streams.
     perf: Option<Perf>,
-    user: Option<UserAccount>,
-    avatar: Option<Scalable>,
-    sinks_open: bool,
-    power_open: bool,
     /// Slider positions while dragging (applied live, throttled).
     volume_drag: Option<u8>,
     brightness_drag: Option<u8>,
@@ -282,7 +208,7 @@ pub struct QuickSettings {
     scan: Option<Job>,
 }
 
-impl QuickSettings {
+impl Controls {
     /// Take a periodic snapshot. A volume, brightness or output-device
     /// query that fails once (`wpctl` busy, a sysfs read racing a change)
     /// keeps the last known value: otherwise its section would vanish and
@@ -307,8 +233,12 @@ impl QuickSettings {
         art.map_or_else(Task::none, |art| Task::perform(art, Message::QsArt))
     }
 
+    pub(crate) fn playing(&self) -> &NowPlaying {
+        &self.playing
+    }
+
     /// Forget a half-typed password and connection errors.
-    fn reset_transient(&mut self) {
+    pub(crate) fn reset_transient(&mut self) {
         self.selected = None;
         self.password.clear();
         self.wifi_error = None;
@@ -331,11 +261,6 @@ impl QuickSettings {
 
     pub(crate) fn audio_app(&self) -> Option<&'static str> {
         self.data.audio_app
-    }
-
-    /// The graphics row shows while koon-perf runs and can be opened.
-    fn gpu_row_shown(&self) -> bool {
-        self.perf.is_some() && self.data.perf_app
     }
 
     pub(crate) fn volume_drag_idle(&self) -> bool {
@@ -379,7 +304,7 @@ fn device_icon(icon: &str) -> &'static [u8] {
     }
 }
 
-impl QuickSettings {
+impl Controls {
     /// Live notification-centre state (Do Not Disturb tile).
     pub(crate) fn set_center(&mut self, center: Option<CenterState>) {
         self.data.center = center;
@@ -398,58 +323,6 @@ impl Panel {
                 (symbolic::wifi(*strength), ssid.clone(), true)
             }
             _ => (symbolic::WIFI, strings::not_connected().into(), true),
-        }
-    }
-
-    pub(crate) fn toggle_quick_settings(&mut self) -> Task<Message> {
-        if self.qs_popover.is_open() {
-            self.close_quick_settings()
-        } else {
-            self.open_quick_settings()
-        }
-    }
-
-    fn open_quick_settings(&mut self) -> Task<Message> {
-        self.qs.view = View::Main;
-        self.qs.sinks_open = false;
-        self.qs.power_open = false;
-        self.qs.reset_transient();
-        let mut tasks = vec![self.close_tray_menu(), Task::done(Message::QsRefresh)];
-        if self.qs.user.is_none() {
-            self.qs.user = users::current_user();
-            let avatar = self.qs.user.as_ref().and_then(|u| u.avatar.clone());
-            if let Some(path) = avatar {
-                let picture = pictures::avatar(path, AVATAR);
-                tasks.push(Task::perform(picture, Message::QsAvatar));
-            }
-        }
-        self.qs.data.volume = self.status.volume;
-        self.qs.data.center = self.center;
-        self.qs_popover.open();
-        let (refresh, job) = Task::job(koon_m3::ticks(REFRESH), |()| Message::QsRefresh);
-        self.qs_refresh = Some(job);
-        tasks.push(refresh);
-        Task::batch(tasks)
-    }
-
-    pub(crate) fn close_quick_settings(&mut self) -> Task<Message> {
-        if !self.qs_popover.is_open() {
-            return Task::none();
-        }
-        self.qs_refresh = None;
-        let scan = self.stop_bluetooth_scan();
-        let pace = self.look.pace;
-        Task::batch([
-            scan,
-            self.qs_popover.close(pace, Message::QuickSettingsGone),
-        ])
-    }
-
-    /// The card has closed. What was typed is not kept.
-    pub(crate) fn quick_settings_gone(&mut self) {
-        self.qs_popover.gone();
-        if !self.qs_popover.is_shown() {
-            self.qs.reset_transient();
         }
     }
 
@@ -497,17 +370,10 @@ impl Panel {
         }
     }
 
-    pub(crate) fn update_quick_settings(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn update_controls(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::ToggleQuickSettings => self.toggle_quick_settings(),
-            Message::QuickSettingsGone => {
-                self.quick_settings_gone();
-                Task::none()
-            }
             Message::QsRefresh => {
-                if !self.qs_popover.is_open()
-                    && !self.views.is_open(crate::views::View::SidebarRight)
-                {
+                if !self.views.shows_day() {
                     return Task::none();
                 }
                 let mut tasks = vec![Task::perform(fetch(), |s| Message::QsSnapshot(Box::new(s)))];
@@ -529,16 +395,11 @@ impl Panel {
                 self.qs.playing.show(art);
                 Task::none()
             }
-            Message::QsAvatar(picture) => {
-                self.qs.avatar = picture.as_ref().map(Scalable::new);
-                Task::none()
-            }
             Message::QsBack => {
                 self.qs.view = View::Main;
                 self.qs.reset_transient();
                 self.stop_bluetooth_scan()
             }
-            Message::QsScroll(kind, up) => self.scroll_slider(kind, up),
             Message::VolumeDrag(v) => {
                 self.qs.volume_drag = Some(v);
                 if self.live_apply_due() {
@@ -557,17 +418,6 @@ impl Panel {
                 None => Task::none(),
             },
             Message::ToggleMute => Task::perform(audio::toggle_mute(), |_| Message::Done(Ok(()))),
-            Message::ToggleSinks => {
-                self.qs.sinks_open = !self.qs.sinks_open;
-                Task::none()
-            }
-            Message::SelectSink(key) => {
-                self.qs.sinks_open = false;
-                Task::perform(
-                    async move { audio::set_default_sink(&key).await },
-                    Message::Done,
-                )
-            }
             Message::BrightnessDrag(v) => {
                 self.qs.brightness_drag = Some(v);
                 if self.live_apply_due() {
@@ -630,6 +480,10 @@ impl Panel {
                         Message::WifiResult,
                     )
                 }
+            }
+            Message::WifiLeave => {
+                self.qs.selected = None;
+                Task::perform(network::disconnect(), Message::Done)
             }
             Message::WifiPassword(p) => {
                 self.qs.password = p;
@@ -811,7 +665,7 @@ impl Panel {
                 if let Err(err) = koon_core::launch::spawn_shell("koon-settings", None) {
                     log::error!("cannot start koon-settings: {err}");
                 }
-                Task::batch([self.close_view(), self.close_quick_settings()])
+                self.close_view()
             }
             Message::DndToggle => match self.qs.data.center {
                 Some(mut center) => {
@@ -843,234 +697,19 @@ impl Panel {
                 }
                 None => Task::none(),
             },
-            Message::TogglePowerMenu => {
-                self.qs.power_open = !self.qs.power_open;
-                Task::none()
-            }
             Message::Session(action) => {
                 let lock = self.config.lock_command.clone();
-                Task::batch([
-                    self.close_quick_settings(),
-                    Task::perform(
-                        async move { session::perform(action, &lock).await },
-                        Message::Done,
-                    ),
-                ])
+                Task::perform(
+                    async move { session::perform(action, &lock).await },
+                    Message::Done,
+                )
             }
             _ => Task::none(),
         }
     }
-
-    /// Mouse wheel over a Quick Settings slider: one OSD step per notch.
-    fn scroll_slider(&mut self, kind: SliderKind, up: bool) -> Task<Message> {
-        let step = i16::from(self.config.osd.step.clamp(1, 50));
-        let step = if up { step } else { -step };
-        let nudge = |level: u8, min: i16| (i16::from(level) + step).clamp(min, 100) as u8;
-        match kind {
-            SliderKind::Volume => {
-                let Some(level) = self.qs.volume_level() else {
-                    return Task::none();
-                };
-                let v = nudge(level, 0);
-                if let Some(vol) = &mut self.qs.data.volume {
-                    vol.percent = v;
-                }
-                if let Some(vol) = &mut self.status.volume {
-                    vol.percent = v;
-                }
-                Task::perform(audio::set_volume(v), |()| Message::Finished)
-            }
-            SliderKind::Brightness => {
-                let Some(level) = self.qs.brightness_level() else {
-                    return Task::none();
-                };
-                let v = nudge(level, 1);
-                self.qs.data.brightness = Some(v);
-                Task::perform(brightness::set(v), Message::Done)
-            }
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // View
-    // -----------------------------------------------------------------------
-
-    pub(crate) fn sync_quick_settings(&self, ui: &QuickSettingsWindow) {
-        apply_look(ui, &self.look);
-        ui.set_open(self.qs_popover.is_open());
-        ui.set_page(match self.qs.view {
-            View::Main => Page::Main,
-            View::Wifi => Page::Wifi,
-            View::Bluetooth => Page::Bluetooth,
-        });
-        let scale = ui.window().scale_factor();
-        let user = self.qs.user.as_ref();
-        ui.set_user(text(user.map_or("", |u| &u.real_name)));
-        ui.set_initial(user.map_or('?', UserAccount::initial).into());
-        let avatar = self.qs.avatar.as_ref();
-        ui.set_picture(avatar.map_or_else(Image::default, |a| a.at(AVATAR as f32, scale)));
-        let date = self.now.format_localized("%A, %e %B", self.locale);
-        ui.set_date(date.to_string().into());
-        ui.set_tiles(refreshed(ui.get_tiles(), self.tiles()));
-        self.sync_levels(ui);
-
-        let shown = self.qs.perf.as_ref().filter(|_| self.qs.gpu_row_shown());
-        ui.set_show_graphics(shown.is_some());
-        if let Some(perf) = shown {
-            ui.set_graphics(text(perf.gpu.as_deref().unwrap_or(strings::gpu_unknown())));
-            ui.set_graphics_note(match perf.action_required {
-                true => strings::restart_needed().into(),
-                false => SharedString::new(),
-            });
-        }
-        ui.set_show_media(self.qs.playing.info().is_some());
-        ui.set_media(media(&self.qs.playing, scale));
-        let battery = self.status.battery;
-        ui.set_battery(match battery {
-            Some(Battery {
-                percent,
-                charging: true,
-            }) => format!("{percent}% · {}", strings::charging()).into(),
-            Some(Battery { percent, .. }) => format!("{percent}%").into(),
-            None => SharedString::new(),
-        });
-        if let Some((icon, kind)) = battery.map(battery_look) {
-            ui.set_battery_icon(glyph(icon));
-            ui.set_battery_kind(kind);
-        }
-        ui.set_actions_open(self.qs.power_open);
-        self.sync_wifi(ui);
-        self.sync_bluetooth(ui);
-    }
-
-    fn tiles(&self) -> Vec<Tile> {
-        let d = &self.qs.data;
-        let tile = |quick| match quick {
-            Quick::Wifi => {
-                let on = d.has_wifi && d.wifi_enabled.unwrap_or(false);
-                let status = match &self.status.network {
-                    _ if !d.has_wifi => strings::unavailable(),
-                    _ if !on => strings::off(),
-                    Some(NetworkStatus::Wifi { ssid, .. }) => ssid,
-                    _ => strings::not_connected(),
-                };
-                Tile {
-                    icon: glyph(symbolic::WIFI),
-                    title: strings::wifi().into(),
-                    status: text(status),
-                    on,
-                    enabled: d.has_wifi,
-                    more: on,
-                }
-            }
-            Quick::Bluetooth => {
-                let bt = &d.bluetooth;
-                let status = match bt.devices.iter().find(|d| d.connected) {
-                    _ if bt.adapter.is_none() => strings::unavailable(),
-                    _ if !bt.powered => strings::off(),
-                    Some(device) => &device.name,
-                    None => strings::on(),
-                };
-                Tile {
-                    icon: glyph(symbolic::BLUETOOTH),
-                    title: strings::bluetooth().into(),
-                    status: text(status),
-                    on: bt.powered,
-                    enabled: bt.adapter.is_some(),
-                    more: bt.powered,
-                }
-            }
-            Quick::Dnd => {
-                let status = match d.center {
-                    Some(c) if c.dnd => strings::on(),
-                    Some(_) => strings::off(),
-                    None => strings::unavailable(),
-                };
-                Tile {
-                    icon: glyph(symbolic::MOON),
-                    title: strings::dnd().into(),
-                    status: status.into(),
-                    on: d.center.is_some_and(|c| c.dnd),
-                    enabled: d.center.is_some(),
-                    more: false,
-                }
-            }
-            Quick::Profile => {
-                let active = d.profiles.as_ref().map(|p| p.active);
-                Tile {
-                    icon: glyph(match active {
-                        Some(PowerProfile::PowerSaver) => symbolic::LEAF,
-                        _ => symbolic::GAUGE,
-                    }),
-                    title: strings::power_mode().into(),
-                    status: active
-                        .map_or(strings::unavailable(), PowerProfile::label)
-                        .into(),
-                    on: active.is_some_and(|p| p != PowerProfile::Balanced),
-                    enabled: active.is_some(),
-                    more: false,
-                }
-            }
-        };
-        Quick::ALL.map(tile).into()
-    }
-
-    /// Volume with its output device, and brightness.
-    fn sync_levels(&self, ui: &QuickSettingsWindow) {
-        let d = &self.qs.data;
-        let volume = d.volume.zip(self.qs.volume_level());
-        ui.set_show_volume(volume.is_some());
-        if let Some((volume, level)) = volume {
-            ui.set_volume_icon(glyph(volume_icon(volume.muted)));
-            ui.set_muted(volume.muted);
-            ui.set_volume(level.into());
-        }
-        let current = d.sinks.iter().find(|s| s.default).or(d.sinks.first());
-        ui.set_output(text(current.map_or("", |s| &s.name)));
-        let rate = d.sample_rate.map(audio::format_rate);
-        ui.set_output_rate(rate.unwrap_or_default().into());
-        let outputs = d.sinks.iter().map(|s| Output {
-            key: s.key.as_str().into(),
-            name: if s.plugged {
-                text(&s.name)
-            } else {
-                text(&format!("{} ({})", s.name, strings::unplugged()))
-            },
-            chosen: s.default,
-        });
-        ui.set_outputs(refreshed(ui.get_outputs(), outputs.collect()));
-        ui.set_outputs_open(self.qs.sinks_open);
-        ui.set_show_audio_app(d.audio_app.is_some());
-        let brightness = self.qs.brightness_level();
-        ui.set_show_brightness(brightness.is_some());
-        if let Some(level) = brightness {
-            ui.set_brightness(level.into());
-        }
-    }
-
-    fn sync_wifi(&self, ui: &QuickSettingsWindow) {
-        let qs = &self.qs;
-        ui.set_wifi(qs.wifi_on());
-        ui.set_networks(refreshed(ui.get_networks(), qs.networks()));
-        ui.set_asks_password(qs.asks_password());
-        ui.set_password(qs.password().into());
-        ui.set_connecting(qs.connecting());
-        ui.set_wifi_error(qs.wifi_error());
-    }
-
-    fn sync_bluetooth(&self, ui: &QuickSettingsWindow) {
-        let qs = &self.qs;
-        ui.set_bluetooth(qs.bluetooth_on());
-        ui.set_scanning(qs.scanning());
-        ui.set_nothing_available(qs.nothing_available().into());
-        ui.set_devices(refreshed(ui.get_devices(), qs.paired()));
-        ui.set_available(refreshed(ui.get_available(), qs.available()));
-        ui.set_bluetooth_error(qs.bluetooth_error());
-    }
 }
 
-/// What the sidebar shows too.
-impl QuickSettings {
+impl Controls {
     /// What is known already, for whoever opens.
     pub(crate) fn prepare(&mut self, volume: Option<Volume>, center: Option<CenterState>) {
         self.reset_transient();
@@ -1158,7 +797,7 @@ impl QuickSettings {
     }
 }
 
-impl QuickSettings {
+impl Controls {
     /// The password of the picked network is needed: it is new here, or its
     /// saved profile didn't connect.
     pub(crate) fn asks_password(&self) -> bool {
@@ -1205,23 +844,7 @@ fn reason(error: Option<&str>) -> SharedString {
     truncate(error.unwrap_or_default(), 240).into()
 }
 
-fn action(action: SessionAction) -> Action {
-    let icon = match action {
-        SessionAction::Lock => symbolic::LOCK,
-        SessionAction::Suspend => symbolic::SUSPEND,
-        SessionAction::Logout => symbolic::LOGOUT,
-        SessionAction::Reboot | SessionAction::Firmware => symbolic::RESTART,
-        SessionAction::Hibernate => symbolic::MOON,
-        SessionAction::PowerOff => symbolic::POWER,
-    };
-    Action {
-        icon: glyph(icon),
-        label: action.label().into(),
-        danger: matches!(action, SessionAction::Reboot | SessionAction::PowerOff),
-    }
-}
-
-/// The texts of `connections.slint` and of the card.
+/// The texts of `connections.slint`.
 pub fn fill_strings<'a, W: ComponentHandle>(ui: &'a W)
 where
     Strings<'a>: Global<'a, W>,
@@ -1255,59 +878,6 @@ where
     names.set_close(strings::close().into());
 }
 
-pub fn window(dispatch: &Dispatch<Message>) -> Result<QuickSettingsWindow, PlatformError> {
-    let ui = QuickSettingsWindow::new()?;
-    fill_strings(&ui);
-    ui.set_scan_label(strings::scan().into());
-    let actions = SessionAction::ALL.map(action);
-    ui.set_actions(refreshed(ui.get_actions(), actions.into()));
-
-    let percent = |value: i32| value.clamp(0, 100) as u8;
-    let tile =
-        |index, message: fn(Quick) -> Message| Quick::at(index).map_or(Message::Finished, message);
-    let session = |index: i32| {
-        let action = usize::try_from(index).ok();
-        let action = action.and_then(|i| SessionAction::ALL.get(i));
-        action.map_or(Message::Finished, |a| Message::Session(*a))
-    };
-    connect!(ui, dispatch, {
-        on_leave() => Message::ClosePopovers,
-        on_back() => Message::QsBack,
-        on_open_settings() => Message::OpenSettings,
-        on_toggle_tile(index) => tile(index, Quick::toggle),
-        on_open_tile(index) => tile(index, Quick::open),
-        on_open_perf() => Message::Launch("koon-perf"),
-        on_open_audio() => Message::OpenAudio,
-        on_toggle_mute() => Message::ToggleMute,
-        on_volume_moved(value) => Message::VolumeDrag(percent(value)),
-        on_volume_released() => Message::VolumeRelease,
-        on_volume_scrolled(up) => Message::QsScroll(SliderKind::Volume, up),
-        on_toggle_outputs() => Message::ToggleSinks,
-        on_choose_output(key) => Message::SelectSink(key.into()),
-        on_brightness_moved(value) => Message::BrightnessDrag(percent(value)),
-        on_brightness_released() => Message::BrightnessRelease,
-        on_brightness_scrolled(up) => Message::QsScroll(SliderKind::Brightness, up),
-        on_previous() => Message::Media(MediaCommand::Previous),
-        on_toggle_playing() => Message::Media(MediaCommand::PlayPause),
-        on_next() => Message::Media(MediaCommand::Next),
-        on_lock() => Message::Session(SessionAction::Lock),
-        on_toggle_actions() => Message::TogglePowerMenu,
-        on_act(index) => session(index),
-        on_toggle_wifi() => Message::WifiToggle,
-        on_pick_network(ssid) => Message::WifiPick(ssid.into()),
-        on_password_edited(password) => Message::WifiPassword(password.into()),
-        on_connect_network() => Message::WifiConnect,
-        on_rescan() => Message::WifiOpen,
-        on_toggle_bluetooth() => Message::BluetoothToggle,
-        on_scan() => Message::BluetoothScan,
-        on_use_device(path, connected) => Message::BluetoothDevice(path.into(), connected),
-        on_pair_device(path) => Message::BluetoothPair(path.into()),
-        on_device_menu(path, open) => Message::BluetoothMenu(open.then(|| path.into())),
-        on_forget_device(path) => Message::BluetoothForget(path.into()),
-    });
-    Ok(ui)
-}
-
 /// D-Bus errors are long; keep the human part.
 fn short_error(err: &str) -> String {
     let msg = err.rsplit(": ").next().unwrap_or(err).trim();
@@ -1319,56 +889,10 @@ fn short_error(err: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use koon_m3::App;
-    use koon_m3::testing::Ui;
-    use koon_theme::testing::settle;
-
+pub(crate) mod tests {
     use super::*;
     use crate::tests::panel;
-    use koon_core::dbus::mpris::ArtUrl;
-
-    const PAD: f32 = 32.0;
-    const GAP: f32 = 12.0;
-    const LONG_ERROR: &str = "Connection 'HomeNetwork_ABC' is not available on device wlp0s20f3 \
-         because profile is not compatible with device (mismatching interface name)";
-
-    struct Card(Panel);
-
-    impl App for Card {
-        type Message = Message;
-        type Window = QuickSettingsWindow;
-
-        fn update(&mut self, message: Message) -> Task<Message> {
-            self.0.update(message)
-        }
-
-        fn sync(&self, ui: &QuickSettingsWindow) {
-            self.0.sync_quick_settings(ui);
-        }
-    }
-
-    fn card() -> Ui<Card> {
-        let mut panel = panel();
-        // Not the account that runs the tests.
-        panel.qs.user = Some(UserAccount {
-            name: "deniz".into(),
-            real_name: "Deniz Kaya".into(),
-            uid: 1000,
-            home: "/home/deniz".into(),
-            avatar: None,
-        });
-        let mut ui = Ui::new(Card(panel), |_, dispatch| window(&dispatch));
-        ui.send(Message::ToggleQuickSettings);
-        ui.window.invoke_opening();
-        ui
-    }
-
-    /// The height that the window asks for once it has settled.
-    fn height(ui: &Ui<Card>) -> f32 {
-        settle();
-        ui.window.get_wanted_height()
-    }
+    use crate::views::{self, View as Shown};
 
     fn device(name: &str) -> BluetoothDevice {
         BluetoothDevice {
@@ -1405,8 +929,8 @@ mod tests {
         }
     }
 
-    /// Everything that the first page can show.
-    fn full() -> Snapshot {
+    /// With everything that there can be.
+    pub fn full() -> Snapshot {
         Snapshot {
             wifi_enabled: Some(true),
             has_wifi: true,
@@ -1437,7 +961,6 @@ mod tests {
             media: Some(song()),
             center: None,
             audio_app: Some("koondsp"),
-            perf_app: true,
         }
     }
 
@@ -1453,340 +976,128 @@ mod tests {
         assert_eq!(having(&["koon-audio"]), None);
     }
 
-    fn snapshot(snapshot: Snapshot) -> Message {
-        Message::QsSnapshot(Box::new(snapshot))
+    /// A panel with its sidebar open.
+    fn open() -> Panel {
+        let mut panel = panel();
+        let _ = panel.update(Message::View(views::Event::Toggle(Shown::SidebarRight)));
+        let _ = panel.update(Message::QsSnapshot(Box::new(full())));
+        panel
     }
 
-    #[test]
-    fn height_grows_with_optional_sections() {
-        let mut ui = card();
-        let base = height(&ui);
-        assert_eq!(base, PAD + 40.0 + GAP + 120.0 + GAP + 36.0);
-        ui.send(snapshot(Snapshot {
-            media: Some(song()),
-            ..Snapshot::default()
-        }));
-        assert_eq!(height(&ui), base + 76.0 + GAP);
-        ui.send(Message::TogglePowerMenu);
-        // The surface has the room at once.
-        assert_eq!(
-            ui.window.get_wanted_height(),
-            base + 76.0 + GAP + GAP + 8.0 + 160.0
-        );
-        let open = height(&ui);
-        assert_eq!(open, base + 76.0 + GAP + GAP + 8.0 + 160.0);
-        ui.send(Message::TogglePowerMenu);
-        assert_eq!(height(&ui), base + 76.0 + GAP);
-    }
-
-    #[test]
-    fn the_first_page_shows_everything_that_is_there() {
-        let mut ui = card();
-        let center = CenterState {
-            dnd: true,
-            count: 2,
-            revision: 0,
-        };
-        ui.send(Message::Center(Some(center)));
-        ui.send(Message::Battery(Some(Battery {
-            percent: 82,
-            charging: true,
-        })));
-        ui.send(Message::Perf(Some(Perf {
-            profile: Some(PowerProfile::Balanced),
-            gpu: Some("Hybrid".into()),
-            action_required: true,
-        })));
-        ui.send(snapshot(full()));
-        let folded = height(&ui);
-        ui.shot("quick-settings", 380.0, folded);
-        ui.click("Output");
-        assert_eq!(height(&ui), folded + 96.0, "a row for each output");
-        ui.click("Power Menu");
-        let open = height(&ui);
-        ui.shot("quick-settings-open", 380.0, open);
-        assert!(matches!(&ui.press("HDMI")[..], [Message::SelectSink(key)] if key == "43"));
-        let pressed = ui.press("Restart");
-        assert!(matches!(
-            pressed[..],
-            [Message::Session(SessionAction::Reboot)]
-        ));
-        assert!(!ui.can_click("Next") && ui.can_click("Previous"));
-        assert!(matches!(
-            ui.press("Do Not Disturb")[..],
-            [Message::DndToggle]
-        ));
-        assert!(matches!(
-            ui.press("Wi-Fi · Details")[..],
-            [Message::WifiOpen]
-        ));
-    }
-
-    /// The size of the cover in the card, for a track with this art.
-    fn art_size(ui: &mut Ui<Card>, title: &str, art: Option<ArtUrl>) -> f32 {
-        let mut song = song();
-        song.title = title.into();
-        song.art = art;
-        let mut playing = NowPlaying::default();
-        let loading = playing.set(Some(song.clone()));
-        ui.send(snapshot(Snapshot {
-            media: Some(song),
-            ..full()
-        }));
-        if let Some(loading) = loading {
-            let runtime = tokio::runtime::Runtime::new().unwrap();
-            let art = runtime.block_on(loading);
-            ui.send(Message::QsArt(art));
-        }
-        ui.window.get_media().art_size
-    }
-
-    #[test]
-    fn the_cover_is_in_the_card_or_a_note() {
-        let mut ui = card();
-        let folder = std::env::temp_dir().join(format!("koon-cover-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let file = |name: &str| Some(ArtUrl::File(folder.join(name)));
-        // 16:9, in a file whose name needs no decoding any more.
-        let wide = koon_core::pictures::DynamicImage::new_rgb8(320, 180);
-        wide.save(folder.join("Müzik ♪.png")).unwrap();
-        assert_eq!(art_size(&mut ui, "a", file("Müzik ♪.png")), 52.0);
-        let shown = ui.window.get_media().art.size();
-        assert_eq!(shown.width, shown.height);
-        assert_eq!(art_size(&mut ui, "b", file("missing.png")), 0.0);
-        assert_eq!(art_size(&mut ui, "c", file("Müzik ♪.png")), 52.0);
-        assert_eq!(art_size(&mut ui, "d", None), 0.0);
-        std::fs::remove_dir_all(folder).unwrap();
-    }
-
-    #[test]
-    fn tiles_without_their_service_cannot_be_used() {
-        let mut ui = card();
-        ui.send(snapshot(Snapshot::default()));
-        for tile in ["Wi-Fi", "Bluetooth", "Do Not Disturb", "Power Mode"] {
-            assert!(ui.press(tile).is_empty(), "{tile}");
+    fn network(ssid: &str, secured: bool, known: bool) -> AccessPoint {
+        AccessPoint {
+            ssid: ssid.into(),
+            strength: 70,
+            secured,
+            sae_only: false,
+            active: false,
+            known,
+            saved: known,
+            path: String::new(),
+            device: String::new(),
         }
     }
 
     #[test]
     fn wifi_asks_for_unknown_passwords_only() {
-        let mut ui = card();
-        let network = |ssid: &str, secured, known, active| AccessPoint {
-            ssid: ssid.into(),
-            strength: 70,
-            secured,
-            sae_only: false,
-            active,
-            known,
-            saved: known,
-            path: String::new(),
-            device: String::new(),
-        };
-        ui.send(snapshot(full()));
-        ui.app.0.qs.view = View::Wifi;
-        ui.send(Message::WifiList(Vec::new()));
-        let empty = height(&ui);
-        assert_eq!(empty, PAD + 36.0 + GAP + 44.0 + GAP + 32.0);
-        let list = vec![
-            network("Home", true, true, true),
-            network("Café", false, false, false),
-            network("Neighbour", true, false, false),
-        ];
-        ui.send(Message::WifiList(list.clone()));
-        assert_eq!(height(&ui), empty + 2.0 * 46.0);
-        ui.click("Neighbour");
-        assert_eq!(height(&ui), empty + 2.0 * 46.0 + 44.0 + GAP);
-        assert!(!ui.can_click("Connect"), "without a password");
-        ui.send(Message::WifiPassword("correct horse".into()));
-        assert!(ui.can_click("Connect"));
-        ui.app.0.qs.wifi_error = Some("Secrets were required".into());
-        ui.sync();
-        let height_with_error = height(&ui);
-        ui.shot("quick-settings-wifi", 380.0, height_with_error);
-        // A sentence from NetworkManager can be read to its end.
-        ui.send(Message::WifiResult(Err(LONG_ERROR.into())));
-        assert!(height(&ui) >= height_with_error + 14.0, "one line only");
-        ui.assert_shows(LONG_ERROR);
-        let height_with_error = height(&ui);
-        ui.shot("quick-settings-wifi-error", 380.0, height_with_error);
+        let mut panel = open();
+        let list = vec![network("Café", false, false), network("Home", true, false)];
+        let _ = panel.update(Message::WifiList(list));
+        let _ = panel.update(Message::WifiPick("Café".into()));
+        assert!(panel.qs.connecting() && !panel.qs.asks_password());
+        let _ = panel.update(Message::WifiResult(Ok(())));
+        let _ = panel.update(Message::WifiPick("Home".into()));
+        assert!(!panel.qs.connecting() && panel.qs.asks_password());
         // The password does not stay behind.
-        ui.send(Message::ClosePopovers);
-        ui.send(Message::QuickSettingsGone);
-        assert!(ui.app.0.qs.password.is_empty() && ui.window.get_password().is_empty());
-        // Six rows, then it scrolls.
-        let many = (0..20).map(|i| network(&i.to_string(), true, true, false));
-        ui.send(Message::WifiList(many.collect()));
-        assert_eq!(height(&ui), empty + 5.0 * 46.0);
+        let _ = panel.update(Message::WifiPassword("correct horse".into()));
+        let _ = panel.update(Message::ClosePopovers);
+        let gone = views::sidebar_right::Event::Gone;
+        let _ = panel.update(Message::View(views::Event::SidebarRight(gone)));
+        assert!(panel.qs.password().is_empty() && !panel.qs.asks_password());
     }
 
     /// A changed password can be typed without forgetting the network.
     #[test]
     fn a_known_network_that_fails_asks_for_its_password() {
-        let mut ui = card();
-        ui.send(snapshot(full()));
-        ui.app.0.qs.view = View::Wifi;
-        ui.send(Message::WifiList(vec![AccessPoint {
-            ssid: "Home".into(),
-            strength: 70,
-            secured: true,
-            sae_only: false,
-            active: false,
-            known: true,
-            saved: true,
-            path: String::new(),
-            device: String::new(),
-        }]));
-        ui.click("Home");
-        assert!(ui.app.0.qs.connecting && !ui.window.get_asks_password());
-        ui.send(Message::WifiResult(Err(
-            "could not connect (wrong password?)".into(),
-        )));
-        assert!(ui.window.get_asks_password());
-        ui.send(Message::WifiPassword("correct horse".into()));
-        ui.click("Connect");
-        ui.send(Message::WifiResult(Ok(())));
-        assert!(!ui.window.get_asks_password());
-        assert_eq!(ui.app.0.qs.wifi_error, None);
+        let mut panel = open();
+        let _ = panel.update(Message::WifiList(vec![network("Home", true, true)]));
+        let _ = panel.update(Message::WifiPick("Home".into()));
+        assert!(panel.qs.connecting() && !panel.qs.asks_password());
+        let _ = panel.update(Message::WifiResult(Err("wrong password?".into())));
+        assert!(panel.qs.asks_password() && panel.qs.wifi_error() != "");
+        let _ = panel.update(Message::WifiPassword("correct horse".into()));
+        let _ = panel.update(Message::WifiConnect);
+        let _ = panel.update(Message::WifiResult(Ok(())));
+        assert!(!panel.qs.asks_password() && panel.qs.wifi_error() == "");
     }
 
     #[test]
-    fn bluetooth_height_follows_both_device_groups() {
-        let mut ui = card();
-        ui.app.0.qs.view = View::Bluetooth;
-        ui.sync();
-        let empty = height(&ui);
-        let show = |ui: &mut Ui<Card>, devices: &[&str], available: usize| {
-            let bt = BluetoothState {
-                adapter: Some("/org/bluez/hci0".into()),
-                powered: true,
-                devices: devices.iter().map(|n| device(n)).collect(),
-                available: (0..available).map(|i| device(&i.to_string())).collect(),
-                ..BluetoothState::default()
-            };
-            ui.send(Message::BluetoothState(bt));
-            height(ui)
-        };
-        // One device per group still takes the empty-state row's place.
-        assert_eq!(show(&mut ui, &[], 1), empty);
-        assert_eq!(show(&mut ui, &["a", "b"], 1), empty + 46.0);
-        // The list stops growing and scrolls.
-        let full = show(&mut ui, &[], 20);
-        assert_eq!(full, PAD + 36.0 + GAP + 340.0);
-        ui.app.0.qs.bt_error = Some("Failed".into());
-        ui.sync();
-        assert_eq!(height(&ui), full + GAP + 16.0);
-    }
-
-    #[test]
-    fn devices_can_be_used_paired_and_forgotten() {
-        let mut ui = card();
-        let headset = BluetoothDevice {
-            icon: "audio-headset".into(),
-            paired: true,
-            connected: true,
-            battery: Some(12),
-            ..device("Headset")
-        };
-        ui.app.0.qs.view = View::Bluetooth;
-        ui.send(Message::BluetoothState(BluetoothState {
+    fn a_device_is_used_once_at_a_time() {
+        let mut panel = open();
+        let _ = panel.update(Message::BluetoothState(BluetoothState {
             adapter: Some("/org/bluez/hci0".into()),
             powered: true,
-            devices: vec![headset, device("Mouse")],
             available: vec![device("Phone")],
             ..BluetoothState::default()
         }));
-        ui.assert_shows("12%");
-        assert!(matches!(
-            &ui.press("Headset")[..],
-            [Message::BluetoothDevice(_, true)]
-        ));
-        assert!(matches!(
-            &ui.press("Phone")[..],
-            [Message::BluetoothPair(_)]
-        ));
-        assert!(!ui.shows("Forget"));
-        ui.click("Mouse · Options");
-        assert!(
-            matches!(&ui.press("Forget")[..], [Message::BluetoothForget(path)] if path.ends_with("Mouse"))
-        );
-        let settled = height(&ui);
-        ui.shot("quick-settings-bluetooth", 380.0, settled);
-        // Nothing twice.
-        ui.click("Phone");
-        assert!(ui.press("Phone").is_empty());
-        ui.assert_shows("Phone");
-        ui.send(Message::BluetoothOpResult(device("Phone").path, Ok(())));
-        assert!(ui.can_click("Phone"));
+        let path = device("Phone").path;
+        let _ = panel.update(Message::BluetoothPair(path.clone()));
+        let phone = &panel.qs.available()[0];
+        assert!(phone.busy && !phone.enabled);
+        let _ = panel.update(Message::BluetoothOpResult(path, Ok(())));
+        assert!(panel.qs.available()[0].enabled);
     }
 
     #[test]
     fn a_scan_ends_when_its_page_is_left() {
-        let mut ui = card();
-        ui.send(snapshot(full()));
-        ui.send(Message::BluetoothOpen);
-        assert!(ui.app.0.qs.scanning() && ui.window.get_scanning());
-        ui.send(Message::QsBack);
-        assert!(!ui.app.0.qs.scanning());
-        for end in [Message::BluetoothScanOver, Message::ClosePopovers] {
-            ui.send(Message::BluetoothOpen);
-            assert!(ui.app.0.qs.scanning());
-            ui.send(end);
-            assert!(!ui.app.0.qs.scanning());
+        for end in [
+            Message::QsBack,
+            Message::BluetoothScanOver,
+            Message::ClosePopovers,
+        ] {
+            let mut panel = open();
+            let _ = panel.update(Message::BluetoothOpen);
+            assert!(panel.qs.scanning());
+            let _ = panel.update(end);
+            assert!(!panel.qs.scanning());
         }
-    }
-
-    fn volume(output: Volume) -> Message {
-        Message::Bar(crate::bar::Event::Levels(audio::Levels {
-            output: Some(output),
-            input: None,
-        }))
     }
 
     #[test]
     fn a_dragged_slider_keeps_its_value() {
-        let mut ui = card();
-        ui.send(snapshot(full()));
-        ui.send(Message::VolumeDrag(55));
-        ui.send(volume(Volume {
-            percent: 41,
-            muted: false,
-        }));
-        assert_eq!(ui.window.get_volume(), 55);
-        ui.send(Message::VolumeRelease);
-        assert_eq!(ui.window.get_volume(), 55);
-        ui.send(volume(Volume {
-            percent: 41,
-            muted: true,
-        }));
-        assert!(ui.window.get_volume() == 41 && ui.window.get_muted());
-        // The wheel takes the step of the keys.
-        ui.send(Message::QsScroll(SliderKind::Volume, true));
-        assert_eq!(ui.window.get_volume(), 46);
-        ui.send(Message::QsScroll(SliderKind::Brightness, false));
-        assert_eq!(ui.window.get_brightness(), 65);
+        let mut panel = open();
+        let heard = |percent| {
+            Message::Bar(crate::bar::Event::Levels(audio::Levels {
+                output: Some(Volume {
+                    percent,
+                    muted: false,
+                }),
+                input: None,
+            }))
+        };
+        let _ = panel.update(Message::VolumeDrag(55));
+        let _ = panel.update(heard(41));
+        assert_eq!(panel.qs.volume_level(), Some(55));
+        let _ = panel.update(Message::VolumeRelease);
+        assert_eq!(panel.qs.volume_level(), Some(55));
+        let _ = panel.update(heard(41));
+        assert_eq!(panel.qs.volume_level(), Some(41));
     }
 
     #[test]
-    fn failed_queries_keep_the_last_known_sections() {
-        let mut ui = card();
-        ui.send(snapshot(Snapshot {
-            media: None,
-            ..full()
-        }));
-        let before = height(&ui);
-        // One refresh where wpctl and the backlight read fail.
-        ui.send(snapshot(Snapshot {
+    fn failed_queries_keep_what_was_known() {
+        let mut panel = open();
+        let failed = Snapshot {
             volume: None,
             brightness: None,
             sinks: Vec::new(),
-            media: None,
             ..full()
-        }));
-        let data = &ui.app.0.qs.data;
+        };
+        let _ = panel.update(Message::QsSnapshot(Box::new(failed)));
+        let data = &panel.qs.data;
         assert_eq!(data.volume.map(|v| v.percent), Some(40));
         assert_eq!(data.brightness, Some(70));
         assert_eq!(data.sinks.len(), 3);
-        assert_eq!(height(&ui), before);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 import { Icon, Theme } from "@koon-theme";
 import { Entrance, Look } from "@koon-shell/shell.slint";
 import { Label, Press } from "@koon-shell/ii.slint";
+import { PopMenu, Say } from "waffle.slint";
 
 export struct SessionChoice {
     label: string,
@@ -118,5 +119,151 @@ export component SessionWindow inherits Window {
                 }
             }
         }
+    }
+}
+
+component PlainButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked();
+    callback pointed();
+    width: 200px;
+    height: 40px;
+    border-radius: Look.round-large;
+    border-width: root.current ? 2px : 0px;
+    border-color: Look.on-scrim;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Label {
+        x: 0px;
+        width: 100%;
+        text: root.text;
+        horizontal-alignment: center;
+        font-size: 17px;
+        color: Look.on-scrim;
+        opacity: touch.pressed ? 0.6 : touch.has-hover ? 0.8 : 1;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => { if (self.has-hover) { root.pointed(); } }
+    }
+}
+
+// The Waffle family has a few words on a dark screen. The last two choices are
+// in the menu of the power button.
+export component WaffleSessionWindow inherits Window {
+    in property <[SessionChoice]> choices;
+    in property <[string]> warnings;
+    callback leave();
+    callback chosen(index: int);
+    public function opening() {
+        root.at = 0;
+        root.menu-at = -1;
+        keys.focus();
+    }
+    // The choices above, then Cancel and the power button.
+    property <int> words: root.choices.length - 2;
+    property <int> at: 0;
+    // Open from 0 on.
+    property <int> menu-at: -1;
+    background: Theme.scrim.with-alpha(1);
+    TouchArea { clicked => { root.leave(); } }
+    function use() {
+        if (root.menu-at >= 0) { root.chosen(root.words + root.menu-at); }
+        else if (root.at < root.words) { root.chosen(root.at); }
+        else if (root.at == root.words) { root.leave(); }
+        else { root.menu-at = 0; }
+    }
+    function step(by: int) {
+        if (root.menu-at >= 0) { root.menu-at = mod(root.menu-at + by + 2, 2); }
+        else { root.at = mod(root.at + by + root.words + 2, root.words + 2); }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.menu-at >= 0) { root.menu-at = -1; } else { root.leave(); }
+                return accept;
+            }
+            if (event.text == Key.UpArrow || event.text == Key.LeftArrow || event.text == Key.Backtab) { root.step(-1); return accept; }
+            if (event.text == Key.DownArrow || event.text == Key.RightArrow || event.text == Key.Tab) { root.step(1); return accept; }
+            if (event.text == Key.Return || event.text == " ") { root.use(); return accept; }
+            return reject;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        for choice[i] in root.choices: HorizontalLayout {
+            alignment: center;
+            if i < root.words: PlainButton {
+                text: choice.label;
+                current: root.at == i;
+                clicked => { root.chosen(i); }
+                pointed => { root.at = i; }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 38px;
+            Press {
+                width: 125px;
+                height: 32px;
+                label: Say.cancel;
+                radius: Look.round-small;
+                focusable: false;
+                clicked => { root.leave(); }
+                changed hovered => { if (self.hovered) { root.at = root.words; } }
+                Label { x: 0px; width: 100%; text: Say.cancel; horizontal-alignment: center; font-size: 15px; accessible-role: none; }
+                Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    visible: root.at == root.words;
+                    border-radius: Look.round-large;
+                    border-width: 2px;
+                    border-color: Look.on-scrim;
+                }
+            }
+        }
+        for warning in root.warnings: Text {
+            text: warning;
+            color: Look.on-scrim;
+            font-size: 13px;
+            horizontal-alignment: center;
+        }
+    }
+    power := Press {
+        x: root.width - self.width - 31px;
+        y: root.height - self.height - 21px;
+        width: 40px;
+        height: 40px;
+        label: Say.power;
+        radius: Look.round-small;
+        base: transparent;
+        focusable: false;
+        clicked => { root.at = root.words + 1; root.menu-at = 0; }
+        changed hovered => { if (self.hovered && root.menu-at < 0) { root.at = root.words + 1; } }
+        Icon { source: @image-url("../../koon-core/ui/icons/power.svg"); size: 20px; colorize: Look.on-scrim; }
+        Rectangle {
+            visible: root.at == root.words + 1;
+            border-radius: Look.round-large;
+            border-width: 2px;
+            border-color: Look.on-scrim;
+        }
+    }
+    if root.menu-at >= 0: PopMenu {
+        items: [
+            { icon: root.choices[root.words].icon, label: root.choices[root.words].label, parted: false },
+            { icon: root.choices[root.words + 1].icon, label: root.choices[root.words + 1].label, parted: false },
+        ];
+        at: root.menu-at;
+        at-x: root.width - 200px;
+        at-y: power.y - 84px;
+        picked(i) => { root.chosen(root.words + i); }
+        leave => { root.menu-at = -1; }
     }
 }

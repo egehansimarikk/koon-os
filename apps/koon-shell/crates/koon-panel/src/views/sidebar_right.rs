@@ -1,6 +1,6 @@
 //! The sidebar on the right: quick toggles, the notifications, and the calendar
 //! with what there is to do and the timers. What it says about networks,
-//! Bluetooth and the levels comes from [`crate::quick_settings`].
+//! Bluetooth and the levels comes from [`crate::controls`].
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -23,16 +23,16 @@ use slint::{Image, ModelRc, PlatformError, SharedString};
 
 use super::timers::{self, Plan, Timers, clock};
 use super::{View, blocking, quietly};
-use crate::quick_settings::fill_strings;
+use crate::controls::fill_strings;
 use crate::{
-    AudioDevice, DayCell, Message, NoteGroup, Panel, QuickToggle, SideDialog, SideWords,
-    SidebarRightWindow, TodoLine, apply_look, services_sound,
+    DayCell, Message, NoteGroup, Panel, QuickToggle, SideDialog, SideWords, SidebarRightWindow,
+    TodoLine, apply_look, services_sound,
 };
 
 const REFRESH: Duration = Duration::from_secs(2);
 
 /// Every quick toggle there is, by its name in the options.
-const TOGGLES: [&str; 17] = [
+pub(super) const TOGGLES: [&str; 17] = [
     "network",
     "bluetooth",
     "idleInhibitor",
@@ -74,6 +74,8 @@ pub enum Event {
     Picture(u32, Option<Pixels>),
     Edit,
     Main(usize),
+    /// By its name.
+    Toggle(&'static str),
     Other(usize),
     Add(usize),
     Resize(usize),
@@ -81,6 +83,8 @@ pub enum Event {
     Level(i32, i32),
     LevelSet(i32, i32),
     Expand(String),
+    /// Shows all of the text of one, or less.
+    Unfold(u32),
     DismissApp(String),
     DismissNote(u32),
     OpenNote(u32),
@@ -119,11 +123,11 @@ pub enum Event {
 pub struct State {
     uptime: u64,
     microphone: Option<Volume>,
-    sources: Vec<Sink>,
-    night: NightLight,
+    pub sources: Vec<Sink>,
+    pub night: NightLight,
     awake: bool,
     /// Whether these run. `None`: not installed.
-    dsp: Option<bool>,
+    pub dsp: Option<bool>,
     warp: Option<bool>,
     songs: bool,
 }
@@ -132,20 +136,22 @@ pub struct State {
 pub struct Sidebar {
     pub popover: Popover,
     refresh: Option<Job>,
-    state: State,
+    pub state: State,
     microphone_drag: Option<u8>,
     editing: bool,
-    dialog: SideDialog,
-    notes: Vec<Note>,
+    pub dialog: SideDialog,
+    pub(super) notes: Vec<Note>,
     /// The state of the notification centre that they are from.
     revision: Option<u32>,
     pictures: HashMap<u32, Image>,
     expanded: HashSet<String>,
-    /// Made from the four above.
-    groups: ModelRc<NoteGroup>,
+    /// Those of the Waffle family that show all of their text.
+    unfolded: HashSet<u32>,
+    /// Made from what is above.
+    pub(super) groups: ModelRc<NoteGroup>,
     tab: usize,
     /// Months from this one.
-    month: i32,
+    pub(super) month: i32,
     tasks: Vec<Todo>,
     task_tab: usize,
     timer_tab: usize,
@@ -264,12 +270,13 @@ impl Sidebar {
             let picture = notes.iter().find_map(|n| self.pictures.get(&n.id));
             let expanded = self.expanded.contains(app);
             let picture = picture.cloned().unwrap_or_default();
-            crate::note_group(app, &notes, expanded, picture, now, locale)
+            let unfolded = |id| self.unfolded.contains(&id);
+            crate::note_group(app, &notes, expanded, &unfolded, picture, now, locale)
         });
         self.groups = groups.collect::<Vec<_>>().as_slice().into();
     }
 
-    fn microphone(&self) -> Option<(u8, bool)> {
+    pub(super) fn microphone(&self) -> Option<(u8, bool)> {
         let volume = self.state.microphone?;
         Some((self.microphone_drag.unwrap_or(volume.percent), volume.muted))
     }
@@ -324,32 +331,32 @@ pub fn window(dispatch: &Dispatch<Message>) -> Result<SidebarRightWindow, Platfo
         on_watch_toggle() => event(Event::WatchToggle),
         on_watch_second() => event(Event::WatchSecond),
         on_show_dialog(which) => event(Event::Dialog(which)),
-        on_details() => event(Event::Details),
-        on_toggle_wifi() => Message::WifiToggle,
-        on_pick_network(ssid) => Message::WifiPick(ssid.into()),
-        on_password_edited(password) => Message::WifiPassword(password.into()),
-        on_connect_network() => Message::WifiConnect,
-        on_rescan() => Message::WifiOpen,
-        on_toggle_bluetooth() => Message::BluetoothToggle,
-        on_use_device(path, connected) => Message::BluetoothDevice(path.into(), connected),
-        on_pair_device(path) => Message::BluetoothPair(path.into()),
-        on_device_menu(path, open) => Message::BluetoothMenu(open.then(|| path.into())),
-        on_forget_device(path) => Message::BluetoothForget(path.into()),
-        on_pick_audio(key) => event(Event::PickAudio(key.into())),
-        on_toggle_night() => event(Event::NightToggle),
-        on_toggle_night_automatic() => event(Event::NightAutomatic),
-        on_warmth(value) => event(Event::Warmth(value)),
     });
+    crate::links::connect(&ui, dispatch);
     Ok(ui)
 }
 
 impl Panel {
     pub(super) fn open_sidebar_right(&mut self) -> Task<Message> {
+        self.views.sidebar_right.popover.open();
+        self.open_day()
+    }
+
+    /// Starts to slide it out.
+    pub(super) fn close_sidebar_right(&mut self) -> Task<Message> {
+        let side = &mut self.views.sidebar_right;
+        let gone = side.popover.close(self.look.pace, event(Event::Gone));
+        Task::batch([gone, self.close_day()])
+    }
+
+    /// Reads what the sidebar shows, and the two centers of the Waffle family,
+    /// which share its state.
+    pub(super) fn open_day(&mut self) -> Task<Message> {
         let side = &mut self.views.sidebar_right;
         side.month = 0;
         side.editing = false;
         side.dialog = SideDialog::None;
-        side.popover.open();
+        side.unfolded.clear();
         let (refresh, job) = Task::job(koon_m3::ticks(REFRESH), |()| event(Event::Refresh));
         side.refresh = Some(job);
         self.qs.prepare(self.status.volume, self.center);
@@ -364,18 +371,26 @@ impl Panel {
         ])
     }
 
-    /// Starts to slide it out.
-    pub(super) fn close_sidebar_right(&mut self) -> Task<Message> {
+    /// What was open has slid out. What was typed is not kept.
+    pub(super) fn day_gone(&mut self) {
+        if !self.views.shows_day() {
+            let side = &mut self.views.sidebar_right;
+            side.dialog = SideDialog::None;
+            side.editing = false;
+            self.qs.reset_transient();
+        }
+    }
+
+    pub(super) fn close_day(&mut self) -> Task<Message> {
         let side = &mut self.views.sidebar_right;
         (side.refresh, side.ticker) = (None, None);
-        let gone = side.popover.close(self.look.pace, event(Event::Gone));
         let popups = quietly(notify_center::hold_popups(false));
-        Task::batch([gone, popups, self.stop_bluetooth_scan()])
+        Task::batch([popups, self.stop_bluetooth_scan()])
     }
 
     /// Whatever changed in the notification centre.
     pub fn notes_changed(&mut self) -> Task<Message> {
-        if self.views.is_open(View::SidebarRight)
+        if self.views.shows_day()
             && self.center.map(|c| c.revision) != self.views.sidebar_right.revision
         {
             return load_notes();
@@ -385,7 +400,7 @@ impl Panel {
 
     /// Has the timers that run looked at only as often as is needed.
     pub fn follow_timers(&mut self) -> Task<Message> {
-        let open = self.views.is_open(View::SidebarRight);
+        let open = self.views.shows_day();
         let plan = Plan::of(&self.config.impulse);
         let side = &mut self.views.sidebar_right;
         let mut tasks = Vec::new();
@@ -460,7 +475,7 @@ impl Panel {
     }
 
     /// Switches it, or does what it is for.
-    fn use_toggle(&mut self, kind: &str) -> Task<Message> {
+    pub(super) fn use_toggle(&mut self, kind: &str) -> Task<Message> {
         let side = &mut self.views.sidebar_right;
         let state = &mut side.state;
         match kind {
@@ -474,7 +489,7 @@ impl Panel {
                 return self.save_option("light.antiFlashbang.enable", (!on).into());
             }
             "onScreenKeyboard" => {
-                let keyboard = Task::done(Message::DeckUtility("osk".into()));
+                let keyboard = Task::done(Message::Osk(crate::osk::Event::Toggle));
                 return Task::batch([self.close_view(), keyboard]);
             }
             "screenSnip" => {
@@ -517,14 +532,30 @@ impl Panel {
         })
     }
 
-    fn open_dialog(&mut self, dialog: SideDialog) -> Task<Message> {
-        self.views.sidebar_right.dialog = dialog;
-        match dialog {
-            SideDialog::Wifi => Task::done(Message::WifiOpen),
-            SideDialog::Bluetooth => Task::done(Message::BluetoothOpen),
-            // Ends the scan and forgets a password.
-            _ => Task::done(Message::QsBack),
+    /// What a toggle has to say, or the same as `use_toggle` if that is nothing.
+    pub(super) fn open_menu(&mut self, kind: &str) -> Task<Message> {
+        match kind {
+            "network" => self.open_dialog(SideDialog::Wifi),
+            "bluetooth" => self.open_dialog(SideDialog::Bluetooth),
+            "audio" => self.open_dialog(SideDialog::Output),
+            "mic" => self.open_dialog(SideDialog::Input),
+            "nightLight" => self.open_dialog(SideDialog::Night),
+            "antiFlashbang" if self.look.waffle => self.open_dialog(SideDialog::Night),
+            "easyEffects" => Task::batch([self.close_view(), Task::done(Message::OpenAudio)]),
+            kind => self.use_toggle(kind),
         }
+    }
+
+    pub(super) fn open_dialog(&mut self, dialog: SideDialog) -> Task<Message> {
+        self.views.sidebar_right.dialog = dialog;
+        let mixer = self.look.waffle.then(|| self.follow_overlay());
+        let read = match dialog {
+            SideDialog::Wifi => Message::WifiOpen,
+            SideDialog::Bluetooth => Message::BluetoothOpen,
+            // Ends the scan and forgets a password.
+            _ => Message::QsBack,
+        };
+        Task::batch([Task::done(read), mixer.unwrap_or_else(Task::none)])
     }
 
     pub(super) fn update_sidebar_right(&mut self, message: Event) -> Task<Message> {
@@ -533,27 +564,23 @@ impl Panel {
         let side = &mut self.views.sidebar_right;
         match message {
             Event::OpenTab(tab) => {
-                let same =
-                    self.views.is_open(View::SidebarRight) && self.views.sidebar_right.tab == tab;
+                let same = self.views.shows_day() && self.views.sidebar_right.tab == tab;
                 self.views.sidebar_right.tab = tab;
                 if self.views.sidebar_right.timers.collapsed {
                     self.views.sidebar_right.timers.collapsed = false;
                 }
-                if same || !self.views.is_open(View::SidebarRight) {
+                if same || !self.views.shows_day() {
                     return self.update_view(super::Event::Toggle(View::SidebarRight));
                 }
                 self.follow_timers()
             }
             Event::Gone => {
                 side.popover.gone();
-                if !side.popover.is_shown() {
-                    side.dialog = SideDialog::None;
-                    side.editing = false;
-                }
+                self.day_gone();
                 Task::none()
             }
             Event::Refresh => {
-                if !side.popover.is_open() {
+                if side.refresh.is_none() {
                     return Task::none();
                 }
                 Task::batch([
@@ -604,6 +631,7 @@ impl Panel {
                 side.editing = !side.editing;
                 Task::none()
             }
+            Event::Toggle(kind) => self.use_toggle(kind),
             Event::Main(i) if side.editing => self.change_layout(|toggles| {
                 if i < toggles.len() {
                     toggles.remove(i);
@@ -613,16 +641,8 @@ impl Panel {
                 Some((kind, _)) => self.use_toggle(kind),
                 None => Task::none(),
             },
-            Event::Other(i) => match self.shown_toggles().get(i).map(|(kind, _)| kind.as_str()) {
-                Some("network") => self.open_dialog(SideDialog::Wifi),
-                Some("bluetooth") => self.open_dialog(SideDialog::Bluetooth),
-                Some("audio") => self.open_dialog(SideDialog::Output),
-                Some("mic") => self.open_dialog(SideDialog::Input),
-                Some("nightLight") => self.open_dialog(SideDialog::Night),
-                Some("easyEffects") => {
-                    Task::batch([self.close_view(), Task::done(Message::OpenAudio)])
-                }
-                Some(kind) => self.use_toggle(kind),
+            Event::Other(i) => match self.shown_toggles().get(i) {
+                Some((kind, _)) => self.open_menu(kind),
                 None => Task::none(),
             },
             Event::Add(i) => {
@@ -674,6 +694,13 @@ impl Panel {
             Event::Expand(app) => {
                 if !side.expanded.remove(&app) {
                     side.expanded.insert(app);
+                }
+                side.group_notes(self.now, self.locale);
+                Task::none()
+            }
+            Event::Unfold(id) => {
+                if !side.unfolded.remove(&id) {
+                    side.unfolded.insert(id);
                 }
                 side.group_notes(self.now, self.locale);
                 Task::none()
@@ -911,7 +938,7 @@ impl Panel {
         quietly(night_light::apply(*night))
     }
 
-    fn toggle(&self, kind: &str, size: u8, (column, row): (i32, i32)) -> QuickToggle {
+    pub(super) fn toggle(&self, kind: &str, size: u8, (column, row): (i32, i32)) -> QuickToggle {
         let state = &self.views.sidebar_right.state;
         let side = &self.views.sidebar_right;
         let options = &self.config.impulse;
@@ -1136,6 +1163,27 @@ impl Panel {
 
         ui.set_tab(side.tab as i32);
         ui.set_collapsed(side.timers.collapsed);
+        let (month, names, days) = self.calendar(true);
+        ui.set_weekdays(refreshed(ui.get_weekdays(), names));
+        ui.set_days(refreshed(ui.get_days(), days));
+        ui.set_task_tab(side.task_tab as i32);
+        let tasks = side.tasks.iter().enumerate();
+        let tasks = tasks.filter(|(_, task)| task.done == (side.task_tab == 1));
+        let tasks = tasks.map(|(i, task)| TodoLine {
+            index: i as i32,
+            text: task.content.as_str().into(),
+        });
+        ui.set_tasks(refreshed(ui.get_tasks(), tasks.collect()));
+        self.sync_timers(ui);
+        ui.set_dialog(side.dialog);
+        self.sync_links(ui);
+        self.sync_words(ui, month);
+    }
+
+    /// The month that is shown: its first day, the names of the days of a week,
+    /// in two letters if `short`, and the days of six weeks.
+    pub(super) fn calendar(&self, short: bool) -> (NaiveDate, Vec<DayCell>, Vec<DayCell>) {
+        let side = &self.views.sidebar_right;
         let today = self.now.date_naive();
         let first = today.with_day(1).unwrap_or(today);
         let shift = Months::new(side.month.unsigned_abs());
@@ -1146,28 +1194,20 @@ impl Panel {
         };
         let month = month.unwrap_or(first);
         let names = weeks(first).take(7).map(|day| DayCell {
-            text: weekday(day).into(),
+            text: if short {
+                weekday(day).into()
+            } else {
+                day.format_localized("%a", self.locale).to_string().into()
+            },
             today: side.month == 0 && day.weekday() == today.weekday(),
             other: false,
         });
-        ui.set_weekdays(refreshed(ui.get_weekdays(), names.collect()));
         let days = weeks(month).map(|day| DayCell {
             text: day.day().to_string().into(),
             today: day == today,
             other: day.month() != month.month(),
         });
-        ui.set_days(refreshed(ui.get_days(), days.collect()));
-        ui.set_task_tab(side.task_tab as i32);
-        let tasks = side.tasks.iter().enumerate();
-        let tasks = tasks.filter(|(_, task)| task.done == (side.task_tab == 1));
-        let tasks = tasks.map(|(i, task)| TodoLine {
-            index: i as i32,
-            text: task.content.as_str().into(),
-        });
-        ui.set_tasks(refreshed(ui.get_tasks(), tasks.collect()));
-        self.sync_timers(ui);
-        self.sync_dialogs(ui);
-        self.sync_words(ui, month);
+        (month, names.collect(), days.collect())
     }
 
     fn sync_timers(&self, ui: &SidebarRightWindow) {
@@ -1192,50 +1232,6 @@ impl Panel {
         let laps = watch.laps.iter().rev();
         let laps = laps.map(|lap| format!("{}.{:02}", clock(*lap), lap / 10 % 100).into());
         ui.set_laps(refreshed(ui.get_laps(), laps.collect()));
-    }
-
-    fn sync_dialogs(&self, ui: &SidebarRightWindow) {
-        let side = &self.views.sidebar_right;
-        ui.set_dialog(side.dialog);
-        let qs = &self.qs;
-        ui.set_wifi(qs.wifi_on());
-        ui.set_networks(refreshed(ui.get_networks(), qs.networks()));
-        ui.set_asks_password(qs.asks_password());
-        ui.set_password(qs.password().into());
-        ui.set_connecting(qs.connecting());
-        ui.set_wifi_error(qs.wifi_error());
-        ui.set_bluetooth(qs.bluetooth_on());
-        ui.set_scanning(qs.scanning());
-        ui.set_devices(refreshed(ui.get_devices(), qs.paired()));
-        ui.set_available(refreshed(ui.get_available(), qs.available()));
-        ui.set_nothing_available(qs.nothing_available().into());
-        ui.set_bluetooth_error(qs.bluetooth_error());
-        let devices = match side.dialog {
-            SideDialog::Output => qs.sinks(),
-            SideDialog::Input => &side.state.sources,
-            _ => &[],
-        };
-        let devices = devices.iter().map(|device| AudioDevice {
-            key: device.key.as_str().into(),
-            name: truncate(&device.name, 120).into(),
-            chosen: device.default,
-        });
-        ui.set_audio_devices(refreshed(ui.get_audio_devices(), devices.collect()));
-        ui.set_night(side.state.night.enabled);
-        let options = &self.config.impulse;
-        let automatic = options.enabled("light.night.automatic");
-        ui.set_night_automatic(automatic);
-        let (warm, cold) = night_light::TEMPERATURE;
-        let kelvin = options.number("light.night.colorTemperature");
-        let warmth = (f64::from(cold) - kelvin) / f64::from(cold - warm) * 100.;
-        ui.set_night_warmth(warmth.round().clamp(0., 100.) as i32);
-        let hours = NightLight::of(options, true).hours;
-        let time = |minute: u16| format!("{:02}:{:02}", minute / 60, minute % 60);
-        ui.set_night_hours(match hours {
-            Some((from, to)) => format!("{} – {}", time(from), time(to)).into(),
-            None if automatic => text("Sunset to sunrise", "Gün batımından doğumuna").into(),
-            None => text("All day", "Bütün gün").into(),
-        });
     }
 
     fn sync_words(&self, ui: &SidebarRightWindow, month: NaiveDate) {

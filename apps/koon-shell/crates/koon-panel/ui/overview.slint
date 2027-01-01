@@ -47,8 +47,6 @@ export component OverviewWindow inherits Window {
     in property <string> hint;
     in property <string> close-label;
     in property <length> top-gap: 8px;
-    // Kōon Waffle's task view is in the middle of a dimmed screen.
-    in property <bool> waffle;
 
     callback leave();
     callback search(text: string);
@@ -73,7 +71,6 @@ export component OverviewWindow inherits Window {
     background: transparent;
     entrance := Entrance { }
     TouchArea { clicked => { root.leave(); } }
-    if root.waffle: Rectangle { background: Look.scrim; }
     keys := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Escape) { root.leave(); return accept; }
@@ -88,8 +85,7 @@ export component OverviewWindow inherits Window {
         }
     }
     VerticalLayout {
-        y: root.waffle ? (root.height - self.preferred-height) / 2
-            : root.top-gap - (Look.calm ? 0px : 24px * (1 - entrance.progress));
+        y: root.top-gap - (Look.calm ? 0px : 24px * (1 - entrance.progress));
         height: self.preferred-height;
         spacing: 10px;
         HorizontalLayout {

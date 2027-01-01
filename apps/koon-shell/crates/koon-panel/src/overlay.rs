@@ -17,10 +17,10 @@ use koon_wayland::{InputRegion, KeyboardInteractivity, Rect};
 use serde::{Deserialize, Serialize};
 use slint::{Image, ModelRc, PlatformError, SharedString};
 
-use crate::views::{blocking, quietly};
+use crate::views::{View, blocking, quietly};
 use crate::{
     CrosshairPart, Message, MixerApp, MixerDevice, NoteRow, OverlayPlace, OverlayWindow,
-    OverlayWords, Panel, apply_look,
+    OverlayWords, Panel, SideDialog, apply_look,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,6 +203,8 @@ pub struct Overlay {
     notes_turn: u32,
     notes_saved: bool,
     mixer: Mixer,
+    /// The page of the action center about these is open.
+    page: Option<Direction>,
     lines: ModelRc<NoteRow>,
 }
 
@@ -223,6 +225,7 @@ impl Default for Overlay {
             notes_turn: 0,
             notes_saved: true,
             mixer: Mixer::default(),
+            page: None,
             lines: ModelRc::default(),
         }
     }
@@ -357,7 +360,9 @@ impl Overlay {
     }
 
     fn direction(&self) -> Direction {
-        if self.saved.mixer_tab == 0 {
+        if let Some(page) = self.page {
+            page
+        } else if self.saved.mixer_tab == 0 {
             Direction::Output
         } else {
             Direction::Input
@@ -463,8 +468,14 @@ impl Panel {
     pub fn follow_overlay(&mut self) -> Task<Message> {
         let mut tasks = vec![self.follow_usage()];
         let overlay = &mut self.overlay;
+        overlay.page = match self.views.sidebar_right.dialog {
+            _ if !self.views.is_open(View::ActionCenter) => None,
+            SideDialog::Output => Some(Direction::Output),
+            SideDialog::Input => Some(Direction::Input),
+            _ => None,
+        };
         let direction = overlay.direction();
-        if !overlay.shows(Kind::Mixer) {
+        if !overlay.shows(Kind::Mixer) && overlay.page.is_none() {
             overlay.mixer.follow = None;
         } else if overlay.mixer.follow.as_ref().map(|(d, _)| *d) != Some(direction) {
             overlay.mixer.apps.clear();
@@ -863,6 +874,17 @@ impl Panel {
         let overlay = &self.overlay;
         let mixer = &overlay.mixer;
         ui.set_mixer_tab(overlay.saved.mixer_tab as i32);
+        ui.set_mixer_apps(refreshed(ui.get_mixer_apps(), self.mixer_apps()));
+        let devices = mixer.devices.iter().map(|device| MixerDevice {
+            name: device.name.as_str().into(),
+            used: device.default,
+        });
+        ui.set_mixer_devices(refreshed(ui.get_mixer_devices(), devices.collect()));
+    }
+
+    /// What plays or records, for whoever shows it.
+    pub fn mixer_apps(&self) -> Vec<MixerApp> {
+        let mixer = &self.overlay.mixer;
         let apps = mixer.apps.iter().map(|app| {
             let icon = mixer.icons.get(&app.name).cloned().flatten();
             MixerApp {
@@ -877,12 +899,7 @@ impl Panel {
                 muted: app.muted,
             }
         });
-        ui.set_mixer_apps(refreshed(ui.get_mixer_apps(), apps.collect()));
-        let devices = mixer.devices.iter().map(|device| MixerDevice {
-            name: device.name.as_str().into(),
-            used: device.default,
-        });
-        ui.set_mixer_devices(refreshed(ui.get_mixer_devices(), devices.collect()));
+        apps.collect()
     }
 }
 

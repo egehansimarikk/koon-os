@@ -1,0 +1,260 @@
+// The task view of the Waffle family: the windows of this desktop beside each
+// other, and all desktops below them.
+
+import { Curve, Icon, Theme } from "@koon-theme";
+import { Entrance, Look } from "@koon-shell/shell.slint";
+import { IconPress, Label, Press } from "@koon-shell/ii.slint";
+import { PopMenu, Say } from "waffle.slint";
+
+export struct TaskWindow {
+    address: string,
+    title: string,
+    icon: image,
+    picture: image,
+    x: length,
+    y: length,
+    // Of its picture: a title bar is above it.
+    width: length,
+    height: length,
+    floating: bool,
+    pinned: bool,
+}
+
+export struct TaskDesk {
+    id: int,
+    name: string,
+    active: bool,
+    // There is nothing on it yet.
+    fresh: bool,
+    x: length,
+}
+
+// A window in the small picture of its desktop.
+export struct TaskThumb {
+    picture: image,
+    icon: image,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+component WindowPicture inherits Rectangle {
+    in property <image> picture;
+    in property <image> icon;
+    in property <length> icon-size;
+    background: Look.layer2;
+    border-radius: Look.round-tiny;
+    if root.picture.width > 0: Image { width: 100%; height: 100%; source: root.picture; image-fit: fill; accessible-role: none; }
+    if root.picture.width == 0: Image {
+        width: root.icon-size;
+        height: root.icon-size;
+        source: root.icon.width > 0 ? root.icon : @image-url("../../koon-core/ui/icons/app-fallback.svg");
+        accessible-role: none;
+    }
+}
+
+export component TaskViewWindow inherits Window {
+    in property <[TaskWindow]> windows;
+    in property <[TaskDesk]> desks;
+    in property <[TaskThumb]> thumbs;
+    in property <length> desk-width: 244px;
+    in property <length> thumb-width: 220px;
+    in property <length> thumb-height: 124px;
+    in property <image> wallpaper;
+    callback leave();
+    callback chosen(desk: int);
+    callback window-chosen(address: string);
+    callback window-closed(address: string);
+    callback window-pinned(address: string);
+    callback window-dropped(address: string, x: length, y: length);
+
+    public function opening() {
+        root.at = -1;
+        root.held = -1;
+        root.asked = -1;
+        entrance.play();
+        keys.focus();
+    }
+    property <int> at: -1;
+    property <int> held: -1;
+    property <length> held-x;
+    property <length> held-y;
+    // The window whose menu is open.
+    property <int> asked: -1;
+    property <length> asked-x;
+    property <length> asked-y;
+    // Of the strip with the desktops.
+    property <length> strip: 174px;
+
+    background: Look.scrim;
+    entrance := Entrance { }
+    TouchArea { clicked => { root.leave(); } }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.asked >= 0) { root.asked = -1; } else { root.leave(); }
+                return accept;
+            }
+            if (root.windows.length == 0) { return reject; }
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) { root.at = max(0, root.at - 1); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow || event.text == Key.Tab) { root.at = min(root.windows.length - 1, root.at + 1); return accept; }
+            if (root.at < 0 || root.at >= root.windows.length) { return reject; }
+            if (event.text == Key.Return || event.text == " ") { root.window-chosen(root.windows[root.at].address); return accept; }
+            if (event.text == Key.Delete) { root.window-closed(root.windows[root.at].address); return accept; }
+            return reject;
+        }
+    }
+    for window[i] in root.windows: card := Rectangle {
+        x: window.x - 4px;
+        y: window.y - 38px;
+        width: window.width + 8px;
+        height: window.height + 42px;
+        opacity: root.held == i ? 0.4 : Look.calm ? 1 : entrance.progress;
+        border-radius: Look.round-large;
+        border-width: root.at == i ? 2px : 1px;
+        border-color: root.at == i ? Theme.primary : Look.edge;
+        background: touch.has-hover || close.hovered ? Look.layer3 : Look.layer1;
+        accessible-role: button;
+        accessible-label: window.title;
+        accessible-action-default => { root.window-chosen(window.address); }
+        touch := TouchArea {
+            property <bool> moving;
+            mouse-cursor: self.moving ? grabbing : pointer;
+            moved => {
+                if (!self.pressed) { return; }
+                if (!self.moving && abs((self.mouse-x - self.pressed-x) / 1px) + abs((self.mouse-y - self.pressed-y) / 1px) < 6) { return; }
+                self.moving = true;
+                root.held = i;
+                root.held-x = card.x + self.mouse-x;
+                root.held-y = card.y + self.mouse-y;
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.cancel) { self.moving = false; root.held = -1; }
+                if (event.kind != PointerEventKind.up) { return; }
+                if (event.button == PointerEventButton.middle) {
+                    root.window-closed(window.address);
+                } else if (event.button == PointerEventButton.right) {
+                    root.asked-x = card.x + self.mouse-x;
+                    root.asked-y = card.y + self.mouse-y;
+                    root.asked = i;
+                } else if (self.moving) {
+                    root.window-dropped(window.address, root.held-x, root.held-y);
+                } else if (self.has-hover) {
+                    root.window-chosen(window.address);
+                }
+                self.moving = false;
+                root.held = -1;
+            }
+        }
+        HorizontalLayout {
+            height: 38px;
+            y: 0px;
+            padding-left: 12px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Image { width: 16px; height: 16px; source: window.icon.width > 0 ? window.icon : @image-url("../../koon-core/ui/icons/app-fallback.svg"); accessible-role: none; }
+            }
+            Label { text: window.title; font-size: 13px; horizontal-stretch: 1; min-width: 0px; accessible-role: none; }
+            close := IconPress {
+                width: 38px;
+                height: 38px;
+                radius: Look.round-large;
+                radius-pressed: Look.round-large;
+                focusable: false;
+                label: Say.close;
+                icon: @image-url("../../koon-core/ui/icons/close.svg");
+                icon-size: 14px;
+                clicked => { root.window-closed(window.address); }
+            }
+        }
+        WindowPicture {
+            x: 4px;
+            y: 38px;
+            width: window.width;
+            height: window.height;
+            picture: window.picture;
+            icon: window.icon;
+            icon-size: 48px;
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: root.height - root.strip - 8px + (Look.calm ? 0px : (1 - entrance.progress) * 48px);
+        width: root.width - 16px;
+        height: root.strip;
+        border-radius: Look.round-large;
+        border-width: 1px;
+        border-color: Look.edge;
+        background: Look.layer1;
+        TouchArea { }
+        for desk in root.desks: Press {
+            property <bool> target: root.held >= 0
+                && root.held-x >= desk.x && root.held-x < desk.x + self.width
+                && root.held-y >= root.height - root.strip - 8px && root.held-y < root.height - 8px;
+            x: desk.x - 8px;
+            y: 4px;
+            width: root.desk-width;
+            height: parent.height - 8px;
+            label: desk.name;
+            radius: Look.round-large;
+            base: self.target ? Look.layer3 : desk.active ? Look.layer2 : transparent;
+            focusable: false;
+            clicked => { root.chosen(desk.id); }
+            Label { x: 12px; y: 2px; width: parent.width - 24px; height: 28px; text: desk.name; font-size: 13px; accessible-role: none; }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 30px;
+                width: root.thumb-width;
+                height: root.thumb-height;
+                border-radius: Look.round-small;
+                background: Look.layer2;
+                if !desk.fresh: Image { width: 100%; height: 100%; source: root.wallpaper; image-fit: cover; accessible-role: none; }
+                if desk.fresh: Icon { source: @image-url("../../koon-core/ui/icons/plus.svg"); size: 24px; colorize: Theme.on-surface; }
+            }
+            if desk.active: Rectangle {
+                y: parent.height - 7px;
+                width: 32px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: Theme.primary;
+            }
+        }
+        for thumb in root.thumbs: WindowPicture {
+            x: thumb.x - 8px;
+            y: thumb.y + 34px;
+            width: thumb.width;
+            height: thumb.height;
+            picture: thumb.picture;
+            icon: thumb.icon;
+            icon-size: min(24px, self.height);
+        }
+    }
+    if root.held >= 0 && root.held < root.windows.length: WindowPicture {
+        x: root.held-x - self.width / 2;
+        y: root.held-y - self.height / 2;
+        width: root.windows[root.held].width / 3;
+        height: root.windows[root.held].height / 3;
+        picture: root.windows[root.held].picture;
+        icon: root.windows[root.held].icon;
+        icon-size: 32px;
+    }
+    if root.asked >= 0 && root.asked < root.windows.length: PopMenu {
+        property <TaskWindow> window: root.windows[root.asked];
+        // A window in the tiles is always on one desktop.
+        items: self.window.floating ? [
+            { icon: self.window.pinned ? @image-url("../../koon-core/ui/icons/check.svg") : @image-url("../../koon-core/ui/icons/pin.svg"), label: Say.on-all-desktops, parted: false },
+            { icon: @image-url("../../koon-core/ui/icons/close.svg"), label: Say.close, parted: false },
+        ] : [
+            { icon: @image-url("../../koon-core/ui/icons/close.svg"), label: Say.close, parted: false },
+        ];
+        at-x: root.asked-x;
+        at-y: root.asked-y;
+        picked(i) => {
+            if (self.window.floating && i == 0) { root.window-pinned(self.window.address); } else { root.window-closed(self.window.address); }
+            root.asked = -1;
+        }
+        leave => { root.asked = -1; }
+    }
+}

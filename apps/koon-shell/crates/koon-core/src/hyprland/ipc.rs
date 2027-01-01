@@ -214,6 +214,12 @@ pub async fn close_window(address: &str) -> Result<(), String> {
     dispatch(&format!("hl.dsp.window.close({{window = {window}}})")).await
 }
 
+/// Shows a window that floats on all workspaces, or no more.
+pub async fn pin_window(address: &str) -> Result<(), String> {
+    let window = window(address)?;
+    dispatch(&format!("hl.dsp.window.pin({{window = {window}}})")).await
+}
+
 /// The next (`1`) or previous (`-1`) workspace, also one that is empty.
 pub async fn step_workspace(by: i32) -> Result<(), String> {
     dispatch(&format!("hl.dsp.focus({{workspace = \"r{by:+}\"}})")).await

@@ -24,14 +24,16 @@
 //! (media keys in `settings.ini` use it); see [`ctl`].
 
 mod bar;
+mod controls;
 mod corners;
 mod ctl;
 mod deck;
 mod desktop;
+mod links;
 mod osd;
 mod osk;
 mod overlay;
-mod quick_settings;
+mod programs;
 mod tools;
 mod tray;
 mod views;
@@ -69,15 +71,14 @@ use koon_wayland::{
 };
 use slint::{ComponentHandle, PlatformError, SharedString};
 
+use controls::{Controls, Snapshot};
 use ctl::Command;
 use osd::{Osd, OsdKind};
-use quick_settings::{QuickSettings, SliderKind, Snapshot};
 use tray::Tray;
 use views::{View, Views};
 
 slint::include_modules!();
 koon_core::ui_bindings!();
-koon_core::media_bindings!();
 koon_core::note_bindings!();
 
 const TITLE_MAX_CHARS: usize = 72;
@@ -120,10 +121,15 @@ struct Surfaces {
     desktops: desktop::Desktops,
     corners: corners::Corners,
     overview: LayerWindow<OverviewWindow>,
+    task_view: LayerWindow<TaskViewWindow>,
     session: LayerWindow<SessionWindow>,
+    waffle_session: LayerWindow<WaffleSessionWindow>,
     cheatsheet: LayerWindow<CheatsheetWindow>,
     sidebar_left: LayerWindow<SidebarLeftWindow>,
     sidebar_right: LayerWindow<SidebarRightWindow>,
+    action_center: LayerWindow<ActionCenterWindow>,
+    notification_center: LayerWindow<NotificationCenterWindow>,
+    start: LayerWindow<StartWindow>,
     media: LayerWindow<MediaWindow>,
     wallpapers: LayerWindow<WallpaperWindow>,
     osk: LayerWindow<OskWindow>,
@@ -131,7 +137,6 @@ struct Surfaces {
     /// Transparent, behind a popover: closes it on outside clicks. Exclusive
     /// zone 0 keeps it clear of the panel and dock, which stay usable.
     catcher: LayerWindow<CatcherWindow>,
-    quick_settings: LayerWindow<QuickSettingsWindow>,
     tray_menu: LayerWindow<TrayMenuWindow>,
     osd: LayerWindow<OsdWindow>,
 }
@@ -157,6 +162,12 @@ impl Surfaces {
             height: Length::Fill,
             ..LayerOptions::new(namespace)
         };
+        // Beside the bar, whose edge they come out of.
+        let center = |namespace, width| LayerOptions {
+            exclusive_zone: 0,
+            width: Length::Px(width),
+            ..sidebar(Anchor::RIGHT, namespace)
+        };
         let popover = |namespace| LayerOptions {
             layer: Layer::Overlay,
             anchor: Anchor::TOP | Anchor::RIGHT,
@@ -179,8 +190,14 @@ impl Surfaces {
             overview: shell.layer(LayerOptions::overlay("koon-overview"), || {
                 views::overview::window(dispatch)
             })?,
+            task_view: shell.layer(LayerOptions::overlay("koon-task-view"), || {
+                views::task_view::window(dispatch)
+            })?,
             session: shell.layer(LayerOptions::overlay("koon-session"), || {
                 views::session::window(dispatch)
+            })?,
+            waffle_session: shell.layer(LayerOptions::overlay("koon-session"), || {
+                views::session::waffle_window(dispatch)
             })?,
             cheatsheet: shell.layer(LayerOptions::overlay("koon-cheatsheet"), || {
                 views::cheatsheet::window(dispatch)
@@ -199,6 +216,19 @@ impl Surfaces {
             sidebar_right: shell.layer(sidebar(Anchor::RIGHT, "koon-sidebar-right"), || {
                 views::sidebar_right::window(dispatch)
             })?,
+            action_center: shell.layer(center("koon-action-center", 384), || {
+                views::action_center::window(dispatch)
+            })?,
+            notification_center: shell.layer(center("koon-notification-center", 360), || {
+                views::notification_center::window(dispatch)
+            })?,
+            start: shell.layer(
+                LayerOptions {
+                    anchor: Anchor::TOP | Anchor::BOTTOM,
+                    ..center("koon-start", 856)
+                },
+                || views::start::window(dispatch),
+            )?,
             media: shell.layer(
                 LayerOptions {
                     layer: Layer::Overlay,
@@ -224,9 +254,6 @@ impl Surfaces {
             )?,
             bars: bar::Bars::new(shell, dispatch, output)?,
             catcher: shell.layer(catcher, || catcher_window(dispatch))?,
-            quick_settings: shell.layer(popover("koon-quick-settings"), || {
-                quick_settings::window(dispatch)
-            })?,
             tray_menu: shell.layer(popover("koon-tray-menu"), || tray::menu_window(dispatch))?,
             osd: shell.layer(osd::options(), || osd::window(dispatch))?,
             panel,
@@ -234,10 +261,12 @@ impl Surfaces {
         // Only with their screen, so they go at once.
         let send = dispatch.clone();
         let lost = move || send.send(Message::PopoversLost);
-        surfaces.quick_settings.on_closed(lost.clone());
         surfaces.tray_menu.on_closed(lost.clone());
         surfaces.sidebar_left.on_closed(lost.clone());
         surfaces.sidebar_right.on_closed(lost.clone());
+        surfaces.action_center.on_closed(lost.clone());
+        surfaces.notification_center.on_closed(lost.clone());
+        surfaces.start.on_closed(lost.clone());
         surfaces.media.on_closed(lost.clone());
         surfaces.osd.on_closed(lost);
         let (send, screens) = (dispatch.clone(), shell.clone());
@@ -263,6 +292,7 @@ impl Program for Surfaces {
     fn sync(&mut self) {
         let panel = &self.panel;
         let opts = &panel.config.impulse;
+        let waffle = opts.waffle();
         self.bars.sync(&self.shell, &self.dispatch, panel);
         self.desktops.sync(&self.shell, &self.dispatch, panel);
         self.corners.sync(&self.shell, &self.dispatch, panel);
@@ -284,14 +314,26 @@ impl Program for Surfaces {
         }
         present(
             &self.overview,
-            panel.views.is_open(View::Overview),
+            panel.views.is_open(View::Overview) && !waffle,
             |ui| panel.sync_overview(ui),
             |ui| ui.invoke_opening(),
         );
         present(
+            &self.task_view,
+            panel.views.is_open(View::Overview) && waffle,
+            |ui| panel.sync_task_view(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present(
             &self.session,
-            panel.views.is_open(View::Session),
+            panel.views.is_open(View::Session) && !waffle,
             |ui| panel.sync_session(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present(
+            &self.waffle_session,
+            panel.views.is_open(View::Session) && waffle,
+            |ui| panel.sync_waffle_session(ui),
             |ui| ui.invoke_opening(),
         );
         present(
@@ -319,6 +361,28 @@ impl Program for Surfaces {
             &self.sidebar_right,
             &panel.views.sidebar_right.popover,
             |ui| panel.sync_sidebar_right(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present_popover(
+            &self.action_center,
+            &panel.views.action_center.popover,
+            |ui| panel.sync_action_center(ui),
+            |ui| ui.invoke_opening(),
+        );
+        present_popover(
+            &self.notification_center,
+            &panel.views.notification_center.popover,
+            |ui| panel.sync_notification_center(ui),
+            |ui| ui.invoke_opening(),
+        );
+        let aside = opts.enabled("waffles.bar.leftAlignApps");
+        self.start.update(|options| {
+            options.anchor.set(Anchor::LEFT, aside);
+        });
+        present_popover(
+            &self.start,
+            &panel.views.start.popover,
+            |ui| panel.sync_start(ui),
             |ui| ui.invoke_opening(),
         );
         // Beside the middle of the bar, where what plays is shown.
@@ -380,19 +444,13 @@ impl Program for Surfaces {
             |ui| panel.sync_overlay(ui),
             |ui| ui.invoke_opening(),
         );
-        let any = panel.qs_popover.is_open()
-            || panel.views.is_open(View::Media)
+        let any = panel.views.is_open(View::Media)
             || panel.tray.popover.is_open()
             || panel.bar.takes_clicks()
             || panel.views.is_open(View::SidebarLeft) && !left.pinned
-            || panel.views.is_open(View::SidebarRight);
+            || panel.views.is_open(View::Start)
+            || panel.views.shows_day();
         present(&self.catcher, any, |_| {}, |_| {});
-        present_popover(
-            &self.quick_settings,
-            &panel.qs_popover,
-            |ui| panel.sync_quick_settings(ui),
-            |ui| ui.invoke_opening(),
-        );
         let menu = &panel.tray.popover;
         if let Some(place) = &panel.bar.menu {
             let (anchor, margin, _) = panel.beside_bar(place, tray::MENU);
@@ -446,6 +504,7 @@ pub(crate) enum Message {
     Recorder,
     Usage(koon_core::usage::Usage),
     Bar(bar::Event),
+    Programs(programs::Event),
     DeckUtility(String),
     Clock(DateTime<Local>),
     /// A system call finished and there is nothing left to do.
@@ -499,26 +558,21 @@ pub(crate) enum Message {
     PopoversLost,
 
     // Quick Settings
-    ToggleQuickSettings,
-    QuickSettingsGone,
     QsRefresh,
     QsSnapshot(Box<Snapshot>),
-    QsAvatar(Option<Pixels>),
     QsArt(Art),
     QsBack,
-    /// Mouse wheel over a Quick Settings slider; `true` is up.
-    QsScroll(SliderKind, bool),
     VolumeDrag(u8),
     VolumeRelease,
     ToggleMute,
-    ToggleSinks,
-    SelectSink(String),
     BrightnessDrag(u8),
     BrightnessRelease,
     WifiToggle,
     WifiOpen,
     WifiList(Vec<AccessPoint>),
     WifiPick(String),
+    /// Leave the one it is connected to.
+    WifiLeave,
     WifiPassword(String),
     WifiConnect,
     WifiResult(Result<(), String>),
@@ -544,7 +598,6 @@ pub(crate) enum Message {
     OpenSettings,
     ProfileCycle,
     Media(MediaCommand),
-    TogglePowerMenu,
     Session(SessionAction),
 
     /// Fire-and-forget system call finished; log failures and refresh.
@@ -563,6 +616,7 @@ pub(crate) struct Panel {
     usage_job: Option<(Duration, Job)>,
     views: Views,
     bar: bar::Bar,
+    programs: programs::Programs,
     /// The bar was put away with a key.
     hidden: bool,
     config: Config,
@@ -582,10 +636,7 @@ pub(crate) struct Panel {
     updates: u32,
     /// The instant replay buffer is recording.
     replay: bool,
-    qs: QuickSettings,
-    qs_popover: Popover,
-    /// Refreshes Quick Settings while it is open.
-    qs_refresh: Option<Job>,
+    qs: Controls,
     tray: Tray,
     osd: Osd,
     last_live_apply: Instant,
@@ -678,6 +729,7 @@ impl Panel {
             osk: osk::Osk::default(),
             views: Views::default(),
             bar: bar::Bar::default(),
+            programs: programs::Programs::default(),
             hidden: false,
             config,
             look: ShellLook::load(),
@@ -691,9 +743,7 @@ impl Panel {
             center: None,
             updates: 0,
             replay: false,
-            qs: QuickSettings::default(),
-            qs_popover: Popover::Closed,
-            qs_refresh: None,
+            qs: Controls::default(),
             tray: Tray::default(),
             osd: Osd::default(),
             last_live_apply: Instant::now(),
@@ -714,6 +764,7 @@ impl Panel {
         let options = self.config.impulse.clone();
         tasks.push(self.follow_overlay());
         tasks.push(self.follow_weather());
+        tasks.push(self.follow_programs());
         tasks.push(self.refresh_scenery());
         let panel = &self.config.panel;
         let seconds = !options.waffle()
@@ -790,6 +841,7 @@ impl Panel {
                 _ => self.deck_event(deck::Event::Action(deck::Action::Toggle(cmd))),
             },
             Message::Bar(event) => self.update_bar(event),
+            Message::Programs(event) => self.update_programs(event),
             Message::Clock(now) => {
                 self.now = now;
                 self.views.tick(now, self.locale);
@@ -878,7 +930,8 @@ impl Panel {
             }
             Message::Toplevel(ToplevelEvent::Changed(windows)) => {
                 self.windows = windows;
-                self.refresh_overview()
+                let icons = self.read_window_icons();
+                Task::batch([icons, self.refresh_overview()])
             }
             Message::Toplevel(ToplevelEvent::Unavailable(reason)) => {
                 log::warn!("active window title disabled: {reason}");
@@ -914,7 +967,7 @@ impl Panel {
             Message::Center(center) => {
                 self.center = center;
                 let count = center.map_or(0, |c| c.count);
-                if self.views.is_open(View::SidebarRight) || count < self.bar.seen() {
+                if self.views.shows_day() || count < self.bar.seen() {
                     self.bar.see(center);
                 }
                 self.qs.set_center(center);
@@ -949,6 +1002,10 @@ impl Panel {
             }
             Message::Ipc(line) => match Command::parse(&line) {
                 Some(cmd) => self.run_command(cmd),
+                None if line.starts_with("search ") => {
+                    let text = line["search ".len()..].to_owned();
+                    self.update_view(views::Event::Search(text))
+                }
                 None => {
                     log::warn!("unknown panel command: {line}");
                     Task::none()
@@ -985,10 +1042,12 @@ impl Panel {
                 // Its message comes too late for these.
                 let task = Task::batch([self.close_view(), self.close_popovers()]);
                 self.views.sidebar_left.popover = Popover::Closed;
-                self.views.sidebar_right.popover.gone();
+                self.views.sidebar_right.popover = Popover::Closed;
+                self.views.action_center.popover = Popover::Closed;
+                self.views.notification_center.popover = Popover::Closed;
+                self.views.start.popover = Popover::Closed;
                 self.tray.gone();
                 self.bar.lost();
-                self.quick_settings_gone();
                 task
             }
             message @ (Message::Tray(_)
@@ -999,16 +1058,12 @@ impl Panel {
             | Message::TrayMenuLoaded(..)
             | Message::TrayMenuClick(_)
             | Message::TrayMenuGone) => self.update_tray(message),
-            message => self.update_quick_settings(message),
+            message => self.update_controls(message),
         }
     }
 
     fn close_popovers(&mut self) -> Task<Message> {
-        Task::batch([
-            self.close_quick_settings(),
-            self.close_tray_menu(),
-            self.close_card(),
-        ])
+        Task::batch([self.close_tray_menu(), self.close_card()])
     }
 
     /// Execute a media-key style command and show the OSD for it.
@@ -1028,11 +1083,7 @@ impl Panel {
             }
             Command::Overlay => self.update_overlay(overlay::Event::Toggle),
             Command::Widget(kind) => self.update_overlay(overlay::Event::Show(kind)),
-            // The other family has a sidebar for them.
-            Command::QuickSettings if !self.config.impulse.waffle() => {
-                self.update_view(views::Event::Toggle(View::SidebarRight))
-            }
-            Command::QuickSettings => self.toggle_quick_settings(),
+            Command::QuickSettings => self.update_view(views::Event::Toggle(View::ActionCenter)),
             Command::Notifications => Task::done(Message::Bell),
             Command::ReloadConfig => Task::done(Message::ReloadConfig),
             cmd => Task::perform(ctl::execute(cmd, step), |(kind, level, muted)| {
@@ -1243,18 +1294,31 @@ pub(crate) mod tests {
     #[test]
     fn only_one_popover_is_open() {
         let mut panel = panel();
-        let _ = panel.update(Message::ToggleQuickSettings);
-        assert!(panel.qs_popover.is_open() && panel.qs_refresh.is_some());
+        let _ = panel.run_command(Command::QuickSettings);
+        assert!(panel.views.shows_day());
         panel.tray.popover.open();
         let _ = panel.update(Message::ClosePopovers);
-        assert!(!panel.qs_popover.is_open() && !panel.tray.popover.is_open());
-        assert!(
-            panel.qs_refresh.is_none(),
-            "nothing is read while it is closed"
-        );
-        let _ = panel.update(Message::ToggleQuickSettings);
+        assert!(!panel.views.any_is_open() && !panel.tray.popover.is_open());
+        let _ = panel.run_command(Command::QuickSettings);
         let _ = panel.update(Message::PopoversLost);
-        assert!(!panel.qs_popover.is_shown());
+        assert!(!panel.views.sidebar_right.popover.is_shown());
+    }
+
+    #[test]
+    fn each_family_has_its_own_panels() {
+        for (waffle, [quick, bell]) in [
+            (false, [View::SidebarRight; 2]),
+            (true, [View::ActionCenter, View::NotificationCenter]),
+        ] {
+            let mut panel = if waffle { self::waffle() } else { panel() };
+            let _ = panel.run_command(Command::QuickSettings);
+            assert!(panel.views.is_open(quick));
+            let _ = panel.update(Message::ClosePopovers);
+            let _ = panel.update(Message::Bell);
+            assert!(panel.views.is_open(bell));
+            let _ = panel.update(Message::Bell);
+            assert!(!panel.views.any_is_open());
+        }
     }
 
     #[test]
