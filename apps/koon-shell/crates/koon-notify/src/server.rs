@@ -4,7 +4,7 @@
 //!
 //! `org.koon.Notify` is always owned (a second koon-notify exits). The
 //! standard name is requested with replacement and otherwise queued, so
-//! koon-notify keeps running (Do Not Disturb, drawer) next to another
+//! koon-notify keeps running (Do Not Disturb, history) next to another
 //! daemon and takes over notifications as soon as that daemon leaves.
 //!
 //! Method calls arrive on zbus' executor; they are turned into
@@ -77,7 +77,8 @@ pub enum ServerEvent {
     Failed(String),
     Notify(Box<Notification>),
     Close(u32),
-    ToggleDrawer,
+    /// A list of them is open, so they do not pop up as well.
+    Hold(bool),
     ClearAll,
     SetDnd(bool),
     Dismiss(u32),
@@ -187,10 +188,6 @@ impl Center {
         set_dnd(&self.tx, enabled);
     }
 
-    fn toggle_drawer(&self) {
-        let _ = self.tx.unbounded_send(ServerEvent::ToggleDrawer);
-    }
-
     fn clear_all(&self) {
         let _ = self.tx.unbounded_send(ServerEvent::ClearAll);
     }
@@ -224,8 +221,9 @@ impl Koon {
         enabled
     }
 
-    fn toggle_drawer(&self) {
-        let _ = self.tx.unbounded_send(ServerEvent::ToggleDrawer);
+    /// Whoever shows the list of them does not want popups beside it.
+    fn hold_popups(&self, hold: bool) {
+        let _ = self.tx.unbounded_send(ServerEvent::Hold(hold));
     }
 
     fn clear_all(&self) {
@@ -262,7 +260,7 @@ impl Koon {
         DND.load(Ordering::Relaxed)
     }
 
-    /// Notifications in the history drawer.
+    /// Notifications in the history.
     #[zbus(property)]
     fn count(&self) -> u32 {
         COUNT.load(Ordering::Relaxed)

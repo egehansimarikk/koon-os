@@ -5,8 +5,8 @@
 //! won `org.freedesktop.Notifications` (another daemon, e.g. plasmashell in a
 //! nested session, may hold that one; koon-notify then queues for it). The
 //! panel uses this interface for the bell icon (count, Do Not Disturb), the
-//! Quick Settings tile and to open the history drawer; `koon-settings` uses
-//! it for its Do Not Disturb switch.
+//! quick toggle and its list of notifications; `koon-settings` uses it for its
+//! Do Not Disturb switch.
 //!
 //! The name has no D-Bus `.service` file, so querying it never autostarts
 //! anything. [`stream`] follows the daemon live: it yields `None` while no
@@ -48,6 +48,8 @@ pub struct Note {
     pub actions: Vec<String>,
     /// [`picture`] has one.
     pub pictured: bool,
+    /// It is not the icon of the app.
+    pub photo: bool,
 }
 
 /// Width, height and RGBA bytes.
@@ -57,7 +59,7 @@ pub type Picture = (u32, u32, Vec<u8>);
 pub struct CenterState {
     /// Do Not Disturb: new notifications go to history without a popup.
     pub dnd: bool,
-    /// Notifications in the history drawer.
+    /// Notifications in the history.
     pub count: u32,
     /// Differs whenever the history does.
     pub revision: u32,
@@ -146,9 +148,9 @@ pub async fn toggle_dnd() -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Open or close the history drawer.
-pub async fn toggle_drawer() -> Result<(), String> {
-    call("ToggleDrawer", ()).await
+/// While a list of them is open, notifications do not pop up as well.
+pub async fn hold_popups(hold: bool) -> Result<(), String> {
+    call("HoldPopups", hold).await
 }
 
 /// Remove every notification from history.

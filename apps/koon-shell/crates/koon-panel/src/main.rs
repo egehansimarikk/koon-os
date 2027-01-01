@@ -78,6 +78,7 @@ use views::{View, Views};
 slint::include_modules!();
 koon_core::ui_bindings!();
 koon_core::media_bindings!();
+koon_core::note_bindings!();
 
 const TITLE_MAX_CHARS: usize = 72;
 /// Between a popover and the bar or the edge of the screen.
@@ -656,6 +657,8 @@ impl Panel {
             }),
             Task::run(koon_core::dbus::tray::stream(), Message::Tray),
             Task::run(notify_center::stream(), Message::Center),
+            // The panel before this one may have gone with its list open.
+            views::quietly(notify_center::hold_popups(false)),
             Task::run(apps::perf_stream(), Message::Perf),
             Task::run(apps::updates_stream(), Message::Updates),
             Task::run(apps::replay_stream(), Message::Replay),
@@ -890,7 +893,7 @@ impl Panel {
             } else {
                 Command::VolumeDown
             }),
-            Message::Bell => Task::perform(notify_center::toggle_drawer(), Message::Done),
+            Message::Bell => self.update_view(views::Event::Toggle(View::SidebarRight)),
             Message::ReloadConfig => {
                 log::info!("reloading config");
                 self.config = Config::load();

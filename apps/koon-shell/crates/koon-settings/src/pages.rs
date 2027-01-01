@@ -18,7 +18,7 @@ use crate::form::{Button, Field, Form, Item, Slider, option};
 use crate::system::{Level, SystemMessage};
 use crate::{
     App, BtAction, GITHUB_URL, ICON_SIZES, KOFI_URL, KREOSUS_URL, Kind, Layout, Message, Module,
-    Page, RowKind, SECURE_BOOT_COMMAND, TOAST_SECS, clock_flags, strings,
+    Page, RowKind, SECURE_BOOT_COMMAND, clock_flags, strings,
 };
 
 /// Networks listed (strongest first).
@@ -240,15 +240,6 @@ fn panel(app: &App, page: &mut Form) {
         }),
     }
     page.hint(strings::DND_HINT.get());
-    let secs = (n.default_timeout_ms as f32 / 1000.0).clamp(TOAST_SECS.0, TOAST_SECS.1);
-    let slider = Slider {
-        label: strings::TOAST_DURATION.get(),
-        text: format!("{secs:.0} s"),
-        value: secs,
-        range: TOAST_SECS,
-        step: 1.0,
-    };
-    page.slider(slider, Message::ToastSecs, Some(Message::ToastRelease));
     page.heading(strings::POSITION.get(), None);
     let positions = [
         (strings::TOP_RIGHT, NotifyPosition::TopRight),

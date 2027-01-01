@@ -68,6 +68,7 @@ pub mod look;
 pub mod mangohud;
 pub mod media;
 pub mod night_light;
+pub mod notes;
 pub mod outline;
 pub mod outputs;
 pub mod pam;

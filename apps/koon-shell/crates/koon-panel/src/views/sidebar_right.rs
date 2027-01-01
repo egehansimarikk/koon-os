@@ -14,6 +14,7 @@ use koon_core::impulse::Options;
 use koon_core::launch::find_in_path;
 use koon_core::locale::text;
 use koon_core::night_light::{self, NightLight};
+use koon_core::notes;
 use koon_core::pictures::{self, Pixels};
 use koon_core::services::{self, Todo};
 use koon_core::ui::{Popover, refreshed, truncate};
@@ -24,15 +25,11 @@ use super::timers::{self, Plan, Timers, clock};
 use super::{View, blocking, quietly};
 use crate::quick_settings::fill_strings;
 use crate::{
-    AudioDevice, DayCell, Message, NoteGroup, NoteLine, Panel, QuickToggle, SideDialog, SideWords,
+    AudioDevice, DayCell, Message, NoteGroup, Panel, QuickToggle, SideDialog, SideWords,
     SidebarRightWindow, TodoLine, apply_look, services_sound,
 };
 
 const REFRESH: Duration = Duration::from_secs(2);
-/// The picture of an app beside its notifications, for screens up to 200 %.
-const PICTURE: u32 = 64;
-/// More of a text is never seen.
-const LONGEST: usize = 600;
 
 /// Every quick toggle there is, by its name in the options.
 const TOGGLES: [&str; 17] = [
@@ -240,22 +237,6 @@ fn cells(sizes: impl Iterator<Item = u8>, columns: i32) -> Vec<(i32, i32)> {
     sizes.map(place).collect()
 }
 
-/// How long ago, in as few letters as it takes.
-fn ago(time: i64, now: DateTime<Local>, locale: Locale) -> String {
-    let Some(then) = DateTime::from_timestamp(time, 0).map(|t| t.with_timezone(&Local)) else {
-        return String::new();
-    };
-    let minutes = (now - then).num_minutes();
-    let days = (now.date_naive() - then.date_naive()).num_days();
-    match () {
-        () if minutes < 1 => text("Now", "Şimdi").into(),
-        () if minutes < 60 => format!("{minutes}{}", text("m", " dk")),
-        () if days < 1 => format!("{}{}", minutes / 60, text("h", " sa")),
-        () if days == 1 => text("Yesterday", "Dün").into(),
-        () => then.format_localized("%e %b", locale).to_string(),
-    }
-}
-
 /// `2h, 13m`.
 fn duration(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / 86400, seconds / 3600 % 24, seconds / 60 % 60);
@@ -279,39 +260,11 @@ fn weeks(first: NaiveDate) -> impl Iterator<Item = NaiveDate> {
 
 impl Sidebar {
     pub(super) fn group_notes(&mut self, now: DateTime<Local>, locale: Locale) {
-        let mut apps: Vec<&str> = Vec::new();
-        for note in &self.notes {
-            if !apps.contains(&note.app.as_str()) {
-                apps.push(&note.app);
-            }
-        }
-        let groups = apps.into_iter().map(|app| {
-            let notes: Vec<_> = self.notes.iter().filter(|n| n.app == app).collect();
-            let expanded = self.expanded.contains(app);
-            let shown = if expanded { notes.len() } else { 2 };
-            let lines = notes.iter().take(shown).map(|n| NoteLine {
-                id: n.id.cast_signed(),
-                summary: truncate(&n.summary, LONGEST).into(),
-                body: truncate(&n.body, LONGEST).into(),
-                actions: strings(n.actions.iter().map(String::as_str)),
-            });
-            let newest = notes[0];
+        let groups = notes::by_app(&self.notes).into_iter().map(|(app, notes)| {
             let picture = notes.iter().find_map(|n| self.pictures.get(&n.id));
-            NoteGroup {
-                app: app.into(),
-                heading: if notes.len() > 1 {
-                    app
-                } else {
-                    &newest.summary
-                }
-                .into(),
-                time: ago(newest.time, now, locale).into(),
-                count: notes.len() as i32,
-                picture: picture.cloned().unwrap_or_default(),
-                critical: notes.iter().any(|n| n.critical),
-                expanded,
-                lines: lines.collect::<Vec<_>>().as_slice().into(),
-            }
+            let expanded = self.expanded.contains(app);
+            let picture = picture.cloned().unwrap_or_default();
+            crate::note_group(app, &notes, expanded, picture, now, locale)
         });
         self.groups = groups.collect::<Vec<_>>().as_slice().into();
     }
@@ -320,11 +273,6 @@ impl Sidebar {
         let volume = self.state.microphone?;
         Some((self.microphone_drag.unwrap_or(volume.percent), volume.muted))
     }
-}
-
-fn strings<'a>(texts: impl Iterator<Item = &'a str>) -> ModelRc<SharedString> {
-    let texts: Vec<SharedString> = texts.map(Into::into).collect();
-    texts.as_slice().into()
 }
 
 fn load_notes() -> Task<Message> {
@@ -409,6 +357,7 @@ impl Panel {
         self.views.sidebar_right.group_notes(self.now, self.locale);
         Task::batch([
             refresh,
+            quietly(notify_center::hold_popups(true)),
             Task::done(event(Event::Refresh)),
             with_tasks(services::todos),
             self.follow_timers(),
@@ -420,7 +369,8 @@ impl Panel {
         let side = &mut self.views.sidebar_right;
         (side.refresh, side.ticker) = (None, None);
         let gone = side.popover.close(self.look.pace, event(Event::Gone));
-        Task::batch([gone, self.stop_bluetooth_scan()])
+        let popups = quietly(notify_center::hold_popups(false));
+        Task::batch([gone, popups, self.stop_bluetooth_scan()])
     }
 
     /// Whatever changed in the notification centre.
@@ -628,12 +578,12 @@ impl Panel {
                 let new = side.notes.iter().filter(|n| n.pictured);
                 let new = new.filter(|n| !side.pictures.contains_key(&n.id));
                 let load = new.map(|note| {
-                    let id = note.id;
+                    let (id, photo) = (note.id, note.photo);
                     let load = async move {
                         let (width, height, bytes) = notify_center::picture(id).await?;
                         blocking(move || {
                             let picture = pictures::from_rgba(width, height, bytes)?;
-                            Some(pictures::square(&picture, PICTURE))
+                            Some(notes::disc(&picture, photo, notes::DISC))
                         })
                         .await?
                     };
@@ -1181,6 +1131,7 @@ impl Panel {
         ui.set_microphone_muted(microphone.is_some_and(|(_, muted)| muted));
 
         ui.set_notes(side.groups.clone());
+        ui.set_note_words(crate::note_words());
         ui.set_silent(self.center.is_some_and(|c| c.dnd));
 
         ui.set_tab(side.tab as i32);
@@ -1342,9 +1293,6 @@ impl Panel {
             }
             .into(),
             clear: text("Clear all", "Tümünü temizle").into(),
-            expand: text("Expand", "Genişlet").into(),
-            dismiss: text("Close", "Kapat").into(),
-            copy: text("Copy", "Kopyala").into(),
             collapse: text("Fold", "Katla").into(),
             summary: match koon_core::locale::turkish() {
                 true => format!("{date} • {open} iş"),

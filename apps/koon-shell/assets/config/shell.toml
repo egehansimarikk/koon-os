@@ -81,16 +81,14 @@ height = 480
 max_results = 50
 
 [notify]
-# Popup lifetime when the app doesn't choose one (milliseconds)
-default_timeout_ms = 5000
-# Popups stacked at once
+# Cards that pop up at once
 max_visible = 3
 # Corner of the popups: "top-right" or "bottom-right"
 position = "top-right"
-# Notifications kept in the history drawer (bell icon / Super+N)
+# Notifications kept in the history (bell icon / Super+N)
 history_limit = 100
 # Do Not Disturb at the very first start (critical notifications still pop
-# up). Afterwards the last toggle (Quick Settings, the drawer, Kōon Settings or
+# up). Afterwards the last toggle (the sidebar, Kōon Settings or
 # `busctl --user call org.koon.Notify /org/koon/Notify org.koon.Notify
 # ToggleDoNotDisturb`) is remembered in ~/.local/state/koon-shell/dnd-state.json.
 do_not_disturb = false

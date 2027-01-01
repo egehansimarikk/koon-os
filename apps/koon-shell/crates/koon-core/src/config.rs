@@ -159,11 +159,9 @@ pub struct LauncherConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct NotifyConfig {
-    /// Popup lifetime when the sender doesn't set one (milliseconds).
-    pub default_timeout_ms: u32,
-    /// Popups shown at once; older ones stay in history only.
+    /// Cards that pop up at once; older ones stay in the history only.
     pub max_visible: usize,
-    /// Notifications kept in the history drawer.
+    /// Notifications kept in the history.
     pub history_limit: usize,
     /// Do Not Disturb at first start. Afterwards the last toggle is kept
     /// in `~/.local/state/koon-shell/dnd-state.json` ([`crate::state`]).
@@ -303,7 +301,6 @@ impl Default for LauncherConfig {
 impl Default for NotifyConfig {
     fn default() -> Self {
         Self {
-            default_timeout_ms: 5000,
             max_visible: 3,
             history_limit: 100,
             do_not_disturb: false,
@@ -514,13 +511,7 @@ impl Config {
         if opts.changed("osd.timeout") || cfg.osd.timeout_ms == OsdConfig::default().timeout_ms {
             cfg.osd.timeout_ms = (opts.number("osd.timeout") as u64).clamp(100, 60000);
         }
-        if opts.changed("notifications.timeout")
-            || cfg.notify.default_timeout_ms == NotifyConfig::default().default_timeout_ms
-        {
-            cfg.notify.default_timeout_ms =
-                (opts.number("notifications.timeout") as u32).clamp(100, 600000);
-        }
-        if opts.waffle() && opts.enabled("waffles.bar.bottom") {
+        if opts.waffle() {
             cfg.notify.position = NotifyPosition::BottomRight;
         }
         if opts.changed("dock.height") {

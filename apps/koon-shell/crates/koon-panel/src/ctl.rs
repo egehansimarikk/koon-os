@@ -100,6 +100,7 @@ pub fn run(arg: Option<&str>) -> i32 {
         | Command::Tool(_)
         | Command::Deck(_)
         | Command::Keyboard
+        | Command::Notifications
         | Command::QuickSettings => {
             eprintln!("koon-panel is not running");
             1
@@ -118,11 +119,7 @@ pub fn run(arg: Option<&str>) -> i32 {
                 }
             };
             runtime.block_on(async {
-                if cmd == Command::Notifications {
-                    let _ = koon_core::dbus::notify_center::toggle_drawer().await;
-                } else {
-                    execute(cmd, 5).await;
-                }
+                execute(cmd, 5).await;
             });
             0
         }

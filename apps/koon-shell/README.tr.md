@@ -493,7 +493,6 @@ height = 480
 max_results = 50
 
 [notify]
-default_timeout_ms = 5000       # uygulama süre belirtmezse
 max_visible = 3                 # aynı anda gösterilen baloncuk
 history_limit = 100
 do_not_disturb = false          # yalnızca ilk açılış; sonra ~/.local/state/koon-shell/dnd-state.json

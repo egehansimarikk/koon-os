@@ -1,0 +1,356 @@
+// The cards of notifications, which pop up (koon-notify) and are listed in the
+// sidebar and the notification center (koon-panel). `koon_core::note_bindings!`
+// fills them.
+
+import { Icon, Theme } from "@koon-theme";
+import { Look } from "shell.slint";
+import { Label, Press, TextPress } from "ii.slint";
+
+export struct NoteLine {
+    id: int,
+    summary: string,
+    body: string,
+    time: string,
+    actions: [string],
+    // Of the Waffle family: all of its text is shown, and its buttons are.
+    unfolded: bool,
+    // A picture that it brought, not that of its app.
+    photo: image,
+}
+// The notifications of one app.
+export struct NoteGroup {
+    // Tells popups of the same app apart: one may still be on its way out.
+    key: int,
+    app: string,
+    heading: string,
+    time: string,
+    count: int,
+    picture: image,
+    critical: bool,
+    expanded: bool,
+    leaving: bool,
+    lines: [NoteLine],
+}
+export struct NoteWords {
+    expand: string,
+    dismiss: string,
+    copy: string,
+    fewer: string,
+}
+
+global Bits {
+    pure public function up(open: bool) -> image {
+        return open ? @image-url("icons/chevron-up.svg") : @image-url("icons/chevron-down.svg");
+    }
+}
+
+// Something that is pulled aside. It counts from where it was pressed on the
+// screen: what is pulled moves under the pointer.
+component Pull inherits TouchArea {
+    in property <bool> both: true;
+    callback pulled(by: length);
+    callback dropped(by: length);
+    callback tapped();
+    callback other();
+    callback middle();
+    property <length> start;
+    property <bool> moving;
+    function by() -> length {
+        return root.absolute-position.x + root.mouse-x - root.start;
+    }
+    moved => {
+        if (abs(root.by()) > 8px) { root.moving = true; }
+        if (root.moving) { root.pulled(root.both ? root.by() : max(0px, root.by())); }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            root.start = root.absolute-position.x + root.mouse-x;
+            root.moving = false;
+        }
+        if (event.kind == PointerEventKind.cancel) { root.dropped(0px); }
+        if (event.kind == PointerEventKind.up) {
+            if (event.button == PointerEventButton.right) { root.other(); }
+            if (event.button == PointerEventButton.middle) { root.middle(); }
+            if (event.button == PointerEventButton.left) {
+                if (root.moving) {
+                    root.dropped(root.both ? root.by() : max(0px, root.by()));
+                } else {
+                    root.tapped();
+                }
+            }
+        }
+    }
+}
+
+// Everything that one app has to say: the newest two, or all of it. Pulled
+// aside or with the middle button it goes, the right one unfolds it.
+export component NoteCard inherits Rectangle {
+    in property <NoteGroup> group;
+    in property <NoteWords> words;
+    in property <bool> popup;
+    callback toggled();
+    callback dismissed();
+    callback opened(id: int);
+    callback acted(id: int, index: int);
+    callback dismissed-one(id: int);
+    callback copied(id: int);
+    callback hovered(on: bool);
+    property <length> pulled;
+    property <bool> several: root.group.count > 1;
+    property <bool> listed: root.group.expanded && root.several;
+    function drop(by: length) {
+        root.pulled = 0px;
+        if (abs(by) > 70px) { root.dismissed(); }
+    }
+    height: content.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: root.group.app + ": " + root.group.heading;
+    card := Rectangle {
+        x: root.pulled;
+        width: 100%;
+        border-radius: Look.round;
+        background: root.group.critical
+            ? Theme.error-container.mix(Look.layer2, 0.4)
+            : root.popup ? Look.raised-surface : Look.layer2;
+        border-width: root.popup ? 1px : 0px;
+        border-color: Look.rim;
+        opacity: abs(root.pulled) > 70px ? 0.5 : 1;
+        animate opacity { duration: Theme.fast; }
+        Pull {
+            pulled(by) => { root.pulled = by; }
+            dropped(by) => { root.drop(by); }
+            other => { root.toggled(); }
+            middle => { root.dismissed(); }
+            changed has-hover => { root.hovered(self.has-hover); }
+        content := HorizontalLayout {
+            padding: 10px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 38px;
+                    height: 38px;
+                    border-radius: self.height / 2;
+                    background: root.group.picture.width > 0 ? transparent : root.group.critical ? Theme.error : Theme.secondary-container;
+                    if root.group.picture.width > 0: Image { width: 38px; height: 38px; source: root.group.picture; }
+                    if root.group.picture.width == 0: Icon {
+                        source: root.group.critical ? @image-url("icons/alert.svg") : @image-url("icons/bell.svg");
+                        size: 20px;
+                        colorize: root.group.critical ? Theme.on-error : Theme.on-secondary-container;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 5px;
+                    Label {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: root.group.heading;
+                        font-size: root.several ? 12px : 14px;
+                        color: root.several ? Theme.on-surface-variant : Theme.on-surface;
+                    }
+                    Text {
+                        text: root.group.time;
+                        color: Theme.on-surface-variant;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Press {
+                        height: 28px;
+                        width: root.several ? 48px : 28px;
+                        label: root.words.expand;
+                        radius: self.height / 2;
+                        base: Look.layer3;
+                        clicked => { root.toggled(); }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            if root.several: Text { text: root.group.count; color: Theme.on-surface; font-size: 12px; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                Icon { source: Bits.up(root.group.expanded); size: 16px; colorize: Theme.on-surface; }
+                            }
+                        }
+                    }
+                }
+                for line[i] in root.group.lines: Rectangle {
+                    opacity: !root.group.expanded && i == 1 && root.group.count > 2 ? 0.5 : 1;
+                    border-radius: Look.round-small;
+                    background: root.listed ? Look.layer3 : transparent;
+                    Pull {
+                        enabled: !root.group.expanded;
+                        mouse-cursor: pointer;
+                        tapped => { root.opened(line.id); }
+                        pulled(by) => { root.pulled = by; }
+                        dropped(by) => { root.drop(by); }
+                        other => { root.toggled(); }
+                        middle => { root.dismissed(); }
+                    }
+                    VerticalLayout {
+                        padding: root.listed ? 8px : 0px;
+                        spacing: 6px;
+                        if root.listed: Label { text: line.summary; min-width: 0px; }
+                        Text {
+                            min-width: 0px;
+                            text: root.group.expanded || !root.several ? line.body : line.summary + "  " + line.body;
+                            visible: self.text != "";
+                            height: self.text == "" ? 0px : root.group.expanded ? self.preferred-height : 18px;
+                            color: Theme.on-surface-variant;
+                            font-size: 13px;
+                            wrap: root.group.expanded ? word-wrap : no-wrap;
+                            overflow: elide;
+                        }
+                        if root.group.expanded: HorizontalLayout {
+                            spacing: 5px;
+                            TextPress {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                text: root.words.dismiss;
+                                base: Look.layer4;
+                                clicked => { root.dismissed-one(line.id); }
+                            }
+                            for action[a] in line.actions: TextPress {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                text: action;
+                                base: Look.layer4;
+                                clicked => { root.acted(line.id, a); }
+                            }
+                            TextPress {
+                                horizontal-stretch: 1;
+                                height: 34px;
+                                text: root.words.copy;
+                                base: Look.layer4;
+                                clicked => { root.copied(line.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+
+// One notification of the Waffle family.
+export component WaffleNote inherits Rectangle {
+    in property <NoteLine> line;
+    in property <NoteWords> words;
+    in property <bool> critical;
+    in property <bool> popup;
+    // "+2 notifications" below the newest of an app, or what folds them.
+    in property <string> more;
+    callback unfold();
+    callback opened();
+    callback acted(index: int);
+    callback dismissed();
+    callback more-clicked();
+    callback hovered(on: bool);
+    property <length> pulled;
+    property <bool> with-photo: root.line.photo.width > 0;
+    height: content.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: root.line.summary;
+    card := Rectangle {
+        x: root.pulled;
+        width: 100%;
+        border-radius: root.popup ? Look.round-large : Look.round;
+        background: root.popup ? Look.layer1 : Look.layer2;
+        border-width: 1px;
+        border-color: root.critical ? Theme.error : Look.edge;
+        pull := Pull {
+            both: false;
+            tapped => { root.opened(); }
+            pulled(by) => { root.pulled = by; }
+            dropped(by) => {
+                root.pulled = 0px;
+                if (by > 100px) { root.dismissed(); }
+            }
+            other => { root.unfold(); }
+            middle => { root.dismissed(); }
+            changed has-hover => { root.hovered(self.has-hover); }
+        content := VerticalLayout {
+            padding: 12px;
+            spacing: 12px;
+            HorizontalLayout {
+                height: 24px;
+                Press {
+                    label: root.words.expand;
+                    width: when.preferred-width + 34px;
+                    base: transparent;
+                    clicked => { root.unfold(); }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        spacing: 6px;
+                        alignment: start;
+                        when := Text { text: root.line.time; color: Theme.on-surface-variant; font-size: 13px; vertical-alignment: center; }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Bits.up(root.line.unfolded); size: 16px; colorize: Theme.on-surface-variant; }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Press {
+                    label: root.words.dismiss;
+                    width: 28px;
+                    base: transparent;
+                    opacity: root.popup || pull.has-hover || self.hovered || self.focused ? 1 : 0;
+                    clicked => { root.dismissed(); }
+                    Icon { source: @image-url("icons/close.svg"); size: 14px; colorize: Theme.on-surface-variant; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                if root.with-photo: VerticalLayout {
+                    alignment: start;
+                    Image { width: 48px; height: 48px; source: root.line.photo; accessible-role: none; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: 4px;
+                    Label { text: root.line.summary; min-width: 0px; font-size: 15px; }
+                    if root.line.body != "": Text {
+                        min-width: 0px;
+                        text: root.line.body;
+                        height: root.line.unfolded ? self.preferred-height : 18px;
+                        color: Theme.on-surface-variant;
+                        font-size: 13px;
+                        wrap: root.line.unfolded ? word-wrap : no-wrap;
+                        overflow: elide;
+                    }
+                }
+            }
+            if root.line.unfolded && root.line.actions.length > 0: HorizontalLayout {
+                spacing: 4px;
+                for action[i] in root.line.actions: TextPress {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 0px;
+                    text: action;
+                    radius: Look.round-small;
+                    base: Look.layer3;
+                    border-width: 1px;
+                    border-color: Look.edge;
+                    clicked => { root.acted(i); }
+                }
+            }
+            if root.more != "": HorizontalLayout {
+                alignment: start;
+                TextPress {
+                    height: 28px;
+                    text: root.more;
+                    text-size: 13px;
+                    radius: Look.round-small;
+                    base: transparent;
+                    clicked => { root.more-clicked(); }
+                }
+            }
+        }
+        }
+    }
+}

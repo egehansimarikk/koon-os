@@ -95,7 +95,6 @@ const PIN_ICON: u32 = 56;
 /// Size of a wallpaper preview and its corners, as in `ui/rows.slint`.
 const THUMBNAIL: (f32, f32, f32) = (143.0, 80.0, 10.0);
 /// Popup duration slider range (seconds).
-const TOAST_SECS: (f32, f32) = (3.0, 10.0);
 /// Dock icon size slider range (px).
 const ICON_SIZES: (f32, f32) = (36.0, 64.0);
 
@@ -487,8 +486,6 @@ pub enum Message {
     Module(Module, bool),
     Center(Option<CenterState>),
     Dnd(bool),
-    ToastSecs(f32),
-    ToastRelease,
     Position(NotifyPosition),
 
     // Dock
@@ -1214,15 +1211,6 @@ impl App {
                     c.dnd = on;
                 }
                 Task::perform(notify_center::set_dnd(on), Message::Done)
-            }
-            Message::ToastSecs(secs) => {
-                self.config.notify.default_timeout_ms =
-                    (secs.clamp(TOAST_SECS.0, TOAST_SECS.1).round() * 1000.0) as u32;
-                Task::none()
-            }
-            Message::ToastRelease => {
-                let ms = i64::from(self.config.notify.default_timeout_ms);
-                self.save(vec![ConfigEdit::new("notify", "default_timeout_ms", ms)])
             }
             Message::Position(position) => {
                 self.config.notify.position = position;

@@ -493,7 +493,6 @@ height = 480
 max_results = 50
 
 [notify]
-default_timeout_ms = 5000       # when the app doesn't choose
 max_visible = 3                 # popups at once
 history_limit = 100
 do_not_disturb = false          # first start only; then ~/.local/state/koon-shell/dnd-state.json

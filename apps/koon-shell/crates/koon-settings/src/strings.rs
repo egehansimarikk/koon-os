@@ -157,7 +157,6 @@ strings! {
     DND: "Do Not Disturb", "Rahatsız Etme";
     DND_HINT: "Notifications go to the history drawer without a popup; critical ones still show.", "Bildirimler açılır pencere göstermeden geçmişe düşer; kritik olanlar yine görünür.";
     NOTIFY_OFFLINE: "koon-notify is not running", "koon-notify çalışmıyor";
-    TOAST_DURATION: "Popup duration", "Gösterim süresi";
     POSITION: "Popup position", "Konum";
     TOP_RIGHT: "Top right", "Sağ üst";
     BOTTOM_RIGHT: "Bottom right", "Sağ alt";

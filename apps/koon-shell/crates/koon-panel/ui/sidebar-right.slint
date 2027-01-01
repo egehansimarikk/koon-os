@@ -4,6 +4,7 @@
 import { Caption, Dots, FocusRing, Icon, M3Input, M3Toggle, PillScroll, StateLayer, Theme } from "@koon-theme";
 import { Look, Slide } from "@koon-shell/shell.slint";
 import { FatSlider, Group, IconPress, Label, Panel, Press, Ring, TextPress } from "@koon-shell/ii.slint";
+import { NoteCard, NoteGroup, NoteWords } from "@koon-shell/notes.slint";
 import { Access, BluetoothDevices, Device, Entry, Failure, Mark, Networks, Nothing, Strings } from "connections.slint";
 
 export enum SideDialog { none, wifi, bluetooth, output, input, night, task }
@@ -20,23 +21,6 @@ export struct QuickToggle {
     column: int,
     row: int,
     span: int,
-}
-export struct NoteLine {
-    id: int,
-    summary: string,
-    body: string,
-    actions: [string],
-}
-// The notifications of one app.
-export struct NoteGroup {
-    app: string,
-    heading: string,
-    time: string,
-    count: int,
-    picture: image,
-    critical: bool,
-    expanded: bool,
-    lines: [NoteLine],
 }
 export struct DayCell {
     text: string,
@@ -67,9 +51,6 @@ export struct SideWords {
     silent: string,
     notes: string,
     clear: string,
-    expand: string,
-    dismiss: string,
-    copy: string,
     collapse: string,
     summary: string,
     month: string,
@@ -225,145 +206,6 @@ component Toggles inherits Rectangle {
     }
 }
 
-component Notes inherits Rectangle {
-    in property <NoteGroup> group;
-    in property <string> expand-label;
-    in property <string> dismiss-label;
-    in property <string> copy-label;
-    callback toggled();
-    callback dismissed();
-    callback opened(id: int);
-    callback acted(id: int, index: int);
-    callback dismissed-one(id: int);
-    callback copied(id: int);
-    property <length> pulled: touch.pressed && abs(touch.mouse-x - touch.pressed-x) > 8px ? touch.mouse-x - touch.pressed-x : 0px;
-    height: content.preferred-height;
-    accessible-role: groupbox;
-    accessible-label: root.group.app + ": " + root.group.heading;
-    card := Rectangle {
-        x: root.pulled;
-        width: 100%;
-        border-radius: Look.round;
-        background: root.group.critical ? Theme.error-container.mix(Look.layer2, 0.4) : Look.layer2;
-        opacity: abs(root.pulled) > 70px ? 0.5 : 1;
-        animate opacity { duration: Theme.fast; }
-        // Pulled aside far enough, it goes. The right button unfolds.
-        touch := TouchArea {
-            pointer-event(event) => {
-                if (event.kind == PointerEventKind.up) {
-                    if (event.button == PointerEventButton.right) { root.toggled(); }
-                    if (event.button == PointerEventButton.middle) { root.dismissed(); }
-                    if (event.button == PointerEventButton.left && abs(self.mouse-x - self.pressed-x) > 70px) { root.dismissed(); }
-                }
-            }
-        }
-        content := HorizontalLayout {
-            padding: 10px;
-            spacing: 10px;
-            VerticalLayout {
-                alignment: start;
-                Rectangle {
-                    width: 38px;
-                    height: 38px;
-                    border-radius: self.height / 2;
-                    background: root.group.picture.width > 0 ? transparent : root.group.critical ? Theme.error : Theme.secondary-container;
-                    if root.group.picture.width > 0: Image { width: 32px; height: 32px; source: root.group.picture; }
-                    if root.group.picture.width == 0: Icon {
-                        source: root.group.critical ? @image-url("../../koon-core/ui/icons/alert.svg") : @image-url("../../koon-core/ui/icons/bell.svg");
-                        size: 20px;
-                        colorize: root.group.critical ? Theme.on-error : Theme.on-secondary-container;
-                    }
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 4px;
-                HorizontalLayout {
-                    spacing: 5px;
-                    Label {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        text: root.group.heading;
-                        font-size: root.group.count > 1 ? 12px : 14px;
-                        color: root.group.count > 1 ? Theme.on-surface-variant : Theme.on-surface;
-                    }
-                    Text {
-                        text: root.group.time;
-                        color: Theme.on-surface-variant;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                    }
-                    Press {
-                        height: 28px;
-                        width: root.group.count > 1 ? 48px : 28px;
-                        label: root.expand-label;
-                        radius: self.height / 2;
-                        base: Look.layer3;
-                        clicked => { root.toggled(); }
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: 2px;
-                            if root.group.count > 1: Text { text: root.group.count; color: Theme.on-surface; font-size: 12px; vertical-alignment: center; }
-                            VerticalLayout {
-                                alignment: center;
-                                Icon { source: Bits.up(root.group.expanded); size: 16px; colorize: Theme.on-surface; }
-                            }
-                        }
-                    }
-                }
-                for line[i] in root.group.lines: Rectangle {
-                    opacity: !root.group.expanded && i == 1 && root.group.count > 2 ? 0.5 : 1;
-                    border-radius: Look.round-small;
-                    background: root.group.expanded && root.group.count > 1 ? Look.layer3 : transparent;
-                    VerticalLayout {
-                        padding: root.group.expanded && root.group.count > 1 ? 8px : 0px;
-                        spacing: 6px;
-                        if root.group.count > 1 && root.group.expanded: Label { text: line.summary; min-width: 0px; }
-                        Text {
-                            min-width: 0px;
-                            text: root.group.expanded || root.group.count == 1 ? line.body : line.summary + "  " + line.body;
-                            visible: self.text != "";
-                            height: self.text == "" ? 0px : root.group.expanded ? self.preferred-height : 18px;
-                            color: Theme.on-surface-variant;
-                            font-size: 13px;
-                            wrap: root.group.expanded ? word-wrap : no-wrap;
-                            overflow: elide;
-                        }
-                        if root.group.expanded: HorizontalLayout {
-                            spacing: 5px;
-                            TextPress {
-                                horizontal-stretch: 1;
-                                height: 34px;
-                                text: root.dismiss-label;
-                                base: Look.layer4;
-                                clicked => { root.dismissed-one(line.id); }
-                            }
-                            for action[a] in line.actions: TextPress {
-                                horizontal-stretch: 1;
-                                height: 34px;
-                                text: action;
-                                base: Look.layer4;
-                                clicked => { root.acted(line.id, a); }
-                            }
-                            TextPress {
-                                horizontal-stretch: 1;
-                                height: 34px;
-                                text: root.copy-label;
-                                base: Look.layer4;
-                                clicked => { root.copied(line.id); }
-                            }
-                        }
-                    }
-                    if !root.group.expanded: TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.opened(line.id); }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // What covers the sidebar until it is answered.
 component Dialog inherits Rectangle {
     in property <string> heading;
@@ -427,6 +269,7 @@ component TabButton inherits Press {
 export component SidebarRightWindow inherits Window {
     in property <bool> open;
     in property <SideWords> words;
+    in property <NoteWords> note-words;
     in property <[string]> tab-names;
     in property <[QuickToggle]> toggles;
     in property <[QuickToggle]> unused;
@@ -676,11 +519,9 @@ export component SidebarRightWindow inherits Window {
                                 height: 100%;
                                 VerticalLayout {
                                     spacing: 3px;
-                                    for group in root.notes: Notes {
+                                    for group in root.notes: NoteCard {
                                         group: group;
-                                        expand-label: root.words.expand;
-                                        dismiss-label: root.words.dismiss;
-                                        copy-label: root.words.copy;
+                                        words: root.note-words;
                                         copied(id) => { root.copy-note(id); }
                                         toggled => { root.expand(group.app); }
                                         dismissed => { root.dismiss-app(group.app); }
